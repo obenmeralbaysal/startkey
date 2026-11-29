@@ -98,6 +98,7 @@ export type PortalUxCopy = {
   removeMember: string;
   bulkRate: string;
   bulkRateLabel: string;
+  rateRequired: string;
   approvalSent: string;
   fieldRequired: string;
   record: string;
@@ -237,6 +238,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     removeMember: "Çıkar",
     bulkRate: "Toplu oran",
     bulkRateLabel: "Oran",
+    rateRequired: "Oran girin",
     approvalSent: "Onaya gönderildi",
     fieldRequired: "Bu alan zorunludur.",
     record: "Kayıt",
@@ -374,6 +376,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     removeMember: "Remove",
     bulkRate: "Bulk rate",
     bulkRateLabel: "Rate",
+    rateRequired: "Enter a rate",
     approvalSent: "Sent for approval",
     fieldRequired: "This field is required.",
     record: "Record",
@@ -511,6 +514,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     removeMember: "Entfernen",
     bulkRate: "Sammelsatz",
     bulkRateLabel: "Satz",
+    rateRequired: "Satz eingeben",
     approvalSent: "Zur Freigabe gesendet",
     fieldRequired: "Dieses Feld ist erforderlich.",
     record: "Eintrag",

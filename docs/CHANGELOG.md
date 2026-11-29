@@ -1,3 +1,7 @@
+## [2026-11-29]
+
+- **[Bugfix]**: Ekip Rol sütunu role_id'yi rol listesinden çözer; boş toplu oran "Oran girin" gösterir / buton pasif olur. #2182 F1
+
 ## [2026-10-26]
 
 - **[Bugfix]**: Danışman listesindeki ciro, işlem ve kulüp rozetleri, kişinin birden fazla ofis üyeliği olsa da kartta kalır. Aynı satırdaki kartlar rozeti olsun olmasın eşit yüksekliktedir; rozetler kartın içinde yatayda ortalanır ve taşmaz. #2185
