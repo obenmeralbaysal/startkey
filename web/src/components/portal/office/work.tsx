@@ -24,6 +24,7 @@ import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { HQ_REQUESTS_PATH, hqRequestBody } from "@/lib/hq-approval";
+import { APPROVAL_SENT } from "@/lib/office-settings";
 import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
 import {
   applyDemandVoiceDraft,
@@ -2086,10 +2087,12 @@ function BranchList() {
     }
     setFieldError("");
     try {
-      await officeCall("branches", officeId, { method: "POST", body: branchBody(name) });
+      await officeCall(HQ_REQUESTS_PATH, officeId, {
+        method: "POST",
+        body: hqRequestBody("branch_change", { action: "create", name: name.trim() }),
+      });
       setName("");
-      notice(copy.saved);
-      list.reload();
+      notice(APPROVAL_SENT);
     } catch (error) {
       if (error instanceof OfficeError && error.fields.name) setFieldError(error.fields.name);
       else notice(error instanceof Error ? error.message : copy.savedError);
@@ -2099,9 +2102,11 @@ function BranchList() {
   async function rename(id: string, next: string) {
     if (!writable || !next.trim()) return;
     try {
-      await officeCall(`branches/${id}`, officeId, { method: "PUT", body: branchBody(next) });
-      notice(copy.saved);
-      list.reload();
+      await officeCall(HQ_REQUESTS_PATH, officeId, {
+        method: "POST",
+        body: hqRequestBody("branch_change", { action: "update", branch_id: Number(id), name: next.trim() }),
+      });
+      notice(APPROVAL_SENT);
     } catch (error) {
       notice(error instanceof Error ? error.message : copy.savedError);
     }

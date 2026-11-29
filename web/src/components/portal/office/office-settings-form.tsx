@@ -9,15 +9,16 @@ import { matchedFieldErrors } from "@/components/portal/office/field-errors";
 import { EmptyState, PageFrame, useOffice } from "@/components/portal/office/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import {
-  branchBody,
   isSafeHex,
   OFFICE_SETTINGS_PATH,
   officeFieldError,
   officeSettingsBody,
+  APPROVAL_SENT,
   readOfficeSettings,
   type OfficeProfileInput,
   type OfficeRules,
 } from "@/lib/office-settings";
+import { HQ_REQUESTS_PATH, hqRequestBody } from "@/lib/hq-approval";
 import { withLang } from "@/lib/portal-ux";
 
 const EMPTY_PROFILE: OfficeProfileInput = {
@@ -53,6 +54,7 @@ export function OfficeSettingsForm() {
   const [branchError, setBranchError] = useState("");
   const [pending, setPending] = useState(false);
   const [branches, setBranches] = useState<ReturnType<typeof rows> | null>(null);
+  const [savedTtbs, setSavedTtbs] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +64,7 @@ export function OfficeSettingsForm() {
         if (cancelled) return;
         const view = readOfficeSettings(payload);
         setProfile(view.profile);
+        setSavedTtbs(view.profile.ttbs_no);
         setRules(view.rules);
         setBrandColor(view.brandColor);
       } catch (error) {
@@ -107,12 +110,22 @@ export function OfficeSettingsForm() {
     setFieldError({});
     setPending(true);
     try {
+      const body = officeSettingsBody(profile, rules);
+      body.ttbs_no = savedTtbs;
+      if (profile.ttbs_no.trim() !== savedTtbs.trim()) {
+        await officeCall(HQ_REQUESTS_PATH, officeId, {
+          method: "POST",
+          body: hqRequestBody("ttbs_change", { scope: "office", ttbs_no: profile.ttbs_no.trim() }),
+        });
+        notice(APPROVAL_SENT);
+      }
       const payload = await officeCall(OFFICE_SETTINGS_PATH, officeId, {
         method: "PUT",
-        body: officeSettingsBody(profile, rules),
+        body,
       });
       const view = readOfficeSettings(payload);
       if (view.profile.name) setProfile(view.profile);
+      setSavedTtbs(view.profile.ttbs_no);
       setRules(view.rules);
       notice(copy.saved);
     } catch (error) {
@@ -138,11 +151,12 @@ export function OfficeSettingsForm() {
     setBranchError("");
     setPending(true);
     try {
-      await officeCall("branches", officeId, { method: "POST", body: branchBody(branchName) });
+      await officeCall(HQ_REQUESTS_PATH, officeId, {
+        method: "POST",
+        body: hqRequestBody("branch_change", { action: "create", name: branchName.trim() }),
+      });
       setBranchName("");
-      const payload = await officeCall("branches", officeId);
-      setBranches(rows(payload));
-      notice(copy.saved);
+      notice(APPROVAL_SENT);
     } catch (error) {
       if (error instanceof OfficeError && error.fields.name) setBranchError(error.fields.name);
       else notice(error instanceof Error ? error.message : copy.savedError);
@@ -154,8 +168,11 @@ export function OfficeSettingsForm() {
   async function renameBranch(id: string, name: string) {
     if (!writeBranches || !name.trim()) return;
     try {
-      await officeCall(`branches/${id}`, officeId, { method: "PUT", body: branchBody(name) });
-      notice(copy.saved);
+      await officeCall(HQ_REQUESTS_PATH, officeId, {
+        method: "POST",
+        body: hqRequestBody("branch_change", { action: "update", branch_id: Number(id), name: name.trim() }),
+      });
+      notice(APPROVAL_SENT);
     } catch (error) {
       notice(error instanceof Error ? error.message : copy.savedError);
     }

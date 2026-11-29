@@ -45,6 +45,8 @@ test("request body and type-specific questions stay complete", () => {
   assert.deepEqual(photoAdmin, ["subject", "quality"]);
   assert.deepEqual(photoOffice, ["subject", "note"]);
   assert.equal(requestTypeLabel("turnover_invoice"), "Ciro faturası");
+  assert.equal(requestTypeLabel("branch_change"), "Şube değişikliği");
+  assert.equal(requestTypeLabel("ttbs_change"), "TTBS değişikliği");
   assert.equal(requestStatusLabel("pending"), "Onay bekliyor");
 });
 

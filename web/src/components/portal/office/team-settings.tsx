@@ -309,16 +309,17 @@ export function TeamSettings() {
                           aria-label={copy.teamBranch}
                           defaultValue={branches.some((branch) => branchOptionId(branch) === memberBranchId(row)) ? memberBranchId(row) : ""}
                           onChange={(event) => {
-                            const id = row.id ?? row.user_id;
-                            void officeCall(`team/${id}`, officeId, {
-                              method: "PUT",
-                              body: teamLicenceBody({
-                                branch_id: event.target.value,
-                                ttbs_no: String(row.ttbs_no ?? ""),
-                                myk_no: String(row.myk_no ?? ""),
+                            const member = Number(row.id ?? row.user_id);
+                            const branchId = event.target.value;
+                            void officeCall(HQ_REQUESTS_PATH, officeId, {
+                              method: "POST",
+                              body: hqRequestBody("branch_change", {
+                                action: "assign",
+                                user_id: member,
+                                branch_id: branchId ? Number(branchId) : null,
                               }),
                             }).then(() => {
-                              notice(copy.saved);
+                              notice(copy.approvalSent ?? APPROVAL_SENT);
                               reload();
                             }).catch((error: unknown) => {
                               const message = error instanceof OfficeError && error.fields.branch_id
