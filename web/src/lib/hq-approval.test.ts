@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
   canActOnMemberRow,
+  canUploadTurnoverDirect,
   canWithdrawHqRequest,
   decideBody,
   hqRequestBody,
@@ -85,4 +86,13 @@ test("pending HQ requests can be withdrawn by the requester or office manager", 
   assert.equal(rows[0]?.status, "withdrawn");
   assert.equal(rows[0]?.requested_by, "Ada");
   assert.equal(rows[0]?.requested_by_id, 7);
+});
+
+test("center roles upload turnover invoices without approval, office cannot", () => {
+  assert.equal(canUploadTurnoverDirect("franchise_admin"), true);
+  assert.equal(canUploadTurnoverDirect("franchise_staff"), true);
+  assert.equal(canUploadTurnoverDirect("admin", true), true);
+  assert.equal(canUploadTurnoverDirect("owner"), false);
+  assert.equal(canUploadTurnoverDirect("office_manager"), false);
+  assert.equal(canUploadTurnoverDirect("agent"), false);
 });

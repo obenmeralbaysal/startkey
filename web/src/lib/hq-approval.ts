@@ -91,6 +91,12 @@ export function canActOnMemberRow(actorUserId: number, actorRole: string, member
   return true;
 }
 
+export function canUploadTurnoverDirect(role?: string | null, isAdmin = false): boolean {
+  if (isAdmin) return true;
+  const slug = String(role ?? "");
+  return slug === "franchise_admin" || slug === "franchise_staff" || slug === "admin" || slug === "super_admin" || slug === "is_admin";
+}
+
 export function hqRequestBody(type: HqRequestType, payload: HqRequestPayload, note = ""): { type: HqRequestType; payload: HqRequestPayload; note: string } {
   return { type, payload, note: note.trim() };
 }
