@@ -119,7 +119,34 @@ export function waitingBadge(row: PortfolioRow): string {
     const label = activationLabel(item);
     if (label && !labels.includes(label)) labels.push(label);
   }
+  if (portfolioMediaMissing(row)) {
+    if (labels.length === 0) labels.push("İşlem bekleyen");
+    if (!labels.includes("fotoğraf bekleniyor")) labels.push("fotoğraf bekleniyor");
+  }
   return labels.join(" · ");
+}
+
+/** True only when the payload clearly says there are no photos; unknown media is left alone. */
+export function portfolioMediaMissing(row: PortfolioRow): boolean {
+  const countKeys = ["media_count", "photos_count", "photo_count", "image_count", "images_count"];
+  for (const key of countKeys) {
+    const value = row[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value <= 0;
+  }
+  for (const key of ["has_media", "has_photos", "has_images"]) {
+    if (row[key] === false) return true;
+    if (row[key] === true) return false;
+  }
+  for (const key of ["media", "photos", "images", "files", "gallery"]) {
+    if (Array.isArray(row[key])) return row[key].length === 0;
+  }
+  return false;
+}
+
+export function figuresWithListCounts<T extends { active: number; pending: number }>(figures: T, payload: unknown): T {
+  const counts = countsFromStatusMeta(payload);
+  if (!counts) return figures;
+  return { ...figures, active: counts.active, pending: counts.pending };
 }
 
 export function portfolioOwnerId(row: PortfolioRow): string | null {

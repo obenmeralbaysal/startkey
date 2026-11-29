@@ -9,6 +9,7 @@ import { useOffice } from "@/components/portal/office/ui";
 import { Icon } from "@/components/portal/shell";
 import { formatNumber } from "@/components/portal/charts";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { figuresWithListCounts, portfolioListPath } from "@/lib/portfolio-list";
 import {
   QUICK_ACTIONS,
   appointmentLines,
@@ -60,6 +61,31 @@ function useOfficeData(path: string | null) {
   return { data, denied, settled, reload: () => setVersion((value) => value + 1) };
 }
 
+/** Keep the raw payload so list `meta.status_counts` is not stripped. */
+function useOfficeRaw(path: string | null) {
+  const { officeId } = useOffice();
+  const [data, setData] = useState<unknown>(undefined);
+  useEffect(() => {
+    if (path === null) {
+      setData(null);
+      return;
+    }
+    let cancelled = false;
+    setData(undefined);
+    officeCall(path, officeId)
+      .then((payload) => {
+        if (!cancelled) setData(payload);
+      })
+      .catch(() => {
+        if (!cancelled) setData(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [path, officeId]);
+  return { data };
+}
+
 export function OfficeDashboard() {
   const { office, firstName, jobTitle, locale } = useOffice();
   const role = roleOf(office);
@@ -67,13 +93,17 @@ export function OfficeDashboard() {
   const officeStats = useOfficeData("dashboard/stats");
   const personalStats = useOfficeData(officeStats.denied ? "dashboard/agent-stats" : null);
   const stats = officeStats.denied ? personalStats : officeStats;
+  const listCounts = useOfficeRaw(portfolioListPath("all"));
   const meta = dashboardMeta(officeStats.data);
   const pendingAllowed = showPendingCard(meta, role, officeStats.denied);
   const pending = useOfficeData(pendingAllowed ? "dashboard/pending-approvals" : null);
   const pendingClosed = officeStats.denied || pending.denied;
   const showPending = pendingAllowed && !pending.denied;
   const appointments = useOfficeData("appointments");
-  const figures = summaryFigures(stats.data === undefined ? null : stats.data, showPending && pending.data !== undefined ? pending.data : null);
+  const figures = figuresWithListCounts(
+    summaryFigures(stats.data === undefined ? null : stats.data, showPending && pending.data !== undefined ? pending.data : null),
+    listCounts.data === undefined ? null : listCounts.data,
+  );
   const loading = stats.data === undefined;
   const personalDenied = personalStats.denied || personalStats.data == null;
   const kpisHidden = hideDashboardKpis(officeStats.denied, personalDenied, personalStats.settled);
