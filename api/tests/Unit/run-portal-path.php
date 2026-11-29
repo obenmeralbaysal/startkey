@@ -1,0 +1,29 @@
+<?php
+
+require __DIR__ . '/../../app/Support/PortalPath.php';
+
+use App\Support\PortalPath;
+
+$fail = 0;
+function expect($ok, $label) {
+    global $fail;
+    if (! $ok) {
+        fwrite(STDERR, "FAIL: {$label}\n");
+        $fail++;
+    }
+}
+
+expect(PortalPath::office('hq-requests') === 'hq-requests', 'hq-requests list is allowed');
+expect(PortalPath::office('hq-requests/18/photos/01-ab.jpg') === 'hq-requests/18/photos/01-ab.jpg', 'office photo preview is allowed');
+expect(PortalPath::office('admin/portal-limit-requests') === 'admin/portal-limit-requests', 'hq decision list is allowed');
+expect(PortalPath::office('admin/portal-limit-requests/18/decision') === 'admin/portal-limit-requests/18/decision', 'hq decision path is allowed');
+expect(PortalPath::office('admin/portal-limit-requests/18/photos/01-ab.jpg') === 'admin/portal-limit-requests/18/photos/01-ab.jpg', 'hq photo preview is allowed');
+expect(PortalPath::office('admin') === null, 'generic admin stays denied');
+expect(PortalPath::office('admin/users') === null, 'other admin paths stay denied');
+expect(PortalPath::office('hq-requests/18/photos/../secret') === null, 'traversal preview is rejected');
+
+if ($fail > 0) {
+    fwrite(STDERR, "{$fail} assertion(s) failed\n");
+    exit(1);
+}
+echo "PortalPath: 8/8\n";

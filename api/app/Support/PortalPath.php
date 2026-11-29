@@ -81,6 +81,10 @@ final class PortalPath
         if ($path === null) {
             return null;
         }
+        // Narrow HQ approval box (list, decision, photo preview). Generic /admin stays denied.
+        if ($path === 'admin/portal-limit-requests' || str_starts_with($path, 'admin/portal-limit-requests/')) {
+            return $path;
+        }
         foreach (self::DENIED as $denied) {
             if ($path === $denied || str_starts_with($path, $denied.'/')) {
                 return null;

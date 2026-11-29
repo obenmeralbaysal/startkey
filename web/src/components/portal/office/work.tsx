@@ -25,7 +25,7 @@ import { ConfirmButton, ConfirmDialog, PageFrame, PasswordInput, RecordTable, Re
 import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
-import { HQ_REQUESTS_PATH, hqRequestBody } from "@/lib/hq-approval";
+import { HQ_PHOTO_ACCEPT, HQ_REQUESTS_PATH, hqRequestBody, photoUploadError } from "@/lib/hq-approval";
 import { APPROVAL_SENT } from "@/lib/office-settings";
 import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
 import {
@@ -305,27 +305,24 @@ function PhotoHqRequestForm({ portfolioId, onDone }: { portfolioId: string; onDo
     event.preventDefault();
     if (pending) return;
     const formElement = event.currentTarget;
-    const form = new FormData(formElement);
     const files = formElement.elements.namedItem("files");
     const list = files instanceof HTMLInputElement && files.files ? Array.from(files.files) : [];
-    if (list.length === 0) {
-      notice("Gönderilecek dosya seçin.");
+    const problem = photoUploadError(list);
+    if (problem) {
+      notice(problem);
       return;
     }
-    const note = String(form.get("note") ?? "").trim();
+    const note = String(new FormData(formElement).get("note") ?? "").trim();
+    const form = new FormData();
+    form.set("type", "photo");
+    form.set("portfolio_id", String(portfolioId));
+    if (note) form.set("note", note);
+    for (const file of list) form.append("files[]", file);
     setPending(true);
     try {
-      await officeCall(HQ_REQUESTS_PATH, officeId, {
-        method: "POST",
-        body: hqRequestBody("photo", {
-          portfolio_id: Number(portfolioId) || portfolioId,
-          file_names: list.map((file) => file.name),
-          file_sizes: list.map((file) => file.size),
-          file_types: list.map((file) => file.type),
-        }, note),
-      });
+      await officeCall(HQ_REQUESTS_PATH, officeId, { method: "POST", form });
       formElement.reset();
-      notice("Fotoğraf talebi merkeze gönderildi. Dosyalar bu turda portföye eklenmez.");
+      notice("Fotoğraf talebi merkeze gönderildi. Onaydan sonra galeriye eklenir.");
       onDone?.();
     } catch (error) {
       notice(`Hata: ${error instanceof Error ? error.message : "Talep gönderilemedi."}`);
@@ -337,8 +334,8 @@ function PhotoHqRequestForm({ portfolioId, onDone }: { portfolioId: string; onDo
   return (
     <form className="glass-form" data-screen="photo-hq-request" onSubmit={(event) => { void send(event); }}>
       <h3>Fotoğrafları merkeze gönder</h3>
-      <p className="glass-muted">Ofisten doğrudan yükleme yok. Danışman dosya adlarını merkez onay kutusuna fotoğraf talebi olarak yollar.</p>
-      <input name="files" type="file" accept="image/*,video/mp4,video/webm,application/pdf" multiple required />
+      <p className="glass-muted">Dosyalar merkez onayından sonra portföy galerisine eklenir. En fazla 20 görsel, her biri 15 MB, jpeg/png/webp.</p>
+      <input name="files" type="file" accept={HQ_PHOTO_ACCEPT} multiple required />
       <textarea name="note" placeholder="Not (isteğe bağlı)" />
       <button className="glass-btn-lite" type="submit" disabled={pending}>{pending ? "Gönderiliyor" : "Merkeze gönder"}</button>
     </form>

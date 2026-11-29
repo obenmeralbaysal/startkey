@@ -235,6 +235,57 @@ export function parseHqRequests(payload: unknown): HqRequest[] {
   });
 }
 
+
+export const HQ_PHOTO_MAX_FILES = 20;
+export const HQ_PHOTO_MAX_BYTES = 15 * 1024 * 1024;
+export const HQ_PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
+export const HQ_PHOTO_EXTENSIONS = ["jpg", "jpeg", "png", "webp"] as const;
+
+export type HqPhotoFile = {
+  name: string;
+  stored: string;
+  size?: number;
+  mime?: string;
+};
+
+export function hqPhotoPreviewPath(requestId: number, stored: string, admin = false): string {
+  const safe = encodeURIComponent(stored);
+  if (admin) return `${HQ_DECISION_PATH}/${requestId}/photos/${safe}`;
+  return `${HQ_REQUESTS_PATH}/${requestId}/photos/${safe}`;
+}
+
+export function hqPhotoPreviewUrl(requestId: number, stored: string, admin = false): string {
+  return `/api/v1/portal/office/${hqPhotoPreviewPath(requestId, stored, admin)}`;
+}
+
+export function photoFilesOf(payload?: HqRequestPayload | null): HqPhotoFile[] {
+  const files = payload?.files;
+  if (!Array.isArray(files)) return [];
+  return files.flatMap((row) => {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return [];
+    const stored = typeof (row as { stored?: unknown }).stored === "string" ? (row as { stored: string }).stored : "";
+    if (!stored || stored.includes("..") || stored.includes("/") || stored.includes("\\")) return [];
+    const name = typeof (row as { name?: unknown }).name === "string" ? (row as { name: string }).name : stored;
+    const size = Number((row as { size?: unknown }).size);
+    const mime = typeof (row as { mime?: unknown }).mime === "string" ? (row as { mime: string }).mime : undefined;
+    return [{ name, stored, size: Number.isFinite(size) && size > 0 ? size : undefined, mime }];
+  });
+}
+
+export function photoUploadError(files: readonly File[]): string | null {
+  if (files.length === 0) return "Gönderilecek dosya seçin.";
+  if (files.length > HQ_PHOTO_MAX_FILES) return "Bir talepte en fazla 20 görsel gönderilebilir.";
+  for (const file of files) {
+    if (file.size > HQ_PHOTO_MAX_BYTES) return "Her görsel en fazla 15 MB olabilir.";
+    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+    const mimeOk = HQ_PHOTO_EXTENSIONS.some((allowed) => file.type === `image/${allowed === "jpg" ? "jpeg" : allowed}`);
+    const extOk = (HQ_PHOTO_EXTENSIONS as readonly string[]).includes(ext);
+    if (!extOk && !mimeOk) return "Yalnız jpeg, png veya webp kabul edilir.";
+    if (file.type.startsWith("video/")) return "Yalnız jpeg, png veya webp kabul edilir.";
+  }
+  return null;
+}
+
 export function pendingCounts(rows: readonly HqRequest[]): { total: number; byType: Record<HqRequestType, number> } {
   const byType = Object.fromEntries(HQ_REQUEST_TYPES.map((type) => [type, 0])) as Record<HqRequestType, number>;
   let total = 0;
