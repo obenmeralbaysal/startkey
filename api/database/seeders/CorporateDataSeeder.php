@@ -36,22 +36,27 @@ class CorporateDataSeeder extends Seeder
     private function seedPages(array $pages): void
     {
         foreach ($pages as $index => $row) {
-            $page = CmsPage::updateOrCreate(
-                ['key' => $row['key']],
-                ['published' => true, 'position' => $index],
-            );
+            // Skip keys that already exist so a later seed run cannot overwrite
+            // copy written from the HQ İçerik panel (empty / recovery only).
+            if (CmsPage::query()->where('key', $row['key'])->exists()) {
+                continue;
+            }
+
+            $page = CmsPage::query()->create([
+                'key' => $row['key'],
+                'published' => true,
+                'position' => $index,
+            ]);
 
             foreach ($row['translations'] as $locale => $translation) {
-                $page->translations()->updateOrCreate(
-                    ['locale' => $locale],
-                    [
-                        'url_path' => $translation['urlPath'],
-                        'heading' => $translation['breadcrumb']['heading'] ?? '',
-                        'body_html' => ReferenceHtml::rewrite($translation['bodyHtml'] ?? ''),
-                        'breadcrumb' => $this->rewriteDeep($translation['breadcrumb'] ?? []),
-                        'meta' => $this->rewriteDeep($translation['meta'] ?? []),
-                    ],
-                );
+                $page->translations()->create([
+                    'locale' => $locale,
+                    'url_path' => $translation['urlPath'],
+                    'heading' => $translation['breadcrumb']['heading'] ?? '',
+                    'body_html' => ReferenceHtml::rewrite($translation['bodyHtml'] ?? ''),
+                    'breadcrumb' => $this->rewriteDeep($translation['breadcrumb'] ?? []),
+                    'meta' => $this->rewriteDeep($translation['meta'] ?? []),
+                ]);
             }
         }
     }

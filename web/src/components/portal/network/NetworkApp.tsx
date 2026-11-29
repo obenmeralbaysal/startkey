@@ -10,6 +10,8 @@ import { officeCall } from "@/components/portal/office/api";
 import { ApiLoadError, loadFailure, networkFailureView } from "@/components/portal/office/api-error";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { AppShell, Icon, initials, type ShellLink } from "@/components/portal/shell";
+import { contentHref } from "@/lib/desk-content";
+import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
 import {
   consultantTitle,
   formatUpdatedAt,
@@ -106,12 +108,20 @@ export function NetworkApp({ parts }: { parts: string[] }) {
     return <Loading label={copy.loading} />;
   }
 
-  const links: ShellLink[] = NETWORK_MENU.map((item) => ({
-    href: networkHref(item.section, { lang }),
-    label: copy[item.section],
-    icon: item.icon,
-    current: item.section === active,
-  }));
+  const links: ShellLink[] = [
+    ...NETWORK_MENU.map((item) => ({
+      href: networkHref(item.section, { lang }),
+      label: copy[item.section],
+      icon: item.icon,
+      current: item.section === active,
+    })),
+    {
+      href: contentHref("pages", lang),
+      label: PORTAL_CONTENT_COPY[lang].menu,
+      icon: "globe",
+      current: false,
+    },
+  ];
 
   async function logout() {
     await fetch("/api/v1/portal/session", { method: "DELETE", credentials: "include" });
@@ -123,7 +133,7 @@ export function NetworkApp({ parts }: { parts: string[] }) {
       variant="ux"
       links={links}
       bottom={links}
-      primary={3}
+      primary={4}
       moreLabel={PORTAL_UX_COPY[lang].more}
       menuLabel={PORTAL_UX_COPY[lang].menu}
       closeLabel={PORTAL_UX_COPY[lang].close}

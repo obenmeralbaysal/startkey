@@ -49,6 +49,10 @@ const nextConfig: NextConfig = {
         source: "/api/v1/:path*",
         destination: `${apiBaseUrl}/api/v1/:path*`,
       },
+      {
+        source: "/media/cms/:path*",
+        destination: `${apiBaseUrl}/api/v1/cms-media/:path*`,
+      },
       // Case-insensitive segment as used by the reference markup (`lookup` and `Lookup`).
       ...["lookup", "Lookup"].flatMap((segment) =>
         LOOKUP_ENDPOINTS.map((endpoint) => ({
