@@ -54,7 +54,7 @@ class PortalContentTest extends TestCase
         ])->assertOk()->assertJsonPath('data.published', false);
     }
 
-    public function test_is_admin_can_write_and_office_roles_are_denied(): void
+    public function test_is_admin_can_write(): void
     {
         $admin = $this->login('is_admin');
         $this->callWith($admin)->postJson('/api/v1/portal/desk/content/articles', [
@@ -64,9 +64,16 @@ class PortalContentTest extends TestCase
                 'tr' => ['title' => 'Taslak', 'body_html' => ''],
             ],
         ])->assertCreated()->assertJsonPath('data.external_id', CmsContentAccess::PANEL_EXTERNAL_ID_FLOOR);
+    }
 
+    public function test_office_roles_are_denied(): void
+    {
         $office = $this->login('owner');
         $this->callWith($office)->getJson('/api/v1/portal/desk/content/pages')->assertForbidden();
+    }
+
+    public function test_anonymous_is_unauthorized(): void
+    {
         $this->getJson('/api/v1/portal/desk/content/pages')->assertUnauthorized();
     }
 
