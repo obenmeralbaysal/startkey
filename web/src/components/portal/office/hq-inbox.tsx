@@ -4,10 +4,13 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { OfficeError, officeCall } from "@/components/portal/office/api";
 import { ConfirmDialog, PageFrame, useOffice } from "@/components/portal/office/ui";
+import { roleOf } from "@/components/portal/office/access";
 import {
+  canWithdrawHqRequest,
   decideBody,
   HQ_DECISION_PATH,
   HQ_REQUESTS_PATH,
+  hqWithdrawPath,
   parseHqRequests,
   pendingCounts,
   questionsFor,
@@ -19,9 +22,11 @@ import {
 } from "@/lib/hq-approval";
 
 export function OfficeHqRequests() {
-  const { officeId, locale, notice } = useOffice();
+  const { officeId, locale, notice, userId, office } = useOffice();
   const [rows, setRows] = useState<HqRequest[] | null>(null);
   const [version, setVersion] = useState(0);
+  const [withdrawing, setWithdrawing] = useState<HqRequest | null>(null);
+  const role = roleOf(office);
   useEffect(() => {
     let cancelled = false;
     officeCall(HQ_REQUESTS_PATH, officeId)
@@ -38,9 +43,40 @@ export function OfficeHqRequests() {
       cancelled = true;
     };
   }, [officeId, notice, version]);
+
+  async function withdraw() {
+    if (!withdrawing) return;
+    try {
+      await officeCall(hqWithdrawPath(withdrawing.id), officeId, { method: "POST", body: {} });
+      notice("Talep geri çekildi.");
+      setWithdrawing(null);
+      setVersion((value) => value + 1);
+    } catch (error) {
+      notice(error instanceof OfficeError || error instanceof Error ? error.message : "Talep geri çekilemedi.");
+    }
+  }
+
   return (
     <PageFrame title="Merkez talepleri">
-      <HqRequestTable rows={rows} empty="Henüz merkez talebi yok." onReload={() => setVersion((value) => value + 1)} locale={locale} />
+      <HqRequestTable
+        rows={rows}
+        empty="Henüz merkez talebi yok."
+        onReload={() => setVersion((value) => value + 1)}
+        locale={locale}
+        actions={(row) =>
+          canWithdrawHqRequest(row, { userId, role }) ? (
+            <button className="glass-btn-lite" type="button" onClick={() => setWithdrawing(row)}>Geri çek</button>
+          ) : null
+        }
+      />
+      <ConfirmDialog
+        open={withdrawing != null}
+        title="Talebi geri çek"
+        message={withdrawing ? `${requestTypeLabel(withdrawing.type)} talebi geri çekilir.` : ""}
+        confirmLabel="Geri çek"
+        onConfirm={() => { void withdraw(); }}
+        onCancel={() => setWithdrawing(null)}
+      />
     </PageFrame>
   );
 }

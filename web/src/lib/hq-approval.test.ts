@@ -3,9 +3,12 @@ import { test } from "node:test";
 
 import {
   canActOnMemberRow,
+  canWithdrawHqRequest,
   decideBody,
   hqRequestBody,
+  hqWithdrawPath,
   memberPendingRequest,
+  normalizeHqStatus,
   parseHqRequests,
   pendingCounts,
   questionsFor,
@@ -62,4 +65,22 @@ test("parses mixed limit and franchise rows and counts pending", () => {
   assert.equal(counts.byType.role_change, 1);
   assert.equal(counts.byType.limit, 1);
   assert.equal(memberPendingRequest(rows, 4, "role_change")?.id, 1);
+});
+
+test("pending HQ requests can be withdrawn by the requester or office manager", () => {
+  assert.equal(hqWithdrawPath(18), "hq-requests/18/withdraw");
+  assert.equal(normalizeHqStatus("withdrawn"), "withdrawn");
+  assert.equal(normalizeHqStatus("cancelled"), "withdrawn");
+  assert.equal(requestStatusLabel("withdrawn"), "Geri çekildi");
+  const pending = { status: "pending", requested_by_id: 7, requested_by: "Ada Yılmaz" };
+  assert.equal(canWithdrawHqRequest(pending, { userId: 7, role: "agent" }), true);
+  assert.equal(canWithdrawHqRequest(pending, { userId: 8, role: "agent" }), false);
+  assert.equal(canWithdrawHqRequest(pending, { userId: 8, role: "owner" }), true);
+  assert.equal(canWithdrawHqRequest({ status: "withdrawn", requested_by_id: 7 }, { userId: 7, role: "owner" }), false);
+  assert.equal(canWithdrawHqRequest({ status: "approved", requested_by_id: 7 }, { userId: 7, role: "agent" }), false);
+  assert.equal(canWithdrawHqRequest({ status: "pending", requested_by: "7" }, { userId: 7, role: "agent" }), true);
+  const rows = parseHqRequests({ data: [{ id: 9, type: "photo", status: "withdrawn", requested_by: "Ada", requested_by_id: 7 }] });
+  assert.equal(rows[0]?.status, "withdrawn");
+  assert.equal(rows[0]?.requested_by, "Ada");
+  assert.equal(rows[0]?.requested_by_id, 7);
 });

@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  countPendingStatus,
+  deskPath,
+  deskPathFromHash,
+  deskPathFromNetworkParts,
+  deskPathFromNetworkPath,
+  parseDeskParts,
+  pendingCounterTotal,
+} from "./desk-routes.ts";
+
+test("desk paths cover panel, applications, office list and detail", () => {
+  assert.equal(deskPath("panel"), "/portal/desk/panel");
+  assert.equal(deskPath("basvurular"), "/portal/desk/basvurular");
+  assert.equal(deskPath("ofisler"), "/portal/desk/ofisler");
+  assert.equal(deskPath("ofisler", 12), "/portal/desk/ofisler/12");
+  assert.equal(deskPath("ofisler", "12"), "/portal/desk/ofisler/12");
+  assert.deepEqual(parseDeskParts([]), { section: "panel", officeId: null });
+  assert.deepEqual(parseDeskParts(["panel"]), { section: "panel", officeId: null });
+  assert.deepEqual(parseDeskParts(["basvurular"]), { section: "basvurular", officeId: null });
+  assert.deepEqual(parseDeskParts(["ofisler"]), { section: "ofisler", officeId: null });
+  assert.deepEqual(parseDeskParts(["ofisler", "9"]), { section: "ofisler", officeId: "9" });
+  assert.equal(parseDeskParts(["ofisler", "x"]), null);
+  assert.equal(parseDeskParts(["unknown"]), null);
+});
+
+test("old admin hash anchors redirect to desk routes", () => {
+  assert.equal(deskPathFromHash("#panel"), "/portal/desk/panel");
+  assert.equal(deskPathFromHash("basvurular"), "/portal/desk/basvurular");
+  assert.equal(deskPathFromHash("#basvuru"), "/portal/desk/basvurular");
+  assert.equal(deskPathFromHash("#ofisler"), "/portal/desk/ofisler");
+  assert.equal(deskPathFromHash("#danisman"), "/portal/desk/basvurular");
+  assert.equal(deskPathFromHash("#paket"), "/portal/desk/ofisler");
+  assert.equal(deskPathFromHash("#missing"), "/portal/desk/panel");
+  assert.equal(deskPathFromHash(""), "/portal/desk/panel");
+});
+
+test("old network paths map onto the merged desk", () => {
+  assert.equal(deskPathFromNetworkParts([]), "/portal/desk/panel");
+  assert.equal(deskPathFromNetworkParts(["summary"]), "/portal/desk/panel");
+  assert.equal(deskPathFromNetworkParts(["offices"]), "/portal/desk/ofisler");
+  assert.equal(deskPathFromNetworkParts(["consultants"]), "/portal/desk/ofisler");
+  assert.equal(deskPathFromNetworkPath("/portal/network/summary"), "/portal/desk/panel");
+  assert.equal(deskPathFromNetworkPath("/portal/network/offices/"), "/portal/desk/ofisler");
+  assert.equal(deskPathFromNetworkPath("/portal/office"), null);
+});
+
+test("pending counters add HQ and application queues", () => {
+  assert.equal(countPendingStatus([{ status: "new" }, { status: "pending" }, { status: "done" }]), 2);
+  assert.equal(countPendingStatus(null), 0);
+  assert.equal(pendingCounterTotal({ hq: 3, officeApplications: 1, consultantApplications: 2 }), 6);
+});

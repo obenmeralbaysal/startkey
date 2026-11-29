@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 
 import { EmptyState, PasswordInput, Skeleton } from "@/components/portal/office/ui";
 import { OfficePinEditor } from "@/components/portal/OfficePinEditor";
 import { useToast } from "@/components/portal/shell";
+import { deskPath } from "@/lib/desk-routes";
+import { withLang } from "@/lib/portal-ux";
 
 type LimitCell = { used: number; limit: number };
 
@@ -77,8 +80,17 @@ const PRESENCES: Array<[Presence, string]> = [
 
 const CURRENCIES = ["TRY", "USD", "EUR", "GBP", "AZN"];
 
-export function FranchiseDesk() {
+export function FranchiseDesk({
+  officeId = null,
+  searchable = false,
+  readOnly = false,
+}: {
+  officeId?: string | null;
+  searchable?: boolean;
+  readOnly?: boolean;
+} = {}) {
   const [offices, setOffices] = useState<DeskOffice[] | null>(null);
+  const [query, setQuery] = useState("");
   const toast = useToast();
 
   function reload() {
@@ -90,6 +102,10 @@ export function FranchiseDesk() {
   }, []);
 
   async function send(url: string, payload: unknown, method = "POST") {
+    if (readOnly) {
+      toast("Bu işlem için yetkiniz yok.", "error");
+      return;
+    }
     const response = await fetch(url, {
       method,
       credentials: "include",
@@ -103,28 +119,71 @@ export function FranchiseDesk() {
 
   const current = (offices ?? []).filter((office) => office.presence !== "archived");
   const archived = (offices ?? []).filter((office) => office.presence === "archived");
+  const needle = query.trim().toLowerCase();
+  const match = (office: DeskOffice) => {
+    if (!needle) return true;
+    const hay = `${office.name} ${ownerText(office.owner ?? { id: 0 })} ${(office.owners ?? []).map(ownerText).join(" ")}`.toLowerCase();
+    return hay.includes(needle);
+  };
+  const currentVisible = current.filter(match);
+  const archivedVisible = archived.filter(match);
+
+  if (officeId) {
+    const office = (offices ?? []).find((row) => String(row.id) === String(officeId));
+    return (
+      <section className="glass-card" data-screen="desk-office-detail">
+        <p><Link className="glass-link" href={withLang(deskPath("ofisler"))}>← Ofisler</Link></p>
+        {offices === null ? <Skeleton /> : office ? <OfficeCard office={office} send={send} readOnly={readOnly} /> : <EmptyState message="Ofis bulunamadı." />}
+      </section>
+    );
+  }
 
   return (
-    <section className="glass-card" id="ofisler">
+    <section className="glass-card" id="ofisler" data-screen="desk-offices">
       <h2>Ofisler</h2>
-      {offices === null ? <Skeleton /> : current.length === 0 ? <EmptyState message="Kayıtlı ofis yok." /> : null}
-      {current.map((office) => (
-        <OfficeCard key={office.id} office={office} send={send} />
-      ))}
-      {archived.length > 0 ? <h2>Arşiv</h2> : null}
-      {archived.map((office) => (
-        <OfficeCard key={office.id} office={office} send={send} />
-      ))}
+      {searchable ? (
+        <label className="glass-fields">
+          Ofis ara
+          <input
+            type="search"
+            name="q"
+            value={query}
+            placeholder="Ad, yetkili, şehir"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+      ) : null}
+      {offices === null ? <Skeleton /> : currentVisible.length === 0 ? <EmptyState message="Kayıtlı ofis yok." /> : null}
+      {searchable
+        ? currentVisible.map((office) => <OfficeListRow key={office.id} office={office} />)
+        : currentVisible.map((office) => <OfficeCard key={office.id} office={office} send={send} readOnly={readOnly} />)}
+      {archivedVisible.length > 0 ? <h2>Arşiv</h2> : null}
+      {searchable
+        ? archivedVisible.map((office) => <OfficeListRow key={office.id} office={office} />)
+        : archivedVisible.map((office) => <OfficeCard key={office.id} office={office} send={send} readOnly={readOnly} />)}
     </section>
+  );
+}
+
+function OfficeListRow({ office }: { office: DeskOffice }) {
+  return (
+    <Link className="glass-item" href={withLang(deskPath("ofisler", office.id))} data-office-id={office.id}>
+      <p>
+        <strong>{office.name}</strong>
+        <span className="glass-muted"> · {presenceLabel(office.presence)} · {office.consultant_count} danışman</span>
+      </p>
+    </Link>
   );
 }
 
 function OfficeCard({
   office,
   send,
+  readOnly = false,
 }: {
   office: DeskOffice;
   send: (url: string, payload: unknown, method?: string) => void;
+  readOnly?: boolean;
 }) {
   return (
     <article className="glass-card">
@@ -157,6 +216,8 @@ function OfficeCard({
           <Meter cell={office.limits.users} />
         </div>
       </div>
+      {readOnly ? <p className="glass-muted">Yalnız görüntüleme.</p> : null}
+      {readOnly ? null : <>
       <div className="glass-fields">
         <label>
           Durum
@@ -280,6 +341,7 @@ function OfficeCard({
           </button>
         </form>
       </div>
+      </>}
     </article>
   );
 }

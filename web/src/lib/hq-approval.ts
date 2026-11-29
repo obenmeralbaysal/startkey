@@ -10,7 +10,7 @@ export const HQ_REQUEST_TYPES = [
 
 export type HqRequestType = (typeof HQ_REQUEST_TYPES)[number];
 
-export const HQ_STATUSES = ["pending", "approved", "rejected"] as const;
+export const HQ_STATUSES = ["pending", "approved", "rejected", "withdrawn"] as const;
 
 export type HqRequestStatus = (typeof HQ_STATUSES)[number];
 
@@ -26,6 +26,7 @@ export type HqRequest = {
   reject_reason?: string | null;
   payload?: HqRequestPayload;
   requested_by?: string | null;
+  requested_by_id?: number | null;
   created_at?: string | null;
   target_user_id?: number | null;
 };
@@ -40,6 +41,27 @@ export type HqQuestion = {
 
 export const HQ_REQUESTS_PATH = "hq-requests";
 export const HQ_DECISION_PATH = "admin/portal-limit-requests";
+
+export function hqWithdrawPath(id: number | string): string {
+  return `${HQ_REQUESTS_PATH}/${id}/withdraw`;
+}
+
+export function canWithdrawHqRequest(
+  request: { status?: string; requested_by?: unknown },
+  actor: { userId?: number | null; role?: string | null },
+): boolean {
+  if (normalizeHqStatus(request.status) !== "pending") return false;
+  const role = String(actor.role ?? "");
+  if (role === "owner" || role === "manager" || role === "office_manager" || role === "broker") return true;
+  const requesterId = Number(
+    (request as { requested_by_id?: unknown }).requested_by_id
+      ?? (typeof request.requested_by === "number" || (typeof request.requested_by === "string" && /^\d+$/.test(request.requested_by))
+        ? request.requested_by
+        : NaN),
+  );
+  if (!Number.isInteger(requesterId) || requesterId <= 0 || actor.userId == null) return false;
+  return requesterId === Number(actor.userId);
+}
 
 export function isHqRequestType(value: unknown): value is HqRequestType {
   return typeof value === "string" && (HQ_REQUEST_TYPES as readonly string[]).includes(value);
@@ -142,6 +164,7 @@ export function requestStatusLabel(status: HqRequestStatus): string {
     case "pending": return "Onay bekliyor";
     case "approved": return "Onaylandı";
     case "rejected": return "Reddedildi";
+    case "withdrawn": return "Geri çekildi";
   }
 }
 
@@ -149,6 +172,7 @@ export function normalizeHqStatus(value: unknown): HqRequestStatus {
   const raw = String(value ?? "").trim().toLowerCase();
   if (raw === "done" || raw === "approved" || raw === "accepted") return "approved";
   if (raw === "rejected" || raw === "denied") return "rejected";
+  if (raw === "withdrawn" || raw === "cancelled" || raw === "canceled") return "withdrawn";
   return "pending";
 }
 
@@ -170,7 +194,8 @@ export function parseHqRequest(value: unknown): HqRequest | null {
     note: typeof row.note === "string" ? row.note : null,
     reject_reason: typeof row.reject_reason === "string" ? row.reject_reason : null,
     payload,
-    requested_by: typeof row.requested_by === "string" ? row.requested_by : null,
+    requested_by: row.requested_by == null || row.requested_by === "" ? null : String(row.requested_by),
+    requested_by_id: Number.isInteger(Number(row.requested_by_id)) && Number(row.requested_by_id) > 0 ? Number(row.requested_by_id) : null,
     created_at: typeof row.created_at === "string" ? row.created_at : null,
     target_user_id: Number.isInteger(target) && target > 0 ? target : null,
   };
