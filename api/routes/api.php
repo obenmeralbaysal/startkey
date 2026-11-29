@@ -12,21 +12,24 @@ use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\NewsletterController;
 use App\Http\Controllers\Api\V1\OfficeProxyController;
 use App\Http\Controllers\Api\V1\PortalMediaController;
+use App\Http\Controllers\Api\V1\PortalNetworkController;
 use App\Http\Controllers\Api\V1\PortalSessionController;
 use App\Http\Controllers\Api\V1\PublicPortalController;
+use App\Http\Controllers\Api\V1\SeminarCountController;
 use App\Http\Controllers\Api\V1\TrainingApplicationController;
 use App\Http\Middleware\AuthenticatePortalSession;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('homepage', HomepageController::class);
+    Route::get('seminars/upcoming-count', SeminarCountController::class);
 
     Route::get('corporate', [CorporateController::class, 'show']);
     Route::get('catalogue/media/{kind}/{id}/{index?}', CatalogueMediaController::class)
         ->whereNumber('id')
         ->where('kind', 'offices|consultants|portfolios')
         ->where('index', '[0-9]+')
-        ->middleware('throttle:120,1');
+        ->middleware('throttle:600,1');
     Route::get('corporate/alternate', [CorporateController::class, 'alternate']);
 
     Route::get('lookups/{endpoint}', LookupController::class);
@@ -64,8 +67,12 @@ Route::prefix('v1')->group(function () {
         Route::put('portal/offices/{officeId}/users/{userId}/password', [PortalSessionController::class, 'updateOfficeUserPassword'])->whereNumber('officeId')->whereNumber('userId');
         Route::get('portal/desk/offices', [PortalSessionController::class, 'deskOffices']);
         Route::get('portal/desk/stats', [PortalSessionController::class, 'deskStats']);
+        Route::get('portal/network/summary', [PortalNetworkController::class, 'summary']);
+        Route::get('portal/network/offices', [PortalNetworkController::class, 'offices']);
+        Route::get('portal/network/consultants', [PortalNetworkController::class, 'consultants']);
         Route::put('portal/offices/{id}/presence', [PortalSessionController::class, 'officePresence'])->whereNumber('id');
         Route::put('portal/offices/{id}/currency', [PortalSessionController::class, 'officeCurrency'])->whereNumber('id');
+        Route::put('portal/offices/{id}/location', [PortalSessionController::class, 'officeLocation'])->whereNumber('id');
         Route::post('portal/portfolios/{id}/catalogue', [PortalSessionController::class, 'portfolioCatalogue'])->whereNumber('id');
         Route::post('portal/offices/{id}/invoices', [PortalSessionController::class, 'storeInvoice'])->whereNumber('id');
         Route::post('portal/invoices/{id}/payments', [PortalSessionController::class, 'payInvoice'])->whereNumber('id');

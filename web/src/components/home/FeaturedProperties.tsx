@@ -1,3 +1,4 @@
+import { WatermarkBadge } from "@/components/portal/office/watermark";
 import type { ApiProperty } from "@/lib/api";
 
 export function FeaturedProperties({
@@ -35,6 +36,7 @@ export function FeaturedProperties({
                       </picture>
                     )}
                   </a>
+                  <WatermarkBadge flagged={property.has_watermarked_media === true} />
                   <span className="sk-property-sale">{property.processType}</span>
                   <span className="sk-property-kind">{property.adSubType}</span>
                 </div>

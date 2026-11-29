@@ -2,6 +2,114 @@
 
 Faz 1 (ana sayfa) kapsamında bilerek geçici bırakılan uygulamalar.
 
+### TD-027 — Ofis içi talep havuzu yok
+
+**Alan:** Portal / Talepler
+
+**Mevcut Durum:**
+
+`/portal/office/demands/pool` ağ çağrısı yapmaz. Ekran «Ofis içi talep havuzu hazırlanıyor» yazar ve listeye döner.
+
+**Geçici Olmasının Nedeni:**
+
+Ağ geneli havuz, maskesiz kişisel veri ve uydurulmuş bir API bu dilimde yok. Havuz sözleşmesi gelmedi.
+
+**Gelecekteki Implementasyon:**
+
+Ofis içi havuz, Reonix sözleşmesi ve maskeleme kuralı netleşince bağlanır.
+
+**Durum:** Açık
+
+### TD-026 — Hızlı Yayın Onayı akışı yok
+
+**Alan:** Portal / Yeni portföy
+
+**Mevcut Durum:**
+
+`/portal/office/portfolios/new/quick` Hızlı Yayın Onayı formunu açar. Ofis `GET office/compliance-rules?stage=activate` kurallarını basar. Gönderim `POST portfolios/ultra-quick` sonra `POST portfolios/{id}/compliance-submit` (`stage=activate`) kullanır. Zorunlu evrak, onaycı muafiyeti ve paket limiti bu formdadır.
+
+**Geçici Olmasının Nedeni:**
+
+F2 ilk dilim yalnız 2 adımlı manuel taslağı kapsıyordu. Hızlı yayın düğmesi kapalıydı.
+
+**Gelecekteki Implementasyon:**
+
+Uygulandı. Evrak onayı ve EİDS alanları ofis aktivasyon kurallarından gelir. Canlı e-Devlet doğrulaması bu formda yoktur.
+
+**Durum:** Çözüldü
+
+### TD-025 — Portföy durum filtresi ve düzeltme isteği sözleşmesi yok
+
+**Alan:** Portal / Portföy listesi
+
+**Mevcut Durum:**
+
+Liste `GET portfolios?scope=mine|all` çağırır ve `page` 1'den büyükse sayfa parametresini ekler. Sekme rozetleri `meta.status_counts` varsa tüm kayıttan gelir; yoksa «…» kalır, ilk sayfadan sayılmaz. Görünen satırlar yine tarayıcıda süzülür. Düzeltme isteği `POST portfolios/{id}/revision-request` gövdesinde zorunlu `note` ile gider. Onay `POST portfolios/{id}/approve` kullanır. Başarısız düzeltme isteği kayıt taşınmaz; bildirim burada üretilmez. Özet kartları bu sayılarla hizalanmaz; `dashboard/stats` ayrı sözleşmedir.
+
+**Geçici Olmasının Nedeni:**
+
+Reonix tarafında durum filtresi ile `scope=mine|all` doğrulanmadı. `reject` ucu zorunlu not, `revision_requested` ve danışmana uygulama içi bildirim taşımıyor.
+
+**Gelecekteki Implementasyon:**
+
+Master Developer durum ve kapsam filtresini doğrular. Düzeltme isteği notu kaydeder, durumu `revision_requested` yapar ve danışmana uygulama içi bildirim gönderir. Portal yolu aynı kalır.
+
+**Durum:** Açık
+
+### TD-024 — Telefon, ofis kuralları ve ekip şube/TTBS alanı eksik
+
+**Alan:** Portal / Ofis ayarları ve ekip
+
+**Mevcut Durum:**
+
+Telefon, ofis kuralları, şube adı ve ekip `branch_id` / `ttbs_no` / `myk_no` alanları `settings/office`, `branches` ve `team` uçlarına bağlı. Logo ve marka rengi yalnız okunur.
+
+**Geçici Olmasının Nedeni:**
+
+Sözleşme gelene kadar bu alanlar gönderilmiyordu.
+
+**Gelecekteki Implementasyon:**
+
+Uygulandı. `GET/PUT settings/office` telefon ve kuralları yazar. Ekip oluşturma ve güncelleme şube ile TTBS/MYK gönderir. Şube adı sahibi ve ofis yöneticisi için yazılır.
+
+**Durum:** Çözüldü
+
+### TD-023 — Portal üst araması sonuç üretmez
+
+**Alan:** Portal / Arama
+
+**Mevcut Durum:**
+
+Arama istemcisi `GET global-search?q=` (2–120 karakter) ve `limit` ile `{data:{portfolios,demands,contacts}}` okur; yazım yaklaşık 300 ms bekler. Kutu `PORTAL_SEARCH_READY` kapalıyken basılmaz.
+
+**Geçici Olmasının Nedeni:**
+
+Kutu bilerek kapalı. Sonuç listesi kodda durur, ekranda yoktur.
+
+**Gelecekteki Implementasyon:**
+
+`PORTAL_SEARCH_READY` açılınca kutu ve sonuçlar görünür.
+
+**Durum:** Açık
+
+### TD-022 — Franchise ağ ekranları mock ile görüntülenir
+
+**Alan:** Portal / Franchise ağı
+
+**Mevcut Durum:**
+
+`/portal/network` ve `/portal/network/summary` canlıda `GET /api/v1/portal/network/summary` okur; `/offices` ve `/consultants` aynı vekilin listelerini okur. `NEXT_PUBLIC_PORTAL_NETWORK_MOCK=1` iken aynı üç ekran yerel fixture basar.
+
+**Geçici Olmasının Nedeni:**
+
+Ekran görüntüsü ve oturumsuz önizleme için mock durur. Canlı liste StartKey vekilindedir.
+
+**Gelecekteki Implementasyon:**
+
+Mock üretimde kapalı kalır.
+
+**Durum:** Açık
+
 ### TD-001 — Ana sayfa CRM verileri referans anlık görüntüsünden geliyor
 
 **Alan:** Backend / Ana sayfa
@@ -397,7 +505,7 @@ Etiketler header içeriğiyle birlikte dil dosyasına (`web/src/content/homepage
 
 **Mevcut Durum:**
 
-Referans gövde satır yüksekliği Bootstrap’in 1.5’idir; 768px altında `p, input, textarea` 14px’tir; başlıklar telefonda küçülür. Yerelde bu kurallar iç sayfa sarmalayıcısına (`sk-inner`, `web/src/lib/content-offset.ts`) bağlıdır. Ana sayfa, header ve footer hâlâ 1.8 satır yüksekliği ve 16px paragraf ile çalışır. Yerel `@layer base` öğe kuralları Tailwind yardımcılarından sonra gelir.
+Referans gövde satır yüksekliği Bootstrap’in 1.5’idir; 768px altında `p, input, textarea` 14px’tir; başlıklar telefonda küçülür. 768px altında `body` ve `p` satır yüksekliği 1.5’tir (`web/src/styles/globals.css`). Masaüstünde gövde hâlâ 1.8’dir. 14px paragraf kuralı iç sayfa sarmalayıcısında (`sk-inner`) durur.
 
 **Geçici Olmasının Nedeni:**
 

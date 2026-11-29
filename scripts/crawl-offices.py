@@ -5,6 +5,9 @@ Crawls every public office and consultant from StartKey.com.tr.
 Offices: every card on the live list, detail in tr/en/de.
 Consultants: every list page, then every detail in tr/en/de.
 Already-complete rows in offices-seed.json are skipped so the run can resume.
+
+The full crawl is nightly: `python3 scripts/crawl-offices.py`.
+Schedule and the import step are in docs/SYSTEM_JOBS.md.
 """
 from __future__ import annotations
 
@@ -13,6 +16,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -21,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from office_catalogue import dedupe_catalogue, parse_comments
+from office_catalogue import dedupe_catalogue, office_id_from_href, parse_comments, parse_rank_badges, stamp_team_offices
 
 ROOT = Path(__file__).resolve().parents[1]
 SNAP = ROOT / "reference" / "snapshots" / "offices"
@@ -48,6 +52,25 @@ AGENT_PREFIX = {"tr": "/tr/danismanlar", "en": "/en/agents", "de": "/de/immobili
 OFFICE_PREFIX = {"tr": "/tr/ofisler", "en": "/en/offices", "de": "/de/anbieteren"}
 
 ALL_HTML: list[str] = []
+_RATE_LOCK = threading.Lock()
+_RATE_NEXT = 0.0
+RATE_SECONDS = 3.0
+
+
+def _read_limited(req: urllib.request.Request) -> tuple[str, str]:
+    """One live request at a time, with at least 3s after the previous one finishes."""
+    global _RATE_NEXT
+    with _RATE_LOCK:
+        wait = _RATE_NEXT - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            with urllib.request.urlopen(req, timeout=90) as response:
+                html = response.read().decode("utf-8", "replace")
+                final = response.geturl()
+        finally:
+            _RATE_NEXT = time.monotonic() + RATE_SECONDS
+    return final, html
 
 
 def fetch(path: str) -> str:
@@ -56,13 +79,11 @@ def fetch(path: str) -> str:
     last_error = None
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(req, timeout=90) as response:
-                html = response.read().decode("utf-8", "replace")
-                ALL_HTML.append(html)
-                return html
+            _final, html = _read_limited(req)
+            ALL_HTML.append(html)
+            return html
         except (urllib.error.URLError, TimeoutError, urllib.error.HTTPError) as error:
             last_error = error
-            time.sleep(1.5 * (attempt + 1))
     raise RuntimeError(f"GET {path} failed: {last_error}")
 
 
@@ -72,13 +93,11 @@ def fetch_final(path: str) -> tuple[str, str]:
     last_error = None
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(req, timeout=90) as response:
-                html = response.read().decode("utf-8", "replace")
-                ALL_HTML.append(html)
-                return response.geturl(), html
+            final, html = _read_limited(req)
+            ALL_HTML.append(html)
+            return final, html
         except (urllib.error.URLError, TimeoutError, urllib.error.HTTPError) as error:
             last_error = error
-            time.sleep(1.5 * (attempt + 1))
     raise RuntimeError(f"GET {path} failed: {last_error}")
 
 
@@ -158,6 +177,47 @@ def breadcrumb(page: str) -> dict:
                 a2 = re.search(r"<a[^>]*>(.*?)</a>", item.group(1), re.S | re.I)
                 trail.append({"href": None, "label": text_of(a2.group(1) if a2 else item.group(1))})
     return {"heading": heading, "trail": trail}
+
+
+def fetch_office_list_first(lang: str) -> str:
+    """First office-list page. Retries when the body has no office cards.
+
+    /tr/ofisler can return the homepage (title Anasayfa, zero agent cards)
+    while /en/offices and /de/anbieteren still list offices. Try the list URL
+    up to 3 times, then OFFICE_PAGER?pageIndex=1. fetch() already rate-limits.
+    """
+    last = ""
+    for _attempt in range(3):
+        last = fetch(OFFICE_LIST[lang])
+        if office_cards(last):
+            return last
+    alternate = fetch(f"{OFFICE_PAGER[lang]}?pageIndex=1")
+    if office_cards(alternate):
+        return alternate
+    return last
+
+
+def office_short_slug_order(cards_by_lang: dict[str, dict]) -> tuple[list[str], str]:
+    """Office crawl order from list cards.
+
+    Turkish card order wins. When tr has no cards, use the union of en then de
+    shortSlugs (the numeric path tail is the same in every language). Mode is
+    "tr", "fallback", or "empty".
+    """
+    tr_cards = cards_by_lang.get("tr") or {}
+    if tr_cards:
+        return list(tr_cards.keys()), "tr"
+    order: list[str] = []
+    seen: set[str] = set()
+    for lang in ("en", "de"):
+        for slug in cards_by_lang.get(lang) or {}:
+            if slug in seen:
+                continue
+            seen.add(slug)
+            order.append(slug)
+    if not order:
+        return [], "empty"
+    return order, "fallback"
 
 
 def office_cards(page: str) -> list[dict]:
@@ -319,6 +379,7 @@ def parse_office_detail(page: str, lang: str, url_path: str, card: dict | None) 
         "card": card or {},
         "breadcrumb": breadcrumb(page),
         "meta": meta(page),
+        "rankBadges": parse_rank_badges(page),
     }
 
 
@@ -336,13 +397,18 @@ def parse_consultant_detail(page: str, lang: str, url_path: str, card: dict | No
     office_href = ""
     office_name = ""
     office_id = ""
-    om = re.search(r'href="((?:/tr/ofisler|/en/offices|/de/anbieteren)/\d+/[^"]+)"[^>]*>([\s\S]*?)</a>', page)
+    info = re.search(r'class="agent-info(?:\s|")([\s\S]*?)</ul>', page)
+    info_html = info.group(1) if info else page
+    om = re.search(
+        r'href="((?:/(?:tr|en|de))?/(?:ofisler|offices|anbieteren)/\d+/[^"]+)"[^>]*>([\s\S]*?)</a>',
+        info_html,
+    )
+    if not om:
+        om = re.search(r'href="(/(?:(?:tr|en|de)/)?[a-z0-9]+(?:-[a-z0-9]+)*)"[^>]*>([\s\S]*?)</a>', info_html)
     if om:
-        office_href = om.group(1)
+        office_href = om.group(1).split("?")[0]
         office_name = text_of(om.group(2))
-        oid = re.search(r"/(\d+)/", office_href)
-        if oid:
-            office_id = oid.group(1)
+        office_id = office_id_from_href(office_href)
     tabs = []
     for tm in re.finditer(r'data-bs-target="#(tab_\d+)"[^>]*>([\s\S]*?)</button>', page):
         tabs.append({"id": tm.group(1), "label": text_of(tm.group(2))})
@@ -406,6 +472,7 @@ def parse_consultant_detail(page: str, lang: str, url_path: str, card: dict | No
         "meta": meta(page),
         "externalId": int(id_m.group(1)) if id_m else (card or {}).get("externalId"),
         "slug": url_path.rstrip("/").split("/")[-1],
+        "rankBadges": parse_rank_badges(page),
     }
 
 
@@ -549,28 +616,43 @@ def short_path(lang: str, slug: str) -> str:
     return f"/{slug}" if lang == "tr" else f"/{lang}/{slug}"
 
 
+def consultant_fetch_slug(team_slug: str, stored: str, list_slug: str) -> str:
+    """Office-page slug wins when it differs from the consultant-list slug."""
+    return team_slug or stored or list_slug or ""
+
+
 def main() -> int:
     SNAP.mkdir(parents=True, exist_ok=True)
     print("== office lists")
     office_ui: dict[str, dict] = {}
     office_cards_by_slug: dict[str, dict[str, dict]] = {lang: {} for lang in LANGS}
-    tr_order: list[str] = []
     for lang in LANGS:
-        first = fetch(OFFICE_LIST[lang])
-        if lang == "tr":
+        first = fetch_office_list_first(lang)
+        if lang == "tr" and office_cards(first):
             (SNAP / "list-tr.html").write_text(first, encoding="utf-8")
         office_ui[lang] = list_ui_office(first, lang)
-        pages_idx = [int(p) for p in re.findall(r"pageIndex=(\d+)", first)]
-        last_page = max(pages_idx) if pages_idx else 1
         pages = [first]
-        for page_index in range(2, last_page + 1):
-            pages.append(fetch(f"{OFFICE_PAGER[lang]}?pageIndex={page_index}"))
+        if office_cards(first):
+            pages_idx = [int(p) for p in re.findall(r"pageIndex=(\d+)", first)]
+            last_page = max(pages_idx) if pages_idx else 1
+            for page_index in range(2, last_page + 1):
+                pages.append(fetch(f"{OFFICE_PAGER[lang]}?pageIndex={page_index}"))
         for page in pages:
             for card in office_cards(page):
                 office_cards_by_slug[lang][card["shortSlug"]] = card
-                if lang == "tr" and card["shortSlug"] not in tr_order:
-                    tr_order.append(card["shortSlug"])
         print(f"  {lang} cards {len(office_cards_by_slug[lang])}")
+    tr_order, order_mode = office_short_slug_order(office_cards_by_slug)
+    if order_mode == "empty":
+        print(
+            "ERROR office list returned 0 cards for tr, en, and de; aborting before consultant crawl",
+            file=sys.stderr,
+        )
+        return 1
+    if order_mode == "fallback":
+        print(
+            "WARN tr office list returned 0 cards; building office order from en then de shortSlugs",
+            file=sys.stderr,
+        )
     print(f"offices {len(tr_order)}")
 
     existing = {}
@@ -628,6 +710,11 @@ def main() -> int:
                 rec["cityLabel"] = parsed["cityLabel"]
             if parsed.get("countyLabel"):
                 rec["countyLabel"] = parsed["countyLabel"]
+            incoming = parsed.get("rankBadges") if isinstance(parsed.get("rankBadges"), list) else []
+            if lang == "tr":
+                rec["rankBadges"] = incoming
+            elif not isinstance(rec.get("rankBadges"), list):
+                rec["rankBadges"] = incoming
             rec["translations"][lang] = parsed
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -701,7 +788,8 @@ def main() -> int:
         if full:
             continue
         tr_card = cards_by_id.get(ext, {}).get("tr") or (rec.get("translations") or {}).get("tr", {}).get("card")
-        slug = rec.get("slug") or (tr_card or {}).get("slug") or str(ext)
+        team_slug = ((team_cards.get(ext) or {}).get("tr") or {}).get("slug") or ""
+        slug = consultant_fetch_slug(team_slug, rec.get("slug") or "", (tr_card or {}).get("slug") or "") or str(ext)
         for lang in LANGS:
             if lang in have and rec.get("hasFullDetail"):
                 continue
@@ -737,9 +825,16 @@ def main() -> int:
                 },
             )
             rec["externalId"] = ext
-            rec["slug"] = parsed.get("slug") or rec.get("slug") or str(ext)
+            rec["slug"] = ((team_cards.get(ext) or {}).get("tr") or {}).get("slug") or parsed.get("slug") or rec.get("slug") or str(ext)
             if parsed.get("officeId"):
                 rec["officeId"] = parsed["officeId"]
+            elif not rec.get("officeId") and parsed.get("officeHref"):
+                rec["officeHref"] = parsed["officeHref"]
+            incoming = parsed.get("rankBadges") if isinstance(parsed.get("rankBadges"), list) else []
+            if lang == "tr":
+                rec["rankBadges"] = incoming
+            elif not isinstance(rec.get("rankBadges"), list):
+                rec["rankBadges"] = incoming
             rec.setdefault("translations", {})
             rec["translations"][lang] = parsed
             rec["hasFullDetail"] = set(rec["translations"]) == set(LANGS)
@@ -784,6 +879,7 @@ def main() -> int:
             "firstName": (tr_card.get("name") or "").split()[0] if tr_card.get("name") else "",
             "lastName": " ".join((tr_card.get("name") or "").split()[1:]),
             "hasFullDetail": False,
+            "rankBadges": [],
             "translations": {},
         }
         for lang in LANGS:
@@ -833,6 +929,7 @@ def main() -> int:
         print(f"WARN offices without id: {missing_offices[:12]} ({len(missing_offices)})", file=sys.stderr)
 
     office_rows = [offices[s] for s in tr_order if s in offices]
+    stamp_team_offices(office_rows, consultants)
     consultant_rows = [consultants[i] for i in detail_ids if i in consultants] + [
         consultants[i] for i in consultants if i not in set(detail_ids)
     ]

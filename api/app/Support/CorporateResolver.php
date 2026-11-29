@@ -2,9 +2,6 @@
 
 namespace App\Support;
 
-use App\Models\CmsArticle;
-use App\Models\CmsArticleTranslation;
-use App\Models\CmsChampionGroup;
 use App\Models\CmsConsultant;
 use App\Models\CmsConsultantTranslation;
 use App\Models\CmsListPage;
@@ -16,10 +13,10 @@ use App\Models\CmsPage;
 use App\Models\CmsPageTranslation;
 use App\Models\CmsPerson;
 use App\Models\CmsPersonTranslation;
-use App\Models\CmsTraining;
-use App\Models\CmsTrainingTranslation;
 use App\Models\LookupItem;
 use App\Services\ReonixCatalogue;
+use App\Services\ReonixContent;
+use App\Support\TurkishFold;
 
 /**
  * Maps a public URL to the shared Kurumsal template payload. Superadmin-created
@@ -41,12 +38,9 @@ class CorporateResolver
             return $page;
         }
 
-        if ($detail = $this->articleByPath($locale, $path)) {
-            return $detail;
-        }
-
-        if ($detail = $this->trainingByPath($locale, $path)) {
-            return $detail;
+        $portal = app(ReonixContent::class)->resolve($locale, $path, $pageIndex, $searchText);
+        if ($portal['matched']) {
+            return $portal['payload'];
         }
 
         if ($detail = $this->listingByPath($locale, $path)) {
@@ -63,14 +57,6 @@ class CorporateResolver
 
         if ($person = $this->personByPath($locale, $path)) {
             return $person;
-        }
-
-        if ($list = $this->articleList($locale, $path, $pageIndex, $searchText)) {
-            return $list;
-        }
-
-        if ($list = $this->trainingList($locale, $path)) {
-            return $list;
         }
 
         if ($list = $this->listingList($locale, $path, $pageIndex, $filters)) {
@@ -91,18 +77,6 @@ class CorporateResolver
 
         if ($people = $this->peopleList($locale, $path)) {
             return $people;
-        }
-
-        if ($champions = $this->champions($locale, $path)) {
-            return $champions;
-        }
-
-        if ($detail = $this->articleByPrefix($locale, $path)) {
-            return $detail;
-        }
-
-        if ($detail = $this->trainingByPrefix($locale, $path)) {
-            return $detail;
         }
 
         if ($detail = $this->listingByPrefix($locale, $path)) {
@@ -238,301 +212,6 @@ class CorporateResolver
         return null;
     }
 
-    private function trainingByPath(string $locale, string $path): ?array
-    {
-        $translation = CmsTrainingTranslation::query()
-            ->where('url_path', $path)
-            ->with('training')
-            ->first();
-
-        if ($translation === null || ! $translation->training?->published) {
-            return null;
-        }
-
-        return $this->trainingDetailPayload($translation->training, $locale, $translation);
-    }
-
-    private function trainingByPrefix(string $locale, string $path): ?array
-    {
-        foreach (config('site.corporate.trainings.detail_prefixes.'.$locale, []) as $prefix) {
-            $id = $this->idAfterPrefix($path, $prefix);
-            if ($id === null) {
-                continue;
-            }
-            $training = CmsTraining::query()->published()->where('external_id', $id)->first();
-            if ($training === null) {
-                continue;
-            }
-
-            return $this->trainingDetailPayload($training, $locale);
-        }
-
-        return null;
-    }
-
-    private function trainingDetailPayload(CmsTraining $training, string $locale, ?CmsTrainingTranslation $fallback = null): ?array
-    {
-        $translation = $training->translations()->where('locale', $locale)->first() ?? $fallback;
-        if ($translation === null) {
-            return null;
-        }
-
-        $form = $translation->form ?? [];
-        // Tamamlanan eğitimlerde referans sayfa ön başvuru formu basmaz; yalnızca
-        // “Diğer Aktif Seminerler” listesi kalır. Form, canlı HTML’de submit düğmesi
-        // olan devam eden kayıtlarda vardır.
-        $hasApplicationForm = $training->group === 'ongoing'
-            && trim((string) ($form['submitLabel'] ?? '')) !== '';
-
-        return [
-            'kind' => 'training-detail',
-            'externalId' => $training->external_id,
-            'group' => $training->group,
-            'urlPath' => $translation->url_path,
-            'title' => $translation->title,
-            'image' => $translation->image !== '' ? $translation->image : $translation->list_image,
-            'datePrefix' => $translation->date_prefix,
-            'dateValue' => $translation->date_value,
-            'timePrefix' => $translation->time_prefix,
-            'timeValue' => $translation->time_value,
-            'pricePrefix' => $translation->price_prefix,
-            'priceValue' => $translation->price_value,
-            'locationHeading' => $translation->location_heading,
-            'locationValue' => $translation->location_value,
-            'descriptionHeading' => $translation->description_heading,
-            'descriptionHtml' => $translation->description_html ?? '',
-            'formHeading' => $hasApplicationForm ? $translation->form_heading : '',
-            'hasApplicationForm' => $hasApplicationForm,
-            'form' => [
-                'placeholders' => $hasApplicationForm ? ($form['placeholders'] ?? []) : [],
-                'required' => $hasApplicationForm ? ($form['required'] ?? []) : [],
-                'genders' => $hasApplicationForm ? ($form['genders'] ?? []) : [],
-                'submitLabel' => $hasApplicationForm ? ($form['submitLabel'] ?? '') : '',
-                'captchaError' => $hasApplicationForm ? ($form['captchaError'] ?? '') : '',
-                'paymentHtml' => $hasApplicationForm ? ($form['paymentHtml'] ?? '') : '',
-            ],
-            'relatedHeading' => $translation->related_heading,
-            'related' => $translation->related ?? [],
-            'breadcrumb' => $translation->breadcrumb ?? ['heading' => $translation->page_heading ?: $translation->title, 'trail' => []],
-            'meta' => $translation->meta ?? [],
-            'alternates' => $this->trainingAlternates($training->id),
-        ];
-    }
-
-    private function trainingList(string $locale, string $path): ?array
-    {
-        if (! $this->pathMatches($path, config('site.corporate.trainings.lists.'.$locale, []))) {
-            return null;
-        }
-
-        $list = CmsListPage::query()->where('type', 'training')->where('locale', $locale)->first();
-        if ($list === null) {
-            return null;
-        }
-
-        $sectionsMeta = $list->sidebar['sections'] ?? [];
-        $trainings = CmsTraining::query()
-            ->published()
-            ->with(['translations' => fn ($builder) => $builder->where('locale', $locale)])
-            ->orderBy('position')
-            ->get();
-
-        $sections = [];
-        foreach ($sectionsMeta as $section) {
-            $group = $section['group'] ?? '';
-            $items = $trainings
-                ->where('group', $group)
-                ->map(function (CmsTraining $training) {
-                    $translation = $training->translations->first();
-
-                    return [
-                        'externalId' => $training->external_id,
-                        'urlPath' => $translation?->card_url_path ?: ($translation?->url_path ?? ''),
-                        'detailUrlPath' => $translation?->url_path ?: ($translation?->card_url_path ?? ''),
-                        'title' => $translation?->title ?? '',
-                        'image' => $translation?->list_image ?? '',
-                        'infoLines' => $translation?->info_lines ?? [],
-                        'detailLabel' => $translation?->detail_label ?? '',
-                    ];
-                })
-                ->values()
-                ->all();
-
-            $sections[] = [
-                'group' => $group,
-                'heading' => $section['heading'] ?? '',
-                'headingStyle' => $section['headingStyle'] ?? '',
-                'sectionStyle' => $section['sectionStyle'] ?? '',
-                'items' => $items,
-            ];
-        }
-
-        return [
-            'kind' => 'training-list',
-            'heading' => $list->heading,
-            'detailLabel' => $list->continue_label,
-            'breadcrumb' => $list->breadcrumb ?? ['heading' => $list->heading, 'trail' => []],
-            'meta' => $list->meta ?? [],
-            'sections' => $sections,
-            'alternates' => $this->listAlternates('training'),
-        ];
-    }
-
-    private function articleByPath(string $locale, string $path): ?array
-    {
-        $translation = CmsArticleTranslation::query()
-            ->where('url_path', $path)
-            ->with('article')
-            ->first();
-
-        if ($translation === null || ! $translation->article?->published) {
-            return null;
-        }
-
-        return $this->articleDetailPayload($translation->article, $locale, $translation);
-    }
-
-    private function articleByPrefix(string $locale, string $path): ?array
-    {
-        foreach (config('site.corporate.article_types') as $type => $spec) {
-            foreach ($spec['detail_prefixes'][$locale] ?? [] as $prefix) {
-                $id = $this->idAfterPrefix($path, $prefix);
-                if ($id === null) {
-                    continue;
-                }
-                $article = CmsArticle::query()->published()->ofType($type)->where('external_id', $id)->first();
-                if ($article === null) {
-                    continue;
-                }
-
-                return $this->articleDetailPayload($article, $locale);
-            }
-        }
-
-        return null;
-    }
-
-    private function articleDetailPayload(CmsArticle $article, string $locale, ?CmsArticleTranslation $fallback = null): ?array
-    {
-        $translation = $article->translations()->where('locale', $locale)->first() ?? $fallback;
-        if ($translation === null) {
-            return null;
-        }
-
-        $type = $article->type;
-        $spec = config("site.corporate.article_types.{$type}", []);
-        $list = CmsListPage::query()->where('type', $type)->where('locale', $locale)->first();
-
-        return [
-            'kind' => 'article-detail',
-            'type' => $type,
-            'layout' => $spec['detail_layout'] ?? 'wide',
-            'imageAlt' => $spec['detail_image_alt'] ?? '',
-            'externalId' => $article->external_id,
-            'urlPath' => $translation->url_path,
-            'title' => $translation->title,
-            'dateLabel' => $translation->date_label,
-            'category' => $translation->category,
-            'bodyHtml' => $translation->body_html ?? '',
-            'image' => $translation->image,
-            'imageWebp' => $translation->image_webp,
-            'shareLabel' => $translation->share_label,
-            'breadcrumb' => $translation->breadcrumb ?? ['heading' => $translation->title, 'trail' => []],
-            'meta' => $translation->meta ?? [],
-            'sidebar' => $type === 'blog' ? $this->blogSidebar($locale, $list) : null,
-            'continueLabel' => $list?->continue_label ?? '',
-            'alternates' => $this->articleAlternates($article->id),
-        ];
-    }
-
-    private function articleList(string $locale, string $path, int $pageIndex, string $searchText): ?array
-    {
-        $type = $this->listTypeForPath($locale, $path);
-        if ($type === null) {
-            return null;
-        }
-
-        $list = CmsListPage::query()->where('type', $type)->where('locale', $locale)->first();
-        if ($list === null) {
-            return null;
-        }
-
-        $spec = config("site.corporate.article_types.{$type}", []);
-        $perPage = max(1, $list->per_page);
-
-        $query = CmsArticle::query()
-            ->published()
-            ->ofType($type)
-            ->whereHas('translations', function ($builder) use ($locale, $searchText) {
-                $builder->where('locale', $locale);
-                if ($searchText !== '') {
-                    $like = '%'.$this->escapeLike($searchText).'%';
-                    $operator = $builder->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
-                    $builder->where(function ($inner) use ($like, $operator) {
-                        $inner->where('title', $operator, $like)
-                            ->orWhere('body_html', $operator, $like);
-                    });
-                }
-            })
-            ->with(['translations' => fn ($builder) => $builder->where('locale', $locale)])
-            ->orderBy('position');
-
-        $total = (clone $query)->count();
-        $totalPages = max(1, (int) ceil($total / $perPage));
-        $pageIndex = min($pageIndex, $totalPages);
-
-        $items = $query
-            ->skip(($pageIndex - 1) * $perPage)
-            ->take($perPage)
-            ->get()
-            ->map(function (CmsArticle $article) use ($spec) {
-                $translation = $article->translations->first();
-
-                return [
-                    'externalId' => $article->external_id,
-                    'urlPath' => $translation?->url_path ?? '',
-                    'title' => $translation?->title ?? '',
-                    'dateLabel' => $translation?->date_label ?? '',
-                    'category' => $translation?->category ?? '',
-                    'image' => $translation?->list_image ?: ($translation?->image ?? ''),
-                    'imageWebp' => $translation?->list_image_webp ?: ($translation?->image_webp ?? ''),
-                    'width' => $translation?->list_width,
-                    'height' => $translation?->list_height,
-                    'imageAlt' => $spec['list_image_alt'] ?? '',
-                ];
-            })
-            ->all();
-
-        $pagerBase = $list->pager_base !== '' ? $list->pager_base : $list->url_path;
-        $searchQuery = $searchText !== '' ? '&searchText='.rawurlencode($searchText) : '';
-
-        return [
-            'kind' => 'article-list',
-            'type' => $type,
-            'layout' => $spec['list_layout'] ?? 'three-col',
-            'heading' => $list->heading,
-            'continueLabel' => $list->continue_label,
-            'breadcrumb' => $list->breadcrumb ?? ['heading' => $list->heading, 'trail' => []],
-            'meta' => $list->meta ?? [],
-            'items' => $items,
-            'pagination' => [
-                'pageIndex' => $pageIndex,
-                'perPage' => $perPage,
-                'total' => $total,
-                'totalPages' => $totalPages,
-                'basePath' => $pagerBase,
-                'searchText' => $searchText,
-                'searchQuery' => $searchQuery,
-            ],
-            'sidebar' => $type === 'blog' ? $this->blogSidebar($locale, $list) : null,
-            'search' => $type === 'blog' ? [
-                'action' => $list->url_path,
-                'placeholder' => $list->sidebar['searchPlaceholder'] ?? '',
-                'value' => $searchText,
-            ] : null,
-            'alternates' => $this->listAlternates($type),
-        ];
-    }
 
     private function peopleList(string $locale, string $path): ?array
     {
@@ -561,8 +240,8 @@ class CorporateResolver
                     'email' => $person->email,
                     'phoneHref' => $person->phone_href,
                     'phoneLabel' => $translation?->phone_label ?? '',
-                    'image' => $person->image,
-                    'imageWebp' => $person->image_webp,
+                    'image' => $this->publicImage($person->image, 'content'),
+                    'imageWebp' => $this->publicImage($person->image_webp, 'content'),
                 ];
             })
             ->all();
@@ -629,8 +308,8 @@ class CorporateResolver
             'phoneFieldLabel' => $translation->phone_field_label,
             'bioHeading' => $translation->bio_heading,
             'bioHtml' => $translation->bio_html ?? '',
-            'image' => $person->detail_image !== '' ? $person->detail_image : $person->image,
-            'imageWebp' => $person->detail_image_webp !== '' ? $person->detail_image_webp : $person->image_webp,
+            'image' => $this->publicImage($person->detail_image !== '' ? $person->detail_image : $person->image, 'content'),
+            'imageWebp' => $this->publicImage($person->detail_image_webp !== '' ? $person->detail_image_webp : $person->image_webp, 'content'),
             'social' => $person->social ?? [],
             'breadcrumb' => $translation->breadcrumb ?? ['heading' => $translation->name, 'trail' => []],
             'meta' => $translation->meta ?? [],
@@ -638,116 +317,10 @@ class CorporateResolver
         ];
     }
 
-    private function champions(string $locale, string $path): ?array
-    {
-        if (! $this->pathMatches($path, config('site.corporate.champions.lists.'.$locale, []))) {
-            return null;
-        }
-
-        $list = CmsListPage::query()->where('type', 'champions')->where('locale', $locale)->first();
-        if ($list === null) {
-            return null;
-        }
-
-        $groups = CmsChampionGroup::query()
-            ->published()
-            ->with([
-                'translations' => fn ($builder) => $builder->where('locale', $locale),
-                'photos',
-            ])
-            ->orderBy('position')
-            ->get()
-            ->map(function (CmsChampionGroup $group) {
-                $translation = $group->translations->first();
-
-                return [
-                    'kicker' => $translation?->kicker ?? '',
-                    'title' => $translation?->title ?? '',
-                    'photos' => $group->photos->map(fn ($photo) => $photo->image)->all(),
-                ];
-            })
-            ->all();
-
-        return [
-            'kind' => 'champions',
-            'heading' => $list->heading,
-            'breadcrumb' => $list->breadcrumb ?? ['heading' => $list->heading, 'trail' => []],
-            'meta' => $list->meta ?? [],
-            'groups' => $groups,
-            'alternates' => $this->listAlternates('champions'),
-        ];
-    }
-
-    private function blogSidebar(string $locale, ?CmsListPage $list): ?array
-    {
-        $sidebar = $list?->sidebar ?? [];
-        $popular = $sidebar['popular'] ?? [];
-
-        // The reference sidebar is a captured widget (six 85x85 thumbs), not "the
-        // first N list cards". Rebuild from articles only when Superadmin has not
-        // stored that widget yet.
-        if (! is_array($popular) || $popular === []) {
-            $popular = CmsArticle::query()
-                ->published()
-                ->ofType('blog')
-                ->whereHas('translations', fn ($builder) => $builder->where('locale', $locale))
-                ->with(['translations' => fn ($builder) => $builder->where('locale', $locale)])
-                ->orderBy('position')
-                ->take(6)
-                ->get()
-                ->map(function (CmsArticle $article) {
-                    $translation = $article->translations->first();
-
-                    return [
-                        'urlPath' => $translation?->url_path ?? '',
-                        'title' => $translation?->title ?? '',
-                        'dateLabel' => $translation?->date_label ?? '',
-                        'image' => $translation?->list_image ?: ($translation?->image ?? ''),
-                        'imageWebp' => $translation?->list_image_webp ?: ($translation?->image_webp ?? ''),
-                    ];
-                })
-                ->all();
-        }
-
-        return [
-            'searchPlaceholder' => $sidebar['searchPlaceholder'] ?? '',
-            'searchAction' => $sidebar['searchAction'] ?? ($list?->url_path ?? ''),
-            'popularHeading' => $sidebar['popularHeading'] ?? '',
-            'popular' => array_values($popular),
-        ];
-    }
-
-    private function listTypeForPath(string $locale, string $path): ?string
-    {
-        foreach (config('site.corporate.article_types') as $type => $spec) {
-            if ($this->pathMatches($path, $spec['lists'][$locale] ?? [])) {
-                return $type;
-            }
-        }
-
-        $list = CmsListPage::query()
-            ->where('locale', $locale)
-            ->where(function ($builder) use ($path) {
-                $builder->where('url_path', $path)->orWhere('pager_base', $path);
-            })
-            ->whereIn('type', ['news', 'announcement', 'blog'])
-            ->first();
-
-        return $list?->type;
-    }
-
     private function pageAlternates(int $pageId): array
     {
         return CmsPageTranslation::query()
             ->where('cms_page_id', $pageId)
-            ->pluck('url_path', 'locale')
-            ->all();
-    }
-
-    private function articleAlternates(int $articleId): array
-    {
-        return CmsArticleTranslation::query()
-            ->where('cms_article_id', $articleId)
             ->pluck('url_path', 'locale')
             ->all();
     }
@@ -760,12 +333,26 @@ class CorporateResolver
             ->all();
     }
 
-    private function trainingAlternates(int $trainingId): array
+    /**
+     * Items in the first section of the training list. That section is the upcoming
+     * seminars block ("Devam Eden Eğitimler" on the Turkish page).
+     */
+    public function upcomingSeminarCount(string $locale): int
     {
-        return CmsTrainingTranslation::query()
-            ->where('cms_training_id', $trainingId)
-            ->pluck('url_path', 'locale')
-            ->all();
+        $paths = config('site.corporate.trainings.lists.'.$locale, []);
+        $path = is_array($paths) ? (string) ($paths[0] ?? '') : '';
+        if ($path === '') {
+            return 0;
+        }
+
+        $resolved = app(ReonixContent::class)->resolve($locale, $path, 1, '');
+        $payload = $resolved['payload'] ?? null;
+        if (! is_array($payload)) {
+            return 0;
+        }
+        $items = $payload['sections'][0]['items'] ?? null;
+
+        return is_array($items) ? count($items) : 0;
     }
 
     private function listingByPath(string $locale, string $path): ?array
@@ -880,9 +467,9 @@ class CorporateResolver
                 'mobileOpenLabel' => $sidebar['mobileFilterOpen'] ?? '',
                 'submitLabel' => $sidebar['submitLabel'] ?? '',
                 'labels' => $sidebar['labels'] ?? [],
-                'placeholders' => $sidebar['placeholders'] ?? [],
-                'adTypes' => $sidebar['adTypes'] ?? [],
-                'sortOptions' => $sidebar['sortOptions'] ?? [],
+                'placeholders' => array_merge($this->listingFilterChrome($locale)['placeholders'], is_array($sidebar['placeholders'] ?? null) ? $sidebar['placeholders'] : []),
+                'adTypes' => $this->replaceBareChoose($sidebar['adTypes'] ?? [], $this->listingFilterChrome($locale)['placeholders']['adType']),
+                'sortOptions' => $this->replaceBareChoose($sidebar['sortOptions'] ?? [], $this->listingFilterChrome($locale)['placeholders']['sort']),
                 'bindUrls' => $sidebar['bindUrls'] ?? [],
                 'values' => $this->listingFilterValues($filters),
             ],
@@ -1012,8 +599,8 @@ class CorporateResolver
         return [
             'externalId' => $listing->external_id,
             'urlPath' => $card['urlPath'] ?? $translation->url_path,
-            'image' => $card['image'] ?? '',
-            'imageWebp' => $card['imageWebp'] ?? '',
+            'image' => $this->publicImage($card['image'] ?? '', 'property'),
+            'imageWebp' => $this->publicImage($card['imageWebp'] ?? '', 'property'),
             'processType' => $card['processType'] ?? '',
             'adSubType' => $card['adSubType'] ?? '',
             'adTypeIcon' => $card['adTypeIcon'] ?? '',
@@ -1275,14 +862,14 @@ class CorporateResolver
             return null;
         }
 
-        $remote = app(ReonixCatalogue::class)->collection('offices');
+        $remote = app(ReonixCatalogue::class)->listed('offices', $this->catalogueSearchQuery($filters));
         if (is_array($remote)) {
-            return $this->remoteOfficeList($locale, $path, $pageIndex, $filters, $remote);
+            return $this->remoteOfficeList($locale, $path, $pageIndex, $filters, $remote['rows'], $remote['places']);
         }
 
         $list = CmsListPage::query()->where('type', 'office')->where('locale', $locale)->first();
         if ($list === null) {
-            return $this->emptyOfficeList($locale, $path, $filters);
+            return $this->withDirectorySearch($this->emptyOfficeList($locale, $path, $filters), $locale, $filters, []);
         }
 
         $perPage = max(1, $list->per_page);
@@ -1290,7 +877,10 @@ class CorporateResolver
             ->published()
             ->whereHas('translations', fn ($builder) => $builder->where('locale', $locale));
 
-        $search = trim((string) ($this->filterScalar($filters, 'SearchText') ?? ''));
+        $search = $this->directoryTerm($filters, 'q');
+        if ($search === '') {
+            $search = $this->directoryTerm($filters, 'SearchText');
+        }
         if ($search !== '') {
             $like = '%'.$this->escapeLike($search).'%';
             $operator = $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
@@ -1314,11 +904,11 @@ class CorporateResolver
             'office-list',
             'office',
             fn (CmsOffice $office) => $this->officeCardPayload($office, $locale, $office->translations->first()),
-            ['SearchText', 'FilterDTO.CountryId', 'FilterDTO.CityId', 'FilterDTO.CountyId'],
+            ['SearchText', 'q', 'il', 'ilce', 'FilterDTO.CountryId', 'FilterDTO.CityId', 'FilterDTO.CountyId'],
         );
         $payload['emptyLabel'] = $this->officeEmptyLabel($locale);
 
-        return $payload;
+        return $this->withDirectorySearch($payload, $locale, $filters, []);
     }
 
     /**
@@ -1326,17 +916,17 @@ class CorporateResolver
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    private function remoteOfficeList(string $locale, string $path, int $pageIndex, array $filters, array $rows): array
+    private function remoteOfficeList(string $locale, string $path, int $pageIndex, array $filters, array $rows, array $places = []): array
     {
-        $search = mb_strtolower(trim((string) ($this->filterScalar($filters, 'SearchText') ?? '')));
         if (class_exists(\Collator::class)) {
             $collator = new \Collator('tr_TR');
             usort($rows, fn ($a, $b) => $collator->compare((string) ($a['name'] ?? ''), (string) ($b['name'] ?? '')));
         }
+        $query = $this->catalogueSearchQuery($filters);
+        $facetPlaces = $places !== [] ? $this->normalisePlaces($places) : $this->placesFromRows($rows);
         $items = [];
         foreach ($rows as $row) {
-            $name = mb_strtolower((string) ($row['name'] ?? ''));
-            if ($search !== '' && ! str_contains($name, $search)) {
+            if (! $this->catalogueRowMatches($row, $query)) {
                 continue;
             }
             $items[] = app(ReonixCatalogue::class)->officeCard($row, $locale);
@@ -1366,7 +956,7 @@ class CorporateResolver
         $payload = $this->pageRemote($payload, $items, $pageIndex, $perPage, (string) $payload['pagination']['basePath'], (string) $payload['pagination']['searchQuery']);
         $payload['foundLabel'] = str_replace('{count}', (string) $payload['pagination']['total'], $foundTemplate);
 
-        return $payload;
+        return $this->withDirectorySearch($payload, $locale, $filters, $facetPlaces);
     }
 
     /**
@@ -1378,6 +968,8 @@ class CorporateResolver
     {
         $search = mb_strtolower(trim((string) ($this->filterScalar($filters, 'FilterDTO.Keyword') ?? $this->filterScalar($filters, 'SearchText') ?? '')));
         $cityId = $this->filterScalar($filters, 'FilterDTO.CityId');
+        $sort = $this->filterScalar($filters, 'SortingType');
+        $rows = $this->sortCatalogueListings($rows, $sort);
         $items = [];
         foreach ($rows as $row) {
             $title = mb_strtolower((string) ($row['title'] ?? ''));
@@ -1390,8 +982,314 @@ class CorporateResolver
             $items[] = app(ReonixCatalogue::class)->listingCard($row, $locale);
         }
         $payload = $this->emptyListingList($locale, $path, $filters);
+        $payload = $this->pageRemote($payload, $items, $pageIndex, 12, (string) $payload['pagination']['basePath'], (string) $payload['pagination']['searchQuery']);
+        $payload['foundLabel'] = str_replace('{count}', (string) $payload['pagination']['total'], $this->listingFoundTemplate($locale));
 
-        return $this->pageRemote($payload, $items, $pageIndex, 12, (string) $payload['pagination']['basePath'], (string) $payload['pagination']['searchQuery']);
+        return $payload;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function sortCatalogueListings(array $rows, ?string $sort): array
+    {
+        if ($sort === null || $sort === '') {
+            return $rows;
+        }
+        $price = fn (array $row): float => (float) ($row['price'] ?? 0);
+        $date = function (array $row): int {
+            foreach (['updated_at', 'created_at', 'published_at'] as $key) {
+                $stamp = strtotime((string) ($row[$key] ?? ''));
+                if ($stamp !== false) {
+                    return $stamp;
+                }
+            }
+
+            return (int) ($row['id'] ?? 0);
+        };
+        usort($rows, function (array $left, array $right) use ($sort, $price, $date): int {
+            return match ($sort) {
+                '1' => $price($left) <=> $price($right),
+                '2' => $price($right) <=> $price($left),
+                '3' => $date($left) <=> $date($right),
+                '4' => $date($right) <=> $date($left),
+                default => 0,
+            };
+        });
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{q?: string, il?: string, ilce?: string}
+     */
+    private function catalogueSearchQuery(array $filters): array
+    {
+        $q = $this->directoryTerm($filters, 'q');
+        if ($q === '') {
+            $q = $this->directoryTerm($filters, 'SearchText');
+        }
+        $query = [];
+        if ($q !== '') {
+            $query['q'] = $q;
+        }
+        $il = $this->directoryTerm($filters, 'il');
+        $ilce = $this->directoryTerm($filters, 'ilce');
+        if ($il !== '') {
+            $query['il'] = $il;
+        }
+        if ($ilce !== '') {
+            $query['ilce'] = $ilce;
+        }
+        $ofis = $this->directoryTerm($filters, 'ofis');
+        if ($ofis !== '') {
+            $query['ofis'] = $ofis;
+        }
+
+        return $query;
+    }
+
+    private function directoryTerm(array $filters, string $key): string
+    {
+        return mb_substr(trim((string) ($this->filterScalar($filters, $key) ?? '')), 0, 80);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array{q?: string, il?: string, ilce?: string, ofis?: string}  $query
+     */
+    private function catalogueRowMatches(array $row, array $query): bool
+    {
+        $q = TurkishFold::fold((string) ($query['q'] ?? ''));
+        $il = TurkishFold::fold((string) ($query['il'] ?? ''));
+        $ilce = TurkishFold::fold((string) ($query['ilce'] ?? ''));
+        $ofis = trim((string) ($query['ofis'] ?? ''));
+        if ($ofis !== '' && ! $this->catalogueOfficeMatches($row, $ofis)) {
+            return false;
+        }
+        if ($q !== '') {
+            $parts = [(string) ($row['name'] ?? ''), (string) ($row['office_name'] ?? '')];
+            foreach (is_array($row['offices'] ?? null) ? $row['offices'] : [] as $office) {
+                if (is_array($office)) {
+                    $parts[] = (string) ($office['office_name'] ?? '');
+                }
+            }
+            foreach ($this->catalogueLocations($row) as $place) {
+                $parts[] = $place['city'];
+                $parts[] = $place['district'];
+            }
+            if (! str_contains(TurkishFold::fold(implode(' ', $parts)), $q)) {
+                return false;
+            }
+        }
+        if ($il === '' && $ilce === '') {
+            return true;
+        }
+        foreach ($this->catalogueLocations($row) as $place) {
+            $cityOk = $il === '' || TurkishFold::fold($place['city']) === $il;
+            $districtOk = $ilce === '' || TurkishFold::fold($place['district']) === $ilce;
+            if ($cityOk && $districtOk) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private function catalogueOfficeMatches(array $row, string $ofis): bool
+    {
+        $needle = TurkishFold::fold($ofis);
+        $ids = [];
+        $names = [];
+        if (($row['type'] ?? '') === 'office') {
+            $ids[] = (string) ($row['office_id'] ?? '');
+            $names[] = (string) ($row['name'] ?? '');
+        } else {
+            $ids[] = (string) ($row['office_id'] ?? '');
+            $names[] = (string) ($row['office_name'] ?? '');
+            foreach (is_array($row['offices'] ?? null) ? $row['offices'] : [] as $office) {
+                if (! is_array($office)) {
+                    continue;
+                }
+                $ids[] = (string) ($office['office_id'] ?? '');
+                $names[] = (string) ($office['office_name'] ?? '');
+            }
+        }
+        if (in_array($ofis, $ids, true)) {
+            return true;
+        }
+        foreach ($names as $name) {
+            if ($name !== '' && (TurkishFold::fold($name) === $needle || \Illuminate\Support\Str::slug($name) === \Illuminate\Support\Str::slug($ofis))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return list<array{city: string, district: string}>
+     */
+    private function catalogueLocations(array $row): array
+    {
+        $locations = [];
+        foreach (is_array($row['locations'] ?? null) ? $row['locations'] : [] as $place) {
+            if (! is_array($place)) {
+                continue;
+            }
+            $city = trim((string) ($place['city'] ?? ''));
+            $district = trim((string) ($place['district'] ?? ''));
+            if ($city !== '' || $district !== '') {
+                $locations[] = ['city' => $city, 'district' => $district];
+            }
+        }
+        if ($locations === []) {
+            $locations[] = $this->cataloguePlace($row);
+        }
+
+        return $locations;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array{city: string, district: string}
+     */
+    private function cataloguePlace(array $row): array
+    {
+        $city = trim((string) ($row['city'] ?? ''));
+        $district = trim((string) ($row['district'] ?? ''));
+        if ($city === '' && $district === '') {
+            $parts = array_values(array_filter(array_map('trim', explode('/', (string) ($row['address'] ?? ''))), fn ($part) => $part !== ''));
+            $city = $parts[0] ?? '';
+            $district = $parts[1] ?? '';
+        }
+
+        return ['city' => $city, 'district' => $district];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $places
+     * @return list<array{city: string, districts: list<string>}>
+     */
+    private function normalisePlaces(array $places): array
+    {
+        $out = [];
+        foreach ($places as $place) {
+            if (! is_array($place)) {
+                continue;
+            }
+            $city = trim((string) ($place['city'] ?? ''));
+            if ($city === '') {
+                continue;
+            }
+            $districts = [];
+            foreach (is_array($place['districts'] ?? null) ? $place['districts'] : [] as $district) {
+                if (is_string($district) && trim($district) !== '') {
+                    $districts[] = trim($district);
+                }
+            }
+            $out[] = ['city' => $city, 'districts' => array_values(array_unique($districts))];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array{city: string, districts: list<string>}>
+     */
+    private function placesFromRows(array $rows): array
+    {
+        $grouped = [];
+        foreach ($rows as $row) {
+            foreach ($this->catalogueLocations($row) as $place) {
+                if ($place['city'] === '') {
+                    continue;
+                }
+                $grouped[$place['city']][$place['district']] = $place['district'];
+            }
+        }
+        $places = [];
+        foreach ($grouped as $city => $districts) {
+            unset($districts['']);
+            $names = array_values($districts);
+            if (class_exists(\Collator::class)) {
+                $collator = new \Collator('tr_TR');
+                usort($names, fn ($a, $b) => $collator->compare($a, $b));
+            }
+            $places[] = ['city' => $city, 'districts' => $names];
+        }
+        if (class_exists(\Collator::class)) {
+            $collator = new \Collator('tr_TR');
+            usort($places, fn ($a, $b) => $collator->compare($a['city'], $b['city']));
+        }
+
+        return $places;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $filters
+     * @param  list<array{city: string, districts: list<string>}>  $places
+     * @return array<string, mixed>
+     */
+    private function withDirectorySearch(array $payload, string $locale, array $filters, array $places): array
+    {
+        $values = is_array($payload['filter']['values'] ?? null) ? $payload['filter']['values'] : [];
+        $q = $this->directoryTerm($filters, 'q');
+        if ($q === '') {
+            $q = $this->directoryTerm($filters, 'SearchText');
+        }
+        $values['q'] = $q;
+        $values['il'] = $this->directoryTerm($filters, 'il');
+        $values['ilce'] = $this->directoryTerm($filters, 'ilce');
+        $values['ofis'] = $this->directoryTerm($filters, 'ofis');
+        $payload['filter']['values'] = $values;
+        $payload['filter']['ui'] = $this->directoryUi($locale);
+        $payload['filter']['places'] = $places;
+        $payload['emptySearchLabel'] = __('messages.directory.empty_search', [], $locale);
+        if (is_array($payload['pagination'] ?? null)) {
+            $payload['pagination']['searchQuery'] = $this->simpleQueryString([
+                'q' => $q,
+                'il' => $values['il'],
+                'ilce' => $values['ilce'],
+                'ofis' => $values['ofis'],
+            ]);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function directoryUi(string $locale): array
+    {
+        $label = fn (string $key) => __('messages.directory.'.$key, [], $locale);
+
+        return [
+            'searchLabel' => $label('search_label'),
+            'placeholder' => $label('placeholder'),
+            'filterLabel' => $label('filter'),
+            'cityLabel' => $label('city'),
+            'districtLabel' => $label('district'),
+            'officeLabel' => $label('office'),
+            'cityChoose' => $label('city_choose'),
+            'districtChoose' => $label('district_choose'),
+            'officeChoose' => $label('office_choose'),
+            'officeSearch' => $label('office_search'),
+            'pageStatus' => $label('page_status'),
+            'clearLabel' => $label('clear'),
+            'clearSearchLabel' => $label('clear_search'),
+            'emptySearchLabel' => $label('empty_search'),
+            'loadingLabel' => $label('loading'),
+            'closeLabel' => $label('close'),
+            'chooseLabel' => $label('choose'),
+        ];
     }
 
     /** @param  array<string, mixed>  $row */
@@ -1410,10 +1308,13 @@ class CorporateResolver
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    private function remoteConsultantList(string $locale, string $path, int $pageIndex, array $filters, array $rows): array
+    private function remoteConsultantList(string $locale, string $path, int $pageIndex, array $filters, array $rows, array $places = [], array $offices = []): array
     {
         $first = mb_strtolower(trim((string) ($this->filterScalar($filters, 'FilterDTO.Firstname') ?? '')));
         $last = mb_strtolower(trim((string) ($this->filterScalar($filters, 'FilterDTO.Lastname') ?? '')));
+        $query = $this->catalogueSearchQuery($filters);
+        $facetPlaces = $places !== [] ? $this->normalisePlaces($places) : $this->placesFromRows($rows);
+        $rows = $this->turkishSortConsultants($this->dedupeConsultantRows($rows));
         $items = [];
         foreach ($rows as $row) {
             $name = mb_strtolower((string) ($row['name'] ?? ''));
@@ -1423,11 +1324,44 @@ class CorporateResolver
             if ($last !== '' && ! str_contains($name, $last)) {
                 continue;
             }
+            if (! $this->catalogueRowMatches($row, $query)) {
+                continue;
+            }
             $items[] = app(ReonixCatalogue::class)->consultantCard($row, $locale);
         }
         $payload = $this->emptyConsultantList($locale, $path, $filters);
+        $payload = $this->pageRemote($payload, $items, $pageIndex, 18, (string) $payload['pagination']['basePath'], (string) $payload['pagination']['searchQuery']);
 
-        return $this->pageRemote($payload, $items, $pageIndex, 18, (string) $payload['pagination']['basePath'], (string) $payload['pagination']['searchQuery']);
+        $payload = $this->withDirectorySearch($this->withConsultantHeading($payload, $locale), $locale, $filters, $facetPlaces);
+        $payload['filter']['offices'] = $this->normaliseOffices($offices);
+
+        return $payload;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $offices
+     * @return list<array{id: string, name: string}>
+     */
+    private function normaliseOffices(array $offices): array
+    {
+        $out = [];
+        foreach ($offices as $office) {
+            if (! is_array($office)) {
+                continue;
+            }
+            $id = trim((string) ($office['id'] ?? ''));
+            $name = trim((string) ($office['name'] ?? ''));
+            if ($id === '' || $name === '') {
+                continue;
+            }
+            $out[] = ['id' => $id, 'name' => $name];
+        }
+        if (class_exists(\Collator::class)) {
+            $collator = new \Collator('tr_TR');
+            usort($out, fn ($a, $b) => $collator->compare($a['name'], $b['name']));
+        }
+
+        return $out;
     }
 
     /**
@@ -1435,6 +1369,153 @@ class CorporateResolver
      * @param  list<array<string, mixed>>  $items
      * @return array<string, mixed>
      */
+    /**
+     * One card per person. Office rows stay as their own cards and are not merged.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function dedupeConsultantRows(array $rows): array
+    {
+        $index = [];
+        $out = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            if (($row['type'] ?? 'consultant') === 'office') {
+                $out[] = $row;
+
+                continue;
+            }
+            $key = $this->consultantPersonKey($row);
+            if ($key === '' || ! isset($index[$key])) {
+                if ($key !== '') {
+                    $index[$key] = count($out);
+                }
+                $out[] = $row;
+
+                continue;
+            }
+            $out[$index[$key]] = $this->mergeConsultantCard($out[$index[$key]], $row);
+        }
+
+        return $out;
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private function consultantPersonKey(array $row): string
+    {
+        $userId = (int) ($row['user_id'] ?? 0);
+        if ($userId <= 0 && preg_match('/^(\d+)-\d+$/', (string) ($row['id'] ?? ''), $match)) {
+            $userId = (int) $match[1];
+        }
+
+        return $userId > 0 ? (string) $userId : trim((string) ($row['id'] ?? ''));
+    }
+
+    /**
+     * @param  array<string, mixed>  $kept
+     * @param  array<string, mixed>  $extra
+     * @return array<string, mixed>
+     */
+    private function mergeConsultantCard(array $kept, array $extra): array
+    {
+        $locations = [];
+        foreach (array_merge($this->catalogueLocations($kept), $this->catalogueLocations($extra)) as $place) {
+            $locations[$place['city'].'|'.$place['district']] = $place;
+        }
+        $kept['locations'] = array_values($locations);
+        $offices = $this->consultantMemberships($kept);
+        foreach ($this->consultantMemberships($extra) as $office) {
+            $offices[] = $office;
+        }
+        $seen = [];
+        $unique = [];
+        foreach ($offices as $office) {
+            $id = (string) ($office['office_id'] ?? '').'|'.(string) ($office['office_name'] ?? '');
+            if (isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $unique[] = $office;
+        }
+        $kept['offices'] = $unique;
+        if (! empty($extra['is_default']) && empty($kept['is_default'])) {
+            foreach (['office_id', 'office_name', 'role', 'city', 'district', 'id'] as $field) {
+                if (array_key_exists($field, $extra)) {
+                    $kept[$field] = $extra[$field];
+                }
+            }
+            $kept['is_default'] = true;
+        }
+        if (! $this->consultantRowHasRankBadges($kept) && $this->consultantRowHasRankBadges($extra)) {
+            foreach (['office_rank_badges', 'officeRankBadges', 'rankBadges', 'rank_badges'] as $key) {
+                if (array_key_exists($key, $extra)) {
+                    $kept[$key] = $extra[$key];
+                }
+            }
+        }
+
+        return $kept;
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private function consultantRowHasRankBadges(array $row): bool
+    {
+        foreach (['office_rank_badges', 'officeRankBadges', 'rankBadges', 'rank_badges'] as $key) {
+            $value = $row[$key] ?? null;
+            if (is_string($value) && trim($value) !== '') {
+                $decoded = json_decode($value, true);
+                $value = is_array($decoded) ? $decoded : null;
+            }
+            if (is_array($value) && $value !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return list<array<string, mixed>>
+     */
+    private function consultantMemberships(array $row): array
+    {
+        $offices = [];
+        foreach (is_array($row['offices'] ?? null) ? $row['offices'] : [] as $office) {
+            if (is_array($office)) {
+                $offices[] = $office;
+            }
+        }
+        if ($offices === [] && (($row['office_id'] ?? null) !== null || (string) ($row['office_name'] ?? '') !== '')) {
+            $offices[] = [
+                'office_id' => $row['office_id'] ?? null,
+                'office_name' => $row['office_name'] ?? null,
+            ];
+        }
+
+        return $offices;
+    }
+
+    /**
+     * People and office cards share one A-Z order (Turkish collation).
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function turkishSortConsultants(array $rows): array
+    {
+        $collator = class_exists(\Collator::class) ? new \Collator('tr_TR') : null;
+        $collator?->setStrength(\Collator::SECONDARY);
+        $key = fn (array $row) => trim((string) preg_replace('/\s+/u', ' ', (string) ($row['name'] ?? '')));
+        $rows = array_values(array_filter($rows, fn ($row) => is_array($row)));
+        usort($rows, fn ($a, $b) => $collator ? $collator->compare($key($a), $key($b)) : strcmp(mb_strtolower($key($a)), mb_strtolower($key($b))));
+
+        return $rows;
+    }
+
     private function pageRemote(array $payload, array $items, int $pageIndex, int $perPage, string $basePath, string $searchQuery): array
     {
         $total = count($items);
@@ -1467,7 +1548,7 @@ class CorporateResolver
         $canonical = is_array($lists[$locale] ?? null) ? ($lists[$locale][0] ?? $path) : $path;
         $defaults = $this->officeListDefaults($locale);
         $heading = $defaults['heading'];
-        $keys = ['SearchText', 'FilterDTO.CountryId', 'FilterDTO.CityId', 'FilterDTO.CountyId'];
+        $keys = ['SearchText', 'q', 'il', 'ilce', 'FilterDTO.CountryId', 'FilterDTO.CityId', 'FilterDTO.CountyId'];
         $values = [];
         foreach ($keys as $key) {
             $values[$key] = $this->filterScalar($filters, $key) ?? '';
@@ -1563,6 +1644,252 @@ class CorporateResolver
         return $this->catalogueEmptyLabel('offices', $locale);
     }
 
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function withConsultantHeading(array $payload, string $locale): array
+    {
+        $defaults = $this->consultantListDefaults($locale);
+        $heading = $defaults['heading'];
+        $payload['heading'] = $heading;
+        $payload['breadcrumb'] = [
+            'heading' => $heading,
+            'trail' => [
+                ['href' => $defaults['homeHref'], 'label' => $defaults['homeLabel']],
+                ['href' => null, 'label' => $heading],
+            ],
+        ];
+        $meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
+        $meta['title'] = $locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading;
+        $payload['meta'] = $meta;
+        $total = $payload['pagination']['total'] ?? null;
+        if ($total !== null) {
+            $payload['foundLabel'] = str_replace('{count}', (string) $total, $defaults['foundTemplate']);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @return array{heading: string, homeHref: string, homeLabel: string, foundTemplate: string}
+     */
+    private function consultantListDefaults(string $locale): array
+    {
+        return match ($locale) {
+            'en' => [
+                'heading' => 'Our Consultants',
+                'homeHref' => '/en',
+                'homeLabel' => 'Home',
+                'foundTemplate' => '{count} Consultant Found',
+            ],
+            'de' => [
+                'heading' => 'Unsere Berater',
+                'homeHref' => '/de',
+                'homeLabel' => 'Startseite',
+                'foundTemplate' => '{count} Berater gefunden',
+            ],
+            default => [
+                'heading' => 'Danışmanlarımız',
+                'homeHref' => '/',
+                'homeLabel' => 'Anasayfa',
+                'foundTemplate' => '{count} Danışman Bulundu',
+            ],
+        };
+    }
+
+    private function listingFoundTemplate(string $locale): string
+    {
+        return match ($locale) {
+            'en' => '{count} Ad Found',
+            'de' => '{count} Anzeige gefunden',
+            default => '{count} İlan Bulundu',
+        };
+    }
+
+    /**
+     * Visible filter chrome from the reference portfolio list.
+     *
+     * @return array{labels: array<string, string>, placeholders: array<string, string>, adTypes: list<array{value: string, label: string}>, sortOptions: list<array{value: string, label: string}>, bindUrls: array<string, string>}
+     */
+    private function listingFilterChrome(string $locale): array
+    {
+        $labels = match ($locale) {
+            'en' => [
+                'FilterDTO_AdTypeId' => 'Property Type',
+                'FilterDTO_ProcessTypeId' => 'Property Status',
+                'FilterDTO_MinPrice' => 'Minimum Price',
+                'FilterDTO_MaxPrice' => 'Maximum Price',
+                'FilterDTO_CurrencyId' => 'Currency Type',
+                'FilterDTO_MinCleanArea' => 'Minimum Gross Area m2',
+                'FilterDTO_MaxCleanArea' => 'Maximum Gross Area m2',
+                'FilterDTO_CountryId' => 'Country',
+                'FilterDTO_CityId' => 'City',
+                'FilterDTO_CountyIds' => 'County',
+                'FilterDTO_DistrictIds' => 'District',
+                'FilterDTO_OfficeId' => 'Office',
+                'FilterDTO_UserId' => 'Real Estate Agent',
+                'FilterDTO_HousePropertyTypeId' => 'Konut Tipi',
+                'FilterDTO_CommercialPropertyTypeId' => 'Ticari Tipi',
+                'FilterDTO_LandPropertyTypeId' => 'Arsa Tipi',
+            ],
+            'de' => [
+                'FilterDTO_AdTypeId' => 'Portfolio -Typ',
+                'FilterDTO_ProcessTypeId' => 'Portfoliostatus',
+                'FilterDTO_MinPrice' => 'Minimaler Preis',
+                'FilterDTO_MaxPrice' => 'Maximaler Preis',
+                'FilterDTO_CurrencyId' => 'Währungseinheit',
+                'FilterDTO_MinCleanArea' => 'Minimales Brutto m2',
+                'FilterDTO_MaxCleanArea' => 'Maximales Brutto m2',
+                'FilterDTO_CountryId' => 'Land',
+                'FilterDTO_CityId' => 'Stadt',
+                'FilterDTO_CountyIds' => 'Bezirk',
+                'FilterDTO_DistrictIds' => 'Mahalle / Distrikt',
+                'FilterDTO_OfficeId' => 'Büro',
+                'FilterDTO_UserId' => 'Immobilienmakler',
+                'FilterDTO_HousePropertyTypeId' => 'Konut Tipi',
+                'FilterDTO_CommercialPropertyTypeId' => 'Ticari Tipi',
+                'FilterDTO_LandPropertyTypeId' => 'Arsa Tipi',
+            ],
+            default => [
+                'FilterDTO_AdTypeId' => 'Portföy Tipi',
+                'FilterDTO_ProcessTypeId' => 'Portföy Durumu',
+                'FilterDTO_MinPrice' => 'Min. Fiyat',
+                'FilterDTO_MaxPrice' => 'Max. Fiyat',
+                'FilterDTO_CurrencyId' => 'Para Birimi',
+                'FilterDTO_MinCleanArea' => 'Min. Brüt m2',
+                'FilterDTO_MaxCleanArea' => 'Max. Brüt m2',
+                'FilterDTO_CountryId' => 'Ülke',
+                'FilterDTO_CityId' => 'İl',
+                'FilterDTO_CountyIds' => 'İlçe',
+                'FilterDTO_DistrictIds' => 'Mahalle / Semt',
+                'FilterDTO_OfficeId' => 'Ofis',
+                'FilterDTO_UserId' => 'Gayrimenkul Danışmanı',
+                'FilterDTO_HousePropertyTypeId' => 'Konut Tipi',
+                'FilterDTO_CommercialPropertyTypeId' => 'Ticari Tipi',
+                'FilterDTO_LandPropertyTypeId' => 'Arsa Tipi',
+            ],
+        };
+        $choose = match ($locale) {
+            'en' => 'Select property type',
+            'de' => 'Portfoliotyp wählen',
+            default => 'Portföy tipi seçiniz',
+        };
+        $sort = match ($locale) {
+            'en' => ['Select a sort', 'Descending by price', 'Increased by price', 'Descending by date', 'Increased by date'],
+            'de' => ['Sortierung wählen', 'Preis sinkt', 'Preis erhöht', 'Geschichte abnehmend', 'Geschichte zunimmt'],
+            default => ['Sıralama seçiniz', 'Fiyat Azalan', 'Fiyat Artan', 'Tarih Azalan', 'Tarih Artan'],
+        };
+
+        return [
+            'labels' => $labels,
+            'placeholders' => match ($locale) {
+                'en' => [
+                    'keyword' => 'Enter Portfolio Name or ID',
+                    'minPrice' => 'Min',
+                    'maxPrice' => 'Max',
+                    'minArea' => 'Min',
+                    'maxArea' => 'Max',
+                    'adType' => 'Select property type',
+                    'process' => 'Select property status',
+                    'currency' => 'Select a currency',
+                    'country' => 'Select a country',
+                    'city' => 'Select a city',
+                    'county' => 'Select a district',
+                    'district' => 'Select a neighbourhood',
+                    'office' => 'Select an office',
+                    'agent' => 'Select a consultant',
+                    'sort' => 'Select a sort',
+                    'sortLabel' => 'Sort',
+                ],
+                'de' => [
+                    'keyword' => 'Geben Sie den Portfolionamen oder die ID ein',
+                    'minPrice' => 'Min',
+                    'maxPrice' => 'Max',
+                    'minArea' => 'Min',
+                    'maxArea' => 'Max',
+                    'adType' => 'Portfoliotyp wählen',
+                    'process' => 'Portfoliostatus wählen',
+                    'currency' => 'Währung wählen',
+                    'country' => 'Land wählen',
+                    'city' => 'Stadt wählen',
+                    'county' => 'Bezirk wählen',
+                    'district' => 'Viertel wählen',
+                    'office' => 'Büro wählen',
+                    'agent' => 'Berater wählen',
+                    'sort' => 'Sortierung wählen',
+                    'sortLabel' => 'Sortierung',
+                ],
+                default => [
+                    'keyword' => 'Portföy Adı Veya İd Giriniz',
+                    'minPrice' => 'Min',
+                    'maxPrice' => 'Max',
+                    'minArea' => 'Min',
+                    'maxArea' => 'Max',
+                    'adType' => 'Portföy tipi seçiniz',
+                    'process' => 'Portföy durumu seçiniz',
+                    'currency' => 'Para birimi seçiniz',
+                    'country' => 'Ülke seçiniz',
+                    'city' => 'İl seçiniz',
+                    'county' => 'İlçe seçiniz',
+                    'district' => 'Mahalle seçiniz',
+                    'office' => 'Ofis seçiniz',
+                    'agent' => 'Danışman seçiniz',
+                    'sort' => 'Sıralama seçiniz',
+                    'sortLabel' => 'Sıralama',
+                ],
+            },
+            'adTypes' => [
+                ['value' => '', 'label' => $choose],
+                ['value' => '1', 'label' => 'Arsa'],
+                ['value' => '2', 'label' => 'Konut'],
+                ['value' => '4', 'label' => 'Ticari'],
+                ['value' => '6', 'label' => 'Turistik Tesis'],
+            ],
+            'sortOptions' => [
+                ['value' => '', 'label' => $sort[0]],
+                ['value' => '2', 'label' => $sort[1]],
+                ['value' => '1', 'label' => $sort[2]],
+                ['value' => '4', 'label' => $sort[3]],
+                ['value' => '3', 'label' => $sort[4]],
+            ],
+            'bindUrls' => [
+                'processTypes' => '/'.$locale.'/lookup/ProcessTypes',
+                'currencies' => '/'.$locale.'/lookup/Currencies',
+                'countries' => '/'.$locale.'/lookup/EnteredCountries',
+                'cities' => '/'.$locale.'/lookup/EnteredCitiesByCountryId',
+                'counties' => '/'.$locale.'/lookup/Counties',
+                'districts' => '/'.$locale.'/lookup/Districts',
+                'offices' => '/'.$locale.'/Lookup/GetAllOffices',
+                'users' => '/'.$locale.'/lookup/Users',
+            ],
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>|mixed  $options
+     * @return list<array<string, mixed>>
+     */
+    private function replaceBareChoose(mixed $options, string $placeholder): array
+    {
+        if (! is_array($options)) {
+            return [];
+        }
+        $out = [];
+        foreach ($options as $option) {
+            if (! is_array($option)) {
+                continue;
+            }
+            $label = (string) ($option['label'] ?? '');
+            if (($option['value'] ?? null) === '' && in_array($label, ['Seçiniz', 'Select', 'Wählen'], true)) {
+                $option['label'] = $placeholder;
+            }
+            $out[] = $option;
+        }
+
+        return $out;
+    }
+
     private function catalogueEmptyLabel(string $group, string $locale): string
     {
         $key = 'messages.'.$group.'.empty';
@@ -1584,6 +1911,7 @@ class CorporateResolver
             default => 'Portföylerimiz',
         };
         $title = $locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading;
+        $chrome = $this->listingFilterChrome($locale);
 
         return [
             'kind' => 'listing-list',
@@ -1607,11 +1935,11 @@ class CorporateResolver
                     'de' => 'Suchen',
                     default => 'Ara',
                 },
-                'labels' => [],
-                'placeholders' => [],
-                'adTypes' => [],
-                'sortOptions' => [],
-                'bindUrls' => [],
+                'labels' => $chrome['labels'],
+                'placeholders' => $chrome['placeholders'],
+                'adTypes' => $chrome['adTypes'],
+                'sortOptions' => $chrome['sortOptions'],
+                'bindUrls' => $chrome['bindUrls'],
                 'values' => $this->listingFilterValues($filters),
             ],
             'foundLabel' => '',
@@ -1637,12 +1965,9 @@ class CorporateResolver
     private function emptyConsultantList(string $locale, string $path, array $filters): array
     {
         $canonical = $this->cataloguePath('consultants', $locale, $path);
-        $heading = match ($locale) {
-            'en' => 'Our Professionals',
-            'de' => 'Unsere Fachleute',
-            default => 'Profesyonellerimiz',
-        };
-        $keys = ['FilterDTO.Firstname', 'FilterDTO.Lastname', 'FilterDTO.OfficeId', 'FilterDTO.CityId'];
+        $defaults = $this->consultantListDefaults($locale);
+        $heading = $defaults['heading'];
+        $keys = ['FilterDTO.Firstname', 'FilterDTO.Lastname', 'FilterDTO.OfficeId', 'FilterDTO.CityId', 'q', 'il', 'ilce'];
         $values = [];
         foreach ($keys as $key) {
             $values[$key] = $this->filterScalar($filters, $key) ?? '';
@@ -1731,14 +2056,19 @@ class CorporateResolver
             return null;
         }
 
-        $remote = app(ReonixCatalogue::class)->collection('consultants');
+        $remote = app(ReonixCatalogue::class)->listed('consultants', $this->catalogueSearchQuery($filters));
         if (is_array($remote)) {
-            return $this->remoteConsultantList($locale, $path, $pageIndex, $filters, $remote);
+            return $this->remoteConsultantList($locale, $path, $pageIndex, $filters, $remote['rows'], $remote['places'], $remote['offices'] ?? []);
         }
 
         $list = CmsListPage::query()->where('type', 'consultant')->where('locale', $locale)->first();
         if ($list === null) {
-            return $this->emptyConsultantList($locale, $path, $filters);
+            return $this->withDirectorySearch(
+                $this->withConsultantHeading($this->emptyConsultantList($locale, $path, $filters), $locale),
+                $locale,
+                $filters,
+                [],
+            );
         }
 
         $perPage = max(1, $list->per_page);
@@ -1767,6 +2097,17 @@ class CorporateResolver
                     });
             });
         }
+        $q = $this->directoryTerm($filters, 'q');
+        if ($q !== '') {
+            $like = '%'.$this->escapeLike($q).'%';
+            $query->where(function ($builder) use ($like, $operator, $locale) {
+                $builder->where('first_name', $operator, $like)
+                    ->orWhere('last_name', $operator, $like)
+                    ->orWhereHas('translations', function ($translation) use ($locale, $like, $operator) {
+                        $translation->where('locale', $locale)->where('name', $operator, $like);
+                    });
+            });
+        }
         $this->whereOptional($query, 'office_id', $this->filterScalar($filters, 'FilterDTO.OfficeId'));
         $this->whereOptional($query, 'city_id', $this->filterScalar($filters, 'FilterDTO.CityId'));
 
@@ -1782,11 +2123,11 @@ class CorporateResolver
             'consultant-list',
             'consultant',
             fn (CmsConsultant $consultant) => $this->consultantCardPayload($consultant, $locale, $consultant->translations->first()),
-            ['FilterDTO.Firstname', 'FilterDTO.Lastname', 'FilterDTO.OfficeId', 'FilterDTO.CityId'],
+            ['FilterDTO.Firstname', 'FilterDTO.Lastname', 'FilterDTO.OfficeId', 'FilterDTO.CityId', 'q', 'il', 'ilce'],
         );
         $payload['emptyLabel'] = $this->catalogueEmptyLabel('consultants', $locale);
 
-        return $payload;
+        return $this->withDirectorySearch($this->withConsultantHeading($payload, $locale), $locale, $filters, []);
     }
 
     /**
@@ -1963,19 +2304,22 @@ class CorporateResolver
             'urlPath' => $translation->url_path !== '' ? $translation->url_path : $canonical,
             'shortPath' => $translation->short_path,
             'name' => $translation->name,
-            'image' => $detail['image'] ?? ($card['image'] ?? ''),
-            'imageWebp' => $detail['imageWebp'] ?? ($card['imageWebp'] ?? ''),
+            'image' => $this->publicImage($detail['image'] ?? ($card['image'] ?? ''), 'officelogo'),
+            'imageWebp' => $this->publicImage($detail['imageWebp'] ?? ($card['imageWebp'] ?? ''), 'officelogo'),
             'phoneHref' => $detail['phoneHref'] ?? ($card['phoneHref'] ?? ''),
             'phoneLabel' => $detail['phoneLabel'] ?? ($card['phoneLabel'] ?? ''),
             'email' => $detail['email'] ?? ($card['email'] ?? ''),
             'address' => $detail['address'] ?? '',
             'instagram' => $detail['instagram'] ?? ($card['instagram'] ?? ''),
+            'social' => $detail['social'] ?? [],
             'portfoliosHref' => $listPath.'?FilterDTO.OfficeId='.$office->external_id,
             'portfoliosLabel' => $detail['portfoliosLabel'] ?? '',
             'tabs' => $detail['tabs'] ?? [],
             'teamGroups' => $groups,
             'listings' => $this->listingCardsByIds($detail['listingIds'] ?? [], $locale),
-            'map' => $detail['map'] ?? [],
+            // Office pins come only from Reonix coordinates; seeded pages carry no map.
+            'pin' => null,
+            'map' => [],
             'breadcrumb' => $translation->breadcrumb ?? ['heading' => $translation->name, 'trail' => []],
             'meta' => $translation->meta ?? [],
             'alternates' => $this->officeAlternates($office->id),
@@ -2010,8 +2354,8 @@ class CorporateResolver
             'urlPath' => $translation->url_path,
             'name' => $translation->name,
             'role' => $translation->role,
-            'image' => $detail['image'] ?? ($card['image'] ?? ''),
-            'imageWebp' => $detail['imageWebp'] ?? ($card['imageWebp'] ?? ''),
+            'image' => $this->publicImage($detail['image'] ?? ($card['image'] ?? ''), 'user'),
+            'imageWebp' => $this->publicImage($detail['imageWebp'] ?? ($card['imageWebp'] ?? ''), 'user'),
             'email' => $detail['email'] ?? ($card['email'] ?? ''),
             'phoneHref' => $detail['phoneHref'] ?? ($card['phoneHref'] ?? ''),
             'phoneLabel' => $detail['phoneLabel'] ?? ($card['phoneLabel'] ?? ''),
@@ -2049,8 +2393,8 @@ class CorporateResolver
             'externalId' => $office->external_id,
             'urlPath' => $card['urlPath'] ?? $shortPath,
             'name' => $card['name'] ?? $translation->name,
-            'image' => $card['image'] ?? ($detail['image'] ?? ''),
-            'imageWebp' => $card['imageWebp'] ?? ($detail['imageWebp'] ?? ''),
+            'image' => $this->publicImage($card['image'] ?? ($detail['image'] ?? ''), 'officelogo'),
+            'imageWebp' => $this->publicImage($card['imageWebp'] ?? ($detail['imageWebp'] ?? ''), 'officelogo'),
             'phoneHref' => $card['phoneHref'] ?? ($detail['phoneHref'] ?? ''),
             'phoneLabel' => $card['phoneLabel'] ?? ($detail['phoneLabel'] ?? ''),
             'email' => $card['email'] ?? ($detail['email'] ?? ''),
@@ -2080,8 +2424,8 @@ class CorporateResolver
             'urlPath' => $href,
             'name' => $card['name'] ?? $translation->name,
             'role' => $card['role'] ?? $translation->role,
-            'image' => $card['image'] ?? '',
-            'imageWebp' => $card['imageWebp'] ?? '',
+            'image' => $this->publicImage($card['image'] ?? '', 'user'),
+            'imageWebp' => $this->publicImage($card['imageWebp'] ?? '', 'user'),
             'phoneHref' => $card['phoneHref'] ?? '',
             'phoneLabel' => $card['phoneLabel'] ?? '',
             'email' => $card['email'] ?? '',
@@ -2220,6 +2564,11 @@ class CorporateResolver
         }
 
         return null;
+    }
+
+    private function publicImage(mixed $value, string $directory): string
+    {
+        return MediaPath::absolute(is_string($value) ? $value : '', $directory);
     }
 
     private function escapeLike(string $value): string

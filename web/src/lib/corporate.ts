@@ -1,6 +1,7 @@
 import { rewriteBrandDeep } from "@/lib/brand";
 import { config } from "@/lib/config";
 import type { Locale } from "@/lib/locales";
+import type { MapOffice } from "@/lib/api";
 
 export interface CorporateBreadcrumb {
   heading: string;
@@ -283,6 +284,8 @@ export type CorporatePayload =
       urlPath: string;
       title: string;
       price: string;
+      processType?: string;
+      badges?: string[];
       gallery: ListingGallerySlide[];
       locationLinks: { href: string | null; label: string }[];
       specs: { label: string; value: string }[];
@@ -319,6 +322,7 @@ export type CorporatePayload =
       filter: DirectoryFilterData;
       foundLabel: string;
       emptyLabel?: string;
+      emptySearchLabel?: string;
       items: DirectoryCardData[];
       hasResults: boolean;
       pagination: DirectoryPagination;
@@ -337,15 +341,20 @@ export type CorporatePayload =
       email: string;
       address: string;
       instagram: string;
+      social?: { network: string; href: string }[];
       portfoliosHref: string;
       portfoliosLabel: string;
       tabs: { id: string; label: string }[];
+      owners?: DirectoryCardData[];
+      owner?: DirectoryCardData | null;
       teamGroups: { heading: string; members: DirectoryCardData[] }[];
       listings: ListingCardData[];
       emptyListingsLabel?: string;
       seeAllHref?: string;
       seeAllLabel?: string;
+      pin?: MapOffice | null;
       map: { query?: string; iframeSrc?: string; directionsLabel?: string; streetViewLabel?: string };
+      rankBadges?: RankBadge[];
       breadcrumb: CorporateBreadcrumb;
       meta: CorporateMeta;
       alternates: Record<string, string>;
@@ -358,6 +367,7 @@ export type CorporatePayload =
       filter: DirectoryFilterData;
       foundLabel: string;
       emptyLabel?: string;
+      emptySearchLabel?: string;
       items: DirectoryCardData[];
       hasResults: boolean;
       pagination: DirectoryPagination;
@@ -369,6 +379,7 @@ export type CorporatePayload =
       urlPath: string;
       name: string;
       role: string;
+      title?: string;
       image: string;
       imageWebp: string;
       email: string;
@@ -393,6 +404,7 @@ export type CorporatePayload =
         captchaError: string;
       };
       ratingLabel: string;
+      rankBadges?: RankBadge[];
       breadcrumb: CorporateBreadcrumb;
       meta: CorporateMeta;
       alternates: Record<string, string>;
@@ -407,6 +419,31 @@ export interface DirectoryPagination {
   searchQuery: string;
 }
 
+export interface DirectoryPlace {
+  city: string;
+  districts: string[];
+}
+
+export interface DirectoryUi {
+  searchLabel: string;
+  placeholder: string;
+  filterLabel: string;
+  cityLabel: string;
+  districtLabel: string;
+  officeLabel: string;
+  cityChoose: string;
+  districtChoose: string;
+  officeChoose: string;
+  officeSearch: string;
+  pageStatus: string;
+  clearLabel: string;
+  clearSearchLabel: string;
+  emptySearchLabel: string;
+  loadingLabel: string;
+  closeLabel: string;
+  chooseLabel: string;
+}
+
 export interface DirectoryFilterData {
   action: string;
   searchHeading: string;
@@ -416,6 +453,17 @@ export interface DirectoryFilterData {
   bindUrls: Record<string, string>;
   values: Record<string, string>;
   selectedLabels: Record<string, string>;
+  places?: DirectoryPlace[];
+  offices?: { id: string; name: string }[];
+  ui?: DirectoryUi;
+}
+
+export interface RankBadge {
+  year: number | null;
+  category: "ciro" | "islem" | "club";
+  label: string;
+  rank: number | null;
+  imageUrl: string;
 }
 
 export interface DirectoryCardData {
@@ -423,6 +471,9 @@ export interface DirectoryCardData {
   urlPath: string;
   name: string;
   role?: string;
+  title?: string;
+  owners?: DirectoryCardData[];
+  owner?: DirectoryCardData | null;
   image: string;
   imageWebp: string;
   phoneHref: string;
@@ -431,6 +482,8 @@ export interface DirectoryCardData {
   location?: string;
   instagram?: string;
   variant: "office" | "consultant";
+  badges?: { title: string; period: string }[];
+  rankBadges?: RankBadge[];
 }
 
 export interface ListingCardData {
@@ -450,6 +503,8 @@ export interface ListingCardData {
   features: { icon: string; text: string }[];
   detailLabel: string;
   style?: string;
+  images?: string[];
+  has_watermarked_media?: boolean;
 }
 
 export interface ListingGallerySlide {
@@ -458,6 +513,7 @@ export interface ListingGallerySlide {
   imageWebp: string;
   thumb: string;
   caption: string;
+  is_watermarked?: boolean;
 }
 
 export interface ListingAgentData {
@@ -474,6 +530,8 @@ export interface ListingAgentData {
   phones: { href: string; label: string; icon: string }[];
   emailHref: string;
   emailLabel: string;
+  /** Omitted means the named consultant is shown. `false` keeps the office block. */
+  approved?: boolean;
 }
 
 export interface ListingFilterData {
@@ -498,13 +556,14 @@ export async function fetchCorporatePage(
 ): Promise<CorporatePayload | null> {
   const params = new URLSearchParams({ locale, path });
   if (pageIndex > 1) {
+    params.set("page", String(pageIndex));
     params.set("pageIndex", String(pageIndex));
   }
   if (searchText !== "") {
     params.set("searchText", searchText);
   }
   for (const [key, value] of Object.entries(extraQuery)) {
-    if (key === "pageIndex" || key === "searchText" || value === undefined) {
+    if (key === "page" || key === "pageIndex" || key === "searchText" || key === "locale" || key === "path" || value === undefined) {
       continue;
     }
     if (Array.isArray(value)) {

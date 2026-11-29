@@ -1,78 +1,139 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import {
-  canApproveEarnings,
   canDeleteRecords,
-  canDeleteTeam,
-  canManageBadges,
-  canManageCommission,
-  canManageDuty,
-  canManageMatchmaking,
-  canManageRates,
-  canManageTeam,
   canVerify,
-  isManager,
+  canWriteBranches,
+  integrationLinks,
   roleOf,
+  settingsLinks,
+  settingsPageAccess,
 } from "@/components/portal/office/access";
 import { OfficeError, officeCall, one, rows, text, type OfficeRecord } from "@/components/portal/office/api";
+import { matchedFieldErrors, withFieldErrors } from "@/components/portal/office/field-errors";
 import { OfficeDashboard } from "@/components/portal/office/dashboard";
-import { ConfirmButton, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
-import { Icon } from "@/components/portal/shell";
+import { OfficeSettingsForm } from "@/components/portal/office/office-settings-form";
+import { PortfolioList } from "@/components/portal/office/portfolio-list";
+import { TeamSettings } from "@/components/portal/office/team-settings";
+import { ConfirmButton, ConfirmDialog, PageFrame, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
+import { Sheet } from "@/components/portal/shell";
+import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
+import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
+import {
+  portfolioCode,
+  portfolioConsultant,
+  portfolioPrice,
+  portfolioPrimaryKind,
+  portfolioRent,
+  portfolioSwatch,
+  portfolioTitle,
+  rowTab,
+  type PortfolioPrimaryKind,
+} from "@/lib/portfolio-list";
+import { collaborationPath, officeSectionDenied, withLang } from "@/lib/portal-ux";
+import { branchBody } from "@/lib/office-settings";
+import {
+  contactCreateBody,
+  contactOptions,
+  filterContacts,
+  flattenCategories,
+  manualDraftBody,
+  manualDraftIssues,
+  preferCategoryTree,
+  recordId,
+  searchCategories,
+  type ManualField,
+} from "@/lib/manual-listing";
+import {
+  classifySahibindenImportFailure,
+  parseSahibindenListing,
+  portfolioDraftFromImport,
+  SAHIBINDEN_IMPORT_ERROR_TEXT,
+  type PortfolioImportDraft,
+  type SahibindenImportError,
+} from "@/lib/sahibinden-listing";
+import {
+  activationDocsExempt,
+  activationRules,
+  complianceSubmitBody,
+  isPackageLimit,
+  isUltraQuickDraft,
+  missingRequired,
+  submitNotice,
+  ultraQuickBody,
+  type QuickRule,
+} from "@/lib/quick-publish";
 
-export function OfficeWork({ parts }: { parts: string[] }) {
+export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string }) {
+  const { office, locale } = useOffice();
   const [head, id] = parts;
+  if (officeSectionDenied(parts, roleOf(office), office)) {
+    return (
+      <section className="glass-card">
+        <p>{PORTAL_UX_COPY[locale].denied}</p>
+      </section>
+    );
+  }
   if (!head) return <OfficeDashboard />;
   if (head === "contacts") return id === "new" ? <ContactForm /> : id ? <ContactDetail id={id} /> : <ContactList />;
-  if (head === "portfolios") return id === "new" ? <PortfolioForm /> : id ? <PortfolioDetail id={id} /> : <PortfolioList />;
-  if (head === "demands") return id === "new" ? <DemandForm /> : id ? <DemandDetail id={id} /> : <DemandList />;
-  if (head === "matches") return <SimpleList title="Eşleşmeler" path="matches" />;
+  if (head === "listings") return <PortfolioList />;
+  if (head === "portfolios") return id === "new" ? <PortfolioNew step={parts[2]} /> : id ? <PortfolioDetail id={id} /> : <PortfolioList />;
+  if (head === "demands") return <DemandScreen id={id} />;
+  if (head === "matches") return <SimpleList title={PORTAL_UX_COPY[locale].matches} path="matches" />;
   if (head === "calendar") return <Calendar />;
-  if (head === "earnings") return <Earnings />;
-  if (head === "reports") return <SimpleList title="Kapanış raporları" path="reports/closings" />;
+  if (head === "earnings") return <section className="glass-card"><p>{PORTAL_UX_COPY[locale].denied}</p></section>;
+  if (head === "reports") return roleOf(office) === "agent" ? <SimpleList title={PORTAL_UX_COPY[locale].performance} path="reports/closings" /> : <ReportsHub parts={parts} tab={tab} />;
   if (head === "collaborations") return <Collaborations />;
   if (head === "lease") return <Lease />;
-  if (head === "sahibinden") return <Sahibinden />;
-  if (head === "settings") return <Settings page={id} />;
+  if (head === "branches") return <BranchList />;
+  if (head === "settings") return <Settings parts={parts.slice(1)} />;
   return <p className="glass-muted">Bu bölüm yok.</p>;
 }
 
 function useData(path: string) {
   const { officeId, notice } = useOffice();
   const [data, setData] = useState<unknown>(undefined);
+  const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   useEffect(() => {
-    if (path === "") {
+    if (path === "" || /(?:^|[?&])(?:city_id|district_id)=0(?:&|$)/.test(path)) {
       return;
     }
     let cancelled = false;
+    setFailed(false);
     officeCall(path, officeId)
       .then((payload) => {
-        if (!cancelled) setData(payload);
+        if (!cancelled) {
+          setFailed(false);
+          setData(payload);
+        }
       })
       .catch((error: Error) => {
-        if (!cancelled) setData((current: unknown) => (current === undefined ? null : current));
+        if (!cancelled) {
+          setFailed(true);
+          setData((current: unknown) => (current === undefined ? null : current));
+        }
         notice(`Hata: ${error.message}`);
       });
     return () => {
       cancelled = true;
     };
   }, [path, officeId, notice, version]);
-  return { data, reload: () => setVersion((value) => value + 1) };
+  return { data, failed, reload: () => setVersion((value) => value + 1) };
 }
 
 function ContactList() {
+  const { locale } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
   const list = useData("contacts");
   return (
-    <section className="glass-card">
-      <div className="glass-head">
-        <h2>Kişiler</h2>
-        <Link className="glass-btn-lite" href="/portal/office/contacts/new"><Icon name="plus" />Yeni kişi</Link>
-      </div>
-      <RecordTable rows={rows(list.data)} loading={list.data === undefined} href={(row) => `/portal/office/contacts/${row.id}`} />
-    </section>
+    <PageFrame title={copy.contacts} action={<Link className="ux-create" href={withLang("/portal/office/contacts/new", locale)}>+ {copy.newContact}</Link>}>
+      <RecordTable rows={rows(list.data)} loading={list.data === undefined} href={(row) => withLang(`/portal/office/contacts/${row.id}`, locale)} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
+    </PageFrame>
   );
 }
 
@@ -115,19 +176,6 @@ function ContactDetail({ id }: { id: string }) {
           <ConfirmButton label="Sil" message="Kişi kalıcı olarak silinir." onConfirm={() => officeCall(`contacts/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/contacts"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} />
         ) : null}
       </div>
-    </section>
-  );
-}
-
-function PortfolioList() {
-  const list = useData("portfolios");
-  return (
-    <section className="glass-card">
-      <div className="glass-head">
-        <h2>Portföy</h2>
-        <Link className="glass-btn-lite" href="/portal/office/portfolios/new"><Icon name="plus" />Yeni portföy</Link>
-      </div>
-      <RecordTable rows={rows(list.data)} loading={list.data === undefined} href={(row) => `/portal/office/portfolios/${row.id}`} />
     </section>
   );
 }
@@ -218,7 +266,7 @@ function VoiceDraft({ kind }: { kind: "portfolio" | "demand" }) {
   }
 
   return (
-    <section className="glass-card">
+    <section className="glass-card" data-screen={kind === "portfolio" ? "portfolio-voice" : undefined}>
       <h3>Sesli taslak</h3>
       <textarea value={transcript} placeholder="Konuşma metni" onChange={(event) => setTranscript(event.target.value)} />
       <div className="glass-actions">
@@ -285,49 +333,522 @@ function ChunkedMedia({ id, onDone }: { id: string; onDone: () => void }) {
   );
 }
 
-function PortfolioForm() {
-  const { officeId, notice } = useOffice();
-  const contacts = useData("contacts?limit=100");
-  const categories = useData("categories");
-  const cities = useData("locations/cities");
-  const [city, setCity] = useState("");
-  const [district, setDistrict] = useState("");
-  const districts = useData(city ? `locations/districts?city_id=${city}` : "locations/districts?city_id=0");
-  const neighborhoods = useData(district ? `locations/neighborhoods?district_id=${district}` : "locations/neighborhoods?district_id=0");
+function PortfolioNew({ step }: { step?: string }) {
+  const { locale, notice } = useOffice();
+  const manual = PORTAL_UX_COPY[locale].manual;
+  if (step === "manual") return <PortfolioForm />;
+  if (step === "voice") return <VoiceDraft kind="portfolio" />;
+  if (step === "sahibinden") return <SahibindenImport />;
+  if (step === "quick") return <PortfolioQuick />;
+  if (step) return <p className="glass-muted">Bu bölüm yok.</p>;
   return (
-    <>
-    <VoiceDraft kind="portfolio" />
-    <Form
-      title="Yeni portföy"
-      onSubmit={async (form) => {
-        const payload = await officeCall("portfolios/quick", officeId, {
+    <section className="glass-card" data-screen="portfolio-new">
+      <h2>{manual.title}</h2>
+      <p className="glass-muted">{manual.prompt}</p>
+      <div className="portfolio-choice-grid">
+        <Link className="portfolio-choice" href={withLang("/portal/office/portfolios/new/manual", locale)} data-choice="manual">
+          <span className="portfolio-choice-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28">
+              <path d="M4 20h4l10.5-10.5-4-4L4 16v4z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+              <path d="M13 6.5l4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          </span>
+          <span>
+            <strong>{manual.detailed}</strong>
+            <small>{manual.detailedHint}</small>
+          </span>
+        </Link>
+        <Link className="portfolio-choice" href={withLang("/portal/office/portfolios/new/voice", locale)} data-choice="voice">
+          <span className="portfolio-choice-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28">
+              <rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+              <path d="M6 11a6 6 0 0 0 12 0M12 17v4M8 21h8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          </span>
+          <span>
+            <strong>{manual.voice}</strong>
+            <small>{manual.voiceHint}</small>
+          </span>
+        </Link>
+        <Link className="portfolio-choice" href={withLang("/portal/office/portfolios/new/quick", locale)} data-choice="quick" onClick={() => notice(manual.quickToast)}>
+          <span className="portfolio-choice-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28">
+              <path d="M13 2L5 14h6l-1 8 9-14h-6l0-6z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+            </svg>
+          </span>
+          <span>
+            <strong>{manual.quick}</strong>
+            <small>{manual.quickHint}</small>
+          </span>
+        </Link>
+      </div>
+      <p className="portfolio-secondary">
+        <Link className="glass-link" href={withLang("/portal/office/portfolios/new/sahibinden", locale)} data-choice="sahibinden">{manual.sahibinden}</Link>
+      </p>
+    </section>
+  );
+}
+
+function complianceForm(body: { stage: "activate"; items: Record<string, { value: string }> }, rules: readonly QuickRule[], files: Record<number, File | null>): FormData {
+  const form = new FormData();
+  form.append("stage", body.stage);
+  for (const [ruleId, item] of Object.entries(body.items)) {
+    form.append(`items[${ruleId}][value]`, item.value);
+  }
+  for (const rule of rules) {
+    const file = files[rule.id];
+    if (rule.inputType === "file" && file instanceof File) {
+      form.append(`items[${rule.id}][file]`, file);
+    }
+  }
+  return form;
+}
+
+function PortfolioQuick() {
+  const { officeId, office, locale, notice } = useOffice();
+  const copy = PORTAL_UX_COPY[locale].quickPublish;
+  const manual = PORTAL_UX_COPY[locale].manual;
+  const rulesPayload = useData("office/compliance-rules?stage=activate");
+  const loaded = rulesPayload.data !== undefined && rulesPayload.data !== null;
+  const rules = activationRules(rulesPayload.data);
+  const exempt = activationDocsExempt(office);
+  const [values, setValues] = useState<Record<number, string>>({});
+  const [files, setFiles] = useState<Record<number, File | null>>({});
+  const [listingType, setListingType] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [createdId, setCreatedId] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  function fileFlags(): Record<number, boolean> {
+    const flags: Record<number, boolean> = {};
+    for (const [id, file] of Object.entries(files)) {
+      flags[Number(id)] = file instanceof File;
+    }
+    return flags;
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!loaded || pending) {
+      return;
+    }
+    if (missingRequired(rules, values, fileFlags(), exempt).length > 0) {
+      notice(copy.missing);
+      return;
+    }
+    notice(copy.confirmToast);
+    setConfirmOpen(true);
+  }
+
+  async function send() {
+    setConfirmOpen(false);
+    setPending(true);
+    try {
+      let id = createdId;
+      if (!id) {
+        const created = await officeCall("portfolios/ultra-quick", officeId, {
           method: "POST",
-          body: {
-            contact_id: Number(form.get("contact_id")),
-            category_id: Number(form.get("category_id")),
-            price: Number(form.get("price")),
-            city_id: Number(form.get("city_id")),
-            district_id: Number(form.get("district_id")),
-            neighborhood_id: Number(form.get("neighborhood_id")),
-            type: form.get("type"),
-            title: form.get("title") || null,
-          },
+          body: ultraQuickBody({ type: listingType, currency }),
         });
-        notice("Portföy taslağı açıldı.");
-        const id = one(payload)?.id;
-        if (id) window.location.href = `/portal/office/portfolios/${id}`;
-      }}
-    >
-      <input name="title" placeholder="Başlık" />
-      <select name="contact_id" required defaultValue=""><option value="">Kişi</option>{rows(contacts.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["first_name"])}</option>)}</select>
-      <select name="category_id" required defaultValue=""><option value="">Kategori</option>{rows(categories.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}</select>
-      <select name="type" required defaultValue="sale"><option value="sale">Satılık</option><option value="rent">Kiralık</option></select>
-      <input name="price" type="number" min="0" placeholder="Fiyat" required />
-      <select name="city_id" required value={city} onChange={(event) => { setCity(event.target.value); setDistrict(""); }}><option value="">İl</option>{rows(cities.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}</select>
-      <select name="district_id" required value={district} onChange={(event) => setDistrict(event.target.value)}><option value="">İlçe</option>{rows(districts.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}</select>
-      <select name="neighborhood_id" required defaultValue=""><option value="">Mahalle</option>{rows(neighborhoods.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}</select>
-    </Form>
-    </>
+        id = String(one(created)?.id ?? "");
+        if (!id) {
+          notice(copy.failed);
+          return;
+        }
+        setCreatedId(id);
+      }
+      const body = complianceSubmitBody(rules, values);
+      const attached = rules.some((rule) => rule.inputType === "file" && files[rule.id] instanceof File);
+      const payload = attached
+        ? await officeCall(`portfolios/${id}/compliance-submit`, officeId, { method: "POST", form: complianceForm(body, rules, files) })
+        : await officeCall(`portfolios/${id}/compliance-submit`, officeId, { method: "POST", body });
+      notice(submitNotice(payload, { pending: copy.pending, saved: copy.saved }));
+      window.location.href = `/portal/office/portfolios/${id}`;
+    } catch (error) {
+      if (error instanceof OfficeError && isPackageLimit(error)) {
+        notice(error.message);
+        return;
+      }
+      notice(`Hata: ${error instanceof Error ? error.message : copy.failed}`);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="glass-card" data-screen="portfolio-quick" data-exempt={exempt ? "true" : "false"}>
+      <h2>{copy.title}</h2>
+      <p className="glass-muted">{copy.lead}</p>
+      <form className="glass-form" aria-busy={!loaded || pending} onSubmit={onSubmit}>
+        <select value={listingType} aria-label={copy.type} onChange={(event) => setListingType(event.target.value)}>
+          <option value="">{copy.typeEmpty}</option>
+          <option value="sale">{manual.sale}</option>
+          <option value="rent">{manual.rent}</option>
+        </select>
+        <input value={currency} maxLength={8} placeholder={copy.currency} aria-label={copy.currency} onChange={(event) => setCurrency(event.target.value)} />
+        <h3>{copy.section}</h3>
+        {loaded && rules.length === 0 ? <p className="glass-muted" data-rules="empty">{copy.empty}</p> : null}
+        {exempt ? <p className="glass-notice" data-tone="info">{copy.exempt}</p> : null}
+        {rules.map((rule) => {
+          if (rule.inputType === "file") {
+            return (
+              <label key={rule.id}>
+                {rule.label}
+                <input type="file" accept="image/*,application/pdf" onChange={(event) => setFiles((current) => ({ ...current, [rule.id]: event.target.files?.[0] ?? null }))} />
+              </label>
+            );
+          }
+          if (rule.inputType === "checkbox") {
+            return (
+              <label key={rule.id}>
+                <input type="checkbox" checked={values[rule.id] === "1"} onChange={(event) => setValues((current) => ({ ...current, [rule.id]: event.target.checked ? "1" : "" }))} />
+                {rule.label}
+              </label>
+            );
+          }
+          return (
+            <input
+              key={rule.id}
+              type={rule.inputType === "date" ? "date" : rule.inputType === "number" ? "number" : "text"}
+              placeholder={rule.label}
+              aria-label={rule.label}
+              value={values[rule.id] ?? ""}
+              onChange={(event) => setValues((current) => ({ ...current, [rule.id]: event.target.value }))}
+            />
+          );
+        })}
+        <div className="glass-actions">
+          <button className="glass-btn" type="submit" disabled={!loaded || pending}>{copy.submit}</button>
+        </div>
+      </form>
+      <Sheet open={confirmOpen} onClose={() => { setConfirmOpen(false); notice(copy.cancelToast); }} className="glass-confirm">
+        <h2>{copy.confirmTitle}</h2>
+        <p>{copy.confirmBody}</p>
+        <div className="glass-actions">
+          <button className="glass-btn-lite" type="button" onClick={() => { setConfirmOpen(false); notice(copy.cancelToast); }}>{copy.cancel}</button>
+          <button className="glass-btn" type="button" disabled={pending} onClick={() => { notice(copy.submit); void send(); }}>{copy.submit}</button>
+        </div>
+      </Sheet>
+      <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)} onClick={() => notice(manual.backToast)}>{manual.choices}</Link>
+    </section>
+  );
+}
+
+function SahibindenImport() {
+  const { officeId, notice } = useOffice();
+  const [draft, setDraft] = useState<PortfolioImportDraft | null>(null);
+  const [error, setError] = useState<SahibindenImportError | null>(null);
+  const [pending, setPending] = useState(false);
+
+  async function readListing(raw: string) {
+    const parsed = parseSahibindenListing(raw);
+    if (!parsed.ok) {
+      setError("invalid");
+      return;
+    }
+    setError(null);
+    setPending(true);
+    try {
+      const payload = await officeCall("portfolios/import/sahibinden", officeId, { method: "POST", body: { url: parsed.url } });
+      setDraft(portfolioDraftFromImport(payload));
+      notice("İlan okundu. Alanları kontrol edip kaydedin.");
+    } catch (caught) {
+      const status = caught instanceof OfficeError ? caught.status : 0;
+      const message = caught instanceof Error ? caught.message : "";
+      setError(classifySahibindenImportFailure(status, message));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (draft) {
+    return <PortfolioForm draft={draft} />;
+  }
+
+  return (
+    <section className="glass-card" data-screen="sahibinden-import" data-loading={pending ? "true" : "false"}>
+      <h2>Sahibinden linkiyle</h2>
+      <form className="glass-form" aria-busy={pending} onSubmit={(event) => {
+        event.preventDefault();
+        if (pending) return;
+        const form = new FormData(event.currentTarget);
+        readListing(String(form.get("url") ?? "")).catch(() => setError("upstream"));
+      }}>
+        <input name="url" placeholder="sahibinden.com ilan adresi veya ilan numarası" required aria-invalid={error ? true : undefined} disabled={pending} />
+        {error ? <p className="glass-notice" data-tone="error" role="alert" data-error={error}>{SAHIBINDEN_IMPORT_ERROR_TEXT[error]}</p> : null}
+        <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Okunuyor" : "Formu doldur"}</button>
+      </form>
+      <Link className="glass-link" href="/portal/office/portfolios/new">Seçenekler</Link>
+    </section>
+  );
+}
+
+function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
+  const { officeId, locale, notice } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
+  const manual = copy.manual;
+  const contacts = useData("contacts?limit=100");
+  const tree = useData("categories/tree");
+  const treeReady = tree.data !== undefined;
+  const useTree = treeReady && preferCategoryTree(tree.data);
+  const categories = useData(treeReady && !useTree ? "categories" : "");
+  const cities = useData("locations/cities");
+  const [step, setStep] = useState<1 | 2>(1);
+  const [portfolioId, setPortfolioId] = useState("");
+  const [pending, setPending] = useState(false);
+  const [invalid, setInvalid] = useState<ManualField | null>(null);
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [contactId, setContactId] = useState(draft?.contactId ?? "");
+  const [contactQuery, setContactQuery] = useState("");
+  const [personOpen, setPersonOpen] = useState(false);
+  const [person, setPerson] = useState({ firstName: "", lastName: "", phone: "", email: "" });
+  const [categoryId, setCategoryId] = useState(draft?.categoryId ?? "");
+  const [categoryQuery, setCategoryQuery] = useState("");
+  const [type, setType] = useState(draft?.type ?? "sale");
+  const [price, setPrice] = useState(draft?.price ?? "");
+  const [city, setCity] = useState(draft?.cityId ?? "");
+  const [district, setDistrict] = useState(draft?.districtId ?? "");
+  const [neighborhood, setNeighborhood] = useState(draft?.neighborhoodId ?? "");
+  const districts = useData(city ? `locations/districts?city_id=${city}` : "");
+  const neighborhoods = useData(district ? `locations/neighborhoods?district_id=${district}` : "");
+  const people = contactOptions(contacts.data);
+  const shownPeople = filterContacts(people, contactQuery);
+  const categorySource = useTree ? tree.data : categories.data;
+  const categoryReady = useTree || categories.data !== undefined;
+  const categoryRows = categoryReady && categorySource != null ? flattenCategories(categorySource) : [];
+  const shownCategories = searchCategories(categoryRows, categoryQuery);
+  const categoryMissing = categoryReady && (categoryRows.length === 0 || (categoryQuery.trim() !== "" && shownCategories.length === 0));
+  const draftInput = { contactId, categoryId, type, price, cityId: city, districtId: district, neighborhoodId: neighborhood, title };
+
+  function mark(field: ManualField | null) {
+    setInvalid(field);
+    if (field === "price") notice(manual.priceInvalid);
+    else if (field) notice(manual.missing);
+  }
+
+  async function createDraft(): Promise<string> {
+    const body = manualDraftBody(draftInput);
+    if (!body) {
+      mark(manualDraftIssues(draftInput)[0] ?? "contact");
+      return "";
+    }
+    const payload = await officeCall("portfolios/quick", officeId, { method: "POST", body });
+    const id = recordId(payload);
+    if (!id) {
+      notice(manual.missing);
+      return "";
+    }
+    setPortfolioId(id);
+    setInvalid(null);
+    return id;
+  }
+
+  async function saveDraft() {
+    if (pending) return;
+    if (manualDraftIssues(draftInput).length > 0) {
+      mark(manualDraftIssues(draftInput)[0] ?? "contact");
+      return;
+    }
+    setPending(true);
+    try {
+      const id = await createDraft();
+      if (!id) return;
+      notice(manual.draftSaved);
+      window.location.href = withLang(`/portal/office/portfolios/${id}`, locale);
+    } catch (error) {
+      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function nextStep() {
+    if (pending) return;
+    if (manualDraftIssues(draftInput).length > 0) {
+      mark(manualDraftIssues(draftInput)[0] ?? "contact");
+      return;
+    }
+    setPending(true);
+    try {
+      const id = portfolioId || await createDraft();
+      if (!id) return;
+      notice(portfolioId ? manual.next : manual.draftSaved);
+      setStep(2);
+    } catch (error) {
+      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function createPerson(event: FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    const body = contactCreateBody(person);
+    if (!body) {
+      const named = person.firstName.trim() !== "" && person.lastName.trim() !== "" && person.phone.trim() !== "";
+      notice(named ? manual.emailInvalid : manual.missing);
+      return;
+    }
+    setPending(true);
+    try {
+      const payload = await officeCall("contacts", officeId, { method: "POST", body });
+      const id = recordId(payload);
+      if (id) {
+        setContactId(id);
+        setContactQuery(`${body.first_name} ${body.last_name}`);
+      }
+      setPersonOpen(false);
+      setPerson({ firstName: "", lastName: "", phone: "", email: "" });
+      contacts.reload();
+      notice(manual.personSaved);
+    } catch (error) {
+      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function uploadMedia(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!portfolioId || pending) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const file = form.get("files[]");
+    if (!(file instanceof File) || file.size === 0) {
+      notice(manual.missing);
+      return;
+    }
+    setPending(true);
+    try {
+      await officeCall(`portfolios/${portfolioId}/media`, officeId, { method: "POST", form });
+      formElement.reset();
+      notice(manual.uploaded);
+    } catch (error) {
+      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function finish() {
+    if (!portfolioId || pending) return;
+    setPending(true);
+    try {
+      const trimmed = title.trim();
+      if (trimmed) {
+        await officeCall(`portfolios/${portfolioId}`, officeId, { method: "PUT", body: { title: trimmed } });
+      }
+      notice(manual.saved);
+      window.location.href = withLang(`/portal/office/portfolios/${portfolioId}`, locale);
+    } catch (error) {
+      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="glass-card" data-screen="portfolio-manual" data-wizard-step={step}>
+      <h2>{manual.title}</h2>
+      <ol className="manual-steps">
+        <li data-step="1" aria-current={step === 1 ? "step" : undefined}>{manual.step1}</li>
+        <li data-step="2" aria-current={step === 2 ? "step" : undefined}>{manual.step2}</li>
+      </ol>
+      {step === 1 ? (
+        <div data-screen="portfolio-manual-step-1">
+          <label className="manual-pick">
+            {manual.owner}
+            <input
+              name="contact_query"
+              placeholder={manual.ownerSearch}
+              value={contactQuery}
+              aria-invalid={invalid === "contact" || undefined}
+              onChange={(event) => { setContactQuery(event.target.value); if (invalid === "contact") setInvalid(null); }}
+            />
+          </label>
+          <ul className="manual-results" data-list="contacts">
+            {shownPeople.map((row) => (
+              <li key={row.id}>
+                <button type="button" aria-selected={contactId === row.id} onClick={() => { setContactId(row.id); setContactQuery(row.label); setInvalid(invalid === "contact" ? null : invalid); notice(manual.owner); }}>
+                  {row.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {personOpen ? (
+            <form className="glass-form" onSubmit={(event) => { createPerson(event).catch(() => notice(manual.missing)); }}>
+              <input name="first_name" placeholder={copy.firstName} required value={person.firstName} onChange={(event) => setPerson((current) => ({ ...current, firstName: event.target.value }))} />
+              <input name="last_name" placeholder={copy.lastName} required value={person.lastName} onChange={(event) => setPerson((current) => ({ ...current, lastName: event.target.value }))} />
+              <input name="phone" placeholder={copy.phone} required value={person.phone} onChange={(event) => setPerson((current) => ({ ...current, phone: event.target.value }))} />
+              <input name="email" type="email" placeholder={copy.email} value={person.email} onChange={(event) => setPerson((current) => ({ ...current, email: event.target.value }))} />
+              <div className="glass-actions">
+                <button className="glass-btn" type="submit" disabled={pending}>{copy.add}</button>
+                <button className="glass-btn-lite" type="button" onClick={() => { setPersonOpen(false); notice(copy.listings.cancel); }}>{copy.listings.cancel}</button>
+              </div>
+            </form>
+          ) : (
+            <button className="glass-btn-lite" type="button" onClick={() => { setPersonOpen(true); notice(manual.newPerson); }}>+ {manual.newPerson}</button>
+          )}
+          <label className="manual-pick">
+            {manual.category}
+            <input
+              name="category_query"
+              placeholder={manual.categorySearch}
+              value={categoryQuery}
+              aria-invalid={invalid === "category" || undefined}
+              onChange={(event) => { setCategoryQuery(event.target.value); if (invalid === "category") setInvalid(null); }}
+            />
+          </label>
+          {categoryMissing ? <p className="glass-notice" data-tone="error" role="status">{manual.categoryEmpty}</p> : null}
+          <ul className="manual-results" data-list="categories">
+            {shownCategories.map((row) => (
+              <li key={row.id}>
+                <button type="button" aria-selected={categoryId === row.id} style={{ paddingLeft: 12 + row.depth * 12 }} onClick={() => { setCategoryId(row.id); setCategoryQuery(row.label); setInvalid(invalid === "category" ? null : invalid); notice(manual.category); }}>
+                  {row.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <select name="type" required value={type} aria-invalid={invalid === "type" || undefined} onChange={(event) => setType(event.target.value === "rent" ? "rent" : "sale")}>
+            <option value="sale">{manual.sale}</option>
+            <option value="rent">{manual.rent}</option>
+          </select>
+          <input name="price" inputMode="decimal" placeholder={manual.price} required value={price} aria-invalid={invalid === "price" || undefined} onChange={(event) => { setPrice(event.target.value); if (invalid === "price") setInvalid(null); }} />
+          <select name="city_id" required value={city} aria-invalid={invalid === "city" || undefined} onChange={(event) => { setCity(event.target.value); setDistrict(""); setNeighborhood(""); if (invalid === "city") setInvalid(null); }}>
+            <option value="">{manual.city}</option>
+            {rows(cities.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
+          </select>
+          <select name="district_id" required value={district} aria-invalid={invalid === "district" || undefined} onChange={(event) => { setDistrict(event.target.value); setNeighborhood(""); if (invalid === "district") setInvalid(null); }}>
+            <option value="">{manual.district}</option>
+            {rows(districts.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
+          </select>
+          <select name="neighborhood_id" required value={neighborhood} aria-invalid={invalid === "neighborhood" || undefined} onChange={(event) => { setNeighborhood(event.target.value); if (invalid === "neighborhood") setInvalid(null); }}>
+            <option value="">{manual.neighborhood}</option>
+            {rows(neighborhoods.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
+          </select>
+          <div className="glass-actions">
+            <button className="glass-btn-lite" type="button" disabled={pending} onClick={() => { saveDraft().catch(() => notice(manual.missing)); }}>{manual.saveDraft}</button>
+            <button className="glass-btn" type="button" disabled={pending} onClick={() => { nextStep().catch(() => notice(manual.missing)); }}>{manual.next}</button>
+          </div>
+        </div>
+      ) : (
+        <div data-screen="portfolio-manual-step-2">
+          <input name="title" placeholder={manual.listingTitle} value={title} onChange={(event) => setTitle(event.target.value)} />
+          <form className="glass-form" onSubmit={(event) => { uploadMedia(event).catch(() => notice(manual.missing)); }}>
+            <input name="files[]" type="file" accept="image/*,video/mp4,application/pdf" required />
+            <button className="glass-btn-lite" type="submit" disabled={pending}>{manual.upload}</button>
+          </form>
+          {portfolioId ? <ChunkedMedia id={portfolioId} onDone={() => undefined} /> : null}
+          <div className="glass-actions">
+            <button className="glass-btn-lite" type="button" onClick={() => { setStep(1); notice(manual.backToast); }}>{manual.back}</button>
+            <button className="glass-btn" type="button" disabled={pending} onClick={() => { finish().catch(() => notice(manual.missing)); }}>{manual.finish}</button>
+          </div>
+        </div>
+      )}
+      <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)}>{manual.choices}</Link>
+    </section>
   );
 }
 
@@ -606,14 +1127,34 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
       <input name="eids_expires_at" type="date" defaultValue={typeof portfolio.eids_expires_at === "string" ? portfolio.eids_expires_at.slice(0, 10) : ""} />
       <div className="glass-actions">
         <button className="glass-btn-lite" type="submit">Kaydet</button>
-        <button className="glass-btn" name="publish" type="submit">{status === "active" ? "Sitede yayınla" : "Aktife al"}</button>
+        <button className="glass-btn" id="portfolio-publish" name="publish" type="submit">{status === "active" ? "Sitede yayınla" : "Aktife al"}</button>
       </div>
     </form>
   );
 }
 
+function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
+  const items = portfolioMedia(portfolio);
+  if (items.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="portfolio-media">
+      {items.map((item, index) => {
+        const src = mediaThumb(item);
+        return (
+          <li key={String(item.id ?? index)}>
+            {src ? <img alt="" src={src} /> : null}
+            <WatermarkBadge flagged={isWatermarkedImage(item)} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function PortfolioDetail({ id }: { id: string }) {
-  const { officeId, office, notice } = useOffice();
+  const { officeId, office, locale, notice } = useOffice();
   const item = useData(`portfolios/${id}`);
   const role = roleOf(office);
   async function act(path: string, body?: unknown) {
@@ -625,10 +1166,35 @@ function PortfolioDetail({ id }: { id: string }) {
       notice(`Hata: ${error instanceof Error ? error.message : "İşlem tamamlanamadı."}`);
     }
   }
+  const portfolio = one(item.data);
+  const primary = portfolio ? portfolioPrimaryKind(portfolio, canVerify(office)) : null;
+  function runPrimary(kind: PortfolioPrimaryKind) {
+    if (kind === "approve") {
+      void act(`portfolios/${id}/approve`);
+      return;
+    }
+    if (kind === "showcase") {
+      void act(`portfolios/${id}/generate-showcase-link`);
+      return;
+    }
+    if (kind === "sahibinden") {
+      const input = document.getElementById("sahibinden-url");
+      input?.scrollIntoView({ block: "center" });
+      if (input instanceof HTMLInputElement) input.focus();
+      return;
+    }
+    document.getElementById("portfolio-publish")?.scrollIntoView({ block: "center" });
+    if (document.getElementById("portfolio-publish") instanceof HTMLButtonElement) {
+      (document.getElementById("portfolio-publish") as HTMLButtonElement).click();
+    }
+  }
   return (
     <section className="glass-card">
       <h2>Portföy</h2>
-      <RecordView value={item.data} />
+      {isUltraQuickDraft(portfolio) ? <p className="glass-muted" data-hint="quick-draft">{PORTAL_UX_COPY[locale].quickPublish.draftHint}</p> : null}
+      <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
+      <PortfolioSummary portfolio={portfolio} primary={primary} onPrimary={runPrimary} />
+      <PortfolioGallery portfolio={portfolio} />
       <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
       <div className="glass-actions">
         {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
@@ -640,7 +1206,7 @@ function PortfolioDetail({ id }: { id: string }) {
         const form = new FormData(event.currentTarget);
         act(`portfolios/${id}/import/sahibinden/apply`, { url: form.get("url") });
       }}>
-        <input name="url" placeholder="Sahibinden ilan adresi" required />
+        <input id="sahibinden-url" name="url" placeholder="Sahibinden ilan adresi" required />
         <button className="glass-btn-lite" type="submit">Sahibinden üzerinden doldur</button>
       </form>
       <form onSubmit={(event) => {
@@ -851,16 +1417,83 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
   );
 }
 
+function PortfolioSummary({
+  portfolio,
+  primary,
+  onPrimary,
+}: {
+  portfolio: OfficeRecord | null;
+  primary: PortfolioPrimaryKind | null;
+  onPrimary: (kind: PortfolioPrimaryKind) => void;
+}) {
+  const { locale } = useOffice();
+  if (!portfolio) return null;
+  const row = portfolio;
+  const tab = rowTab(row);
+  const status = tab && tab !== "all" ? PORTAL_UX_COPY[locale].listings.tabs[tab] : String(row.status ?? "");
+  const cover = portfolioMedia(row)[0];
+  const src = cover ? mediaThumb(cover) : "";
+  const amount = portfolioPrice(row);
+  const price = amount == null ? "" : new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(amount);
+  const shown = price && portfolioRent(row) ? `${price}/ay` : price;
+  const consultant = portfolioConsultant(row);
+  return (
+    <article className="ux-port-summary">
+      {src ? <img alt="" src={src} /> : <span className="ux-port-swatch" style={{ background: portfolioSwatch(String(row.id ?? portfolioTitle(row))) }} />}
+      <div>
+        <h3>{portfolioTitle(row)}</h3>
+        <p className="ux-port-meta">{[portfolioCode(row), shown, consultant].filter(Boolean).join(" · ")}</p>
+        {status ? <span className="ux-port-pill" data-tab={tab ?? "all"}>{status}</span> : null}
+        {primary ? <button className="glass-btn" type="button" onClick={() => onPrimary(primary)}>{primaryLabel(primary, String(row.status ?? ""))}</button> : null}
+      </div>
+    </article>
+  );
+}
+
+function primaryLabel(kind: PortfolioPrimaryKind, status: string): string {
+  if (kind === "approve") return "Onayla";
+  if (kind === "sahibinden") return "Sahibinden kodu";
+  if (kind === "showcase") return "Vitrin bağlantısı";
+  return status === "active" ? "Sitede yayınla" : "Aktife al";
+}
+
+function DemandScreen({ id }: { id?: string }) {
+  const route = demandRoute(id);
+  if (route === "create") return <DemandForm />;
+  if (route === "pool") return <DemandPool />;
+  if (route === "detail" && id) return <DemandDetail id={id} />;
+  if (route === "missing") return <DemandMissing />;
+  return <DemandList />;
+}
+
+function DemandPool() {
+  const { locale } = useOffice();
+  return (
+    <PageFrame title={PORTAL_UX_COPY[locale].demands}>
+      <p>Ofis içi talep havuzu hazırlanıyor</p>
+      <Link className="glass-btn-lite" href={withLang("/portal/office/demands", locale)}>Listeye dön</Link>
+    </PageFrame>
+  );
+}
+
+function DemandMissing() {
+  const { locale } = useOffice();
+  return (
+    <PageFrame title={PORTAL_UX_COPY[locale].demands}>
+      <p>Talep bulunamadı.</p>
+      <Link className="glass-btn-lite" href={withLang("/portal/office/demands", locale)}>Listeye dön</Link>
+    </PageFrame>
+  );
+}
+
 function DemandList() {
+  const { locale } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
   const list = useData("demands");
   return (
-    <section className="glass-card">
-      <div className="glass-head">
-        <h2>Talepler</h2>
-        <Link className="glass-btn-lite" href="/portal/office/demands/new"><Icon name="plus" />Yeni talep</Link>
-      </div>
-      <RecordTable rows={rows(list.data)} loading={list.data === undefined} href={(row) => `/portal/office/demands/${row.id}`} />
-    </section>
+    <PageFrame title={copy.demands} action={<Link className="ux-create" href={withLang("/portal/office/demands/new", locale)}>+ {copy.newDemand}</Link>}>
+      <RecordTable rows={rows(list.data)} loading={list.data === undefined} href={(row) => withLang(`/portal/office/demands/${row.id}`, locale)} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
+    </PageFrame>
   );
 }
 
@@ -923,27 +1556,73 @@ function DemandForm() {
 }
 
 function DemandDetail({ id }: { id: string }) {
-  const { officeId, office, notice } = useOffice();
+  const { officeId, office, locale, notice } = useOffice();
   const item = useData(`demands/${id}`);
+  const record = one(item.data);
+  const missing = item.failed || (item.data !== undefined && (record == null || record.id == null));
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [result, setResult] = useState<DemandCloseResult>("success");
+  const [note, setNote] = useState("");
+  if (item.data === undefined && !item.failed) {
+    return (
+      <section className="glass-card">
+        <h2>Talep</h2>
+        <RecordView value={undefined} />
+      </section>
+    );
+  }
+  if (missing) {
+    return (
+      <PageFrame title="Talep">
+        <p>Talep yüklenemedi.</p>
+        <Link className="glass-btn-lite" href={withLang("/portal/office/demands", locale)}>Listeye dön</Link>
+      </PageFrame>
+    );
+  }
+  function cancelClose() {
+    setCloseOpen(false);
+    notice("Kapatma iptal edildi.");
+  }
+  function confirmClose() {
+    const body = demandCloseBody(result, note);
+    setCloseOpen(false);
+    officeCall(`demands/${id}/close-external`, officeId, { method: "POST", body })
+      .then(() => item.reload())
+      .catch((error: Error) => notice(`Hata: ${error.message}`));
+  }
   return (
     <section className="glass-card">
       <h2>Talep</h2>
       <RecordView value={item.data} />
       <div className="glass-actions">
-        <button className="glass-btn-lite" type="button" onClick={() => officeCall(`demands/${id}/close-external`, officeId, { method: "POST", body: { result: "success" } }).then(() => item.reload()).catch((error: Error) => notice(`Hata: ${error.message}`))}>Kapat</button>
+        <button className="glass-btn-lite" type="button" onClick={() => { setResult("success"); setNote(""); setCloseOpen(true); }}>Kapat</button>
         {canDeleteRecords(roleOf(office)) ? <ConfirmButton label="Sil" message="Talep kalıcı olarak silinir." onConfirm={() => officeCall(`demands/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/demands"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
       </div>
+      <ConfirmDialog open={closeOpen} title="Talebi kapat" message="Sonucu seçin. Vazgeç istek göndermez." confirmLabel="Kapat" onConfirm={confirmClose} onCancel={cancelClose}>
+        <label className="ux-field">
+          <span>Sonuç</span>
+          <select value={result} onChange={(event) => setResult(event.target.value as DemandCloseResult)}>
+            <option value="success">Başarılı</option>
+            <option value="failure">Başarısız</option>
+            <option value="cancelled">İptal</option>
+          </select>
+        </label>
+        <label className="ux-field">
+          <span>Not</span>
+          <textarea value={note} rows={3} onChange={(event) => setNote(event.target.value)} />
+        </label>
+      </ConfirmDialog>
     </section>
   );
 }
 
 function Calendar() {
-  const { officeId, notice } = useOffice();
+  const { officeId, notice, locale } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
   const list = useData("appointments");
   return (
-    <section className="glass-card">
-      <h2>Takvim</h2>
-      <RecordTable rows={rows(list.data)} loading={list.data === undefined} />
+    <PageFrame title={copy.calendar}>
+      <RecordTable rows={rows(list.data)} loading={list.data === undefined} empty={copy.noAppointments} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
       <Form
         title="Randevu"
         onSubmit={async (form) => {
@@ -955,73 +1634,34 @@ function Calendar() {
         <input name="title" placeholder="Başlık" required />
         <input name="starts_at" type="datetime-local" required />
       </Form>
-    </section>
+    </PageFrame>
   );
 }
 
-function Earnings() {
-  const { officeId, office, notice } = useOffice();
-  const list = useData("earnings");
-  const balance = useData("earnings/balance");
-  const role = roleOf(office);
+function ReportsHub({ parts, tab }: { parts: string[]; tab: string }) {
+  void parts;
+  void tab;
+  const { locale } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
   return (
-    <section className="glass-card">
-      <h2>Hakediş</h2>
-      <RecordView value={balance.data} />
-      {rows(list.data).map((row) => (
-        <article key={String(row.id)} className="glass-card">
-          <RecordView value={row} />
-          {canApproveEarnings(role) ? (
-            <div className="glass-actions">
-              <button className="glass-btn-lite" type="button" onClick={() => officeCall(`earnings/${row.id}/approve`, officeId, { method: "POST", body: {} }).then(() => list.reload()).catch((error: Error) => notice(`Hata: ${error.message}`))}>Onayla</button>
-              <button className="glass-btn-lite" type="button" onClick={() => officeCall(`earnings/${row.id}/reject`, officeId, { method: "POST", body: {} }).then(() => list.reload()).catch((error: Error) => notice(`Hata: ${error.message}`))}>Reddet</button>
-            </div>
-          ) : null}
-        </article>
-      ))}
-      {canManageRates(role) ? <Link className="glass-link" href="/portal/office/settings/rates">Oranlar</Link> : null}
-      {canApproveEarnings(role) ? (
-        <Form title="Hakediş kaydı" onSubmit={async (form) => {
-          await officeCall("earnings", officeId, {
-            method: "POST",
-            body: {
-              user_id: Number(form.get("user_id")),
-              type: form.get("type"),
-              category: form.get("category"),
-              gross_amount: Number(form.get("gross_amount")),
-              description: form.get("description") || null,
-              period: form.get("period") || null,
-            },
-          });
-          notice("Hakediş kaydedildi.");
-          list.reload();
-        }}>
-          <input name="user_id" type="number" placeholder="Kullanıcı no" required />
-          <select name="type" defaultValue="accrual"><option value="accrual">Tahakkuk</option><option value="payment">Ödeme</option><option value="advance">Avans</option><option value="adjustment">Düzeltme</option></select>
-          <select name="category" defaultValue="sale"><option value="sale">Satış</option><option value="demand">Talep</option><option value="bonus">Prim</option><option value="other">Diğer</option></select>
-          <input name="gross_amount" type="number" min="0.01" step="0.01" placeholder="Tutar" required />
-          <input name="period" placeholder="Dönem YYYY-AA" />
-          <input name="description" placeholder="Açıklama" />
-        </Form>
-      ) : null}
-      <Form title="Mutabakat" onSubmit={async (form) => {
-        await officeCall("earnings/reconciliations", officeId, {
-          method: "POST",
-          body: { user_id: Number(form.get("user_id")), period: form.get("period") },
-        });
-        notice("Mutabakat açıldı.");
-        list.reload();
-      }}>
-        <input name="user_id" type="number" placeholder="Kullanıcı no" required />
-        <input name="period" placeholder="Dönem YYYY-AA" required />
-      </Form>
-    </section>
+    <PageFrame title={copy.reports} crumb={[copy.office, copy.reports]}>
+      <ReportRows />
+    </PageFrame>
   );
+}
+
+function ReportRows() {
+  const { locale } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
+  const list = useData("reports/closings");
+  return <RecordTable rows={rows(list.data)} loading={list.data === undefined} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />;
 }
 
 function Collaborations() {
-  const { officeId, notice } = useOffice();
-  const list = useData("collaboration-requests");
+  const { officeId, notice, locale } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
+  const [direction, setDirection] = useState<"in" | "out">("in");
+  const list = useData(collaborationPath(direction));
   async function send(id: unknown, action: "accept" | "reject") {
     try {
       await officeCall(`collaboration-requests/${id}/${action}`, officeId, { method: "PUT", body: {} });
@@ -1031,49 +1671,31 @@ function Collaborations() {
     }
   }
   return (
-    <section className="glass-card">
-      <h2>İşbirlikleri</h2>
+    <PageFrame title={copy.collaborations}>
+      <div className="ux-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={direction === "in"} onClick={() => setDirection("in")}>{copy.collaborationIn}</button>
+        <button type="button" role="tab" aria-selected={direction === "out"} onClick={() => setDirection("out")}>{copy.collaborationOut}</button>
+      </div>
+      <RecordTable rows={rows(list.data)} loading={list.data === undefined} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
       {rows(list.data).map((row) => (
-        <article key={String(row.id)}>
-          <RecordView value={row} />
-          <div className="glass-actions">
-            <button className="glass-btn-lite" type="button" onClick={() => send(row.id, "accept")}>Kabul</button>
-            <button className="glass-btn-lite" type="button" onClick={() => send(row.id, "reject")}>Red</button>
-          </div>
-        </article>
+        <div className="glass-actions" key={String(row.id)}>
+          <span>{text(row, ["title", "name", "office_name"])}</span>
+          <button className="glass-btn-lite" type="button" onClick={() => send(row.id, "accept")}>Kabul</button>
+          <button className="glass-btn-lite" type="button" onClick={() => send(row.id, "reject")}>Red</button>
+        </div>
       ))}
-    </section>
+    </PageFrame>
   );
 }
 
 function Lease() {
+  const { locale } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
   const list = useData("crm/lease-radar");
   return (
-    <section className="glass-card">
-      <h2>Kira radarı</h2>
-      <RecordTable rows={rows(list.data)} loading={list.data === undefined} />
-    </section>
-  );
-}
-
-function Sahibinden() {
-  const { officeId, notice } = useOffice();
-  const [preview, setPreview] = useState<unknown>(null);
-  return (
-    <section className="glass-card">
-      <h2>Sahibinden</h2>
-      <Form
-        title="İlan oku"
-        onSubmit={async (form) => {
-          const payload = await officeCall("portfolios/import/sahibinden", officeId, { method: "POST", body: { url: form.get("url") } });
-          setPreview(payload);
-          notice("İlan okundu. Portföy kaydı ayrıca açılır.");
-        }}
-      >
-        <input name="url" placeholder="İlan adresi veya bağlantı" required />
-      </Form>
-      <RecordView value={preview} />
-    </section>
+    <PageFrame title={copy.lease} description={copy.leaseDescription} crumb={[copy.office, copy.lease]}>
+      <RecordTable rows={rows(list.data)} loading={list.data === undefined} empty={copy.leaseEmpty} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
+    </PageFrame>
   );
 }
 
@@ -1216,37 +1838,6 @@ function CommissionForm() {
   );
 }
 
-function RateForm() {
-  const { officeId, notice } = useOffice();
-  const list = useData("earning-rates");
-  return (
-    <section className="glass-card">
-      <h2>Hakediş oranları</h2>
-      <RecordTable rows={rows(list.data)} loading={list.data === undefined} />
-      <Form title="Oran" onSubmit={async (form) => {
-        await officeCall("earning-rates", officeId, {
-          method: "POST",
-          body: {
-            user_id: Number(form.get("user_id")),
-            rate_type: form.get("rate_type"),
-            rate_percentage: Number(form.get("rate_percentage")),
-            effective_from: form.get("effective_from"),
-            effective_to: form.get("effective_to") || null,
-          },
-        });
-        notice("Oran kaydedildi.");
-        list.reload();
-      }}>
-        <input name="user_id" type="number" placeholder="Kullanıcı no" required />
-        <select name="rate_type" defaultValue="sale"><option value="sale">Satış</option><option value="demand">Talep</option></select>
-        <input name="rate_percentage" type="number" min={0} max={100} step="0.01" placeholder="Oran" required />
-        <input name="effective_from" type="date" required />
-        <input name="effective_to" type="date" />
-      </Form>
-    </section>
-  );
-}
-
 function SubscriptionForm() {
   const { officeId, notice } = useOffice();
   const current = useData("office/subscription");
@@ -1280,50 +1871,149 @@ function BillingForm() {
 }
 
 function SimpleList({ title, path }: { title: string; path: string }) {
+  const { locale } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
   const list = useData(path);
-  const data = rows(list.data);
   return (
-    <section className="glass-card">
-      <h2>{title}</h2>
-      {data.length > 0 ? <RecordTable rows={data} /> : <RecordView value={list.data} />}
-    </section>
+    <PageFrame title={title}>
+      <RecordTable rows={rows(list.data)} loading={list.data === undefined} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
+    </PageFrame>
   );
 }
 
-function Settings({ page }: { page?: string }) {
-  const { office } = useOffice();
+function Settings({ parts }: { parts: string[] }) {
+  const { office, locale } = useOffice();
   const role = roleOf(office);
+  const page = parts[0];
+  const child = parts[1];
+  if (!page) {
+    const copy = PORTAL_UX_COPY[locale];
+    return (
+      <PageFrame title={copy.settings}>
+        <div className="glass-grid" data-screen="office-settings">
+          {settingsLinks(role, office).map(({ slug, label }) => (
+            <Link key={slug} className="ux-card" href={withLang(`/portal/office/settings/${slug}`, locale)} data-settings={slug}>{label}</Link>
+          ))}
+        </div>
+      </PageFrame>
+    );
+  }
+  if (settingsPageAccess(page, role, office) === "deny") {
+    return (
+      <PageFrame title={PORTAL_UX_COPY[locale].settings}>
+        <p data-screen="office-settings">{PORTAL_UX_COPY[locale].denied}</p>
+      </PageFrame>
+    );
+  }
+  if (page === "integrations") return child === "sahibinden" ? <Sellers /> : child ? <SettingsDenied /> : <Integrations />;
   if (page === "profile") return <ProfileForm />;
   if (page === "notifications") return <SimpleList title="Bildirimler" path="notifications" />;
-  if (page === "duty" && canManageDuty(role)) return <DutyForm />;
-  if (page === "team" && canManageTeam(role)) return <Team />;
-  if (page === "office" && isManager(role)) return <OfficeForm />;
-  if (page === "matchmaking" && canManageMatchmaking(role, office)) return <MatchmakingForm />;
-  if (page === "badges" && canManageBadges(role)) return <BadgeForm />;
-  if (page === "commission" && canManageCommission(role)) return <CommissionForm />;
-  if (page === "rates" && canManageRates(role)) return <RateForm />;
-  if (page === "subscription" && isManager(role)) return <SubscriptionForm />;
-  if (page === "whatsapp" && isManager(role)) return <WhatsappForm />;
-  if (page === "email" && isManager(role)) return <EmailForm />;
-  if (page === "billing" && isManager(role)) return <BillingForm />;
-  if (page === "sellers" && isManager(role)) return <Sellers />;
-  const links = [
-    ["profile", "Profil"],
-    ["notifications", "Bildirimler"],
-    ...(canManageDuty(role) ? [["duty", "Nöbet"]] : []),
-    ...(canManageTeam(role) ? [["team", "Ekip"]] : []),
-    ...(isManager(role) ? [["office", "Ofis"], ["subscription", "Abonelik"], ["whatsapp", "WhatsApp"], ["email", "E-posta"], ["billing", "Faturalama"], ["sellers", "Sahibinden satıcıları"]] : []),
-    ...(canManageMatchmaking(role, office) ? [["matchmaking", "Eşleşme"]] : []),
-    ...(canManageBadges(role) ? [["badges", "Rozetler"]] : []),
-    ...(canManageCommission(role) ? [["commission", "Hizmet bedeli"]] : []),
-    ...(canManageRates(role) ? [["rates", "Hakediş oranları"]] : []),
-  ];
+  if (page === "duty") return <DutyForm />;
+  if (page === "team") return <TeamSettings />;
+  if (page === "office") return <OfficeSettingsForm />;
+  if (page === "matchmaking") return <MatchmakingForm />;
+  if (page === "badges") return <BadgeForm />;
+  if (page === "commission") return <CommissionForm />;
+  if (page === "subscription") return <SubscriptionForm />;
+  if (page === "whatsapp") return <WhatsappForm />;
+  if (page === "email") return <EmailForm />;
+  if (page === "billing") return <BillingForm />;
+  return <SettingsDenied />;
+}
+
+function SettingsDenied() {
+  const { locale } = useOffice();
   return (
-    <section className="glass-grid">
-      {links.map(([slug, label]) => (
-        <Link key={slug} className="glass-card" href={`/portal/office/settings/${slug}`}>{label}</Link>
-      ))}
-    </section>
+    <PageFrame title={PORTAL_UX_COPY[locale].settings}>
+      <p data-screen="office-settings">{PORTAL_UX_COPY[locale].denied}</p>
+    </PageFrame>
+  );
+}
+
+function BranchList() {
+  const { officeId, office, locale, notice } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
+  const list = useData("branches");
+  const data = rows(list.data);
+  const writable = canWriteBranches(roleOf(office));
+  const [name, setName] = useState("");
+  const [fieldError, setFieldError] = useState("");
+
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    if (!writable) return;
+    if (!name.trim()) {
+      setFieldError(copy.fieldRequired);
+      return;
+    }
+    setFieldError("");
+    try {
+      await officeCall("branches", officeId, { method: "POST", body: branchBody(name) });
+      setName("");
+      notice(copy.saved);
+      list.reload();
+    } catch (error) {
+      if (error instanceof OfficeError && error.fields.name) setFieldError(error.fields.name);
+      else notice(error instanceof Error ? error.message : copy.savedError);
+    }
+  }
+
+  async function rename(id: string, next: string) {
+    if (!writable || !next.trim()) return;
+    try {
+      await officeCall(`branches/${id}`, officeId, { method: "PUT", body: branchBody(next) });
+      notice(copy.saved);
+      list.reload();
+    } catch (error) {
+      notice(error instanceof Error ? error.message : copy.savedError);
+    }
+  }
+
+  return (
+    <PageFrame title={copy.branches}>
+      {writable ? (
+        <form className="ux-inline" onSubmit={create}>
+          <label className="ux-field">
+            <span>{copy.branchName}</span>
+            <input name="name" value={name} onChange={(event) => setName(event.target.value)} />
+            {fieldError ? <small className="ux-field-error">{fieldError}</small> : null}
+          </label>
+          <button className="ux-create" type="submit">{copy.add}</button>
+        </form>
+      ) : null}
+      {writable ? (
+        list.data === undefined ? <p className="ux-muted">…</p> : data.length === 0 ? <p className="ux-muted">{copy.branchesEmpty}</p> : (
+          <ul className="ux-plain">
+            {data.map((row) => {
+              const id = String(row.id ?? "");
+              const label = text(row, ["name", "title"]);
+              if (!id || !label) return null;
+              return (
+                <li key={id}>
+                  <input aria-label={copy.branchName} defaultValue={label} onBlur={(event) => { if (event.target.value.trim() !== label) void rename(id, event.target.value); }} />
+                </li>
+              );
+            })}
+          </ul>
+        )
+      ) : (
+        <RecordTable rows={data} loading={list.data === undefined} empty={copy.branchesEmpty} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
+      )}
+    </PageFrame>
+  );
+}
+
+function Integrations() {
+  const { office, locale } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
+  return (
+    <PageFrame title={copy.tabIntegrations} crumb={[copy.settings, copy.tabIntegrations]}>
+      <div className="glass-grid" data-screen="settings-integrations">
+        {integrationLinks(roleOf(office), office).map(({ slug, href, label }) => (
+          <Link key={slug} className="ux-card" href={withLang(href, locale)} data-settings={slug}>{label}</Link>
+        ))}
+      </div>
+    </PageFrame>
   );
 }
 
@@ -1387,58 +2077,6 @@ function DutyForm() {
   );
 }
 
-function Team() {
-  const { officeId, office, notice } = useOffice();
-  const team = useData("team");
-  const roles = useData("roles");
-  return (
-    <section className="glass-card">
-      <h2>Ekip</h2>
-      <RecordTable rows={rows(team.data)} loading={team.data === undefined} />
-      <Form title="Üye ekle" onSubmit={async (form) => {
-        await officeCall("team", officeId, { method: "POST", body: { first_name: form.get("first_name"), last_name: form.get("last_name"), email: form.get("email"), phone: form.get("phone") || null, role_id: Number(form.get("role_id")) } });
-        notice("Üye eklendi.");
-        team.reload();
-      }}>
-        <input name="first_name" placeholder="Ad" required />
-        <input name="last_name" placeholder="Soyad" required />
-        <input name="email" type="email" placeholder="E-posta" required />
-        <input name="phone" placeholder="Telefon" />
-        <select name="role_id" required defaultValue=""><option value="">Rol</option>{rows(roles.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}</select>
-      </Form>
-      {canDeleteTeam(roleOf(office), office) ? (
-        <Form title="Üye çıkar" onSubmit={async (form) => {
-          await officeCall(`team/${form.get("id")}`, officeId, { method: "DELETE" });
-          notice("Üye çıkarıldı.");
-          team.reload();
-        }}>
-          <input name="id" placeholder="Üye no" required />
-        </Form>
-      ) : null}
-    </section>
-  );
-}
-
-function OfficeForm() {
-  const { officeId, notice } = useOffice();
-  const current = useData(`offices/${officeId}`);
-  return (
-    <section className="glass-card">
-      <h2>Ofis</h2>
-      <RecordView value={current.data} />
-      <Form title="Ofis bilgisi" onSubmit={async (form) => {
-        await officeCall(`offices/${officeId}`, officeId, { method: "PUT", body: { name: form.get("name"), phone: form.get("phone"), email: form.get("email"), address: form.get("address") } });
-        notice("Ofis güncellendi.");
-        current.reload();
-      }}>
-        <input name="name" placeholder="Ofis adı" required />
-        <input name="phone" placeholder="Telefon" />
-        <input name="email" type="email" placeholder="E-posta" />
-        <input name="address" placeholder="Adres" />
-      </Form>
-    </section>
-  );
-}
 
 function WhatsappForm() {
   const { officeId, notice } = useOffice();
@@ -1487,8 +2125,9 @@ function Sellers() {
   const { officeId } = useOffice();
   const list = useData(`offices/${officeId}/sahibinden-sellers`);
   return (
-    <section className="glass-card">
+    <section className="glass-card" data-screen="settings-sahibinden">
       <h2>Sahibinden satıcıları</h2>
+      <p className="glass-muted">Ofis Ayarları › Entegrasyonlar › Sahibinden</p>
       <RecordTable rows={rows(list.data)} loading={list.data === undefined} />
       <form onSubmit={(event) => { event.preventDefault(); officeCall(`offices/${officeId}/sahibinden-sellers/sync`, officeId, { method: "POST", body: {} }).then(() => list.reload()); }}>
         <button className="glass-btn-lite" type="submit">Satıcıları yenile</button>
@@ -1500,16 +2139,36 @@ function Sellers() {
 function Form({ title, onSubmit, children }: { title: string; onSubmit: (form: FormData) => Promise<void>; children: ReactNode }) {
   const { notice } = useOffice();
   const [pending, setPending] = useState(false);
+  const [fields, setFields] = useState<Record<string, string>>({});
   return (
     <form className="glass-form" onSubmit={(event) => {
       event.preventDefault();
       if (pending) return;
+      const form = event.currentTarget;
       setPending(true);
-      onSubmit(new FormData(event.currentTarget)).catch((error: Error) => notice(`Hata: ${error.message}`)).finally(() => setPending(false));
+      setFields({});
+      onSubmit(new FormData(form)).catch((error: Error) => {
+        const matched = error instanceof OfficeError ? matchedFieldErrors(controlNames(form), error.fields) : {};
+        if (Object.keys(matched).length > 0) {
+          setFields(matched);
+          return;
+        }
+        notice(`Hata: ${error.message}`);
+      }).finally(() => setPending(false));
     }}>
       <h3>{title}</h3>
-      {children}
+      {withFieldErrors(children, fields)}
       <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Kaydediliyor" : "Kaydet"}</button>
     </form>
   );
+}
+
+function controlNames(form: HTMLFormElement): string[] {
+  const names: string[] = [];
+  for (const element of Array.from(form.elements)) {
+    if (element instanceof HTMLInputElement || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement) {
+      if (element.name) names.push(element.name);
+    }
+  }
+  return names;
 }
