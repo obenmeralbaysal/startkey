@@ -19,6 +19,7 @@ import { OfficeSettingsForm } from "@/components/portal/office/office-settings-f
 import { PortfolioList } from "@/components/portal/office/portfolio-list";
 import { TeamSettings } from "@/components/portal/office/team-settings";
 import { OfficeHqRequests } from "@/components/portal/office/hq-inbox";
+import { Matches } from "@/components/portal/office/matches";
 import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
 import { ConfirmButton, ConfirmDialog, PageFrame, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
@@ -101,7 +102,7 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
   if (head === "listings") return <PortfolioList />;
   if (head === "portfolios") return id === "new" ? <PortfolioNew step={parts[2]} /> : id ? <PortfolioDetail id={id} /> : <PortfolioList />;
   if (head === "demands") return <DemandScreen id={id} />;
-  if (head === "matches") return <SimpleList title={PORTAL_UX_COPY[locale].matches} path="matches" />;
+  if (head === "matches") return <Matches />;
   if (head === "calendar") return <Calendar />;
   if (head === "earnings") return <section className="glass-card"><p>{PORTAL_UX_COPY[locale].denied}</p></section>;
   if (head === "reports") return roleOf(office) === "agent" ? <SimpleList title={PORTAL_UX_COPY[locale].performance} path="reports/closings" /> : <ReportsHub parts={parts} tab={tab} />;
