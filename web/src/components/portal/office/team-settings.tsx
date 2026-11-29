@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { canDeleteTeam, roleOf } from "@/components/portal/office/access";
 import { OfficeError, officeCall, rows, text, type OfficeRecord } from "@/components/portal/office/api";
 import { matchedFieldErrors } from "@/components/portal/office/field-errors";
-import { PageFrame, useOffice } from "@/components/portal/office/ui";
+import { ConfirmDialog, PageFrame, useOffice } from "@/components/portal/office/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import {
   APPROVAL_SENT,
@@ -30,6 +30,15 @@ import {
   teamWriteVisible,
   type TeamMemberInput,
 } from "@/lib/office-settings";
+import {
+  canActOnMemberRow,
+  hqRequestBody,
+  HQ_REQUESTS_PATH,
+  memberPendingRequest,
+  parseHqRequests,
+  requestStatusLabel,
+  type HqRequest,
+} from "@/lib/hq-approval";
 
 const EMPTY: TeamMemberInput = {
   first_name: "",
@@ -43,7 +52,7 @@ const EMPTY: TeamMemberInput = {
 };
 
 export function TeamSettings() {
-  const { officeId, office, locale, notice } = useOffice();
+  const { officeId, office, locale, notice, userId } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
   const labels = copy.roles;
   const [members, setMembers] = useState<OfficeRecord[] | null>(null);
@@ -56,6 +65,9 @@ export function TeamSettings() {
   const [rate, setRate] = useState("");
   const [pending, setPending] = useState(false);
   const [version, setVersion] = useState(0);
+  const [requests, setRequests] = useState<HqRequest[]>([]);
+  const [note, setNote] = useState("");
+  const [removeRow, setRemoveRow] = useState<OfficeRecord | null>(null);
   const canWrite = teamWriteVisible(roleOf(office));
   const canRemove = canWrite && canDeleteTeam(roleOf(office), office);
   const canRate = bulkRateVisible(roleOf(office));
@@ -64,15 +76,17 @@ export function TeamSettings() {
     let cancelled = false;
     (async () => {
       try {
-        const [teamPayload, rolePayload, branchPayload] = await Promise.all([
+        const [teamPayload, rolePayload, branchPayload, requestPayload] = await Promise.all([
           officeCall("team", officeId),
           officeCall("roles", officeId).catch(() => ({ data: [] })),
           officeCall("branches", officeId).catch(() => ({ data: [] })),
+          officeCall(HQ_REQUESTS_PATH, officeId).catch(() => ({ data: [] })),
         ]);
         if (cancelled) return;
         setMembers(rows(teamPayload));
         setRoles(roleOptions(rolePayload, labels));
         setBranches(branchRecords(branchPayload));
+        setRequests(parseHqRequests(requestPayload));
       } catch {
         if (!cancelled) notice(copy.savedError);
       }
@@ -106,10 +120,11 @@ export function TeamSettings() {
     setFieldError(null);
     setPending(true);
     try {
-      await officeCall("team", officeId, { method: "POST", body: teamMemberBody(form) });
-      setBanner("");
+      await officeCall(HQ_REQUESTS_PATH, officeId, { method: "POST", body: hqRequestBody("person_add", teamMemberBody(form), note) });
+      setBanner(APPROVAL_SENT);
       setForm(EMPTY);
-      notice(copy.saved);
+      setNote("");
+      notice(copy.approvalSent);
       reload();
     } catch (error) {
       const fields = error instanceof OfficeError
@@ -124,27 +139,52 @@ export function TeamSettings() {
     }
   }
 
+  function canEditRow(row: OfficeRecord): boolean {
+    const memberRole = memberRoleId(row);
+    const slug = roles.find((role) => role.id === memberRole)?.slug ?? String(row.role ?? row.role_slug ?? "");
+    return canActOnMemberRow(userId, roleOf(office), memberId(row), slug);
+  }
+
   async function changeRole(row: OfficeRecord, roleId: string) {
-    if (!canWrite) return;
-    const id = row.id ?? row.user_id;
+    if (!canWrite || !canEditRow(row)) return;
+    const id = memberId(row);
+    if (memberPendingRequest(requests, id, "role_change")) {
+      notice(copy.approvalSent);
+      return;
+    }
     try {
-      await officeCall(`team/${id}`, officeId, { method: "PUT", body: { role_id: Number(roleId) } });
-      notice(copy.saved);
+      await officeCall(HQ_REQUESTS_PATH, officeId, {
+        method: "POST",
+        body: hqRequestBody("role_change", { user_id: id, role_id: Number(roleId) }, note),
+      });
+      setBanner(APPROVAL_SENT);
+      setNote("");
+      notice(copy.approvalSent);
       reload();
-    } catch {
-      notice(copy.savedError);
+    } catch (error) {
+      notice(error instanceof Error ? error.message : copy.savedError);
     }
   }
 
-  async function remove(row: OfficeRecord) {
-    if (!canRemove) return;
-    const id = row.id ?? row.user_id;
+  async function confirmRemove() {
+    const row = removeRow;
+    if (!row || !canRemove || !canEditRow(row)) {
+      setRemoveRow(null);
+      return;
+    }
+    const id = memberId(row);
     try {
-      await officeCall(`team/${id}`, officeId, { method: "DELETE" });
-      notice(copy.saved);
+      await officeCall(HQ_REQUESTS_PATH, officeId, {
+        method: "POST",
+        body: hqRequestBody("person_remove", { user_id: id }, note),
+      });
+      setBanner(APPROVAL_SENT);
+      setNote("");
+      setRemoveRow(null);
+      notice(copy.approvalSent);
       reload();
-    } catch {
-      notice(copy.savedError);
+    } catch (error) {
+      notice(error instanceof Error ? error.message : copy.savedError);
     }
   }
 
@@ -218,6 +258,9 @@ export function TeamSettings() {
           <Field label={copy.teamMyk} error={fieldError?.field === "myk_no" ? fieldError.message : ""}>
             <input name="myk_no" value={form.myk_no} onChange={(event) => setForm({ ...form, myk_no: event.target.value })} />
           </Field>
+          <Field label="Gerekçe">
+            <textarea name="hq_note" value={note} onChange={(event) => setNote(event.target.value)} />
+          </Field>
           <button className="ux-create" type="submit" disabled={pending}>{copy.add}</button>
         </form> : null}
 
@@ -230,6 +273,7 @@ export function TeamSettings() {
                 <th>{copy.teamRole}</th>
                 <th>{copy.teamBranch}</th>
                 <th>{copy.email}</th>
+                <th>Talep</th>
                 {canRemove ? <th /> : null}
               </tr>
             </thead>
@@ -249,7 +293,7 @@ export function TeamSettings() {
                     ) : null}
                     <td data-label={copy.firstName}>{text(row, ["first_name", "name"])}</td>
                     <td data-label={copy.teamRole}>
-                      {canWrite ? (
+                      {canWrite && canEditRow(row) ? (
                         <RoleSelect
                           row={row}
                           roles={roles}
@@ -294,9 +338,17 @@ export function TeamSettings() {
                       ) : branchLabel(row)}
                     </td>
                     <td data-label={copy.email}>{text(row, ["email"])}</td>
+                    <td data-label="Talep">
+                      {(() => {
+                        const pendingRole = memberPendingRequest(requests, id, "role_change") ?? memberPendingRequest(requests, id, "person_remove");
+                        return pendingRole ? requestStatusLabel(pendingRole.status) : "—";
+                      })()}
+                    </td>
                     {canRemove ? (
                       <td data-label={copy.removeMember}>
-                        <button className="glass-btn-lite" type="button" onClick={() => remove(row)}>{copy.removeMember}</button>
+                        {canEditRow(row) ? (
+                          <button className="glass-btn-lite" type="button" onClick={() => setRemoveRow(row)}>{copy.removeMember}</button>
+                        ) : null}
                       </td>
                     ) : null}
                   </tr>
@@ -316,6 +368,14 @@ export function TeamSettings() {
             <button className="ux-create" type="submit" disabled={pending || rate.trim() === "" || picked.every((id) => id <= 0)}>{copy.bulkRate}</button>
           </form>
         ) : null}
+        <ConfirmDialog
+          open={removeRow != null}
+          title={copy.removeMember}
+          message="Kişi çıkarma talebi merkeze gider. Vazgeç istek göndermez."
+          confirmLabel="Talep gönder"
+          onConfirm={() => { void confirmRemove(); }}
+          onCancel={() => setRemoveRow(null)}
+        />
       </div>
     </PageFrame>
   );
