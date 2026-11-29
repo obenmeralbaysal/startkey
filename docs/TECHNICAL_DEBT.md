@@ -8,17 +8,17 @@ Faz 1 (ana sayfa) kapsamında bilerek geçici bırakılan uygulamalar.
 
 **Mevcut Durum:**
 
-`/portal/office/portfolios/new` seçenek olarak Hızlı Yayın Onayı gösterir. Düğme akışı açmaz; TEST portföyleri hazır olunca açılacağını bildirir. EİDS alanı ve yayın onayına gönderme bu dilimde yoktur.
+`/portal/office/portfolios/new/quick` Hızlı Yayın Onayı formunu açar. Ofis `GET office/compliance-rules?stage=activate` kurallarını basar. Gönderim `POST portfolios/ultra-quick` sonra `POST portfolios/{id}/compliance-submit` (`stage=activate`) kullanır. Zorunlu evrak, onaycı muafiyeti ve paket limiti bu formdadır.
 
 **Geçici Olmasının Nedeni:**
 
-F2 ilk dilim yalnız 2 adımlı manuel taslağı kapsar. Hızlı yayın, TEST fixture portföylerini bekler.
+F2 ilk dilim yalnız 2 adımlı manuel taslağı kapsıyordu. Hızlı yayın düğmesi kapalıydı.
 
 **Gelecekteki Implementasyon:**
 
-TEST fixture portföyleri gelince hızlı yayın onayı ayrı bir akışla açılır. EİDS ve uyum gönderimi o işin parçasıdır.
+Uygulandı. Evrak onayı ve EİDS alanları ofis aktivasyon kurallarından gelir. Canlı e-Devlet doğrulaması bu formda yoktur.
 
-**Durum:** Açık
+**Durum:** Çözüldü
 
 ### TD-025 — Portföy durum filtresi ve düzeltme isteği sözleşmesi yok
 

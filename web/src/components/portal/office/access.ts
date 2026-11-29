@@ -12,6 +12,8 @@ export type OfficeMembership = {
   branch_id?: number | null;
   can_verify_activations?: boolean;
   can_verify_closings?: boolean;
+  /** When true, approvers may skip activation documents. Absent means not exempt. */
+  approvers_exempt_from_activation_docs?: boolean;
   can_remove_team_members?: boolean;
   can_delete_portfolios?: boolean;
   managers_can_view_financial_reports?: boolean;
