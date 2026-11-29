@@ -50,7 +50,7 @@ export type PortalUxCopy = {
   pending: string;
   pendingWork: string;
   newMatches: string;
-  monthEarnings: string;
+  monthClosings: string;
   review: string;
   last7: string;
   closings: string;
@@ -210,7 +210,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     matches: "Eşleşmeler",
     calendar: "Takvim",
     reports: "Raporlar",
-    reportsAndEarnings: "Raporlar & Hakediş",
+    reportsAndEarnings: "Raporlar",
     performance: "Performansım",
     earnings: "Hakediş",
     myEarnings: "Hakedişim",
@@ -256,7 +256,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     pending: "Onay bekleyen",
     pendingWork: "Bekleyen işler: {count}",
     newMatches: "Yeni eşleşme",
-    monthEarnings: "Bu ay hakediş",
+    monthClosings: "Bu ay kapanış",
     review: "İncele",
     last7: "son 7 gün",
     closings: "kapanış",
@@ -414,7 +414,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     matches: "Matches",
     calendar: "Calendar",
     reports: "Reports",
-    reportsAndEarnings: "Reports & earnings",
+    reportsAndEarnings: "Reports",
     performance: "My performance",
     earnings: "Earnings",
     myEarnings: "My earnings",
@@ -460,7 +460,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     pending: "Pending approval",
     pendingWork: "Pending work: {count}",
     newMatches: "New matches",
-    monthEarnings: "Earnings this month",
+    monthClosings: "Closings this month",
     review: "Review",
     last7: "last 7 days",
     closings: "closings",
@@ -618,7 +618,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     matches: "Treffer",
     calendar: "Kalender",
     reports: "Berichte",
-    reportsAndEarnings: "Berichte & Provision",
+    reportsAndEarnings: "Berichte",
     performance: "Meine Leistung",
     earnings: "Provision",
     myEarnings: "Meine Provision",
@@ -664,7 +664,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     pending: "Freigabe offen",
     pendingWork: "Offene Aufgaben: {count}",
     newMatches: "Neue Treffer",
-    monthEarnings: "Provision diesen Monat",
+    monthClosings: "Abschlüsse in diesem Monat",
     review: "Prüfen",
     last7: "letzte 7 Tage",
     closings: "Abschlüsse",

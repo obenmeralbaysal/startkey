@@ -1,5 +1,6 @@
 ## [2026-11-29]
 
+- **[UI]**: StartKey'te hakediş kalkar. Özet «Bu ay kapanış» gösterir; menü «Raporlar»; danışman «Hakedişim» ve Hakediş ekranı yoktur. F4 yalnız Raporlar. #2182
 - **[UI]**: Portföy listesinde varsayılan sekme Tümü'dür; prospect ve incomplete_data satırları listelenir. Sekme sayıları `meta.status_counts` ile gelir, yüklenirken «…» görünür. Liste `page` ile sayfalanır. 719px altında fiyat ve durum rozeti görünür. Portföy detayında özet kartı durur; ham kayıt dökümü kalkar. Talep `pool` ofis içi hazırlık metnidir. Hatalı talepte Kapat ve Sil gizlenir. Kapat, sonuç seçilmeden istek atmaz. Özet, ofis ve kişisel istatistik 403 ise KPI basmaz. Birincil düğme rengi `#C62A1C`. Girişten sonra belge başlığı bölüme göre değişir. #2182
 - **[Portal]**: Hızlı Yayın Onayı `/portal/office/portfolios/new/quick` üzerinden ofis aktivasyon kurallarını ve EİDS alanlarını yayın onayına gönderir. Taslak `portfolios/ultra-quick` ile açılır; evrak `compliance-submit` (`stage=activate`) ile gider. #2182 F2
 - **[Bugfix]**: Portal oturumundaki ofiste `role_slug` yoksa `PortalSettings::role()` `role` / `role_name` değerine düşer; PHP uyarısı artık 500 olmaz. `GET settings` ve `PUT offices/{id}` Reonix'e iletilir. #2182

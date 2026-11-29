@@ -64,7 +64,7 @@ test("role badges stay Turkish labels and never raw slugs", () => {
 test("office menu follows role access and the mobile bar is the four work items", () => {
   const owner = officeMenu("owner", office("owner"), "tr");
   assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "branches", "notifications", "settings"]);
-  assert.equal(owner.find((entry) => entry.id === "reports")?.label, "Raporlar & Hakediş");
+  assert.equal(owner.find((entry) => entry.id === "reports")?.label, "Raporlar");
   assert.equal(owner.some((entry) => entry.id === "earnings"), false);
   const portfolios = owner.find((entry) => entry.id === "portfolios");
   assert.equal(portfolios?.label, "Portföyler");
@@ -86,14 +86,13 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(agent.includes("office"), false);
   assert.equal(agent.includes("branches"), false);
   assert.equal(agent.includes("notifications"), true);
-  assert.equal(agent.includes("earnings"), true);
-  assert.equal(officeMenu("agent", office("agent"), "tr").find((entry) => entry.id === "earnings")?.label, "Hakedişim");
+  assert.equal(agent.includes("earnings"), false);
   assert.equal(officeMenu("agent", office("agent"), "tr").find((entry) => entry.id === "reports")?.label, "Performansım");
 
   const manager = officeMenu("manager", office("manager"), "tr");
   assert.equal(manager.some((entry) => entry.id === "earnings"), false);
-  assert.equal(manager.find((entry) => entry.id === "reports")?.label, "Raporlar & Hakediş");
-  assert.equal(officeMenu("manager", office("manager", { managers_can_view_earnings: true }), "tr").some((entry) => entry.id === "reports" && entry.label === "Raporlar & Hakediş"), true);
+  assert.equal(manager.find((entry) => entry.id === "reports")?.label, "Raporlar");
+  assert.equal(officeMenu("manager", office("manager", { managers_can_view_earnings: true }), "tr").some((entry) => entry.id === "reports" && entry.label === "Raporlar"), true);
   const branched = officeMenu("office_manager", office("office_manager", { branch_id: 4 }), "en").map((entry) => entry.id);
   assert.equal(branched.includes("office"), true);
   assert.equal(branched.includes("branches"), true);
@@ -102,19 +101,19 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(officeSectionDenied(["earnings"], "manager", office("manager")), true);
   assert.equal(officeSectionDenied(["reports", "earnings"], "manager", office("manager")), true);
   assert.equal(officeSectionDenied(["reports"], "manager", office("manager")), false);
-  assert.equal(officeSectionDenied(["earnings"], "manager", office("manager", { managers_can_view_earnings: true })), false);
-  assert.equal(officeSectionDenied(["reports", "earnings"], "owner", office("owner")), false);
-  assert.equal(reportsHubTab(["reports"], "earnings", true), "earnings");
+  assert.equal(officeSectionDenied(["earnings"], "manager", office("manager", { managers_can_view_earnings: true })), true);
+  assert.equal(officeSectionDenied(["reports", "earnings"], "owner", office("owner")), true);
+  assert.equal(reportsHubTab(["reports"], "earnings", true), "reports");
   assert.equal(reportsHubTab(["reports"], "earnings", false), "reports");
-  assert.equal(reportsHubTab(["reports", "earnings"], null, true), "earnings");
-  assert.equal(earningsDeepLink("agent"), "/portal/office/earnings");
-  assert.equal(earningsDeepLink("owner"), "/portal/office/reports?tab=earnings");
-  assert.equal(earningsDeepLink("office_manager"), "/portal/office/reports?tab=earnings");
+  assert.equal(reportsHubTab(["reports", "earnings"], null, true), "reports");
+  assert.equal(earningsDeepLink("agent"), "/portal/office/reports");
+  assert.equal(earningsDeepLink("owner"), "/portal/office/reports");
+  assert.equal(earningsDeepLink("office_manager"), "/portal/office/reports");
   assert.equal(pendingWorkLabel("4", "tr"), "Bekleyen işler: 4");
   assert.equal(menuCurrent("reports", ["earnings"], false), true);
   assert.equal(menuCurrent("reports", ["reports", "earnings"], false), true);
   assert.equal(menuCurrent("reports", ["earnings"], true), false);
-  assert.equal(officeSectionDenied(["earnings"], "agent", office("agent")), false);
+  assert.equal(officeSectionDenied(["earnings"], "agent", office("agent")), true);
   assert.equal(officeSectionDenied(["settings", "team"], "agent", office("agent")), true);
   assert.equal(officeSectionDenied(["settings", "notifications"], "agent", office("agent")), false);
   assert.equal(officeSectionDenied(["branches"], "agent", office("agent")), true);
@@ -202,11 +201,11 @@ test("summary figures use numbers only and hide manager earnings without the fla
   assert.equal(shown.pending, 4);
   assert.equal(shown.matches, 11);
   assert.equal(shown.matchesAreWeek, true);
-  assert.equal(shown.earnings, 186400);
+  assert.equal(shown.earnings, null);
   assert.equal(shown.closings, 3);
   const hidden = summaryFigures(stats, null, false);
   assert.equal(hidden.earnings, null);
-  assert.equal(hidden.closings, null);
+  assert.equal(hidden.closings, 3);
   const contract = summaryFigures({
     scope: "office",
     portfolios: { active: 4 },
@@ -231,7 +230,7 @@ test("summary figures use numbers only and hide manager earnings without the fla
   assert.equal(mine.matchesAreWeek, true);
   assert.equal(mine.activeDelta, 2);
   assert.equal(mine.closings, 0);
-  assert.equal(mine.earnings, 10);
+  assert.equal(mine.earnings, null);
   assert.equal(summaryFigures({ earnings_this_month: 50 }, null, false).earnings, null);
   const empty = summaryFigures(null, { unexpected: { raw: true } }, true);
   assert.deepEqual(empty, {
@@ -240,7 +239,7 @@ test("summary figures use numbers only and hide manager earnings without the fla
     pending: 0,
     matches: 0,
     matchesAreWeek: false,
-    earnings: 0,
+    earnings: null,
     closings: 0,
   });
   assert.deepEqual(pendingPortfolios({ pending_activations: [{ id: 9, title: "Bornova 2+1", agent_name: "Mehmet K." }] }), [

@@ -3,16 +3,15 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { canViewEarnings, officeLabel, roleOf } from "@/components/portal/office/access";
+import { officeLabel, roleOf } from "@/components/portal/office/access";
 import { isRecord, OfficeError, officeCall } from "@/components/portal/office/api";
 import { useOffice } from "@/components/portal/office/ui";
 import { Icon } from "@/components/portal/shell";
-import { formatMoney, formatNumber } from "@/components/portal/charts";
+import { formatNumber } from "@/components/portal/charts";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import {
   QUICK_ACTIONS,
   appointmentLines,
-  earningsDeepLink,
   dashboardMeta,
   greetingTitle,
   hideDashboardKpis,
@@ -64,7 +63,6 @@ function useOfficeData(path: string | null) {
 export function OfficeDashboard() {
   const { office, firstName, jobTitle, locale } = useOffice();
   const role = roleOf(office);
-  const showEarnings = canViewEarnings(role, office);
   const copy = PORTAL_UX_COPY[locale];
   const officeStats = useOfficeData("dashboard/stats");
   const personalStats = useOfficeData(officeStats.denied ? "dashboard/agent-stats" : null);
@@ -75,12 +73,12 @@ export function OfficeDashboard() {
   const pendingClosed = officeStats.denied || pending.denied;
   const showPending = pendingAllowed && !pending.denied;
   const appointments = useOfficeData("appointments");
-  const figures = summaryFigures(stats.data === undefined ? null : stats.data, showPending && pending.data !== undefined ? pending.data : null, showEarnings);
+  const figures = summaryFigures(stats.data === undefined ? null : stats.data, showPending && pending.data !== undefined ? pending.data : null);
   const loading = stats.data === undefined;
   const personalDenied = personalStats.denied || personalStats.data == null;
   const kpisHidden = hideDashboardKpis(officeStats.denied, personalDenied, personalStats.settled);
   const showMatches = figures.matches != null;
-  const showEarningsCard = showEarnings && figures.earnings != null;
+  const showClosingsCard = figures.closings != null;
   const today = appointmentLines(appointments.data, new Date(), locale);
   const pendingText = pendingWorkLabel(loading ? "—" : formatNumber(figures.pending), locale);
   const actions = [
@@ -113,12 +111,12 @@ export function OfficeDashboard() {
       </div>
 
       {kpisHidden ? null : (
-        <div className="ux-kpis" data-count={(showPending ? 1 : 0) + (showEarningsCard ? 1 : 0) + (showMatches ? 1 : 0) + 1}>
+        <div className="ux-kpis" data-count={(showPending ? 1 : 0) + (showClosingsCard ? 1 : 0) + (showMatches ? 1 : 0) + 1}>
           <Kpi label={copy.activePortfolios} value={loading ? "—" : formatNumber(figures.active)} hint={figures.activeDelta == null ? "" : `+${formatNumber(figures.activeDelta)} ${copy.thisMonth}`} tone={figures.activeDelta == null ? undefined : "up"} href={withLang("/portal/office/portfolios?list=all", locale)} />
           {showPending ? <Kpi label={copy.pending} value={loading ? "—" : formatNumber(figures.pending)} hint={copy.review} href={withLang("/portal/office/portfolios?list=pending", locale)} /> : null}
           {showMatches ? <Kpi label={copy.newMatches} value={loading ? "—" : formatNumber(figures.matches ?? 0)} hint={figures.matchesAreWeek ? copy.last7 : ""} href={withLang("/portal/office/matches", locale)} /> : null}
-          {showEarningsCard ? (
-            <Kpi label={copy.monthEarnings} value={loading ? "—" : formatMoney(figures.earnings ?? 0)} hint={figures.closings == null ? "" : `${formatNumber(figures.closings)} ${copy.closings}`} href={withLang(earningsDeepLink(role), locale)} />
+          {showClosingsCard ? (
+            <Kpi label={copy.monthClosings} value={loading ? "—" : formatNumber(figures.closings ?? 0)} hint="" href={withLang("/portal/office/reports", locale)} />
           ) : null}
         </div>
       )}

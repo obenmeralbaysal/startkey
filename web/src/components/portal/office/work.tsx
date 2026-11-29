@@ -4,11 +4,8 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import {
-  canApproveEarnings,
   canDeleteRecords,
-  canManageRates,
   canVerify,
-  canViewEarnings,
   canWriteBranches,
   integrationLinks,
   roleOf,
@@ -37,7 +34,7 @@ import {
   rowTab,
   type PortfolioPrimaryKind,
 } from "@/lib/portfolio-list";
-import { collaborationPath, officeSectionDenied, reportsHubTab, withLang } from "@/lib/portal-ux";
+import { collaborationPath, officeSectionDenied, withLang } from "@/lib/portal-ux";
 import { branchBody } from "@/lib/office-settings";
 import {
   contactCreateBody,
@@ -88,7 +85,7 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
   if (head === "demands") return <DemandScreen id={id} />;
   if (head === "matches") return <SimpleList title={PORTAL_UX_COPY[locale].matches} path="matches" />;
   if (head === "calendar") return <Calendar />;
-  if (head === "earnings") return roleOf(office) === "agent" ? <Earnings heading={PORTAL_UX_COPY[locale].myEarnings} /> : <ReportsHub parts={["reports", "earnings"]} tab="earnings" />;
+  if (head === "earnings") return <section className="glass-card"><p>{PORTAL_UX_COPY[locale].denied}</p></section>;
   if (head === "reports") return roleOf(office) === "agent" ? <SimpleList title={PORTAL_UX_COPY[locale].performance} path="reports/closings" /> : <ReportsHub parts={parts} tab={tab} />;
   if (head === "collaborations") return <Collaborations />;
   if (head === "lease") return <Lease />;
@@ -1642,17 +1639,13 @@ function Calendar() {
 }
 
 function ReportsHub({ parts, tab }: { parts: string[]; tab: string }) {
-  const { office, locale } = useOffice();
+  void parts;
+  void tab;
+  const { locale } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
-  const showEarnings = canViewEarnings(roleOf(office), office);
-  const selected = reportsHubTab(parts, tab, showEarnings);
   return (
-    <PageFrame title={copy.reportsAndEarnings} crumb={[copy.office, copy.reportsAndEarnings]}>
-      <div className="ux-tabs" role="tablist">
-        <Link className="ux-tab" role="tab" aria-selected={selected === "reports"} href={withLang("/portal/office/reports", locale)}>{copy.reports}</Link>
-        {showEarnings ? <Link className="ux-tab" role="tab" aria-selected={selected === "earnings"} href={withLang("/portal/office/reports?tab=earnings", locale)}>{copy.earnings}</Link> : null}
-      </div>
-      {selected === "earnings" ? <Earnings heading={null} /> : <ReportRows />}
+    <PageFrame title={copy.reports} crumb={[copy.office, copy.reports]}>
+      <ReportRows />
     </PageFrame>
   );
 }
@@ -1662,66 +1655,6 @@ function ReportRows() {
   const copy = PORTAL_UX_COPY[locale];
   const list = useData("reports/closings");
   return <RecordTable rows={rows(list.data)} loading={list.data === undefined} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />;
-}
-
-function Earnings({ heading }: { heading: string | null }) {
-  const { officeId, office, notice, locale } = useOffice();
-  const copy = PORTAL_UX_COPY[locale];
-  const list = useData("earnings");
-  const role = roleOf(office);
-  const body = (
-    <>
-      <RecordTable rows={rows(list.data)} loading={list.data === undefined} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
-      {rows(list.data).map((row) => (
-        <article key={String(row.id)}>
-          {canApproveEarnings(role) ? (
-            <div className="glass-actions">
-              <button className="glass-btn-lite" type="button" onClick={() => officeCall(`earnings/${row.id}/approve`, officeId, { method: "POST", body: {} }).then(() => list.reload()).catch((error: Error) => notice(`Hata: ${error.message}`))}>Onayla</button>
-              <button className="glass-btn-lite" type="button" onClick={() => officeCall(`earnings/${row.id}/reject`, officeId, { method: "POST", body: {} }).then(() => list.reload()).catch((error: Error) => notice(`Hata: ${error.message}`))}>Reddet</button>
-            </div>
-          ) : null}
-        </article>
-      ))}
-      {canManageRates(role) ? <Link className="glass-link" href="/portal/office/settings/rates">Oranlar</Link> : null}
-      {canApproveEarnings(role) ? (
-        <Form title="Hakediş kaydı" onSubmit={async (form) => {
-          await officeCall("earnings", officeId, {
-            method: "POST",
-            body: {
-              user_id: Number(form.get("user_id")),
-              type: form.get("type"),
-              category: form.get("category"),
-              gross_amount: Number(form.get("gross_amount")),
-              description: form.get("description") || null,
-              period: form.get("period") || null,
-            },
-          });
-          notice("Hakediş kaydedildi.");
-          list.reload();
-        }}>
-          <input name="user_id" type="number" placeholder="Kullanıcı no" required />
-          <select name="type" defaultValue="accrual"><option value="accrual">Tahakkuk</option><option value="payment">Ödeme</option><option value="advance">Avans</option><option value="adjustment">Düzeltme</option></select>
-          <select name="category" defaultValue="sale"><option value="sale">Satış</option><option value="demand">Talep</option><option value="bonus">Prim</option><option value="other">Diğer</option></select>
-          <input name="gross_amount" type="number" min="0.01" step="0.01" placeholder="Tutar" required />
-          <input name="period" placeholder="Dönem YYYY-AA" />
-          <input name="description" placeholder="Açıklama" />
-        </Form>
-      ) : null}
-      <Form title="Mutabakat" onSubmit={async (form) => {
-        await officeCall("earnings/reconciliations", officeId, {
-          method: "POST",
-          body: { user_id: Number(form.get("user_id")), period: form.get("period") },
-        });
-        notice("Mutabakat açıldı.");
-        list.reload();
-      }}>
-        <input name="user_id" type="number" placeholder="Kullanıcı no" required />
-        <input name="period" placeholder="Dönem YYYY-AA" required />
-      </Form>
-    </>
-  );
-  if (!heading) return body;
-  return <PageFrame title={heading}>{body}</PageFrame>;
 }
 
 function Collaborations() {

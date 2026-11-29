@@ -1,6 +1,5 @@
 import {
   canManageOffice,
-  canViewEarnings,
   canWriteBranches,
   settingsAllowed,
   settingsPageAccess,
@@ -118,9 +117,8 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   ];
   if (role === "agent") {
     work.push(item("reports", "/portal/office/reports", copy.performance, "work", "chart"));
-    work.push(item("earnings", "/portal/office/earnings", copy.myEarnings, "work", "wallet"));
   } else {
-    work.push(item("reports", "/portal/office/reports", copy.reportsAndEarnings, "work", "chart"));
+    work.push(item("reports", "/portal/office/reports", copy.reports, "work", "chart"));
   }
   work.push(item("collaborations", "/portal/office/collaborations", copy.collaborations, "work", "swap"));
   work.push(item("lease", "/portal/office/lease", copy.lease, "work", "key"));
@@ -152,7 +150,7 @@ export function officeBottomNav(items: readonly OfficeMenuItem[]): OfficeMenuIte
 export function officeSectionDenied(parts: readonly string[], role: OfficeRole, office: OfficeMembership | undefined): boolean {
   const head = parts[0] ?? "";
   if (!head) return false;
-  if (head === "earnings" || (head === "reports" && parts[1] === "earnings")) return !canViewEarnings(role, office);
+  if (head === "earnings" || (head === "reports" && parts[1] === "earnings")) return true;
   if (head === "branches") return !(canManageOffice(role, office) || canWriteBranches(role));
   if (head === "settings") {
     const page = parts[1];
@@ -176,14 +174,15 @@ export function menuCurrent(id: string, parts: readonly string[], separateEarnin
 export type ReportsTab = "reports" | "earnings";
 
 /** Owner, manager, and office manager share one screen. The earnings tab needs the office flag. */
-export function reportsHubTab(parts: readonly string[], tab: string | null | undefined, canSeeEarnings: boolean): ReportsTab {
-  const asked = parts[1] === "earnings" || tab === "earnings";
-  return asked && canSeeEarnings ? "earnings" : "reports";
+export function reportsHubTab(parts: readonly string[], tab: string | null | undefined, canSeeEarnings = false): ReportsTab {
+  void parts;
+  void tab;
+  void canSeeEarnings;
+  return "reports";
 }
 
-export function earningsDeepLink(role: OfficeRole): string {
-  if (role === "agent") return "/portal/office/earnings";
-  return "/portal/office/reports?tab=earnings";
+export function earningsDeepLink(_role: OfficeRole): string {
+  return "/portal/office/reports";
 }
 
 export function pendingWorkLabel(count: string, locale: Locale): string {
@@ -303,20 +302,19 @@ export type SummaryFigures = {
   closings: number | null;
 };
 
-export function summaryFigures(stats: unknown, pending: unknown, showEarnings: boolean): SummaryFigures {
+export function summaryFigures(stats: unknown, pending: unknown, _showEarnings = false): SummaryFigures {
   const body = payloadBody(stats);
   const added = explicitStat(body, "portfolios_added_this_month");
   const week = explicitStat(body, "new_matches_last_7_days");
   const monthClosings = explicitStat(body, "closings_this_month");
-  const monthEarnings = explicitStat(body, "earnings_this_month");
   return {
     active: numberAt(body, ["portfolios.active", "active_portfolios"]) ?? 0,
     activeDelta: added.present ? added.value : numberAt(body, ["portfolios.added_this_month", "portfolios.new_this_month", "portfolios.this_month"]),
     pending: (pending == null ? null : pendingCount(pending)) ?? numberAt(body, ["portfolios.pending", "portfolios.pending_approval", "pending_approvals"]) ?? 0,
     matches: week.present ? week.value : numberAt(body, ["matches.new", "matches.recent", "matches.last_7_days", "new_matches"]) ?? 0,
     matchesAreWeek: week.present ? week.value != null : numberAt(body, ["matches.last_7_days"]) !== null,
-    earnings: !showEarnings ? null : monthEarnings.present ? monthEarnings.value : numberAt(body, ["financials.earnings", "financials.this_month", "earnings.this_month", "financials.income"]) ?? 0,
-    closings: !showEarnings ? null : monthClosings.present ? monthClosings.value : numberAt(body, ["closings.this_month", "this_month_closings"]) ?? 0,
+    earnings: null,
+    closings: monthClosings.present ? monthClosings.value : numberAt(body, ["closings.this_month", "this_month_closings"]) ?? 0,
   };
 }
 
