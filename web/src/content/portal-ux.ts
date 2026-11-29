@@ -103,6 +103,48 @@ export type PortalUxCopy = {
   fieldRequired: string;
   record: string;
   summaryColumn: string;
+  manual: {
+    title: string;
+    prompt: string;
+    detailed: string;
+    detailedHint: string;
+    voice: string;
+    voiceHint: string;
+    quick: string;
+    quickHint: string;
+    quickToast: string;
+    soon: string;
+    sahibinden: string;
+    step1: string;
+    step2: string;
+    owner: string;
+    ownerSearch: string;
+    newPerson: string;
+    personSaved: string;
+    category: string;
+    categorySearch: string;
+    categoryEmpty: string;
+    sale: string;
+    rent: string;
+    price: string;
+    city: string;
+    district: string;
+    neighborhood: string;
+    saveDraft: string;
+    draftSaved: string;
+    next: string;
+    missing: string;
+    priceInvalid: string;
+    back: string;
+    backToast: string;
+    listingTitle: string;
+    finish: string;
+    saved: string;
+    uploaded: string;
+    upload: string;
+    emailInvalid: string;
+    choices: string;
+  };
   listings: {
     mine: string;
     all: string;
@@ -243,6 +285,48 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     fieldRequired: "Bu alan zorunludur.",
     record: "Kayıt",
     summaryColumn: "Özet",
+    manual: {
+      title: "Yeni Portföy",
+      prompt: "Nasıl başlamak istersiniz?",
+      detailed: "Detaylı Manuel Portföy",
+      detailedHint: "Bilgileri adım adım girin",
+      voice: "Sesli Giriş",
+      voiceHint: "Konuşarak taslak oluşturun",
+      quick: "Hızlı Yayın Onayı",
+      quickHint: "Yakında",
+      quickToast: "Hızlı yayın onayı, TEST portföyleri hazır olunca açılır.",
+      soon: "Yakında",
+      sahibinden: "Sahibinden linkiyle",
+      step1: "Bilgi & Kişi",
+      step2: "Görsel ve Medya",
+      owner: "Mülk sahibi",
+      ownerSearch: "Ad veya telefon",
+      newPerson: "Yeni Kişi",
+      personSaved: "Kişi kaydedildi.",
+      category: "Kategori",
+      categorySearch: "Kategori ara",
+      categoryEmpty: "Kategori bulunamadı",
+      sale: "Satılık",
+      rent: "Kiralık",
+      price: "Fiyat",
+      city: "İl",
+      district: "İlçe",
+      neighborhood: "Mahalle",
+      saveDraft: "Taslak Olarak Kaydet",
+      draftSaved: "Taslak kaydedildi.",
+      next: "İleri: Görsel ve Medya",
+      missing: "Eksik alanları tamamlayın.",
+      priceInvalid: "Fiyat girin.",
+      back: "Geri",
+      backToast: "Bilgi adımına dönüldü.",
+      listingTitle: "Başlık",
+      finish: "Kaydet ve devam et",
+      saved: "Portföy kaydedildi.",
+      uploaded: "Dosya eklendi.",
+      upload: "Dosya yükle",
+      emailInvalid: "Geçerli bir e-posta girin.",
+      choices: "Seçenekler",
+    },
     listings: {
       mine: "Portföylerim",
       all: "Tümü",
@@ -381,6 +465,48 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     fieldRequired: "This field is required.",
     record: "Record",
     summaryColumn: "Summary",
+    manual: {
+      title: "New portfolio",
+      prompt: "How do you want to start?",
+      detailed: "Detailed manual portfolio",
+      detailedHint: "Enter the details step by step",
+      voice: "Voice entry",
+      voiceHint: "Create a draft by speaking",
+      quick: "Quick publish approval",
+      quickHint: "Soon",
+      quickToast: "Quick publish approval opens when TEST portfolios are ready.",
+      soon: "Soon",
+      sahibinden: "With a Sahibinden link",
+      step1: "Details & contact",
+      step2: "Images and media",
+      owner: "Property owner",
+      ownerSearch: "Name or phone",
+      newPerson: "New contact",
+      personSaved: "Contact saved.",
+      category: "Category",
+      categorySearch: "Search categories",
+      categoryEmpty: "No category found",
+      sale: "For sale",
+      rent: "For rent",
+      price: "Price",
+      city: "City",
+      district: "District",
+      neighborhood: "Neighbourhood",
+      saveDraft: "Save as draft",
+      draftSaved: "Draft saved.",
+      next: "Next: images and media",
+      missing: "Complete the required fields.",
+      priceInvalid: "Enter a price.",
+      back: "Back",
+      backToast: "Returned to the details step.",
+      listingTitle: "Title",
+      finish: "Save and continue",
+      saved: "Portfolio saved.",
+      uploaded: "File added.",
+      upload: "Upload file",
+      emailInvalid: "Enter a valid email.",
+      choices: "Options",
+    },
     listings: {
       mine: "My portfolios",
       all: "All",
@@ -519,6 +645,48 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     fieldRequired: "Dieses Feld ist erforderlich.",
     record: "Eintrag",
     summaryColumn: "Überblick",
+    manual: {
+      title: "Neues Portfolio",
+      prompt: "Wie möchten Sie beginnen?",
+      detailed: "Ausführliches manuelles Portfolio",
+      detailedHint: "Angaben Schritt für Schritt eingeben",
+      voice: "Spracheingabe",
+      voiceHint: "Entwurf durch Sprechen erstellen",
+      quick: "Schnelle Veröffentlichungsfreigabe",
+      quickHint: "Demnächst",
+      quickToast: "Die schnelle Veröffentlichungsfreigabe öffnet sich, wenn TEST-Portfolios bereit sind.",
+      soon: "Demnächst",
+      sahibinden: "Mit Sahibinden-Link",
+      step1: "Angaben & Kontakt",
+      step2: "Bilder und Medien",
+      owner: "Eigentümer",
+      ownerSearch: "Name oder Telefon",
+      newPerson: "Neue Person",
+      personSaved: "Kontakt gespeichert.",
+      category: "Kategorie",
+      categorySearch: "Kategorie suchen",
+      categoryEmpty: "Keine Kategorie gefunden",
+      sale: "Kauf",
+      rent: "Miete",
+      price: "Preis",
+      city: "Stadt",
+      district: "Bezirk",
+      neighborhood: "Viertel",
+      saveDraft: "Als Entwurf speichern",
+      draftSaved: "Entwurf gespeichert.",
+      next: "Weiter: Bilder und Medien",
+      missing: "Füllen Sie die Pflichtfelder aus.",
+      priceInvalid: "Geben Sie einen Preis ein.",
+      back: "Zurück",
+      backToast: "Zurück zu den Angaben.",
+      listingTitle: "Titel",
+      finish: "Speichern und weiter",
+      saved: "Portfolio gespeichert.",
+      uploaded: "Datei hinzugefügt.",
+      upload: "Datei hochladen",
+      emailInvalid: "Geben Sie eine gültige E-Mail ein.",
+      choices: "Optionen",
+    },
     listings: {
       mine: "Meine Portfolios",
       all: "Alle",

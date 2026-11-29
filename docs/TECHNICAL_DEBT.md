@@ -2,6 +2,24 @@
 
 Faz 1 (ana sayfa) kapsamında bilerek geçici bırakılan uygulamalar.
 
+### TD-026 — Hızlı Yayın Onayı akışı yok
+
+**Alan:** Portal / Yeni portföy
+
+**Mevcut Durum:**
+
+`/portal/office/portfolios/new` seçenek olarak Hızlı Yayın Onayı gösterir. Düğme akışı açmaz; TEST portföyleri hazır olunca açılacağını bildirir. EİDS alanı ve yayın onayına gönderme bu dilimde yoktur.
+
+**Geçici Olmasının Nedeni:**
+
+F2 ilk dilim yalnız 2 adımlı manuel taslağı kapsar. Hızlı yayın, TEST fixture portföylerini bekler.
+
+**Gelecekteki Implementasyon:**
+
+TEST fixture portföyleri gelince hızlı yayın onayı ayrı bir akışla açılır. EİDS ve uyum gönderimi o işin parçasıdır.
+
+**Durum:** Açık
+
 ### TD-025 — Portföy durum filtresi ve düzeltme isteği sözleşmesi yok
 
 **Alan:** Portal / Portföy listesi
