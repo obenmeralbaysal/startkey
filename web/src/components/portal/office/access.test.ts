@@ -14,6 +14,7 @@ test("settings the role cannot open show the denied state", () => {
   assert.equal(settingsPageAccess(undefined, "agent", office("agent")), "index");
   assert.equal(settingsPageAccess("commission", "agent", office("agent")), "deny");
   assert.equal(settingsPageAccess("rates", "office_manager", office("office_manager")), "deny");
+  assert.equal(settingsPageAccess("rates", "owner", office("owner")), "deny");
   assert.equal(settingsPageAccess("badges", "office_manager", office("office_manager")), "deny");
   assert.equal(settingsPageAccess("matchmaking", "office_manager", office("office_manager", 4)), "deny");
   assert.equal(settingsPageAccess("office", "office_manager", office("office_manager", 4)), "allow");
@@ -53,7 +54,7 @@ test("owner, office manager, and agent see different settings tabs", () => {
 
   const owner = settingsLinks("owner", office("owner")).map((link) => link.slug);
   assert.equal(owner.includes("commission"), true);
-  assert.equal(owner.includes("rates"), true);
+  assert.equal(owner.includes("rates"), false);
   assert.equal(owner.includes("badges"), true);
   assert.equal(owner.includes("integrations"), true);
   assert.equal(owner.includes("sellers"), false);
@@ -75,6 +76,7 @@ test("a me payload decides the settings HTTP status", () => {
   assert.equal(settingsHttpDecision("profile", me), "allow");
   assert.equal(settingsHttpDecision("team", { user: { office_id: 7 }, offices: [office("office_manager")] }), "allow");
   assert.equal(settingsHttpDecision("rates", { offices: [office("office_manager")] }), "deny");
+  assert.equal(settingsHttpDecision("rates", { offices: [office("owner")] }), "deny");
   assert.equal(settingsHttpDecision("matchmaking", { offices: [office("office_manager", 4)] }), "deny");
   assert.equal(settingsHttpDecision("office", { offices: [office("owner")] }), "allow");
   assert.equal(settingsHttpDecision("office", { offices: [office("office_manager", 4)] }), "allow");

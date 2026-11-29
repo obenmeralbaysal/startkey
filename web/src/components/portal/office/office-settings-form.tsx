@@ -210,7 +210,6 @@ export function OfficeSettingsForm() {
           <form className="ux-office-form" onSubmit={saveProfile}>
             <Rule label={copy.ruleOwnerApproval} checked={rules.require_owner_approval} disabled={!editable} onChange={(checked) => setRules({ ...rules, require_owner_approval: checked })} />
             <Rule label={copy.ruleClosing} checked={rules.requires_closing_verification} disabled={!editable} onChange={(checked) => setRules({ ...rules, requires_closing_verification: checked })} />
-            <Rule label={copy.ruleEarnings} checked={rules.managers_can_view_earnings} disabled={!editable} onChange={(checked) => setRules({ ...rules, managers_can_view_earnings: checked })} />
             {editable ? <button className="ux-create" type="submit" disabled={pending}>{pending ? copy.saved : copy.save}</button> : null}
           </form>
         ) : null}

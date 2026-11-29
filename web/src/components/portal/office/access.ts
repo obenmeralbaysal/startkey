@@ -113,7 +113,6 @@ const SETTINGS_PAGES = [
   ["matchmaking", "Eşleşme"],
   ["badges", "Rozetler"],
   ["commission", "Hizmet bedeli"],
-  ["rates", "Hakediş oranları"],
 ] as const;
 
 export function settingsAllowed(page: string, role: OfficeRole, office: OfficeMembership | undefined): boolean {
@@ -141,7 +140,7 @@ export function settingsAllowed(page: string, role: OfficeRole, office: OfficeMe
     case "commission":
       return canManageCommission(role);
     case "rates":
-      return canManageRates(role);
+      return false;
     default:
       return false;
   }

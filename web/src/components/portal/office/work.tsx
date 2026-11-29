@@ -1838,37 +1838,6 @@ function CommissionForm() {
   );
 }
 
-function RateForm() {
-  const { officeId, notice } = useOffice();
-  const list = useData("earning-rates");
-  return (
-    <section className="glass-card">
-      <h2>Hakediş oranları</h2>
-      <RecordTable rows={rows(list.data)} loading={list.data === undefined} />
-      <Form title="Oran" onSubmit={async (form) => {
-        await officeCall("earning-rates", officeId, {
-          method: "POST",
-          body: {
-            user_id: Number(form.get("user_id")),
-            rate_type: form.get("rate_type"),
-            rate_percentage: Number(form.get("rate_percentage")),
-            effective_from: form.get("effective_from"),
-            effective_to: form.get("effective_to") || null,
-          },
-        });
-        notice("Oran kaydedildi.");
-        list.reload();
-      }}>
-        <input name="user_id" type="number" placeholder="Kullanıcı no" required />
-        <select name="rate_type" defaultValue="sale"><option value="sale">Satış</option><option value="demand">Talep</option></select>
-        <input name="rate_percentage" type="number" min={0} max={100} step="0.01" placeholder="Oran" required />
-        <input name="effective_from" type="date" required />
-        <input name="effective_to" type="date" />
-      </Form>
-    </section>
-  );
-}
-
 function SubscriptionForm() {
   const { officeId, notice } = useOffice();
   const current = useData("office/subscription");
@@ -1945,7 +1914,6 @@ function Settings({ parts }: { parts: string[] }) {
   if (page === "matchmaking") return <MatchmakingForm />;
   if (page === "badges") return <BadgeForm />;
   if (page === "commission") return <CommissionForm />;
-  if (page === "rates") return <RateForm />;
   if (page === "subscription") return <SubscriptionForm />;
   if (page === "whatsapp") return <WhatsappForm />;
   if (page === "email") return <EmailForm />;
