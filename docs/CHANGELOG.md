@@ -1,5 +1,6 @@
 ## [2026-11-29]
 
+- **[Portal]**: Yeni portföy seçimi Detaylı Manuel Portföy, Sesli Giriş ve kapalı Hızlı Yayın Onayı sunar. Manuel kayıt iki adımdır: bilgi ve kişi taslak olarak `portfolios/quick` ile kaydolur, görsel ve medya ikinci adımdadır. Boş fiyat 0 olarak gönderilmez. #2182 F2
 - **[Bugfix]**: Ekip Rol sütunu role_id'yi rol listesinden çözer; boş toplu oran "Oran girin" gösterir / buton pasif olur. #2182 F1
 - **[Test]**: Franchise başvuru hız sınırı testi, sahte Reonix cevabında 9’dan artan `id` kullanır. Beş kayıt oluşur, altıncı istek 429 döner; `external_id` benzersiz indeksi durur. `OfficesApiTest` değiştirilmedi. `345ce9e4` üzerinde PHP 8.4, mbstring ve intl ile 6/6 geçer; tam API paketinde kalan tek hata Footer testidir. #2180
 
