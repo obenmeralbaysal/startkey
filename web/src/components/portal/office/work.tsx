@@ -21,10 +21,22 @@ import { OfficeDashboard } from "@/components/portal/office/dashboard";
 import { OfficeSettingsForm } from "@/components/portal/office/office-settings-form";
 import { PortfolioList } from "@/components/portal/office/portfolio-list";
 import { TeamSettings } from "@/components/portal/office/team-settings";
-import { ConfirmButton, PageFrame, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
+import { ConfirmButton, ConfirmDialog, PageFrame, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
+import {
+  portfolioCode,
+  portfolioConsultant,
+  portfolioPrice,
+  portfolioPrimaryKind,
+  portfolioRent,
+  portfolioSwatch,
+  portfolioTitle,
+  rowTab,
+  type PortfolioPrimaryKind,
+} from "@/lib/portfolio-list";
 import { collaborationPath, officeSectionDenied, reportsHubTab, withLang } from "@/lib/portal-ux";
 import { branchBody } from "@/lib/office-settings";
 import {
@@ -73,7 +85,7 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
   if (head === "contacts") return id === "new" ? <ContactForm /> : id ? <ContactDetail id={id} /> : <ContactList />;
   if (head === "listings") return <PortfolioList />;
   if (head === "portfolios") return id === "new" ? <PortfolioNew step={parts[2]} /> : id ? <PortfolioDetail id={id} /> : <PortfolioList />;
-  if (head === "demands") return id === "new" ? <DemandForm /> : id ? <DemandDetail id={id} /> : <DemandList />;
+  if (head === "demands") return <DemandScreen id={id} />;
   if (head === "matches") return <SimpleList title={PORTAL_UX_COPY[locale].matches} path="matches" />;
   if (head === "calendar") return <Calendar />;
   if (head === "earnings") return roleOf(office) === "agent" ? <Earnings heading={PORTAL_UX_COPY[locale].myEarnings} /> : <ReportsHub parts={["reports", "earnings"]} tab="earnings" />;
@@ -88,25 +100,33 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
 function useData(path: string) {
   const { officeId, notice } = useOffice();
   const [data, setData] = useState<unknown>(undefined);
+  const [failed, setFailed] = useState(false);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     if (path === "" || /(?:^|[?&])(?:city_id|district_id)=0(?:&|$)/.test(path)) {
       return;
     }
     let cancelled = false;
+    setFailed(false);
     officeCall(path, officeId)
       .then((payload) => {
-        if (!cancelled) setData(payload);
+        if (!cancelled) {
+          setFailed(false);
+          setData(payload);
+        }
       })
       .catch((error: Error) => {
-        if (!cancelled) setData((current: unknown) => (current === undefined ? null : current));
+        if (!cancelled) {
+          setFailed(true);
+          setData((current: unknown) => (current === undefined ? null : current));
+        }
         notice(`Hata: ${error.message}`);
       });
     return () => {
       cancelled = true;
     };
   }, [path, officeId, notice, version]);
-  return { data, reload: () => setVersion((value) => value + 1) };
+  return { data, failed, reload: () => setVersion((value) => value + 1) };
 }
 
 function ContactList() {
@@ -1110,28 +1130,10 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
       <input name="eids_expires_at" type="date" defaultValue={typeof portfolio.eids_expires_at === "string" ? portfolio.eids_expires_at.slice(0, 10) : ""} />
       <div className="glass-actions">
         <button className="glass-btn-lite" type="submit">Kaydet</button>
-        <button className="glass-btn" name="publish" type="submit">{status === "active" ? "Sitede yayınla" : "Aktife al"}</button>
+        <button className="glass-btn" id="portfolio-publish" name="publish" type="submit">{status === "active" ? "Sitede yayınla" : "Aktife al"}</button>
       </div>
     </form>
   );
-}
-
-function withoutGallery(value: unknown): unknown {
-  if (!isRecord(value)) {
-    return value;
-  }
-  if (isRecord(value.data)) {
-    return { ...value, data: stripGallery(value.data) };
-  }
-  return stripGallery(value);
-}
-
-function stripGallery(row: OfficeRecord): OfficeRecord {
-  const copy = { ...row };
-  delete copy.media;
-  delete copy.images;
-  delete copy.photos;
-  return copy;
 }
 
 function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
@@ -1168,13 +1170,34 @@ function PortfolioDetail({ id }: { id: string }) {
     }
   }
   const portfolio = one(item.data);
+  const primary = portfolio ? portfolioPrimaryKind(portfolio, canVerify(office)) : null;
+  function runPrimary(kind: PortfolioPrimaryKind) {
+    if (kind === "approve") {
+      void act(`portfolios/${id}/approve`);
+      return;
+    }
+    if (kind === "showcase") {
+      void act(`portfolios/${id}/generate-showcase-link`);
+      return;
+    }
+    if (kind === "sahibinden") {
+      const input = document.getElementById("sahibinden-url");
+      input?.scrollIntoView({ block: "center" });
+      if (input instanceof HTMLInputElement) input.focus();
+      return;
+    }
+    document.getElementById("portfolio-publish")?.scrollIntoView({ block: "center" });
+    if (document.getElementById("portfolio-publish") instanceof HTMLButtonElement) {
+      (document.getElementById("portfolio-publish") as HTMLButtonElement).click();
+    }
+  }
   return (
     <section className="glass-card">
       <h2>Portföy</h2>
       {isUltraQuickDraft(portfolio) ? <p className="glass-muted" data-hint="quick-draft">{PORTAL_UX_COPY[locale].quickPublish.draftHint}</p> : null}
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
+      <PortfolioSummary portfolio={portfolio} primary={primary} onPrimary={runPrimary} />
       <PortfolioGallery portfolio={portfolio} />
-      <RecordView value={withoutGallery(item.data)} />
       <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
       <div className="glass-actions">
         {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
@@ -1186,7 +1209,7 @@ function PortfolioDetail({ id }: { id: string }) {
         const form = new FormData(event.currentTarget);
         act(`portfolios/${id}/import/sahibinden/apply`, { url: form.get("url") });
       }}>
-        <input name="url" placeholder="Sahibinden ilan adresi" required />
+        <input id="sahibinden-url" name="url" placeholder="Sahibinden ilan adresi" required />
         <button className="glass-btn-lite" type="submit">Sahibinden üzerinden doldur</button>
       </form>
       <form onSubmit={(event) => {
@@ -1397,6 +1420,75 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
   );
 }
 
+function PortfolioSummary({
+  portfolio,
+  primary,
+  onPrimary,
+}: {
+  portfolio: OfficeRecord | null;
+  primary: PortfolioPrimaryKind | null;
+  onPrimary: (kind: PortfolioPrimaryKind) => void;
+}) {
+  const { locale } = useOffice();
+  if (!portfolio) return null;
+  const row = portfolio;
+  const tab = rowTab(row);
+  const status = tab && tab !== "all" ? PORTAL_UX_COPY[locale].listings.tabs[tab] : String(row.status ?? "");
+  const cover = portfolioMedia(row)[0];
+  const src = cover ? mediaThumb(cover) : "";
+  const amount = portfolioPrice(row);
+  const price = amount == null ? "" : new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(amount);
+  const shown = price && portfolioRent(row) ? `${price}/ay` : price;
+  const consultant = portfolioConsultant(row);
+  return (
+    <article className="ux-port-summary">
+      {src ? <img alt="" src={src} /> : <span className="ux-port-swatch" style={{ background: portfolioSwatch(String(row.id ?? portfolioTitle(row))) }} />}
+      <div>
+        <h3>{portfolioTitle(row)}</h3>
+        <p className="ux-port-meta">{[portfolioCode(row), shown, consultant].filter(Boolean).join(" · ")}</p>
+        {status ? <span className="ux-port-pill" data-tab={tab ?? "all"}>{status}</span> : null}
+        {primary ? <button className="glass-btn" type="button" onClick={() => onPrimary(primary)}>{primaryLabel(primary, String(row.status ?? ""))}</button> : null}
+      </div>
+    </article>
+  );
+}
+
+function primaryLabel(kind: PortfolioPrimaryKind, status: string): string {
+  if (kind === "approve") return "Onayla";
+  if (kind === "sahibinden") return "Sahibinden kodu";
+  if (kind === "showcase") return "Vitrin bağlantısı";
+  return status === "active" ? "Sitede yayınla" : "Aktife al";
+}
+
+function DemandScreen({ id }: { id?: string }) {
+  const route = demandRoute(id);
+  if (route === "create") return <DemandForm />;
+  if (route === "pool") return <DemandPool />;
+  if (route === "detail" && id) return <DemandDetail id={id} />;
+  if (route === "missing") return <DemandMissing />;
+  return <DemandList />;
+}
+
+function DemandPool() {
+  const { locale } = useOffice();
+  return (
+    <PageFrame title={PORTAL_UX_COPY[locale].demands}>
+      <p>Ofis içi talep havuzu hazırlanıyor</p>
+      <Link className="glass-btn-lite" href={withLang("/portal/office/demands", locale)}>Listeye dön</Link>
+    </PageFrame>
+  );
+}
+
+function DemandMissing() {
+  const { locale } = useOffice();
+  return (
+    <PageFrame title={PORTAL_UX_COPY[locale].demands}>
+      <p>Talep bulunamadı.</p>
+      <Link className="glass-btn-lite" href={withLang("/portal/office/demands", locale)}>Listeye dön</Link>
+    </PageFrame>
+  );
+}
+
 function DemandList() {
   const { locale } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
@@ -1467,16 +1559,62 @@ function DemandForm() {
 }
 
 function DemandDetail({ id }: { id: string }) {
-  const { officeId, office, notice } = useOffice();
+  const { officeId, office, locale, notice } = useOffice();
   const item = useData(`demands/${id}`);
+  const record = one(item.data);
+  const missing = item.failed || (item.data !== undefined && (record == null || record.id == null));
+  const [closeOpen, setCloseOpen] = useState(false);
+  const [result, setResult] = useState<DemandCloseResult>("success");
+  const [note, setNote] = useState("");
+  if (item.data === undefined && !item.failed) {
+    return (
+      <section className="glass-card">
+        <h2>Talep</h2>
+        <RecordView value={undefined} />
+      </section>
+    );
+  }
+  if (missing) {
+    return (
+      <PageFrame title="Talep">
+        <p>Talep yüklenemedi.</p>
+        <Link className="glass-btn-lite" href={withLang("/portal/office/demands", locale)}>Listeye dön</Link>
+      </PageFrame>
+    );
+  }
+  function cancelClose() {
+    setCloseOpen(false);
+    notice("Kapatma iptal edildi.");
+  }
+  function confirmClose() {
+    const body = demandCloseBody(result, note);
+    setCloseOpen(false);
+    officeCall(`demands/${id}/close-external`, officeId, { method: "POST", body })
+      .then(() => item.reload())
+      .catch((error: Error) => notice(`Hata: ${error.message}`));
+  }
   return (
     <section className="glass-card">
       <h2>Talep</h2>
       <RecordView value={item.data} />
       <div className="glass-actions">
-        <button className="glass-btn-lite" type="button" onClick={() => officeCall(`demands/${id}/close-external`, officeId, { method: "POST", body: { result: "success" } }).then(() => item.reload()).catch((error: Error) => notice(`Hata: ${error.message}`))}>Kapat</button>
+        <button className="glass-btn-lite" type="button" onClick={() => { setResult("success"); setNote(""); setCloseOpen(true); }}>Kapat</button>
         {canDeleteRecords(roleOf(office)) ? <ConfirmButton label="Sil" message="Talep kalıcı olarak silinir." onConfirm={() => officeCall(`demands/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/demands"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
       </div>
+      <ConfirmDialog open={closeOpen} title="Talebi kapat" message="Sonucu seçin. Vazgeç istek göndermez." confirmLabel="Kapat" onConfirm={confirmClose} onCancel={cancelClose}>
+        <label className="ux-field">
+          <span>Sonuç</span>
+          <select value={result} onChange={(event) => setResult(event.target.value as DemandCloseResult)}>
+            <option value="success">Başarılı</option>
+            <option value="failure">Başarısız</option>
+            <option value="cancelled">İptal</option>
+          </select>
+        </label>
+        <label className="ux-field">
+          <span>Not</span>
+          <textarea value={note} rows={3} onChange={(event) => setNote(event.target.value)} />
+        </label>
+      </ConfirmDialog>
     </section>
   );
 }

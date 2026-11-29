@@ -1,4 +1,6 @@
-export const PORTFOLIO_TABS = ["active", "pending", "revision", "closed"] as const;
+export const PORTFOLIO_TABS = ["all", "active", "pending", "waiting", "draft", "revision", "closed"] as const;
+
+export const TAB_COUNT_PLACEHOLDER = "…";
 
 export type PortfolioTab = (typeof PORTFOLIO_TABS)[number];
 
@@ -28,8 +30,22 @@ const APPROVE_ROLES = new Set(["owner", "manager", "office_manager"]);
 
 const ACTIVE = new Set(["active", "aktif", "published", "live", "yayinda", "yayında"]);
 const PENDING = new Set(["pending", "pending_approval", "awaiting_approval", "onay_bekliyor", "onay_bekleyen"]);
-const REVISION = new Set(["revision", "revision_requested", "changes_requested", "duzeltme_istenen", "düzeltme_istenen", "duzeltme_istendi", "düzeltme_istendi"]);
+const WAITING = new Set(["incomplete_data", "eksik_veri", "awaiting_sahibinden", "activation_errors", "awaiting_eids", "eids", "eids_pending"]);
+const DRAFT = new Set(["prospect", "taslak", "draft"]);
+const REVISION = new Set(["revision", "revision_requested", "changes_requested", "duzeltme", "düzeltme", "duzeltme_istenen", "düzeltme_istenen", "duzeltme_istendi", "düzeltme_istendi"]);
 const CLOSED = new Set(["closed", "kapatildi", "kapatıldı", "inactive", "kapali", "kapalı"]);
+const ALL_COUNT_KEYS = new Set(["all", "total", "tumu", "tümü"]);
+
+const WAIT_LABELS: Record<string, string> = {
+  incomplete_data: "Eksik veri",
+  eksik_veri: "Eksik veri",
+  awaiting_sahibinden: "Sahibinden",
+  sahibinden: "Sahibinden",
+  activation_errors: "Eksik veri",
+  awaiting_eids: "EİDS",
+  eids: "EİDS",
+  eids_pending: "EİDS",
+};
 
 export function canApprovePortfolios(role: string): boolean {
   return APPROVE_ROLES.has(role);
@@ -45,8 +61,14 @@ export function showApprovalActions(role: string, tab: PortfolioTab): boolean {
   return canApprovePortfolios(role) && tab === "pending";
 }
 
-export function portfolioListPath(scope: PortfolioScope): string {
-  return `portfolios?scope=${scope}`;
+export function portfolioListPath(scope: PortfolioScope, page = 1): string {
+  const params = new URLSearchParams({ scope });
+  if (Number.isInteger(page) && page > 1) params.set("page", String(page));
+  return `portfolios?${params.toString()}`;
+}
+
+export function isPortfolioTab(value: string | null | undefined): value is PortfolioTab {
+  return value != null && (PORTFOLIO_TABS as readonly string[]).includes(value);
 }
 
 export function approvePortfolioPath(id: string): string {
@@ -68,12 +90,36 @@ export function revisionPortfolioBody(note: string): { note: string } | null {
 }
 
 export function portfolioTab(status: unknown): PortfolioTab | null {
-  const value = String(status ?? "").trim().toLocaleLowerCase("tr-TR").replace(/[\s-]+/g, "_");
+  const value = normalizeStatus(status);
   if (ACTIVE.has(value)) return "active";
   if (PENDING.has(value)) return "pending";
+  if (WAITING.has(value)) return "waiting";
+  if (DRAFT.has(value)) return "draft";
   if (REVISION.has(value)) return "revision";
   if (CLOSED.has(value)) return "closed";
   return null;
+}
+
+export function hasActivationWait(row: PortfolioRow): boolean {
+  return activationItems(row).length > 0;
+}
+
+/** Waiting wins when the row still has activation errors, even if status says otherwise. */
+export function rowTab(row: PortfolioRow): PortfolioTab | null {
+  if (hasActivationWait(row)) return "waiting";
+  return portfolioTab(row.status ?? row.state);
+}
+
+export function waitingBadge(row: PortfolioRow): string {
+  const labels: string[] = [];
+  const status = normalizeStatus(row.status ?? row.state);
+  const statusLabel = WAIT_LABELS[status];
+  if (statusLabel) labels.push(statusLabel);
+  for (const item of activationItems(row)) {
+    const label = activationLabel(item);
+    if (label && !labels.includes(label)) labels.push(label);
+  }
+  return labels.join(" · ");
 }
 
 export function portfolioOwnerId(row: PortfolioRow): string | null {
@@ -101,12 +147,78 @@ export function keepOwnPortfolios(rows: readonly PortfolioRow[], userId: number 
 }
 
 export function tabCounts(rows: readonly PortfolioRow[]): Record<PortfolioTab, number> {
-  const counts: Record<PortfolioTab, number> = { active: 0, pending: 0, revision: 0, closed: 0 };
+  const counts: Record<PortfolioTab, number> = { all: rows.length, active: 0, pending: 0, waiting: 0, draft: 0, revision: 0, closed: 0 };
   for (const row of rows) {
-    const tab = portfolioTab(row.status ?? row.state);
-    if (tab) counts[tab] += 1;
+    const tab = rowTab(row);
+    if (tab && tab !== "all") counts[tab] += 1;
   }
   return counts;
+}
+
+export function tabCountLabel(count: number | null | undefined): string {
+  return count == null ? TAB_COUNT_PLACEHOLDER : String(count);
+}
+
+export type PortfolioPager = {
+  page: number;
+  lastPage: number;
+  total: number | null;
+  prev: number | null;
+  next: number | null;
+};
+
+/** Badge counts from `meta.status_counts` for the whole set. Null when the API did not send them. */
+export function countsFromStatusMeta(payload: unknown): Record<PortfolioTab, number> | null {
+  const counts = findStatusCounts(payload);
+  if (!counts) return null;
+  const result: Record<PortfolioTab, number> = { all: 0, active: 0, pending: 0, waiting: 0, draft: 0, revision: 0, closed: 0 };
+  let explicitAll: number | null = null;
+  let sum = 0;
+  for (const [key, value] of Object.entries(counts)) {
+    const number = countValue(value);
+    if (number == null) continue;
+    const normalized = normalizeStatus(key);
+    if (ALL_COUNT_KEYS.has(normalized)) {
+      explicitAll = number;
+      continue;
+    }
+    sum += number;
+    const tab = portfolioTab(key);
+    if (tab && tab !== "all") result[tab] += number;
+  }
+  result.all = explicitAll ?? sum;
+  return result;
+}
+
+export function readPortfolioPager(payload: unknown, requestedPage = 1): PortfolioPager {
+  const meta = findMeta(payload);
+  const asked = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const page = countValue(meta ? firstOf(meta, ["current_page", "page"]) : null) ?? asked;
+  const last = countValue(meta ? firstOf(meta, ["last_page", "lastPage", "total_pages"]) : null) ?? page;
+  const total = countValue(meta ? firstOf(meta, ["total"]) : null);
+  const lastPage = Math.max(1, last, page);
+  const current = Math.min(Math.max(1, page), lastPage);
+  return {
+    page: current,
+    lastPage,
+    total,
+    prev: current > 1 ? current - 1 : null,
+    next: current < lastPage ? current + 1 : null,
+  };
+}
+
+export function portfolioPageLabel(page: number, lastPage: number): string {
+  return `${page} / ${lastPage}`;
+}
+
+export type PortfolioPrimaryKind = "approve" | "sahibinden" | "publish" | "showcase";
+
+export function portfolioPrimaryKind(row: PortfolioRow, canApprove: boolean): PortfolioPrimaryKind {
+  const tab = rowTab(row);
+  if (tab === "pending" && canApprove) return "approve";
+  if (tab === "draft" || tab === "waiting") return "sahibinden";
+  if (tab === "active") return "showcase";
+  return "publish";
 }
 
 export function portfolioTitle(row: PortfolioRow): string {
@@ -160,7 +272,7 @@ export function filterPortfolios(
 ): PortfolioRow[] {
   const q = input.q.trim().toLocaleLowerCase("tr-TR");
   const matched = rows.filter((row) => {
-    if (portfolioTab(row.status ?? row.state) !== input.tab) return false;
+    if (input.tab !== "all" && rowTab(row) !== input.tab) return false;
     if (input.category && portfolioCategory(row) !== input.category) return false;
     if (input.consultant && portfolioConsultant(row) !== input.consultant) return false;
     if (!q) return true;
@@ -192,6 +304,59 @@ export function portfolioSwatch(id: string): string {
   let hash = 0;
   for (const char of id) hash = (hash + char.charCodeAt(0)) % palette.length;
   return palette[hash] ?? palette[0];
+}
+
+function normalizeStatus(status: unknown): string {
+  return String(status ?? "").trim().toLocaleLowerCase("tr-TR").replace(/[\s-]+/g, "_");
+}
+
+function activationItems(row: PortfolioRow): unknown[] {
+  const value = row.activation_errors ?? row.activationErrors;
+  if (Array.isArray(value)) return value.filter((item) => item != null && item !== "");
+  if (typeof value === "string" && value.trim()) return [value];
+  if (value && typeof value === "object" && Object.keys(value).length > 0) return [value];
+  return [];
+}
+
+function activationLabel(item: unknown): string {
+  if (typeof item === "string") return WAIT_LABELS[normalizeStatus(item)] || item.trim();
+  if (!isRecord(item)) return "";
+  const code = normalizeStatus(item.code ?? item.kind ?? item.type ?? item.key);
+  if (WAIT_LABELS[code]) return WAIT_LABELS[code];
+  const message = text(item.label) || text(item.message) || text(item.name);
+  return message;
+}
+
+function findMeta(payload: unknown): Record<string, unknown> | null {
+  if (!isRecord(payload)) return null;
+  if (isRecord(payload.meta)) return payload.meta;
+  if (isRecord(payload.data) && isRecord(payload.data.meta)) return payload.data.meta;
+  if ("current_page" in payload || "last_page" in payload || "status_counts" in payload) return payload;
+  return null;
+}
+
+function findStatusCounts(payload: unknown): Record<string, unknown> | null {
+  const meta = findMeta(payload);
+  if (meta && isRecord(meta.status_counts)) return meta.status_counts;
+  if (isRecord(payload) && isRecord(payload.status_counts)) return payload.status_counts;
+  return null;
+}
+
+function firstOf(record: Record<string, unknown>, keys: string[]): unknown {
+  for (const key of keys) {
+    if (key in record) return record[key];
+  }
+  return null;
+}
+
+function countValue(value: unknown): number | null {
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) return Number(value.trim());
+  return null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function comparePrice(left: PortfolioRow, right: PortfolioRow, sort: PortfolioSort): number {

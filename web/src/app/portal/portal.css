@@ -7,7 +7,7 @@
   --fill-2: rgba(120, 120, 128, 0.14);
   --accent: #0071e3;
   --focus: rgba(0, 113, 227, 0.28);
-  --red: #ec3323;
+  --red: #C62A1C;
   --green: #28a745;
   --orange: #f29900;
   --bg: #f5f5f7;
@@ -3231,7 +3231,7 @@ button.portfolio-choice {
 
 .glass-app-ux {
   --ux-navy: #002172;
-  --ux-red: #ec3323;
+  --ux-red: #C62A1C;
   background: #f5f6f8;
   overflow-x: clip;
 }
@@ -3941,7 +3941,7 @@ button.portfolio-choice {
 .ux-tabs button[aria-selected="true"],
 .glass-page a.ux-tab[aria-selected="true"] {
   color: var(--ux-navy, #002172);
-  box-shadow: inset 0 -2px 0 var(--ux-red, #ec3323);
+  box-shadow: inset 0 -2px 0 var(--ux-red, #C62A1C);
 }
 
 .ux-pending-line {
@@ -3980,7 +3980,7 @@ button.portfolio-choice {
 }
 
 .ux-field-error {
-  color: var(--ux-red, #ec3323);
+  color: var(--ux-red, #C62A1C);
   font-size: 13px;
 }
 
@@ -4202,7 +4202,7 @@ button.portfolio-choice {
 
 .ux-port-tabs button[aria-selected="true"] {
   color: var(--ux-navy, #002172);
-  box-shadow: inset 0 -2px 0 var(--ux-red, #ec3323);
+  box-shadow: inset 0 -2px 0 var(--ux-red, #C62A1C);
 }
 
 .ux-port-filters {
@@ -4338,9 +4338,57 @@ button.portfolio-choice {
 }
 
 .ux-port-pill[data-tab="pending"] { background: #fff4d6; color: #8a5a00; }
+.ux-port-pill[data-tab="waiting"] { background: #fff4d6; color: #8a5a00; }
+.ux-port-pill[data-tab="draft"] { background: #e8eefc; color: #1d3f8a; }
 .ux-port-pill[data-tab="active"] { background: #e5f6e8; color: #1d7a32; }
 .ux-port-pill[data-tab="revision"] { background: #fde8e6; color: #b42318; }
-.ux-port-pill[data-tab="closed"] { background: #eee; color: #555; }
+.ux-port-pill[data-tab="closed"],
+.ux-port-pill[data-tab="all"] { background: #eee; color: #555; }
+
+.ux-port-summary {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  margin: 0 0 16px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgba(0, 33, 114, 0.08);
+}
+
+.ux-port-summary img,
+.ux-port-summary .ux-port-swatch {
+  width: 112px;
+  height: 84px;
+  border-radius: 12px;
+}
+
+.ux-port-summary h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.ux-port-summary .glass-btn {
+  margin-top: 10px;
+}
+
+.ux-port-pager {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.ux-port-pager button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(0, 33, 114, 0.16);
+  border-radius: 10px;
+  background: #fff;
+  font-weight: 700;
+}
 
 .ux-port-actions {
   display: flex;
@@ -4359,7 +4407,7 @@ button.portfolio-choice {
 
 .ux-port-approve {
   border: 0;
-  background: var(--ux-red, #ec3323);
+  background: var(--ux-red, #C62A1C);
   color: #fff;
 }
 
@@ -4371,16 +4419,21 @@ button.portfolio-choice {
 
 @media (max-width: 719px) {
   .ux-port-head,
-  .ux-port-price,
-  .ux-port-person,
-  .ux-port-pill {
+  .ux-port-person {
     display: none;
   }
 
   .ux-port-list li {
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "main price"
+      "status status";
     align-items: start;
   }
+
+  .ux-port-main { grid-area: main; }
+  .ux-port-price { grid-area: price; justify-self: end; }
+  .ux-port-status { grid-area: status; justify-content: flex-start; }
 
   .ux-port-actions {
     flex-direction: column;

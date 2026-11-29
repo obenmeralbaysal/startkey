@@ -26,6 +26,7 @@ import {
   officeMenu,
   officeRoleBadge,
   personTitle,
+  portalDocumentTitle,
   withLang,
   type OfficeMenuItem,
 } from "@/lib/portal-ux";
@@ -72,6 +73,10 @@ function OfficeScreen({ parts, lang, tab }: { parts: string[]; lang: Locale; tab
   useEffect(() => {
     setSection(route === "" ? [] : route.split("/"));
   }, [route]);
+
+  useEffect(() => {
+    document.title = portalDocumentTitle(section, lang);
+  }, [section, lang]);
 
   useEffect(() => {
     let cancelled = false;

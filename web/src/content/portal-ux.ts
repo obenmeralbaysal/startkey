@@ -169,7 +169,10 @@ export type PortalUxCopy = {
   listings: {
     mine: string;
     all: string;
-    tabs: { active: string; pending: string; revision: string; closed: string };
+    tabs: { all: string; active: string; pending: string; waiting: string; draft: string; revision: string; closed: string };
+    prev: string;
+    next: string;
+    pageOf: string;
     empty: string;
     approve: string;
     requestRevision: string;
@@ -372,7 +375,10 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     listings: {
       mine: "Portföylerim",
       all: "Tümü",
-      tabs: { active: "Aktif", pending: "Onay Bekleyen", revision: "Düzeltme İstenen", closed: "Kapatıldı" },
+      tabs: { all: "Tümü", active: "Aktif", pending: "Onay bekleyen", waiting: "İşlem bekleyen", draft: "Taslak", revision: "Düzeltme", closed: "Kapatıldı" },
+      prev: "Önceki",
+      next: "Sonraki",
+      pageOf: "Sayfa {page} / {total}",
       empty: "Bu durumda portföy yok.",
       approve: "Onayla",
       requestRevision: "Düzeltme iste",
@@ -573,7 +579,10 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     listings: {
       mine: "My portfolios",
       all: "All",
-      tabs: { active: "Active", pending: "Pending approval", revision: "Revision requested", closed: "Closed" },
+      tabs: { all: "All", active: "Active", pending: "Pending approval", waiting: "Awaiting action", draft: "Draft", revision: "Revision", closed: "Closed" },
+      prev: "Previous",
+      next: "Next",
+      pageOf: "Page {page} / {total}",
       empty: "No portfolios in this status.",
       approve: "Approve",
       requestRevision: "Request revision",
@@ -774,7 +783,10 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     listings: {
       mine: "Meine Portfolios",
       all: "Alle",
-      tabs: { active: "Aktiv", pending: "Freigabe offen", revision: "Korrektur angefordert", closed: "Geschlossen" },
+      tabs: { all: "Alle", active: "Aktiv", pending: "Freigabe offen", waiting: "Vorgang offen", draft: "Entwurf", revision: "Korrektur", closed: "Geschlossen" },
+      prev: "Zurück",
+      next: "Weiter",
+      pageOf: "Seite {page} / {total}",
       empty: "In diesem Status gibt es kein Portfolio.",
       approve: "Freigeben",
       requestRevision: "Korrektur anfordern",

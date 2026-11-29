@@ -32,6 +32,8 @@ import {
   reportsHubTab,
   collaborationPath,
   dashboardMeta,
+  hideDashboardKpis,
+  portalDocumentTitle,
   showPendingCard,
   summaryFigures,
 } from "./portal-ux.ts";
@@ -280,6 +282,16 @@ test("summary figures use numbers only and hide manager earnings without the fla
   assert.equal(showPendingCard(dashboardMeta({ data: { scope: "mine", role: "agent" } }), "owner", false), false);
   assert.equal(showPendingCard({ scope: "", role: "" }, "agent", false), false);
   assert.equal(showPendingCard({ scope: "office", role: "owner" }, "owner", true), false);
+  assert.equal(hideDashboardKpis(false, true, true), false);
+  assert.equal(hideDashboardKpis(true, true, false), false);
+  assert.equal(hideDashboardKpis(true, true, true), true);
+  assert.equal(hideDashboardKpis(true, false, true), false);
+  assert.equal(portalDocumentTitle([], "tr"), "Özet - StartKey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["portfolios"], "tr"), "Portföyler - StartKey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["listings", "1"], "tr"), "Portföyler - StartKey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["demands"], "tr"), "Talepler - StartKey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["settings", "office"], "en"), "Office settings - StartKey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["earnings"], "de").startsWith("Giriş"), false);
   assert.equal(collaborationPath("in"), "collaboration-requests?direction=in");
   assert.equal(collaborationPath("out"), "collaboration-requests?direction=out");
 });

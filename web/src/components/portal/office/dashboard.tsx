@@ -15,6 +15,7 @@ import {
   earningsDeepLink,
   dashboardMeta,
   greetingTitle,
+  hideDashboardKpis,
   officeCaption,
   pendingWorkLabel,
   showPendingCard,
@@ -28,30 +29,36 @@ function useOfficeData(path: string | null) {
   const { officeId } = useOffice();
   const [data, setData] = useState<Row | null | undefined>(undefined);
   const [denied, setDenied] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     if (path === null) {
       setData(null);
       setDenied(false);
+      setSettled(false);
       return;
     }
     let cancelled = false;
     setData(undefined);
     setDenied(false);
+    setSettled(false);
     officeCall(path, officeId)
       .then((payload) => {
-        if (!cancelled) setData(isRecord(payload.data) ? payload.data : payload);
+        if (cancelled) return;
+        setData(isRecord(payload.data) ? payload.data : payload);
+        setSettled(true);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
         setDenied(error instanceof OfficeError && error.status === 403);
         setData(null);
+        setSettled(true);
       });
     return () => {
       cancelled = true;
     };
   }, [path, officeId, version]);
-  return { data, denied, reload: () => setVersion((value) => value + 1) };
+  return { data, denied, settled, reload: () => setVersion((value) => value + 1) };
 }
 
 export function OfficeDashboard() {
@@ -70,6 +77,8 @@ export function OfficeDashboard() {
   const appointments = useOfficeData("appointments");
   const figures = summaryFigures(stats.data === undefined ? null : stats.data, showPending && pending.data !== undefined ? pending.data : null, showEarnings);
   const loading = stats.data === undefined;
+  const personalDenied = personalStats.denied || personalStats.data == null;
+  const kpisHidden = hideDashboardKpis(officeStats.denied, personalDenied, personalStats.settled);
   const showMatches = figures.matches != null;
   const showEarningsCard = showEarnings && figures.earnings != null;
   const today = appointmentLines(appointments.data, new Date(), locale);
@@ -103,18 +112,20 @@ export function OfficeDashboard() {
         })}
       </div>
 
-      <div className="ux-kpis" data-count={(showPending ? 1 : 0) + (showEarningsCard ? 1 : 0) + (showMatches ? 1 : 0) + 1}>
-        <Kpi label={copy.activePortfolios} value={loading ? "—" : formatNumber(figures.active)} hint={figures.activeDelta == null ? "" : `+${formatNumber(figures.activeDelta)} ${copy.thisMonth}`} tone={figures.activeDelta == null ? undefined : "up"} href={withLang("/portal/office/portfolios", locale)} />
-        {showPending ? <Kpi label={copy.pending} value={loading ? "—" : formatNumber(figures.pending)} hint={copy.review} href={withLang("/portal/office/portfolios", locale)} /> : null}
-        {showMatches ? <Kpi label={copy.newMatches} value={loading ? "—" : formatNumber(figures.matches ?? 0)} hint={figures.matchesAreWeek ? copy.last7 : ""} href={withLang("/portal/office/matches", locale)} /> : null}
-        {showEarningsCard ? (
-          <Kpi label={copy.monthEarnings} value={loading ? "—" : formatMoney(figures.earnings ?? 0)} hint={figures.closings == null ? "" : `${formatNumber(figures.closings)} ${copy.closings}`} href={withLang(earningsDeepLink(role), locale)} />
-        ) : null}
-      </div>
+      {kpisHidden ? null : (
+        <div className="ux-kpis" data-count={(showPending ? 1 : 0) + (showEarningsCard ? 1 : 0) + (showMatches ? 1 : 0) + 1}>
+          <Kpi label={copy.activePortfolios} value={loading ? "—" : formatNumber(figures.active)} hint={figures.activeDelta == null ? "" : `+${formatNumber(figures.activeDelta)} ${copy.thisMonth}`} tone={figures.activeDelta == null ? undefined : "up"} href={withLang("/portal/office/portfolios?list=all", locale)} />
+          {showPending ? <Kpi label={copy.pending} value={loading ? "—" : formatNumber(figures.pending)} hint={copy.review} href={withLang("/portal/office/portfolios?list=pending", locale)} /> : null}
+          {showMatches ? <Kpi label={copy.newMatches} value={loading ? "—" : formatNumber(figures.matches ?? 0)} hint={figures.matchesAreWeek ? copy.last7 : ""} href={withLang("/portal/office/matches", locale)} /> : null}
+          {showEarningsCard ? (
+            <Kpi label={copy.monthEarnings} value={loading ? "—" : formatMoney(figures.earnings ?? 0)} hint={figures.closings == null ? "" : `${formatNumber(figures.closings)} ${copy.closings}`} href={withLang(earningsDeepLink(role), locale)} />
+          ) : null}
+        </div>
+      )}
 
-      {showPending || pendingClosed ? (
+      {!kpisHidden && (showPending || pendingClosed) ? (
         <p className="ux-pending-line">
-          <Link className="ux-pending" href={withLang("/portal/office/portfolios", locale)}>{pendingText}</Link>
+          <Link className="ux-pending" href={withLang("/portal/office/portfolios?list=waiting", locale)}>{pendingText}</Link>
         </p>
       ) : null}
 

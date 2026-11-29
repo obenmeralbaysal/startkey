@@ -6,15 +6,21 @@ import {
   approvePortfolioPath,
   canApprovePortfolios,
   canSeeAllPortfolios,
+  countsFromStatusMeta,
   filterPortfolios,
   keepOwnPortfolios,
   portfolioListPath,
+  portfolioPageLabel,
   portfolioTab,
+  readPortfolioPager,
   revisionNoteMissing,
   revisionPortfolioBody,
   revisionPortfolioPath,
+  rowTab,
   showApprovalActions,
+  tabCountLabel,
   tabCounts,
+  waitingBadge,
   withPortfolioStatus,
 } from "./portfolio-list.ts";
 
@@ -40,15 +46,19 @@ test("approval actions are limited to owner, manager, and office manager on the 
   assert.equal(canSeeAllPortfolios("agent", { can_view_all_portfolios: true }), true);
 });
 
-test("status labels map onto the four tabs", () => {
+test("status labels map onto the list tabs", () => {
   assert.equal(portfolioTab("Aktif"), "active");
   assert.equal(portfolioTab("Onay bekliyor"), "pending");
   assert.equal(portfolioTab("pending_approval"), "pending");
   assert.equal(portfolioTab("Düzeltme İstenen"), "revision");
   assert.equal(portfolioTab("revision_requested"), "revision");
   assert.equal(portfolioTab("Kapatıldı"), "closed");
+  assert.equal(portfolioTab("prospect"), "draft");
+  assert.equal(portfolioTab("Taslak"), "draft");
+  assert.equal(portfolioTab("incomplete_data"), "waiting");
+  assert.equal(portfolioTab("awaiting_sahibinden"), "waiting");
   assert.equal(portfolioTab("potential"), null);
-  assert.deepEqual(tabCounts(rows), { active: 1, pending: 2, revision: 1, closed: 1 });
+  assert.deepEqual(tabCounts(rows), { all: 5, active: 1, pending: 2, waiting: 0, draft: 0, revision: 1, closed: 1 });
 });
 
 test("a consultant keeps only owned rows when the office withholds Tümü", () => {
@@ -76,9 +86,71 @@ test("a revision note is required and the missing contracts stay listed", () => 
   assert.equal(revisionPortfolioBody("  "), null);
   assert.deepEqual(revisionPortfolioBody(" Fotoğraf eksik "), { note: "Fotoğraf eksik" });
   assert.equal(portfolioListPath("mine"), "portfolios?scope=mine");
+  assert.equal(portfolioListPath("all", 2), "portfolios?scope=all&page=2");
   assert.equal(approvePortfolioPath("5"), "portfolios/5/approve");
   assert.equal(revisionPortfolioPath("5"), "portfolios/5/revision-request");
   assert.equal(MISSING_PORTFOLIO_ENDPOINTS.length, 2);
   assert.equal(MISSING_PORTFOLIO_ENDPOINTS.some((line) => line.includes("revision-request")), true);
   assert.equal(MISSING_PORTFOLIO_ENDPOINTS.some((line) => line.includes("scope=mine|all")), true);
+});
+
+test("Tümü keeps prospect and incomplete rows, and waiting follows activation errors", () => {
+  const extra = [
+    ...rows,
+    { id: 6, title: "Taslak ev", status: "prospect", price: 1000 },
+    { id: 7, title: "Eksik kayıt", status: "incomplete_data", price: 2000 },
+    { id: 8, title: "Sahibinden bekleyen", status: "active", price: 3000, activation_errors: [{ kind: "awaiting_sahibinden" }] },
+  ];
+  const open = { q: "", category: "", consultant: "", sort: "" as const };
+  assert.deepEqual(filterPortfolios(extra, { tab: "all", ...open }).map((row) => row.id), [1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual(filterPortfolios(extra, { tab: "draft", ...open }).map((row) => row.id), [6]);
+  assert.deepEqual(filterPortfolios(extra, { tab: "waiting", ...open }).map((row) => row.id), [7, 8]);
+  assert.equal(filterPortfolios(extra, { tab: "active", ...open }).some((row) => row.id === 8), false);
+  assert.equal(rowTab(extra[7] ?? {}), "waiting");
+  assert.equal(waitingBadge(extra[6] ?? {}), "Eksik veri");
+  assert.equal(waitingBadge(extra[7] ?? {}), "Sahibinden");
+});
+
+test("tab badges use meta.status_counts and the pager uses page metadata", () => {
+  const payload = {
+    data: [{ id: 1, status: "active", title: "Sayfa kaydı" }],
+    meta: {
+      current_page: 2,
+      last_page: 4,
+      total: 32,
+      status_counts: {
+        active: 10,
+        pending_approval: 3,
+        prospect: 4,
+        incomplete_data: 2,
+        awaiting_sahibinden: 1,
+        revision_requested: 1,
+        closed: 6,
+        potential: 5,
+      },
+    },
+  };
+  assert.deepEqual(countsFromStatusMeta(payload), {
+    all: 32,
+    active: 10,
+    pending: 3,
+    waiting: 3,
+    draft: 4,
+    revision: 1,
+    closed: 6,
+  });
+  assert.equal(countsFromStatusMeta({ data: [] }), null);
+  assert.equal(tabCountLabel(null), "…");
+  assert.equal(tabCountLabel(0), "0");
+  const pager = readPortfolioPager(payload, 2);
+  assert.equal(pager.page, 2);
+  assert.equal(pager.lastPage, 4);
+  assert.equal(pager.total, 32);
+  assert.equal(pager.prev, 1);
+  assert.equal(pager.next, 3);
+  assert.equal(portfolioPageLabel(pager.page, pager.lastPage), "2 / 4");
+  const only = readPortfolioPager({ data: [] }, 1);
+  assert.equal(only.prev, null);
+  assert.equal(only.next, null);
+  assert.equal(only.lastPage, 1);
 });

@@ -216,6 +216,39 @@ export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>,
   );
 }
 
+export function ConfirmDialog({
+  open,
+  title = "Emin misiniz?",
+  message,
+  confirmLabel,
+  cancelLabel = "Vazgeç",
+  onConfirm,
+  onCancel,
+  children,
+}: {
+  open: boolean;
+  title?: string;
+  message?: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Sheet open={open} onClose={onCancel} className="glass-confirm">
+      <div className="glass-hero-icon"><Icon name="alert" /></div>
+      <h2>{title}</h2>
+      {message ? <p>{message}</p> : null}
+      {children}
+      <div className="glass-actions">
+        <button className="glass-btn-lite" type="button" onClick={onCancel}>{cancelLabel}</button>
+        <button className="glass-btn-danger" type="button" onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    </Sheet>
+  );
+}
+
 export function ConfirmButton({ label, message, onConfirm }: { label: string; message: string; onConfirm: () => void }) {
   const [open, setOpen] = useState(false);
   return (

@@ -2,6 +2,24 @@
 
 Faz 1 (ana sayfa) kapsamında bilerek geçici bırakılan uygulamalar.
 
+### TD-027 — Ofis içi talep havuzu yok
+
+**Alan:** Portal / Talepler
+
+**Mevcut Durum:**
+
+`/portal/office/demands/pool` ağ çağrısı yapmaz. Ekran «Ofis içi talep havuzu hazırlanıyor» yazar ve listeye döner.
+
+**Geçici Olmasının Nedeni:**
+
+Ağ geneli havuz, maskesiz kişisel veri ve uydurulmuş bir API bu dilimde yok. Havuz sözleşmesi gelmedi.
+
+**Gelecekteki Implementasyon:**
+
+Ofis içi havuz, Reonix sözleşmesi ve maskeleme kuralı netleşince bağlanır.
+
+**Durum:** Açık
+
 ### TD-026 — Hızlı Yayın Onayı akışı yok
 
 **Alan:** Portal / Yeni portföy
@@ -26,7 +44,7 @@ Uygulandı. Evrak onayı ve EİDS alanları ofis aktivasyon kurallarından gelir
 
 **Mevcut Durum:**
 
-Liste `GET portfolios?scope=mine|all` çağırır ve sekmeyi tarayıcıda süzer. Düzeltme isteği `POST portfolios/{id}/revision-request` gövdesinde zorunlu `note` ile gider. Onay `POST portfolios/{id}/approve` kullanır. Başarısız düzeltme isteği kayıt taşınmaz; bildirim burada üretilmez.
+Liste `GET portfolios?scope=mine|all` çağırır ve `page` 1'den büyükse sayfa parametresini ekler. Sekme rozetleri `meta.status_counts` varsa tüm kayıttan gelir; yoksa «…» kalır, ilk sayfadan sayılmaz. Görünen satırlar yine tarayıcıda süzülür. Düzeltme isteği `POST portfolios/{id}/revision-request` gövdesinde zorunlu `note` ile gider. Onay `POST portfolios/{id}/approve` kullanır. Başarısız düzeltme isteği kayıt taşınmaz; bildirim burada üretilmez. Özet kartları bu sayılarla hizalanmaz; `dashboard/stats` ayrı sözleşmedir.
 
 **Geçici Olmasının Nedeni:**
 

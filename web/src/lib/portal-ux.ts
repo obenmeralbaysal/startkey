@@ -190,6 +190,47 @@ export function pendingWorkLabel(count: string, locale: Locale): string {
   return PORTAL_UX_COPY[locale].pendingWork.replace("{count}", count);
 }
 
+/**
+ * Hide summary KPIs when office stats are forbidden and personal stats are also forbidden or empty.
+ * A still-loading personal request stays visible so the screen does not invent zeros.
+ */
+export function hideDashboardKpis(officeDenied: boolean, personalDenied: boolean, personalSettled: boolean): boolean {
+  return officeDenied && personalSettled && personalDenied;
+}
+
+const DOCUMENT_SUFFIX = "StartKey Emlak Sistemi";
+
+export function portalSectionTitle(parts: readonly string[], locale: Locale): string {
+  const copy = PORTAL_UX_COPY[locale];
+  const head = parts[0] ?? "";
+  const child = parts[1] ?? "";
+  if (!head) return copy.summary;
+  if (head === "settings") {
+    if (child === "office") return copy.officeSettings;
+    if (child === "team") return copy.team;
+    if (child === "notifications") return copy.notifications;
+    return copy.settings;
+  }
+  const titles: Record<string, string> = {
+    portfolios: copy.portfolios,
+    listings: copy.portfolios,
+    contacts: copy.contacts,
+    demands: copy.demands,
+    matches: copy.matches,
+    calendar: copy.calendar,
+    reports: copy.reports,
+    earnings: copy.earnings,
+    collaborations: copy.collaborations,
+    lease: copy.lease,
+    branches: copy.branches,
+  };
+  return titles[head] ?? copy.summary;
+}
+
+export function portalDocumentTitle(parts: readonly string[], locale: Locale): string {
+  return `${portalSectionTitle(parts, locale)} - ${DOCUMENT_SUFFIX}`;
+}
+
 export function collaborationPath(direction: "in" | "out"): string {
   return `collaboration-requests?direction=${direction}`;
 }
