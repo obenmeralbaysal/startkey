@@ -1,3 +1,7 @@
+## [2026-11-29]
+
+- **[Test]**: Franchise başvuru hız sınırı testi, sahte Reonix cevabında 9’dan artan `id` kullanır. Beş kayıt oluşur, altıncı istek 429 döner; `external_id` benzersiz indeksi durur. `OfficesApiTest` değiştirilmedi. `345ce9e4` üzerinde PHP 8.4, mbstring ve intl ile 6/6 geçer; tam API paketinde kalan tek hata Footer testidir. #2180
+
 ## [2026-10-26]
 
 - **[Bugfix]**: Danışman listesindeki ciro, işlem ve kulüp rozetleri, kişinin birden fazla ofis üyeliği olsa da kartta kalır. Aynı satırdaki kartlar rozeti olsun olmasın eşit yüksekliktedir; rozetler kartın içinde yatayda ortalanır ve taşmaz. #2185
