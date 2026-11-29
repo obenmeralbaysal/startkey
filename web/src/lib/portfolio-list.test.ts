@@ -21,6 +21,8 @@ import {
   tabCountLabel,
   tabCounts,
   waitingBadge,
+  figuresWithListCounts,
+  portfolioMediaMissing,
   withPortfolioStatus,
 } from "./portfolio-list.ts";
 
@@ -153,4 +155,20 @@ test("tab badges use meta.status_counts and the pager uses page metadata", () =>
   assert.equal(only.prev, null);
   assert.equal(only.next, null);
   assert.equal(only.lastPage, 1);
+});
+
+test("waiting badge marks listings that clearly have no photos", () => {
+  assert.equal(waitingBadge({ media_count: 0 }), "İşlem bekleyen · fotoğraf bekleniyor");
+  assert.equal(waitingBadge({ status: "incomplete_data", media: [] }), "Eksik veri · fotoğraf bekleniyor");
+  assert.equal(portfolioMediaMissing({ title: "unknown" }), false);
+  assert.equal(waitingBadge({ title: "unknown" }), "");
+});
+
+test("summary figures follow list status_counts when the API sends them", () => {
+  const figures = { active: 9, pending: 4, closings: 1 };
+  const aligned = figuresWithListCounts(figures, { meta: { status_counts: { active: 12, pending: 2, waiting: 3 } } });
+  assert.equal(aligned.active, 12);
+  assert.equal(aligned.pending, 2);
+  assert.equal(aligned.closings, 1);
+  assert.deepEqual(figuresWithListCounts(figures, { data: [] }), figures);
 });

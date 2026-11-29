@@ -24,6 +24,20 @@ import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, Wa
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
 import {
+  applyDemandVoiceDraft,
+  demandAttributeSchemaPath,
+  demandFormBlocks,
+  demandPayload,
+  emptyDemandDraft,
+  emptyLocation,
+  parseDemandAttributes,
+  toggleCategoryId,
+  type DemandAttributeDef,
+  type DemandAttributeValue,
+  type DemandDraft,
+  type DemandLocation,
+} from "@/lib/demand-form";
+import {
   portfolioCode,
   portfolioConsultant,
   portfolioPrice,
@@ -202,7 +216,7 @@ function startDictation(onText: (text: string) => void): boolean {
   return true;
 }
 
-function VoiceDraft({ kind }: { kind: "portfolio" | "demand" }) {
+function VoiceDraft({ kind, onDemandResolved }: { kind: "portfolio" | "demand"; onDemandResolved?: (resolved: OfficeRecord) => void }) {
   const { officeId, notice } = useOffice();
   const [transcript, setTranscript] = useState("");
   const [draft, setDraft] = useState<OfficeRecord | null>(null);
@@ -241,28 +255,12 @@ function VoiceDraft({ kind }: { kind: "portfolio" | "demand" }) {
       window.location.href = id ? `/portal/office/portfolios/${id}` : "/portal/office/portfolios";
       return;
     }
-    const locations = Array.isArray(resolved.locations) ? resolved.locations.filter(isRecord) : [];
-    const cityId = Number(locations[0]?.city_id ?? 0);
-    const categories = Array.isArray(resolved.category_ids) ? resolved.category_ids : [];
-    const categoryId = Number(categories[0] ?? 0);
-    const contactId = Number(resolved.contact_id);
-    if (!contactId || !categoryId || !cityId) {
-      notice("Taslak hazır. Eksik alanları formdan tamamlayın.");
+    if (onDemandResolved) {
+      onDemandResolved(resolved);
+      notice("Taslak forma dolduruldu.");
       return;
     }
-    await officeCall("demands", officeId, {
-      method: "POST",
-      body: {
-        contact_id: contactId,
-        category_id: categoryId,
-        type: resolved.portfolio_type === "rent" ? "rent" : "sale",
-        min_price: resolved.min_price ? Number(resolved.min_price) : null,
-        max_price: resolved.max_price ? Number(resolved.max_price) : null,
-        locations: [{ city_id: cityId }],
-        notes: resolved.notes || null,
-      },
-    });
-    window.location.href = "/portal/office/demands";
+    window.location.href = "/portal/office/demands/new";
   }
 
   return (
@@ -273,12 +271,22 @@ function VoiceDraft({ kind }: { kind: "portfolio" | "demand" }) {
         <button className="glass-btn-lite" type="button" onClick={() => { if (!startDictation(setTranscript)) notice("Bu tarayıcı konuşmayı metne çeviremiyor. Metni yazabilirsiniz."); }}>Konuş</button>
         <button className="glass-btn-lite" type="button" onClick={() => {
           officeCall(kind === "portfolio" ? "portfolios/voice-draft" : "demands/voice-draft", officeId, { method: "POST", body: { transcript } })
-            .then((payload) => { setDraft(one(payload)); notice("Taslak hazır."); })
+            .then((payload) => {
+              const row = one(payload);
+              setDraft(row);
+              const resolvedRow = row && isRecord(row.resolved) ? row.resolved : row;
+              if (kind === "demand" && onDemandResolved && resolvedRow) {
+                onDemandResolved(resolvedRow);
+                notice("Taslak forma dolduruldu.");
+              } else {
+                notice("Taslak hazır.");
+              }
+            })
             .catch((error: Error) => notice(`Hata: ${error.message}`));
         }}>Çözümle</button>
-        {draft ? <button className="glass-btn" type="button" onClick={() => createFromDraft().catch((error: Error) => notice(`Hata: ${error.message}`))}>Taslağı kaydet</button> : null}
+        {draft && kind === "portfolio" ? <button className="glass-btn" type="button" onClick={() => createFromDraft().catch((error: Error) => notice(`Hata: ${error.message}`))}>Taslağı kaydet</button> : null}
       </div>
-      <RecordView value={draft} />
+      {kind === "portfolio" ? <RecordView value={draft} /> : null}
     </section>
   );
 }
@@ -1497,61 +1505,223 @@ function DemandList() {
   );
 }
 
+function useMergedDemandAttributes(categoryIds: number[]): DemandAttributeDef[] {
+  const { officeId } = useOffice();
+  const [defs, setDefs] = useState<DemandAttributeDef[]>([]);
+  const key = categoryIds.join(",");
+  useEffect(() => {
+    if (categoryIds.length === 0) {
+      setDefs([]);
+      return;
+    }
+    let cancelled = false;
+    Promise.all(categoryIds.map((id) => officeCall(demandAttributeSchemaPath(id), officeId).catch(() => null)))
+      .then((payloads) => {
+        if (cancelled) return;
+        const merged = new Map<number, DemandAttributeDef>();
+        for (const payload of payloads) {
+          for (const def of parseDemandAttributes(payload)) merged.set(def.id, def);
+        }
+        setDefs([...merged.values()]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [key, officeId]);
+  return defs;
+}
+
+function optionalNumber(value: string): number | null {
+  if (value.trim() === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function DemandLocationRow({
+  row,
+  cities,
+  onChange,
+  onRemove,
+}: {
+  row: DemandLocation;
+  cities: OfficeRecord[];
+  onChange: (row: DemandLocation) => void;
+  onRemove: () => void;
+}) {
+  const districts = useData(row.city_id ? `locations/districts?city_id=${row.city_id}` : "");
+  const neighborhoods = useData(row.district_id ? `locations/neighborhoods?district_id=${row.district_id}` : "");
+  return (
+    <div className="ux-location-row">
+      <select value={row.city_id ?? ""} onChange={(event) => onChange({ city_id: optionalNumber(event.target.value), district_id: null, neighborhood_id: null, complex_id: null })}>
+        <option value="">İl</option>
+        {cities.map((city) => <option key={String(city.id)} value={String(city.id)}>{text(city, ["name"])}</option>)}
+      </select>
+      <select value={row.district_id ?? ""} onChange={(event) => onChange({ ...row, district_id: optionalNumber(event.target.value), neighborhood_id: null, complex_id: null })}>
+        <option value="">İlçe</option>
+        {rows(districts.data).map((item) => <option key={String(item.id)} value={String(item.id)}>{text(item, ["name"])}</option>)}
+      </select>
+      <select value={row.neighborhood_id ?? ""} onChange={(event) => onChange({ ...row, neighborhood_id: optionalNumber(event.target.value), complex_id: null })}>
+        <option value="">Mahalle</option>
+        {rows(neighborhoods.data).map((item) => <option key={String(item.id)} value={String(item.id)}>{text(item, ["name"])}</option>)}
+      </select>
+      <button className="glass-btn-lite" type="button" onClick={onRemove}>Konumu kaldır</button>
+    </div>
+  );
+}
+
+function DemandAttributeField({ def, value, onChange }: { def: DemandAttributeDef; value: DemandAttributeValue | undefined; onChange: (row: DemandAttributeValue) => void }) {
+  const current: DemandAttributeValue = value ?? { definition_id: def.id, value: def.kind === "multi" ? [] : null, min_value: null, max_value: null, is_deal_breaker: false };
+  return (
+    <label className="ux-field">
+      <span>{def.label}</span>
+      {def.kind === "range" ? (
+        <span className="ux-range">
+          <input type="number" value={current.min_value ?? ""} placeholder="Min" onChange={(event) => onChange({ ...current, min_value: optionalNumber(event.target.value) })} />
+          <input type="number" value={current.max_value ?? ""} placeholder="Max" onChange={(event) => onChange({ ...current, max_value: optionalNumber(event.target.value) })} />
+        </span>
+      ) : def.kind === "multi" ? (
+        <select multiple value={Array.isArray(current.value) ? current.value : []} onChange={(event) => onChange({ ...current, value: Array.from(event.target.selectedOptions).map((option) => option.value) })}>
+          {def.options.map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+      ) : def.kind === "choice" ? (
+        <select value={typeof current.value === "string" ? current.value : ""} onChange={(event) => onChange({ ...current, value: event.target.value || null })}>
+          <option value="">Fark etmez</option>
+          {def.options.map((option) => <option key={option} value={option}>{option}</option>)}
+        </select>
+      ) : (
+        <input type={def.kind === "number" ? "number" : "text"} value={typeof current.value === "string" || typeof current.value === "number" ? current.value : ""} onChange={(event) => onChange({ ...current, value: def.kind === "number" ? event.target.value : (event.target.value || null) })} />
+      )}
+      <label>
+        <input type="checkbox" checked={current.is_deal_breaker} onChange={(event) => onChange({ ...current, is_deal_breaker: event.target.checked })} />
+        Olmazsa olmaz
+      </label>
+    </label>
+  );
+}
+
 function DemandForm() {
-  const { officeId, notice } = useOffice();
+  const { officeId, notice, locale } = useOffice();
   const contacts = useData("contacts?limit=100");
   const categories = useData("categories");
   const cities = useData("locations/cities");
   const me = useData("me");
-  const [matchNetwork, setMatchNetwork] = useState(false);
+  const [draft, setDraft] = useState<DemandDraft>(() => emptyDemandDraft());
   const [ready, setReady] = useState(false);
+  const [categoryQuery, setCategoryQuery] = useState("");
+  const [pending, setPending] = useState(false);
+  const attributeDefs = useMergedDemandAttributes(draft.category_ids);
+  const contactList = contactOptions(contacts.data);
+  const categoryList = searchCategories(flattenCategories(categories.data), categoryQuery);
 
   useEffect(() => {
     if (ready || !isRecord(me.data)) {
       return;
     }
     const user = isRecord(me.data.user) ? me.data.user : me.data;
-    setMatchNetwork(user.demand_match_network_default === true || user.demand_match_network_default === 1);
+    const match = user.demand_match_network_default === true || user.demand_match_network_default === 1;
+    setDraft((current) => ({ ...current, match_network: match }));
     setReady(true);
   }, [me.data, ready]);
 
+  function setAttribute(row: DemandAttributeValue) {
+    setDraft((current) => {
+      const others = current.attributes.filter((item) => item.definition_id !== row.definition_id);
+      return { ...current, attributes: [...others, row] };
+    });
+  }
+
+  async function save() {
+    if (pending) return;
+    demandFormBlocks(draft);
+    setPending(true);
+    try {
+      await officeCall("demands", officeId, { method: "POST", body: demandPayload(draft) });
+      notice("Talep kaydedildi.");
+      window.location.href = withLang("/portal/office/demands", locale);
+    } catch (error) {
+      notice(`Hata: ${error instanceof Error ? error.message : "Talep kaydedilemedi."}`);
+    } finally {
+      setPending(false);
+    }
+  }
+
   return (
-    <>
-    <VoiceDraft kind="demand" />
-    <Form
-      title="Yeni talep"
-      onSubmit={async (form) => {
-        const cityId = Number(form.get("city_id"));
-        await officeCall("demands", officeId, {
-          method: "POST",
-          body: {
-            contact_id: Number(form.get("contact_id")),
-            category_id: Number(form.get("category_id")),
-            type: form.get("type"),
-            min_price: form.get("min_price") ? Number(form.get("min_price")) : null,
-            max_price: form.get("max_price") ? Number(form.get("max_price")) : null,
-            locations: [{ city_id: cityId }],
-            notes: form.get("notes") || null,
-            match_network: matchNetwork,
-          },
-        });
-        notice("Talep kaydedildi.");
-        window.location.href = "/portal/office/demands";
-      }}
-    >
-      <select name="contact_id" required defaultValue=""><option value="">Kişi</option>{rows(contacts.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["first_name"])}</option>)}</select>
-      <select name="category_id" required defaultValue=""><option value="">Kategori</option>{rows(categories.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}</select>
-      <select name="type" defaultValue="sale"><option value="sale">Satılık</option><option value="rent">Kiralık</option></select>
-      <select name="city_id" required defaultValue=""><option value="">İl</option>{rows(cities.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}</select>
-      <input name="min_price" type="number" placeholder="Alt fiyat" />
-      <input name="max_price" type="number" placeholder="Üst fiyat" />
-      <textarea name="notes" placeholder="Not" />
-      <label>
-        <input type="checkbox" checked={matchNetwork} onChange={(event) => setMatchNetwork(event.target.checked)} />
-        Diğer StartKey portföyleri ile eşleşsin
-      </label>
-    </Form>
-    </>
+    <PageFrame title="Yeni talep">
+      <VoiceDraft kind="demand" onDemandResolved={(resolved) => setDraft((current) => applyDemandVoiceDraft(current, resolved))} />
+      <section className="glass-card" data-screen="demand-form">
+        <h2>Yeni talep</h2>
+        <label className="ux-field">
+          <span>Kişi</span>
+          <select value={draft.contact_id ?? ""} onChange={(event) => setDraft((current) => ({ ...current, contact_id: optionalNumber(event.target.value) }))}>
+            <option value="">Kişi seçilmedi</option>
+            {contactList.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
+          </select>
+        </label>
+        <label className="ux-field">
+          <span>Satılık / kiralık</span>
+          <select value={draft.type} onChange={(event) => setDraft((current) => ({ ...current, type: event.target.value === "sale" || event.target.value === "rent" ? event.target.value : "" }))}>
+            <option value="">Fark etmez</option>
+            <option value="sale">Satılık</option>
+            <option value="rent">Kiralık</option>
+          </select>
+        </label>
+        <fieldset className="ux-field">
+          <legend>Kategoriler</legend>
+          <input value={categoryQuery} placeholder="Kategori ara" onChange={(event) => setCategoryQuery(event.target.value)} />
+          <div className="ux-choices">
+            {categoryList.map((row) => {
+              const id = Number(row.id);
+              const checked = draft.category_ids.includes(id);
+              return (
+                <label key={row.id} style={{ paddingLeft: row.depth * 12 }}>
+                  <input type="checkbox" checked={checked} onChange={() => setDraft((current) => ({ ...current, category_ids: toggleCategoryId(current.category_ids, id) }))} />
+                  {row.label}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <fieldset className="ux-field">
+          <legend>Konumlar</legend>
+          {draft.locations.map((row, index) => (
+            <DemandLocationRow
+              key={index}
+              row={row}
+              cities={rows(cities.data)}
+              onChange={(next) => setDraft((current) => ({ ...current, locations: current.locations.map((item, itemIndex) => itemIndex === index ? next : item) }))}
+              onRemove={() => setDraft((current) => ({ ...current, locations: current.locations.filter((_, itemIndex) => itemIndex !== index) }))}
+            />
+          ))}
+          <button className="glass-btn-lite" type="button" onClick={() => setDraft((current) => ({ ...current, locations: [...current.locations, emptyLocation()] }))}>Konum ekle</button>
+        </fieldset>
+        <label className="ux-field"><span>Alt fiyat</span><input type="number" value={draft.min_price ?? ""} onChange={(event) => setDraft((current) => ({ ...current, min_price: optionalNumber(event.target.value) }))} /></label>
+        <label className="ux-field"><span>Üst fiyat</span><input type="number" value={draft.max_price ?? ""} onChange={(event) => setDraft((current) => ({ ...current, max_price: optionalNumber(event.target.value) }))} /></label>
+        <label className="ux-field"><span>Fiyat toleransı %</span><input type="number" min={0} max={100} value={draft.price_tolerance_percent ?? ""} onChange={(event) => setDraft((current) => ({ ...current, price_tolerance_percent: optionalNumber(event.target.value) }))} /></label>
+        <label className="ux-field">
+          <span>Fiyat olmazsa olmaz</span>
+          <input type="checkbox" checked={draft.price_is_deal_breaker} onChange={(event) => setDraft((current) => ({ ...current, price_is_deal_breaker: event.target.checked }))} />
+        </label>
+        <label className="ux-field"><span>Alt m²</span><input type="number" value={draft.min_size ?? ""} onChange={(event) => setDraft((current) => ({ ...current, min_size: optionalNumber(event.target.value) }))} /></label>
+        <label className="ux-field"><span>Üst m²</span><input type="number" value={draft.max_size ?? ""} onChange={(event) => setDraft((current) => ({ ...current, max_size: optionalNumber(event.target.value) }))} /></label>
+        <label className="ux-field"><span>m² toleransı %</span><input type="number" min={0} max={100} value={draft.m2_tolerance_percent ?? ""} onChange={(event) => setDraft((current) => ({ ...current, m2_tolerance_percent: optionalNumber(event.target.value) }))} /></label>
+        <label className="ux-field">
+          <span>m² olmazsa olmaz</span>
+          <input type="checkbox" checked={draft.size_is_deal_breaker} onChange={(event) => setDraft((current) => ({ ...current, size_is_deal_breaker: event.target.checked }))} />
+        </label>
+        <label className="ux-field"><span>Süre (gün)</span><input type="number" min={1} max={365} value={draft.duration_days ?? ""} onChange={(event) => setDraft((current) => ({ ...current, duration_days: optionalNumber(event.target.value) }))} /></label>
+        {attributeDefs.map((def) => (
+          <DemandAttributeField key={def.id} def={def} value={draft.attributes.find((row) => row.definition_id === def.id)} onChange={setAttribute} />
+        ))}
+        <label className="ux-field"><span>Not</span><textarea value={draft.notes} onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))} /></label>
+        <label>
+          <input type="checkbox" checked={draft.match_network} onChange={(event) => setDraft((current) => ({ ...current, match_network: event.target.checked }))} />
+          Diğer StartKey portföyleri ile eşleşsin
+        </label>
+        <div className="glass-actions">
+          <button className="glass-btn" type="button" disabled={pending} onClick={() => { void save(); }}>Kaydet</button>
+        </div>
+      </section>
+    </PageFrame>
   );
 }
 
