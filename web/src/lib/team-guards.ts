@@ -68,29 +68,6 @@ export function canChangeRole(
   return !(isSelf(row, currentUserId) && isOwnerMember(row, roles));
 }
 
-export function roleChangeNeedsConfirm(previousRoleId: string, nextRoleId: string): boolean {
-  return nextRoleId !== "" && nextRoleId !== previousRoleId;
-}
-
-export type RoleConfirm = {
-  previousRoleId: string;
-  nextRoleId: string;
-};
-
-/** Null means the select did not change, so no confirm and no request. */
-export function openRoleConfirm(previousRoleId: string, nextRoleId: string): RoleConfirm | null {
-  if (!roleChangeNeedsConfirm(previousRoleId, nextRoleId)) return null;
-  return { previousRoleId, nextRoleId };
-}
-
-export function roleAfterCancel(pending: RoleConfirm): string {
-  return pending.previousRoleId;
-}
-
-export function roleAfterConfirm(pending: RoleConfirm): string {
-  return pending.nextRoleId;
-}
-
 export function memberDisplayName(row: TeamMemberRef): string {
   const first = typeof row.first_name === "string" ? row.first_name.trim() : "";
   const last = typeof row.last_name === "string" ? row.last_name.trim() : "";

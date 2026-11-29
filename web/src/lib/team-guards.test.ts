@@ -7,9 +7,6 @@ import {
   fillSlots,
   isLastOwner,
   isSelf,
-  openRoleConfirm,
-  roleAfterCancel,
-  roleAfterConfirm,
   type RoleRef,
   type TeamMemberRef,
 } from "./team-guards.ts";
@@ -52,18 +49,7 @@ test("owner is recognized from role id when the slug is absent", () => {
   assert.equal(canRemoveMember(byId, [byId], 3, roles), false);
 });
 
-test("role change requires confirm; cancel keeps the previous role and confirm uses the next", () => {
-  assert.equal(openRoleConfirm("2", "2"), null);
-  assert.equal(openRoleConfirm("2", ""), null);
-  const pending = openRoleConfirm("1", "2");
-  assert.deepEqual(pending, { previousRoleId: "1", nextRoleId: "2" });
-  assert.ok(pending);
-  assert.equal(roleAfterCancel(pending), "1");
-  assert.equal(roleAfterConfirm(pending), "2");
-  assert.equal(
-    fillSlots("Rol {old} → {new} olarak değiştirilsin mi?", { old: "Ofis Sahibi", new: "Danışman" }),
-    "Rol Ofis Sahibi → Danışman olarak değiştirilsin mi?",
-  );
+test("remove confirm copy fills the member name; role confirm helpers are deferred (2277)", () => {
   assert.equal(
     fillSlots("{name} ofisten çıkarılsın mı?", { name: "Ada Üye" }),
     "Ada Üye ofisten çıkarılsın mı?",

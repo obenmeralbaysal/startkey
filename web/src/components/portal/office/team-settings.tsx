@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { canDeleteTeam, roleOf } from "@/components/portal/office/access";
 import { OfficeError, officeCall, rows, text, type OfficeRecord } from "@/components/portal/office/api";
 import { matchedFieldErrors } from "@/components/portal/office/field-errors";
-import { ConfirmButton, ConfirmDialog, PageFrame, useOffice } from "@/components/portal/office/ui";
+import { ConfirmButton, PageFrame, useOffice } from "@/components/portal/office/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import {
   APPROVAL_SENT,
@@ -34,9 +34,7 @@ import {
   canChangeRole,
   canRemoveMember,
   fillSlots,
-  memberDisplayName,
   memberUserId,
-  openRoleConfirm,
 } from "@/lib/team-guards";
 
 const EMPTY: TeamMemberInput = {
@@ -263,18 +261,20 @@ export function TeamSettings() {
                     <td data-label={copy.firstName}>{text(row, ["first_name", "name"])}</td>
                     <td data-label={copy.teamRole}>
                       {allowRole ? (
-                        <RoleSelect
-                          row={row}
-                          roles={roles}
-                          labels={labels}
-                          placeholder={copy.teamRole}
-                          confirmTemplate={copy.roleConfirm}
-                          confirmLabel={copy.confirm}
-                          cancelLabel={copy.dismiss}
-                          cancelledMessage={copy.actionCancelled}
-                          notice={notice}
-                          onCommit={(roleId) => changeRole(row, roleId)}
-                        />
+                        <select
+                          aria-label={copy.teamRole}
+                          defaultValue={memberRoleId(row)}
+                          onChange={(event) => {
+                            const picked = event.target.value;
+                            if (!picked || picked === memberRoleId(row)) return;
+                            void changeRole(row, picked);
+                          }}
+                        >
+                          <option value="">{copy.teamRole}</option>
+                          {assignableRoles(roles).map((role) => (
+                            <option key={role.id} value={role.id}>{role.label}</option>
+                          ))}
+                        </select>
                       ) : memberRoleLabel(row, labels, roles)}
                     </td>
                     <td data-label={copy.teamBranch}>
@@ -343,87 +343,6 @@ export function TeamSettings() {
         ) : null}
       </div>
     </PageFrame>
-  );
-}
-
-function RoleSelect({
-  row,
-  roles,
-  labels,
-  placeholder,
-  confirmTemplate,
-  confirmLabel,
-  cancelLabel,
-  cancelledMessage,
-  notice,
-  onCommit,
-}: {
-  row: OfficeRecord;
-  roles: ReturnType<typeof roleOptions>;
-  labels: Record<string, string>;
-  placeholder: string;
-  confirmTemplate: string;
-  confirmLabel: string;
-  cancelLabel: string;
-  cancelledMessage: string;
-  notice: (message: string) => void;
-  onCommit: (roleId: string) => Promise<boolean>;
-}) {
-  const roleId = memberRoleId(row);
-  const choices = assignableRoles(roles);
-  const current = roles.find((role) => role.id === roleId);
-  const options = current && !choices.some((role) => role.id === current.id) ? [current, ...choices] : choices;
-  const matched = options.some((role) => role.id === roleId);
-  const committed = matched ? roleId : "";
-  const [value, setValue] = useState(committed);
-  const [ask, setAsk] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    setValue(committed);
-    setAsk(null);
-    setOpen(false);
-  }, [committed]);
-  const shown = ask ?? value;
-  const next = roles.find((role) => role.id === ask);
-  const previousLabel = memberRoleLabel({ ...row, role_id: value || row.role_id }, labels, roles);
-  return (
-    <>
-      <select
-        aria-label={placeholder}
-        value={shown}
-        disabled={ask !== null && !open}
-        onChange={(event) => {
-          const picked = event.target.value;
-          if (openRoleConfirm(value, picked)) {
-            setAsk(picked);
-            setOpen(true);
-          }
-        }}
-      >
-        <option value="">{matched ? placeholder : memberRoleLabel(row, labels, roles)}</option>
-        {options.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
-      </select>
-      <ConfirmDialog
-        open={open}
-        message={fillSlots(confirmTemplate, { old: previousLabel, new: next?.label || "" })}
-        confirmLabel={confirmLabel}
-        cancelLabel={cancelLabel}
-        onCancel={() => {
-          setOpen(false);
-          setAsk(null);
-          notice(cancelledMessage);
-        }}
-        onConfirm={() => {
-          const nextId = ask;
-          setOpen(false);
-          if (!nextId) return;
-          void onCommit(nextId).then((ok) => {
-            if (ok) setValue(nextId);
-            setAsk(null);
-          });
-        }}
-      />
-    </>
   );
 }
 
