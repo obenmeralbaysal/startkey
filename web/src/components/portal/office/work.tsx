@@ -534,7 +534,7 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
     }
   }
 
-  async function uploadMedia(event: FormEvent) {
+  async function uploadMedia(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!portfolioId || pending) return;
     const formElement = event.currentTarget;
