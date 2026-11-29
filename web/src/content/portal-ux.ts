@@ -145,6 +145,27 @@ export type PortalUxCopy = {
     emailInvalid: string;
     choices: string;
   };
+  quickPublish: {
+    title: string;
+    lead: string;
+    section: string;
+    empty: string;
+    exempt: string;
+    submit: string;
+    confirmTitle: string;
+    confirmBody: string;
+    confirmToast: string;
+    cancel: string;
+    cancelToast: string;
+    missing: string;
+    pending: string;
+    saved: string;
+    failed: string;
+    type: string;
+    currency: string;
+    typeEmpty: string;
+    draftHint: string;
+  };
   listings: {
     mine: string;
     all: string;
@@ -293,8 +314,8 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       voice: "Sesli Giriş",
       voiceHint: "Konuşarak taslak oluşturun",
       quick: "Hızlı Yayın Onayı",
-      quickHint: "Yakında",
-      quickToast: "Hızlı yayın onayı, TEST portföyleri hazır olunca açılır.",
+      quickHint: "Sadece zorunlu evrakları gönderin. Geçici başlık portföy numarasıdır; evrak onayından sonra Sahibinden başlık, fiyat, görseller ve detayları üzerine yazar.",
+      quickToast: "Hızlı yayın onayı açıldı.",
       soon: "Yakında",
       sahibinden: "Sahibinden linkiyle",
       step1: "Bilgi & Kişi",
@@ -326,6 +347,27 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       upload: "Dosya yükle",
       emailInvalid: "Geçerli bir e-posta girin.",
       choices: "Seçenekler",
+    },
+    quickPublish: {
+      title: "Hızlı Yayın Onayı",
+      lead: "Sadece zorunlu evrakları gönderin. Geçici başlık portföy numarasıdır; evrak onayından sonra Sahibinden başlık, fiyat, görseller ve detayları üzerine yazar.",
+      section: "Yetki Belgesi / EİDS",
+      empty: "Bu ofis için tanımlı aktivasyon kuralı yok. Onaya gönderebilirsiniz.",
+      exempt: "Onay yetkiniz var. Zorunlu evraklar bu gönderimde atlanabilir.",
+      submit: "Yayın Onayına Gönder",
+      confirmTitle: "Emin misiniz?",
+      confirmBody: "Evraklar yayın onayına gönderilir.",
+      confirmToast: "Gönderim için onay bekleniyor.",
+      cancel: "Vazgeç",
+      cancelToast: "Gönderim iptal edildi.",
+      missing: "Zorunlu evrakları tamamlayın.",
+      pending: "Evraklar yayın onayına iletildi.",
+      saved: "Evraklar kaydedildi. Onaydan sonra Sahibinden ilan kodunu girebilirsiniz.",
+      failed: "Gönderim tamamlanamadı.",
+      type: "Tür",
+      currency: "Para birimi",
+      typeEmpty: "Seçilmedi",
+      draftHint: "Bu kayıt hızlı yayın taslağıdır. Onaydan sonra Sahibinden ilan kodu ile başlık, fiyat ve görseller dolar.",
     },
     listings: {
       mine: "Portföylerim",
@@ -473,8 +515,8 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       voice: "Voice entry",
       voiceHint: "Create a draft by speaking",
       quick: "Quick publish approval",
-      quickHint: "Soon",
-      quickToast: "Quick publish approval opens when TEST portfolios are ready.",
+      quickHint: "Send only the required documents. The temporary title is the portfolio number; after document approval, Sahibinden overwrites the title, price, images and details.",
+      quickToast: "Quick publish approval opened.",
       soon: "Soon",
       sahibinden: "With a Sahibinden link",
       step1: "Details & contact",
@@ -506,6 +548,27 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       upload: "Upload file",
       emailInvalid: "Enter a valid email.",
       choices: "Options",
+    },
+    quickPublish: {
+      title: "Quick publish approval",
+      lead: "Send only the required documents. The temporary title is the portfolio number; after document approval, Sahibinden overwrites the title, price, images and details.",
+      section: "Authority document / EİDS",
+      empty: "This office has no activation rules. You can send it for approval.",
+      exempt: "You can approve activations, so required documents may be skipped.",
+      submit: "Send for publish approval",
+      confirmTitle: "Are you sure?",
+      confirmBody: "The documents will be sent for publish approval.",
+      confirmToast: "Waiting for your confirmation.",
+      cancel: "Cancel",
+      cancelToast: "Sending was cancelled.",
+      missing: "Complete the required documents.",
+      pending: "The documents were sent to the publish approver.",
+      saved: "The documents were saved. After approval you can enter the Sahibinden listing code.",
+      failed: "The documents could not be sent.",
+      type: "Type",
+      currency: "Currency",
+      typeEmpty: "Not selected",
+      draftHint: "This is a quick-publish draft. After approval, the Sahibinden listing code fills in the title, price and images.",
     },
     listings: {
       mine: "My portfolios",
@@ -653,8 +716,8 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       voice: "Spracheingabe",
       voiceHint: "Entwurf durch Sprechen erstellen",
       quick: "Schnelle Veröffentlichungsfreigabe",
-      quickHint: "Demnächst",
-      quickToast: "Die schnelle Veröffentlichungsfreigabe öffnet sich, wenn TEST-Portfolios bereit sind.",
+      quickHint: "Senden Sie nur die Pflichtunterlagen. Der vorläufige Titel ist die Portfolionummer; nach der Freigabe überschreibt Sahibinden Titel, Preis, Bilder und Details.",
+      quickToast: "Schnelle Veröffentlichungsfreigabe geöffnet.",
       soon: "Demnächst",
       sahibinden: "Mit Sahibinden-Link",
       step1: "Angaben & Kontakt",
@@ -686,6 +749,27 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       upload: "Datei hochladen",
       emailInvalid: "Geben Sie eine gültige E-Mail ein.",
       choices: "Optionen",
+    },
+    quickPublish: {
+      title: "Schnelle Veröffentlichungsfreigabe",
+      lead: "Senden Sie nur die Pflichtunterlagen. Der vorläufige Titel ist die Portfolionummer; nach der Freigabe überschreibt Sahibinden Titel, Preis, Bilder und Details.",
+      section: "Berechtigungsnachweis / EİDS",
+      empty: "Für dieses Büro sind keine Aktivierungsregeln hinterlegt. Sie können zur Freigabe senden.",
+      exempt: "Sie dürfen Freigaben erteilen, daher können Pflichtunterlagen ausgelassen werden.",
+      submit: "Zur Veröffentlichungsfreigabe senden",
+      confirmTitle: "Sind Sie sicher?",
+      confirmBody: "Die Unterlagen werden zur Veröffentlichungsfreigabe gesendet.",
+      confirmToast: "Wartet auf Ihre Bestätigung.",
+      cancel: "Abbrechen",
+      cancelToast: "Senden abgebrochen.",
+      missing: "Pflichtunterlagen vervollständigen.",
+      pending: "Die Unterlagen wurden an die Freigabe gesendet.",
+      saved: "Die Unterlagen wurden gespeichert. Nach der Freigabe können Sie den Sahibinden-Inseratscode eingeben.",
+      failed: "Senden fehlgeschlagen.",
+      type: "Art",
+      currency: "Währung",
+      typeEmpty: "Nicht gewählt",
+      draftHint: "Dies ist ein Schnellveröffentlichungsentwurf. Nach der Freigabe füllt der Sahibinden-Inseratscode Titel, Preis und Bilder.",
     },
     listings: {
       mine: "Meine Portfolios",

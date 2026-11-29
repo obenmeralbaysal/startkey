@@ -22,6 +22,7 @@ import { OfficeSettingsForm } from "@/components/portal/office/office-settings-f
 import { PortfolioList } from "@/components/portal/office/portfolio-list";
 import { TeamSettings } from "@/components/portal/office/team-settings";
 import { ConfirmButton, PageFrame, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
+import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { collaborationPath, officeSectionDenied, reportsHubTab, withLang } from "@/lib/portal-ux";
@@ -46,6 +47,17 @@ import {
   type PortfolioImportDraft,
   type SahibindenImportError,
 } from "@/lib/sahibinden-listing";
+import {
+  activationDocsExempt,
+  activationRules,
+  complianceSubmitBody,
+  isPackageLimit,
+  isUltraQuickDraft,
+  missingRequired,
+  submitNotice,
+  ultraQuickBody,
+  type QuickRule,
+} from "@/lib/quick-publish";
 
 export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string }) {
   const { office, locale } = useOffice();
@@ -310,6 +322,7 @@ function PortfolioNew({ step }: { step?: string }) {
   if (step === "manual") return <PortfolioForm />;
   if (step === "voice") return <VoiceDraft kind="portfolio" />;
   if (step === "sahibinden") return <SahibindenImport />;
+  if (step === "quick") return <PortfolioQuick />;
   if (step) return <p className="glass-muted">Bu bölüm yok.</p>;
   return (
     <section className="glass-card" data-screen="portfolio-new">
@@ -340,7 +353,7 @@ function PortfolioNew({ step }: { step?: string }) {
             <small>{manual.voiceHint}</small>
           </span>
         </Link>
-        <button className="portfolio-choice is-soon" type="button" data-choice="quick" data-soon="true" aria-disabled="true" onClick={() => notice(manual.quickToast)}>
+        <Link className="portfolio-choice" href={withLang("/portal/office/portfolios/new/quick", locale)} data-choice="quick" onClick={() => notice(manual.quickToast)}>
           <span className="portfolio-choice-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="28" height="28">
               <path d="M13 2L5 14h6l-1 8 9-14h-6l0-6z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
@@ -350,11 +363,157 @@ function PortfolioNew({ step }: { step?: string }) {
             <strong>{manual.quick}</strong>
             <small>{manual.quickHint}</small>
           </span>
-        </button>
+        </Link>
       </div>
       <p className="portfolio-secondary">
         <Link className="glass-link" href={withLang("/portal/office/portfolios/new/sahibinden", locale)} data-choice="sahibinden">{manual.sahibinden}</Link>
       </p>
+    </section>
+  );
+}
+
+function complianceForm(body: { stage: "activate"; items: Record<string, { value: string }> }, rules: readonly QuickRule[], files: Record<number, File | null>): FormData {
+  const form = new FormData();
+  form.append("stage", body.stage);
+  for (const [ruleId, item] of Object.entries(body.items)) {
+    form.append(`items[${ruleId}][value]`, item.value);
+  }
+  for (const rule of rules) {
+    const file = files[rule.id];
+    if (rule.inputType === "file" && file instanceof File) {
+      form.append(`items[${rule.id}][file]`, file);
+    }
+  }
+  return form;
+}
+
+function PortfolioQuick() {
+  const { officeId, office, locale, notice } = useOffice();
+  const copy = PORTAL_UX_COPY[locale].quickPublish;
+  const manual = PORTAL_UX_COPY[locale].manual;
+  const rulesPayload = useData("office/compliance-rules?stage=activate");
+  const loaded = rulesPayload.data !== undefined && rulesPayload.data !== null;
+  const rules = activationRules(rulesPayload.data);
+  const exempt = activationDocsExempt(office);
+  const [values, setValues] = useState<Record<number, string>>({});
+  const [files, setFiles] = useState<Record<number, File | null>>({});
+  const [listingType, setListingType] = useState("");
+  const [currency, setCurrency] = useState("");
+  const [createdId, setCreatedId] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  function fileFlags(): Record<number, boolean> {
+    const flags: Record<number, boolean> = {};
+    for (const [id, file] of Object.entries(files)) {
+      flags[Number(id)] = file instanceof File;
+    }
+    return flags;
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!loaded || pending) {
+      return;
+    }
+    if (missingRequired(rules, values, fileFlags(), exempt).length > 0) {
+      notice(copy.missing);
+      return;
+    }
+    notice(copy.confirmToast);
+    setConfirmOpen(true);
+  }
+
+  async function send() {
+    setConfirmOpen(false);
+    setPending(true);
+    try {
+      let id = createdId;
+      if (!id) {
+        const created = await officeCall("portfolios/ultra-quick", officeId, {
+          method: "POST",
+          body: ultraQuickBody({ type: listingType, currency }),
+        });
+        id = String(one(created)?.id ?? "");
+        if (!id) {
+          notice(copy.failed);
+          return;
+        }
+        setCreatedId(id);
+      }
+      const body = complianceSubmitBody(rules, values);
+      const attached = rules.some((rule) => rule.inputType === "file" && files[rule.id] instanceof File);
+      const payload = attached
+        ? await officeCall(`portfolios/${id}/compliance-submit`, officeId, { method: "POST", form: complianceForm(body, rules, files) })
+        : await officeCall(`portfolios/${id}/compliance-submit`, officeId, { method: "POST", body });
+      notice(submitNotice(payload, { pending: copy.pending, saved: copy.saved }));
+      window.location.href = `/portal/office/portfolios/${id}`;
+    } catch (error) {
+      if (error instanceof OfficeError && isPackageLimit(error)) {
+        notice(error.message);
+        return;
+      }
+      notice(`Hata: ${error instanceof Error ? error.message : copy.failed}`);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="glass-card" data-screen="portfolio-quick" data-exempt={exempt ? "true" : "false"}>
+      <h2>{copy.title}</h2>
+      <p className="glass-muted">{copy.lead}</p>
+      <form className="glass-form" aria-busy={!loaded || pending} onSubmit={onSubmit}>
+        <select value={listingType} aria-label={copy.type} onChange={(event) => setListingType(event.target.value)}>
+          <option value="">{copy.typeEmpty}</option>
+          <option value="sale">{manual.sale}</option>
+          <option value="rent">{manual.rent}</option>
+        </select>
+        <input value={currency} maxLength={8} placeholder={copy.currency} aria-label={copy.currency} onChange={(event) => setCurrency(event.target.value)} />
+        <h3>{copy.section}</h3>
+        {loaded && rules.length === 0 ? <p className="glass-muted" data-rules="empty">{copy.empty}</p> : null}
+        {exempt ? <p className="glass-notice" data-tone="info">{copy.exempt}</p> : null}
+        {rules.map((rule) => {
+          if (rule.inputType === "file") {
+            return (
+              <label key={rule.id}>
+                {rule.label}
+                <input type="file" accept="image/*,application/pdf" onChange={(event) => setFiles((current) => ({ ...current, [rule.id]: event.target.files?.[0] ?? null }))} />
+              </label>
+            );
+          }
+          if (rule.inputType === "checkbox") {
+            return (
+              <label key={rule.id}>
+                <input type="checkbox" checked={values[rule.id] === "1"} onChange={(event) => setValues((current) => ({ ...current, [rule.id]: event.target.checked ? "1" : "" }))} />
+                {rule.label}
+              </label>
+            );
+          }
+          return (
+            <input
+              key={rule.id}
+              type={rule.inputType === "date" ? "date" : rule.inputType === "number" ? "number" : "text"}
+              placeholder={rule.label}
+              aria-label={rule.label}
+              value={values[rule.id] ?? ""}
+              onChange={(event) => setValues((current) => ({ ...current, [rule.id]: event.target.value }))}
+            />
+          );
+        })}
+        <div className="glass-actions">
+          <button className="glass-btn" type="submit" disabled={!loaded || pending}>{copy.submit}</button>
+        </div>
+      </form>
+      <Sheet open={confirmOpen} onClose={() => { setConfirmOpen(false); notice(copy.cancelToast); }} className="glass-confirm">
+        <h2>{copy.confirmTitle}</h2>
+        <p>{copy.confirmBody}</p>
+        <div className="glass-actions">
+          <button className="glass-btn-lite" type="button" onClick={() => { setConfirmOpen(false); notice(copy.cancelToast); }}>{copy.cancel}</button>
+          <button className="glass-btn" type="button" disabled={pending} onClick={() => { notice(copy.submit); void send(); }}>{copy.submit}</button>
+        </div>
+      </Sheet>
+      <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)} onClick={() => notice(manual.backToast)}>{manual.choices}</Link>
     </section>
   );
 }
@@ -996,7 +1155,7 @@ function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
 }
 
 function PortfolioDetail({ id }: { id: string }) {
-  const { officeId, office, notice } = useOffice();
+  const { officeId, office, locale, notice } = useOffice();
   const item = useData(`portfolios/${id}`);
   const role = roleOf(office);
   async function act(path: string, body?: unknown) {
@@ -1012,6 +1171,7 @@ function PortfolioDetail({ id }: { id: string }) {
   return (
     <section className="glass-card">
       <h2>Portföy</h2>
+      {isUltraQuickDraft(portfolio) ? <p className="glass-muted" data-hint="quick-draft">{PORTAL_UX_COPY[locale].quickPublish.draftHint}</p> : null}
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
       <PortfolioGallery portfolio={portfolio} />
       <RecordView value={withoutGallery(item.data)} />

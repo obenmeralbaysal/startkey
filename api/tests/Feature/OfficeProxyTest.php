@@ -934,6 +934,59 @@ class OfficeProxyTest extends TestCase
         });
     }
 
+    public function test_quick_publish_compliance_paths_are_forwarded(): void
+    {
+        $cookie = $this->login();
+        Http::fake([
+            'http://reonix.test/api/v1/*' => Http::response([
+                'data' => ['id' => 15],
+                'message' => 'ok',
+            ]),
+        ]);
+
+        $call = $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-Portal-Office', '7');
+
+        $call->getJson('/api/v1/portal/office/office/compliance-rules?stage=activate')
+            ->assertOk();
+        $call->postJson('/api/v1/portal/office/portfolios/ultra-quick', ['type' => 'sale'])
+            ->assertOk()
+            ->assertJsonPath('data.id', 15);
+        $call->postJson('/api/v1/portal/office/portfolios/15/compliance-submit', [
+            'stage' => 'activate',
+            'items' => ['4' => ['value' => '2026-11-29']],
+        ])->assertOk();
+
+        Http::assertSent(function ($request) {
+            if ($request->method() !== 'GET') {
+                return false;
+            }
+            $parts = parse_url($request->url());
+            parse_str((string) ($parts['query'] ?? ''), $query);
+
+            return ($parts['path'] ?? '') === '/api/v1/office/compliance-rules'
+                && ($query['stage'] ?? null) === 'activate'
+                && $request->hasHeader('Authorization', 'Bearer secret-token')
+                && $request->hasHeader('X-Office-Id', '7');
+        });
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+
+            return $request->method() === 'POST'
+                && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/portfolios/ultra-quick'
+                && ($data['type'] ?? null) === 'sale'
+                && ! array_key_exists('title', $data)
+                && ! array_key_exists('price', $data);
+        });
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/portfolios/15/compliance-submit'
+                && $request['stage'] === 'activate'
+                && ($request['items']['4']['value'] ?? null) === '2026-11-29';
+        });
+    }
+
     private function login(array $office = [], array $extraOffices = []): \Symfony\Component\HttpFoundation\Cookie
     {
         $membership = array_merge([
