@@ -228,7 +228,26 @@ export function roleLabel(value: string, labels: Record<string, string>): string
   return value.trim();
 }
 
-export function memberRoleLabel(row: OfficeRecord, labels: Record<string, string>): string {
+/** Role id on a team row: `role_id`, or a numeric `role`. A slug is not an id. */
+export function memberRoleId(row: OfficeRecord): string {
+  return numericId(row.role_id) || numericId(row.role);
+}
+
+export function memberRoleLabel(
+  row: OfficeRecord,
+  labels: Record<string, string>,
+  roles?: readonly RoleOption[],
+): string {
+  const id = memberRoleId(row);
+  if (id && roles) {
+    const match = roles.find((role) => role.id === id);
+    if (match) {
+      const fromSlug = match.slug ? labels[match.slug] : "";
+      if (fromSlug) return fromSlug;
+      const label = match.label.trim();
+      if (label && label !== BRANCH_NAME_FALLBACK) return label;
+    }
+  }
   for (const value of roleCandidates(row)) {
     const slug = roleSlugFromText(value);
     if (slug && labels[slug]) return labels[slug];
@@ -311,6 +330,12 @@ function pushRoleText(found: string[], value: unknown): void {
   }
 }
 
+function numericId(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) return value.trim();
+  return "";
+}
+
 function roleSlugFromText(value: string): string | null {
   const key = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
   if (!key || /^\d+$/.test(key)) return null;
@@ -326,6 +351,18 @@ function roleSlugFromText(value: string): string | null {
     }
   }
   return null;
+}
+
+/**
+ * Bulk rate ready to submit. Empty and whitespace are invalid and are not coerced to 0.
+ * Non-numeric values and numbers outside 0–100 are invalid.
+ */
+export function bulkRateValue(rate: string): number | null {
+  const trimmed = rate.trim();
+  if (!trimmed) return null;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0 || value > 100) return null;
+  return value;
 }
 
 export function bulkRateBody(userIds: readonly number[], rate: number): { user_ids: number[]; rate_percentage: number } {

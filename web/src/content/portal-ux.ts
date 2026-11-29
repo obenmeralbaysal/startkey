@@ -98,10 +98,74 @@ export type PortalUxCopy = {
   removeMember: string;
   bulkRate: string;
   bulkRateLabel: string;
+  rateRequired: string;
   approvalSent: string;
   fieldRequired: string;
   record: string;
   summaryColumn: string;
+  manual: {
+    title: string;
+    prompt: string;
+    detailed: string;
+    detailedHint: string;
+    voice: string;
+    voiceHint: string;
+    quick: string;
+    quickHint: string;
+    quickToast: string;
+    soon: string;
+    sahibinden: string;
+    step1: string;
+    step2: string;
+    owner: string;
+    ownerSearch: string;
+    newPerson: string;
+    personSaved: string;
+    category: string;
+    categorySearch: string;
+    categoryEmpty: string;
+    sale: string;
+    rent: string;
+    price: string;
+    city: string;
+    district: string;
+    neighborhood: string;
+    saveDraft: string;
+    draftSaved: string;
+    next: string;
+    missing: string;
+    priceInvalid: string;
+    back: string;
+    backToast: string;
+    listingTitle: string;
+    finish: string;
+    saved: string;
+    uploaded: string;
+    upload: string;
+    emailInvalid: string;
+    choices: string;
+  };
+  quickPublish: {
+    title: string;
+    lead: string;
+    section: string;
+    empty: string;
+    exempt: string;
+    submit: string;
+    confirmTitle: string;
+    confirmBody: string;
+    confirmToast: string;
+    cancel: string;
+    cancelToast: string;
+    missing: string;
+    pending: string;
+    saved: string;
+    failed: string;
+    type: string;
+    currency: string;
+    typeEmpty: string;
+    draftHint: string;
+  };
   listings: {
     mine: string;
     all: string;
@@ -237,10 +301,74 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     removeMember: "Çıkar",
     bulkRate: "Toplu oran",
     bulkRateLabel: "Oran",
+    rateRequired: "Oran girin",
     approvalSent: "Onaya gönderildi",
     fieldRequired: "Bu alan zorunludur.",
     record: "Kayıt",
     summaryColumn: "Özet",
+    manual: {
+      title: "Yeni Portföy",
+      prompt: "Nasıl başlamak istersiniz?",
+      detailed: "Detaylı Manuel Portföy",
+      detailedHint: "Bilgileri adım adım girin",
+      voice: "Sesli Giriş",
+      voiceHint: "Konuşarak taslak oluşturun",
+      quick: "Hızlı Yayın Onayı",
+      quickHint: "Sadece zorunlu evrakları gönderin. Geçici başlık portföy numarasıdır; evrak onayından sonra Sahibinden başlık, fiyat, görseller ve detayları üzerine yazar.",
+      quickToast: "Hızlı yayın onayı açıldı.",
+      soon: "Yakında",
+      sahibinden: "Sahibinden linkiyle",
+      step1: "Bilgi & Kişi",
+      step2: "Görsel ve Medya",
+      owner: "Mülk sahibi",
+      ownerSearch: "Ad veya telefon",
+      newPerson: "Yeni Kişi",
+      personSaved: "Kişi kaydedildi.",
+      category: "Kategori",
+      categorySearch: "Kategori ara",
+      categoryEmpty: "Kategori bulunamadı",
+      sale: "Satılık",
+      rent: "Kiralık",
+      price: "Fiyat",
+      city: "İl",
+      district: "İlçe",
+      neighborhood: "Mahalle",
+      saveDraft: "Taslak Olarak Kaydet",
+      draftSaved: "Taslak kaydedildi.",
+      next: "İleri: Görsel ve Medya",
+      missing: "Eksik alanları tamamlayın.",
+      priceInvalid: "Fiyat girin.",
+      back: "Geri",
+      backToast: "Bilgi adımına dönüldü.",
+      listingTitle: "Başlık",
+      finish: "Kaydet ve devam et",
+      saved: "Portföy kaydedildi.",
+      uploaded: "Dosya eklendi.",
+      upload: "Dosya yükle",
+      emailInvalid: "Geçerli bir e-posta girin.",
+      choices: "Seçenekler",
+    },
+    quickPublish: {
+      title: "Hızlı Yayın Onayı",
+      lead: "Sadece zorunlu evrakları gönderin. Geçici başlık portföy numarasıdır; evrak onayından sonra Sahibinden başlık, fiyat, görseller ve detayları üzerine yazar.",
+      section: "Yetki Belgesi / EİDS",
+      empty: "Bu ofis için tanımlı aktivasyon kuralı yok. Onaya gönderebilirsiniz.",
+      exempt: "Onay yetkiniz var. Zorunlu evraklar bu gönderimde atlanabilir.",
+      submit: "Yayın Onayına Gönder",
+      confirmTitle: "Emin misiniz?",
+      confirmBody: "Evraklar yayın onayına gönderilir.",
+      confirmToast: "Gönderim için onay bekleniyor.",
+      cancel: "Vazgeç",
+      cancelToast: "Gönderim iptal edildi.",
+      missing: "Zorunlu evrakları tamamlayın.",
+      pending: "Evraklar yayın onayına iletildi.",
+      saved: "Evraklar kaydedildi. Onaydan sonra Sahibinden ilan kodunu girebilirsiniz.",
+      failed: "Gönderim tamamlanamadı.",
+      type: "Tür",
+      currency: "Para birimi",
+      typeEmpty: "Seçilmedi",
+      draftHint: "Bu kayıt hızlı yayın taslağıdır. Onaydan sonra Sahibinden ilan kodu ile başlık, fiyat ve görseller dolar.",
+    },
     listings: {
       mine: "Portföylerim",
       all: "Tümü",
@@ -374,10 +502,74 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     removeMember: "Remove",
     bulkRate: "Bulk rate",
     bulkRateLabel: "Rate",
+    rateRequired: "Enter a rate",
     approvalSent: "Sent for approval",
     fieldRequired: "This field is required.",
     record: "Record",
     summaryColumn: "Summary",
+    manual: {
+      title: "New portfolio",
+      prompt: "How do you want to start?",
+      detailed: "Detailed manual portfolio",
+      detailedHint: "Enter the details step by step",
+      voice: "Voice entry",
+      voiceHint: "Create a draft by speaking",
+      quick: "Quick publish approval",
+      quickHint: "Send only the required documents. The temporary title is the portfolio number; after document approval, Sahibinden overwrites the title, price, images and details.",
+      quickToast: "Quick publish approval opened.",
+      soon: "Soon",
+      sahibinden: "With a Sahibinden link",
+      step1: "Details & contact",
+      step2: "Images and media",
+      owner: "Property owner",
+      ownerSearch: "Name or phone",
+      newPerson: "New contact",
+      personSaved: "Contact saved.",
+      category: "Category",
+      categorySearch: "Search categories",
+      categoryEmpty: "No category found",
+      sale: "For sale",
+      rent: "For rent",
+      price: "Price",
+      city: "City",
+      district: "District",
+      neighborhood: "Neighbourhood",
+      saveDraft: "Save as draft",
+      draftSaved: "Draft saved.",
+      next: "Next: images and media",
+      missing: "Complete the required fields.",
+      priceInvalid: "Enter a price.",
+      back: "Back",
+      backToast: "Returned to the details step.",
+      listingTitle: "Title",
+      finish: "Save and continue",
+      saved: "Portfolio saved.",
+      uploaded: "File added.",
+      upload: "Upload file",
+      emailInvalid: "Enter a valid email.",
+      choices: "Options",
+    },
+    quickPublish: {
+      title: "Quick publish approval",
+      lead: "Send only the required documents. The temporary title is the portfolio number; after document approval, Sahibinden overwrites the title, price, images and details.",
+      section: "Authority document / EİDS",
+      empty: "This office has no activation rules. You can send it for approval.",
+      exempt: "You can approve activations, so required documents may be skipped.",
+      submit: "Send for publish approval",
+      confirmTitle: "Are you sure?",
+      confirmBody: "The documents will be sent for publish approval.",
+      confirmToast: "Waiting for your confirmation.",
+      cancel: "Cancel",
+      cancelToast: "Sending was cancelled.",
+      missing: "Complete the required documents.",
+      pending: "The documents were sent to the publish approver.",
+      saved: "The documents were saved. After approval you can enter the Sahibinden listing code.",
+      failed: "The documents could not be sent.",
+      type: "Type",
+      currency: "Currency",
+      typeEmpty: "Not selected",
+      draftHint: "This is a quick-publish draft. After approval, the Sahibinden listing code fills in the title, price and images.",
+    },
     listings: {
       mine: "My portfolios",
       all: "All",
@@ -511,10 +703,74 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     removeMember: "Entfernen",
     bulkRate: "Sammelsatz",
     bulkRateLabel: "Satz",
+    rateRequired: "Satz eingeben",
     approvalSent: "Zur Freigabe gesendet",
     fieldRequired: "Dieses Feld ist erforderlich.",
     record: "Eintrag",
     summaryColumn: "Überblick",
+    manual: {
+      title: "Neues Portfolio",
+      prompt: "Wie möchten Sie beginnen?",
+      detailed: "Ausführliches manuelles Portfolio",
+      detailedHint: "Angaben Schritt für Schritt eingeben",
+      voice: "Spracheingabe",
+      voiceHint: "Entwurf durch Sprechen erstellen",
+      quick: "Schnelle Veröffentlichungsfreigabe",
+      quickHint: "Senden Sie nur die Pflichtunterlagen. Der vorläufige Titel ist die Portfolionummer; nach der Freigabe überschreibt Sahibinden Titel, Preis, Bilder und Details.",
+      quickToast: "Schnelle Veröffentlichungsfreigabe geöffnet.",
+      soon: "Demnächst",
+      sahibinden: "Mit Sahibinden-Link",
+      step1: "Angaben & Kontakt",
+      step2: "Bilder und Medien",
+      owner: "Eigentümer",
+      ownerSearch: "Name oder Telefon",
+      newPerson: "Neue Person",
+      personSaved: "Kontakt gespeichert.",
+      category: "Kategorie",
+      categorySearch: "Kategorie suchen",
+      categoryEmpty: "Keine Kategorie gefunden",
+      sale: "Kauf",
+      rent: "Miete",
+      price: "Preis",
+      city: "Stadt",
+      district: "Bezirk",
+      neighborhood: "Viertel",
+      saveDraft: "Als Entwurf speichern",
+      draftSaved: "Entwurf gespeichert.",
+      next: "Weiter: Bilder und Medien",
+      missing: "Füllen Sie die Pflichtfelder aus.",
+      priceInvalid: "Geben Sie einen Preis ein.",
+      back: "Zurück",
+      backToast: "Zurück zu den Angaben.",
+      listingTitle: "Titel",
+      finish: "Speichern und weiter",
+      saved: "Portfolio gespeichert.",
+      uploaded: "Datei hinzugefügt.",
+      upload: "Datei hochladen",
+      emailInvalid: "Geben Sie eine gültige E-Mail ein.",
+      choices: "Optionen",
+    },
+    quickPublish: {
+      title: "Schnelle Veröffentlichungsfreigabe",
+      lead: "Senden Sie nur die Pflichtunterlagen. Der vorläufige Titel ist die Portfolionummer; nach der Freigabe überschreibt Sahibinden Titel, Preis, Bilder und Details.",
+      section: "Berechtigungsnachweis / EİDS",
+      empty: "Für dieses Büro sind keine Aktivierungsregeln hinterlegt. Sie können zur Freigabe senden.",
+      exempt: "Sie dürfen Freigaben erteilen, daher können Pflichtunterlagen ausgelassen werden.",
+      submit: "Zur Veröffentlichungsfreigabe senden",
+      confirmTitle: "Sind Sie sicher?",
+      confirmBody: "Die Unterlagen werden zur Veröffentlichungsfreigabe gesendet.",
+      confirmToast: "Wartet auf Ihre Bestätigung.",
+      cancel: "Abbrechen",
+      cancelToast: "Senden abgebrochen.",
+      missing: "Pflichtunterlagen vervollständigen.",
+      pending: "Die Unterlagen wurden an die Freigabe gesendet.",
+      saved: "Die Unterlagen wurden gespeichert. Nach der Freigabe können Sie den Sahibinden-Inseratscode eingeben.",
+      failed: "Senden fehlgeschlagen.",
+      type: "Art",
+      currency: "Währung",
+      typeEmpty: "Nicht gewählt",
+      draftHint: "Dies ist ein Schnellveröffentlichungsentwurf. Nach der Freigabe füllt der Sahibinden-Inseratscode Titel, Preis und Bilder.",
+    },
     listings: {
       mine: "Meine Portfolios",
       all: "Alle",

@@ -377,6 +377,35 @@ class OfficeProxyTest extends TestCase
             ->assertOk();
     }
 
+    public function test_settings_and_office_update_forward_when_session_has_role_without_role_slug(): void
+    {
+        $owner = $this->loginOwnerWithoutRoleSlug();
+        Http::fake([
+            'http://reonix.test/api/v1/settings' => Http::response(['data' => ['office' => ['name' => 'Lider']]]),
+            'http://reonix.test/api/v1/offices/7' => Http::response(['data' => ['id' => 7, 'requires_activation_verification' => true]]),
+        ]);
+        $call = $this->withCredentials()
+            ->withUnencryptedCookie($owner->getName(), $owner->getValue())
+            ->withHeader('X-Portal-Office', '7');
+
+        $call->getJson('/api/v1/portal/office/settings')
+            ->assertOk()
+            ->assertJsonPath('data.office.name', 'Lider');
+        Http::assertSent(fn ($request) => $request->method() === 'GET'
+            && $request->url() === 'http://reonix.test/api/v1/settings');
+
+        $call->putJson('/api/v1/portal/office/offices/7', [
+            'requires_activation_verification' => true,
+        ])->assertOk();
+        Http::assertSent(function ($request) {
+            if ($request->method() !== 'PUT' || $request->url() !== 'http://reonix.test/api/v1/offices/7') {
+                return false;
+            }
+
+            return ($request->data()['requires_activation_verification'] ?? null) === true;
+        });
+    }
+
     public function test_catalogue_and_dashboard_reads_hit_upstream_once(): void
     {
         $cookie = $this->login();
@@ -905,7 +934,91 @@ class OfficeProxyTest extends TestCase
         });
     }
 
+    public function test_quick_publish_compliance_paths_are_forwarded(): void
+    {
+        $cookie = $this->login();
+        Http::fake([
+            'http://reonix.test/api/v1/*' => Http::response([
+                'data' => ['id' => 15],
+                'message' => 'ok',
+            ]),
+        ]);
+
+        $call = $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-Portal-Office', '7');
+
+        $call->getJson('/api/v1/portal/office/office/compliance-rules?stage=activate')
+            ->assertOk();
+        $call->postJson('/api/v1/portal/office/portfolios/ultra-quick', ['type' => 'sale'])
+            ->assertOk()
+            ->assertJsonPath('data.id', 15);
+        $call->postJson('/api/v1/portal/office/portfolios/15/compliance-submit', [
+            'stage' => 'activate',
+            'items' => ['4' => ['value' => '2026-11-29']],
+        ])->assertOk();
+
+        Http::assertSent(function ($request) {
+            if ($request->method() !== 'GET') {
+                return false;
+            }
+            $parts = parse_url($request->url());
+            parse_str((string) ($parts['query'] ?? ''), $query);
+
+            return ($parts['path'] ?? '') === '/api/v1/office/compliance-rules'
+                && ($query['stage'] ?? null) === 'activate'
+                && $request->hasHeader('Authorization', 'Bearer secret-token')
+                && $request->hasHeader('X-Office-Id', '7');
+        });
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+
+            return $request->method() === 'POST'
+                && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/portfolios/ultra-quick'
+                && ($data['type'] ?? null) === 'sale'
+                && ! array_key_exists('title', $data)
+                && ! array_key_exists('price', $data);
+        });
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/portfolios/15/compliance-submit'
+                && $request['stage'] === 'activate'
+                && ($request['items']['4']['value'] ?? null) === '2026-11-29';
+        });
+    }
+
     private function login(array $office = [], array $extraOffices = []): \Symfony\Component\HttpFoundation\Cookie
+    {
+        $membership = array_merge([
+            'id' => 7,
+            'name' => 'Merkez',
+            'role' => 'owner',
+            'role_slug' => 'owner',
+            'branch_id' => null,
+        ], $office);
+
+        return $this->openPortalSession($membership, $extraOffices);
+    }
+
+    private function loginOwnerWithoutRoleSlug(): \Symfony\Component\HttpFoundation\Cookie
+    {
+        $membership = array_merge([
+            'id' => 7,
+            'name' => 'Merkez',
+            'role' => 'owner',
+            'role_slug' => 'owner',
+            'branch_id' => null,
+        ]);
+        unset($membership['role_slug'], $membership['role_name']);
+
+        return $this->openPortalSession($membership);
+    }
+
+    /**
+     * @param  array<string, mixed>  $membership
+     * @param  array<int, array<string, mixed>>  $extraOffices
+     */
+    private function openPortalSession(array $membership, array $extraOffices = []): \Symfony\Component\HttpFoundation\Cookie
     {
         config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
         $this->app->forgetInstance(Factory::class);
@@ -918,13 +1031,7 @@ class OfficeProxyTest extends TestCase
                         'id' => 1,
                         'first_name' => 'Ada',
                         'is_admin' => false,
-                        'offices' => array_merge([array_merge([
-                            'id' => 7,
-                            'name' => 'Merkez',
-                            'role' => 'owner',
-                            'role_slug' => 'owner',
-                            'branch_id' => null,
-                        ], $office)], $extraOffices),
+                        'offices' => array_merge([$membership], $extraOffices),
                     ],
                 ],
             ]),

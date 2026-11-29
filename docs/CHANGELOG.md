@@ -1,5 +1,10 @@
 ## [2026-11-29]
 
+- **[Portal]**: Hızlı Yayın Onayı `/portal/office/portfolios/new/quick` üzerinden ofis aktivasyon kurallarını ve EİDS alanlarını yayın onayına gönderir. Taslak `portfolios/ultra-quick` ile açılır; evrak `compliance-submit` (`stage=activate`) ile gider. #2182 F2
+- **[Bugfix]**: Portal oturumundaki ofiste `role_slug` yoksa `PortalSettings::role()` `role` / `role_name` değerine düşer; PHP uyarısı artık 500 olmaz. `GET settings` ve `PUT offices/{id}` Reonix'e iletilir. #2182
+- **[Bugfix]**: Manuel medya yüklemesi `uploadMedia` olayını `FormEvent<HTMLFormElement>` olarak tipler; Next derlemesi `FormData` ve `reset` hatalarını vermez. #2182 F2
+- **[Portal]**: Yeni portföy seçimi Detaylı Manuel Portföy, Sesli Giriş ve kapalı Hızlı Yayın Onayı sunar. Manuel kayıt iki adımdır: bilgi ve kişi taslak olarak `portfolios/quick` ile kaydolur, görsel ve medya ikinci adımdadır. Boş fiyat 0 olarak gönderilmez. #2182 F2
+- **[Bugfix]**: Ekip Rol sütunu role_id'yi rol listesinden çözer; boş toplu oran "Oran girin" gösterir / buton pasif olur. #2182 F1
 - **[Test]**: Franchise başvuru hız sınırı testi, sahte Reonix cevabında 9’dan artan `id` kullanır. Beş kayıt oluşur, altıncı istek 429 döner; `external_id` benzersiz indeksi durur. `OfficesApiTest` değiştirilmedi. `345ce9e4` üzerinde PHP 8.4, mbstring ve intl ile 6/6 geçer; tam API paketinde kalan tek hata Footer testidir. #2180
 
 ## [2026-10-26]

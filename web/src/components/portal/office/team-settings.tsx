@@ -13,6 +13,7 @@ import {
   BULK_RATE_PATH,
   bulkRateBody,
   bulkRateSent,
+  bulkRateValue,
   bulkRateVisible,
   branchOptionId,
   branchOptionLabel,
@@ -20,6 +21,7 @@ import {
   duplicateTeamEmail,
   memberBranchId,
   memberBranchLabel,
+  memberRoleId,
   memberRoleLabel,
   roleOptions,
   teamFieldError,
@@ -69,7 +71,7 @@ export function TeamSettings() {
         ]);
         if (cancelled) return;
         setMembers(rows(teamPayload));
-        setRoles(assignableRoles(roleOptions(rolePayload, labels)));
+        setRoles(roleOptions(rolePayload, labels));
         setBranches(branchRecords(branchPayload));
       } catch {
         if (!cancelled) notice(copy.savedError);
@@ -150,11 +152,12 @@ export function TeamSettings() {
     event.preventDefault();
     if (!bulkRateVisible(roleOf(office)) || pending) return;
     const ids = picked.filter((id) => id > 0);
-    const value = Number(rate);
-    if (ids.length === 0 || !Number.isFinite(value)) {
-      setFieldError({ field: "rate", message: copy.fieldRequired });
+    const value = bulkRateValue(rate);
+    if (value === null || ids.length === 0) {
+      setFieldError({ field: "rate", message: rate.trim() ? copy.fieldRequired : copy.rateRequired });
       return;
     }
+    setFieldError(null);
     setPending(true);
     try {
       const payload = await officeCall(BULK_RATE_PATH, officeId, { method: "POST", body: bulkRateBody(ids, value) });
@@ -196,7 +199,7 @@ export function TeamSettings() {
           <Field label={copy.teamRole} error={fieldError?.field === "role_id" ? fieldError.message : ""}>
             <select name="role_id" value={form.role_id} onChange={(event) => setForm({ ...form, role_id: event.target.value })}>
               <option value="">{copy.teamRole}</option>
-              {roles.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
+              {assignableRoles(roles).map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
             </select>
           </Field>
           <Field label={copy.teamBranch} error={fieldError?.field === "branch_id" ? fieldError.message : ""}>
@@ -247,11 +250,14 @@ export function TeamSettings() {
                     <td data-label={copy.firstName}>{text(row, ["first_name", "name"])}</td>
                     <td data-label={copy.teamRole}>
                       {canWrite ? (
-                        <select defaultValue="" aria-label={copy.teamRole} onChange={(event) => { if (event.target.value) changeRole(row, event.target.value); }}>
-                          <option value="">{memberRoleLabel(row, labels)}</option>
-                          {roles.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
-                        </select>
-                      ) : memberRoleLabel(row, labels)}
+                        <RoleSelect
+                          row={row}
+                          roles={roles}
+                          labels={labels}
+                          placeholder={copy.teamRole}
+                          onChange={(roleId) => changeRole(row, roleId)}
+                        />
+                      ) : memberRoleLabel(row, labels, roles)}
                     </td>
                     <td data-label={copy.teamBranch}>
                       {canWrite ? (
@@ -305,12 +311,43 @@ export function TeamSettings() {
             <label className="ux-field">
               <span>{copy.bulkRateLabel}</span>
               <input type="number" min={0} max={100} step="0.01" value={rate} onChange={(event) => setRate(event.target.value)} />
+              {fieldError?.field === "rate" ? <small className="ux-field-error">{fieldError.message}</small> : null}
             </label>
-            <button className="ux-create" type="submit" disabled={pending}>{copy.bulkRate}</button>
+            <button className="ux-create" type="submit" disabled={pending || rate.trim() === "" || picked.every((id) => id <= 0)}>{copy.bulkRate}</button>
           </form>
         ) : null}
       </div>
     </PageFrame>
+  );
+}
+
+function RoleSelect({
+  row,
+  roles,
+  labels,
+  placeholder,
+  onChange,
+}: {
+  row: OfficeRecord;
+  roles: ReturnType<typeof roleOptions>;
+  labels: Record<string, string>;
+  placeholder: string;
+  onChange: (roleId: string) => void;
+}) {
+  const roleId = memberRoleId(row);
+  const choices = assignableRoles(roles);
+  const current = roles.find((role) => role.id === roleId);
+  const options = current && !choices.some((role) => role.id === current.id) ? [current, ...choices] : choices;
+  const matched = options.some((role) => role.id === roleId);
+  return (
+    <select
+      aria-label={placeholder}
+      defaultValue={matched ? roleId : ""}
+      onChange={(event) => { if (event.target.value) onChange(event.target.value); }}
+    >
+      <option value="">{matched ? placeholder : memberRoleLabel(row, labels, roles)}</option>
+      {options.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
+    </select>
   );
 }
 

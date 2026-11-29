@@ -13,6 +13,7 @@ import {
   TTBS_REQUIRED,
   assignableRoles,
   bulkRateBody,
+  bulkRateValue,
   bulkRateVisible,
   teamWriteVisible,
   displayCell,
@@ -175,6 +176,12 @@ test("team create and edit send the branch and licence fields", () => {
   assert.equal(memberRoleLabel({ role_name: "Consultant" }, PORTAL_UX_COPY.tr.roles), "Danışman");
   assert.equal(memberRoleLabel({ role: "broker" }, PORTAL_UX_COPY.de.roles), "Büroinhaber");
   assert.equal(memberRoleLabel({ role: 4 }, PORTAL_UX_COPY.tr.roles), BRANCH_NAME_FALLBACK);
+  assert.equal(memberRoleLabel({ role_id: 7 }, PORTAL_UX_COPY.tr.roles), BRANCH_NAME_FALLBACK);
+  assert.equal(memberRoleLabel({ role_id: 7 }, PORTAL_UX_COPY.tr.roles, []), BRANCH_NAME_FALLBACK);
+  assert.equal(
+    memberRoleLabel({ role_id: 7 }, PORTAL_UX_COPY.tr.roles, [{ id: "8", slug: "agent", label: "Danışman" }]),
+    BRANCH_NAME_FALLBACK,
+  );
   const branches = branchRecords({
     data: { branches: [{ id: 9, branch_name: "Bayraklı" }, { id: 3, title: "Alsancak" }] },
   });
@@ -184,6 +191,34 @@ test("team create and edit send the branch and licence fields", () => {
   assert.equal(memberBranchLabel({ branch: { id: 9, name: "9" } }, branches), "Bayraklı");
   assert.equal(memberBranchLabel({ branch_id: 8, branch: 8 }, branches), BRANCH_NAME_FALLBACK);
   assert.equal(memberBranchLabel({ branch_id: 8, branch_name: "Bostanlı" }, []), "Bostanlı");
+});
+
+test("team role and branch names resolve from role_id and the branches envelope", () => {
+  const roles = [{ id: "7", slug: "agent", label: "Danışman" }];
+  const row = { role_id: 7, branch_id: 9 };
+  const branches = branchRecords({ status: "success", data: [{ id: 9, name: "Bayraklı" }] });
+  assert.equal(memberRoleLabel(row, PORTAL_UX_COPY.tr.roles, roles), "Danışman");
+  assert.equal(memberBranchLabel(row, branches), "Bayraklı");
+  const parsed = roleOptions({ status: "success", data: [{ id: 7, name: "agent" }] }, PORTAL_UX_COPY.tr.roles);
+  assert.equal(parsed[0]?.id, "7");
+  assert.equal(parsed[0]?.slug, "agent");
+  assert.equal(parsed[0]?.label, "Danışman");
+  assert.equal(branchOptionLabel(branches[0]), "Bayraklı");
+});
+
+test("bulk rate rejects an empty field and does not coerce it to zero", () => {
+  assert.equal(bulkRateValue(""), null);
+  assert.equal(bulkRateValue("   "), null);
+  assert.equal(bulkRateValue("0"), 0);
+  assert.equal(bulkRateValue("12.5"), 12.5);
+  assert.equal(bulkRateValue(" 10 "), 10);
+  assert.equal(bulkRateValue("100"), 100);
+  assert.equal(bulkRateValue("101"), null);
+  assert.equal(bulkRateValue("-1"), null);
+  assert.equal(bulkRateValue("abc"), null);
+  assert.equal(PORTAL_UX_COPY.tr.rateRequired, "Oran girin");
+  assert.equal(PORTAL_UX_COPY.en.rateRequired, "Enter a rate");
+  assert.equal(PORTAL_UX_COPY.de.rateRequired, "Satz eingeben");
 });
 
 test("bulk rate is visible only for the owner", () => {
