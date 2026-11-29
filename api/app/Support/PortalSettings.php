@@ -157,8 +157,9 @@ final class PortalSettings
     private static function role(array $office): string
     {
         foreach (['role_slug', 'role', 'role_name'] as $key) {
-            if (is_string($office[$key]) && $office[$key] !== '') {
-                return $office[$key];
+            $value = $office[$key] ?? null;
+            if (is_string($value) && $value !== '') {
+                return $value;
             }
         }
 
