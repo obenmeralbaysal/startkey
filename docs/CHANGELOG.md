@@ -1,5 +1,6 @@
 ## [2026-11-29]
 
+- **[Portal]**: Ekipte Çıkar ve rol değişikliği tek onay penceresi ister. Vazgeç istek atmaz. Kişi kendini çıkaramaz; ofis sahibi kendi rolünü değiştiremez; tek kalan sahip çıkarılamaz. Şube kaydı anında kalır. #2182 Y3
 - **[Portal]**: Hızlı Yayın Onayı `/portal/office/portfolios/new/quick` üzerinden ofis aktivasyon kurallarını ve EİDS alanlarını yayın onayına gönderir. Taslak `portfolios/ultra-quick` ile açılır; evrak `compliance-submit` (`stage=activate`) ile gider. #2182 F2
 - **[Bugfix]**: Portal oturumundaki ofiste `role_slug` yoksa `PortalSettings::role()` `role` / `role_name` değerine düşer; PHP uyarısı artık 500 olmaz. `GET settings` ve `PUT offices/{id}` Reonix'e iletilir. #2182
 - **[Bugfix]**: Manuel medya yüklemesi `uploadMedia` olayını `FormEvent<HTMLFormElement>` olarak tipler; Next derlemesi `FormData` ve `reset` hatalarını vermez. #2182 F2

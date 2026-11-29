@@ -216,20 +216,62 @@ export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>,
   );
 }
 
-export function ConfirmButton({ label, message, onConfirm }: { label: string; message: string; onConfirm: () => void }) {
+export function ConfirmDialog({
+  open,
+  message,
+  confirmLabel,
+  cancelLabel = "Vazgeç",
+  title = "Emin misiniz?",
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  message: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  title?: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Sheet open={open} onClose={onCancel} className="glass-confirm">
+      <div className="glass-hero-icon"><Icon name="alert" /></div>
+      <h2>{title}</h2>
+      <p>{message}</p>
+      <div className="glass-actions">
+        <button className="glass-btn-lite" type="button" onClick={onCancel}>{cancelLabel}</button>
+        <button className="glass-btn-danger" type="button" onClick={onConfirm}>{confirmLabel}</button>
+      </div>
+    </Sheet>
+  );
+}
+
+export function ConfirmButton({
+  label,
+  message,
+  onConfirm,
+  onCancel,
+}: {
+  label: string;
+  message: string;
+  onConfirm: () => void;
+  onCancel?: () => void;
+}) {
   const [open, setOpen] = useState(false);
+  function cancel() {
+    setOpen(false);
+    onCancel?.();
+  }
   return (
     <>
       <button className="glass-btn-danger" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>{label}</button>
-      <Sheet open={open} onClose={() => setOpen(false)} className="glass-confirm">
-        <div className="glass-hero-icon"><Icon name="alert" /></div>
-        <h2>Emin misiniz?</h2>
-        <p>{message}</p>
-        <div className="glass-actions">
-          <button className="glass-btn-lite" type="button" onClick={() => setOpen(false)}>Vazgeç</button>
-          <button className="glass-btn-danger" type="button" onClick={() => { setOpen(false); onConfirm(); }}>{label}</button>
-        </div>
-      </Sheet>
+      <ConfirmDialog
+        open={open}
+        message={message}
+        confirmLabel={label}
+        onCancel={cancel}
+        onConfirm={() => { setOpen(false); onConfirm(); }}
+      />
     </>
   );
 }

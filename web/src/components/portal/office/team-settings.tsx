@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { canDeleteTeam, roleOf } from "@/components/portal/office/access";
 import { OfficeError, officeCall, rows, text, type OfficeRecord } from "@/components/portal/office/api";
 import { matchedFieldErrors } from "@/components/portal/office/field-errors";
-import { PageFrame, useOffice } from "@/components/portal/office/ui";
+import { ConfirmButton, ConfirmDialog, PageFrame, useOffice } from "@/components/portal/office/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import {
   APPROVAL_SENT,
@@ -30,6 +30,14 @@ import {
   teamWriteVisible,
   type TeamMemberInput,
 } from "@/lib/office-settings";
+import {
+  canChangeRole,
+  canRemoveMember,
+  fillSlots,
+  memberDisplayName,
+  memberUserId,
+  openRoleConfirm,
+} from "@/lib/team-guards";
 
 const EMPTY: TeamMemberInput = {
   first_name: "",
@@ -43,7 +51,7 @@ const EMPTY: TeamMemberInput = {
 };
 
 export function TeamSettings() {
-  const { officeId, office, locale, notice } = useOffice();
+  const { officeId, office, locale, notice, userId } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
   const labels = copy.roles;
   const [members, setMembers] = useState<OfficeRecord[] | null>(null);
@@ -87,8 +95,7 @@ export function TeamSettings() {
   }
 
   function memberId(row: OfficeRecord): number {
-    const value = Number(row.user_id ?? row.id);
-    return Number.isFinite(value) ? value : 0;
+    return memberUserId(row);
   }
 
   async function addMember(event: FormEvent) {
@@ -124,20 +131,22 @@ export function TeamSettings() {
     }
   }
 
-  async function changeRole(row: OfficeRecord, roleId: string) {
-    if (!canWrite) return;
+  async function changeRole(row: OfficeRecord, roleId: string): Promise<boolean> {
+    if (!canWrite || !canChangeRole(row, userId, roles)) return false;
     const id = row.id ?? row.user_id;
     try {
       await officeCall(`team/${id}`, officeId, { method: "PUT", body: { role_id: Number(roleId) } });
       notice(copy.saved);
       reload();
+      return true;
     } catch {
       notice(copy.savedError);
+      return false;
     }
   }
 
   async function remove(row: OfficeRecord) {
-    if (!canRemove) return;
+    if (!canRemove || !canRemoveMember(row, members ?? [], userId, roles)) return;
     const id = row.id ?? row.user_id;
     try {
       await officeCall(`team/${id}`, officeId, { method: "DELETE" });
@@ -236,12 +245,16 @@ export function TeamSettings() {
             <tbody>
               {(members ?? []).map((row) => {
                 const id = memberId(row);
+                const name = memberDisplayName(row) || text(row, ["first_name", "name"]);
+                const allowRole = canWrite && canChangeRole(row, userId, roles);
+                const allowRemove = canRemove && canRemoveMember(row, members ?? [], userId, roles);
                 return (
                   <tr key={String(row.id ?? row.email)}>
                     {canRate ? (
                       <td data-label={copy.bulkRate}>
                         <input
                           type="checkbox"
+                          aria-label={`${copy.bulkRate} ${name}`.trim()}
                           checked={picked.includes(id)}
                           onChange={(event) => setPicked((current) => event.target.checked ? [...current, id] : current.filter((item) => item !== id))}
                         />
@@ -249,13 +262,18 @@ export function TeamSettings() {
                     ) : null}
                     <td data-label={copy.firstName}>{text(row, ["first_name", "name"])}</td>
                     <td data-label={copy.teamRole}>
-                      {canWrite ? (
+                      {allowRole ? (
                         <RoleSelect
                           row={row}
                           roles={roles}
                           labels={labels}
                           placeholder={copy.teamRole}
-                          onChange={(roleId) => changeRole(row, roleId)}
+                          confirmTemplate={copy.roleConfirm}
+                          confirmLabel={copy.confirm}
+                          cancelLabel={copy.dismiss}
+                          cancelledMessage={copy.actionCancelled}
+                          notice={notice}
+                          onCommit={(roleId) => changeRole(row, roleId)}
                         />
                       ) : memberRoleLabel(row, labels, roles)}
                     </td>
@@ -296,7 +314,14 @@ export function TeamSettings() {
                     <td data-label={copy.email}>{text(row, ["email"])}</td>
                     {canRemove ? (
                       <td data-label={copy.removeMember}>
-                        <button className="glass-btn-lite" type="button" onClick={() => remove(row)}>{copy.removeMember}</button>
+                        {allowRemove ? (
+                          <ConfirmButton
+                            label={copy.removeMember}
+                            message={fillSlots(copy.removeConfirm, { name: name || copy.team })}
+                            onCancel={() => notice(copy.actionCancelled)}
+                            onConfirm={() => { void remove(row); }}
+                          />
+                        ) : null}
                       </td>
                     ) : null}
                   </tr>
@@ -326,28 +351,79 @@ function RoleSelect({
   roles,
   labels,
   placeholder,
-  onChange,
+  confirmTemplate,
+  confirmLabel,
+  cancelLabel,
+  cancelledMessage,
+  notice,
+  onCommit,
 }: {
   row: OfficeRecord;
   roles: ReturnType<typeof roleOptions>;
   labels: Record<string, string>;
   placeholder: string;
-  onChange: (roleId: string) => void;
+  confirmTemplate: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  cancelledMessage: string;
+  notice: (message: string) => void;
+  onCommit: (roleId: string) => Promise<boolean>;
 }) {
   const roleId = memberRoleId(row);
   const choices = assignableRoles(roles);
   const current = roles.find((role) => role.id === roleId);
   const options = current && !choices.some((role) => role.id === current.id) ? [current, ...choices] : choices;
   const matched = options.some((role) => role.id === roleId);
+  const committed = matched ? roleId : "";
+  const [value, setValue] = useState(committed);
+  const [ask, setAsk] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    setValue(committed);
+    setAsk(null);
+    setOpen(false);
+  }, [committed]);
+  const shown = ask ?? value;
+  const next = roles.find((role) => role.id === ask);
+  const previousLabel = memberRoleLabel({ ...row, role_id: value || row.role_id }, labels, roles);
   return (
-    <select
-      aria-label={placeholder}
-      defaultValue={matched ? roleId : ""}
-      onChange={(event) => { if (event.target.value) onChange(event.target.value); }}
-    >
-      <option value="">{matched ? placeholder : memberRoleLabel(row, labels, roles)}</option>
-      {options.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
-    </select>
+    <>
+      <select
+        aria-label={placeholder}
+        value={shown}
+        disabled={ask !== null && !open}
+        onChange={(event) => {
+          const picked = event.target.value;
+          if (openRoleConfirm(value, picked)) {
+            setAsk(picked);
+            setOpen(true);
+          }
+        }}
+      >
+        <option value="">{matched ? placeholder : memberRoleLabel(row, labels, roles)}</option>
+        {options.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
+      </select>
+      <ConfirmDialog
+        open={open}
+        message={fillSlots(confirmTemplate, { old: previousLabel, new: next?.label || "" })}
+        confirmLabel={confirmLabel}
+        cancelLabel={cancelLabel}
+        onCancel={() => {
+          setOpen(false);
+          setAsk(null);
+          notice(cancelledMessage);
+        }}
+        onConfirm={() => {
+          const nextId = ask;
+          setOpen(false);
+          if (!nextId) return;
+          void onCommit(nextId).then((ok) => {
+            if (ok) setValue(nextId);
+            setAsk(null);
+          });
+        }}
+      />
+    </>
   );
 }
 

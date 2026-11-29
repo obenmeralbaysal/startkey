@@ -96,6 +96,11 @@ export type PortalUxCopy = {
   teamMyk: string;
   duplicateEmail: string;
   removeMember: string;
+  removeConfirm: string;
+  roleConfirm: string;
+  actionCancelled: string;
+  confirm: string;
+  dismiss: string;
   bulkRate: string;
   bulkRateLabel: string;
   rateRequired: string;
@@ -299,6 +304,11 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     teamMyk: "MYK no",
     duplicateEmail: "Bu e-posta ekipte zaten var.",
     removeMember: "Çıkar",
+    removeConfirm: "{name} ofisten çıkarılsın mı?",
+    roleConfirm: "Rol {old} → {new} olarak değiştirilsin mi?",
+    actionCancelled: "İşlem iptal edildi.",
+    confirm: "Onayla",
+    dismiss: "Vazgeç",
     bulkRate: "Toplu oran",
     bulkRateLabel: "Oran",
     rateRequired: "Oran girin",
@@ -500,6 +510,11 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     teamMyk: "MYK no",
     duplicateEmail: "This email is already on the team.",
     removeMember: "Remove",
+    removeConfirm: "Remove {name} from the office?",
+    roleConfirm: "Change the role from {old} to {new}?",
+    actionCancelled: "Cancelled.",
+    confirm: "Confirm",
+    dismiss: "Cancel",
     bulkRate: "Bulk rate",
     bulkRateLabel: "Rate",
     rateRequired: "Enter a rate",
@@ -701,6 +716,11 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     teamMyk: "MYK-Nr.",
     duplicateEmail: "Diese E-Mail ist im Team bereits vorhanden.",
     removeMember: "Entfernen",
+    removeConfirm: "{name} aus dem Büro entfernen?",
+    roleConfirm: "Rolle von {old} zu {new} ändern?",
+    actionCancelled: "Vorgang abgebrochen.",
+    confirm: "Bestätigen",
+    dismiss: "Abbrechen",
     bulkRate: "Sammelsatz",
     bulkRateLabel: "Satz",
     rateRequired: "Satz eingeben",
