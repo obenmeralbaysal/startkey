@@ -162,8 +162,13 @@ class FooterApiTest extends TestCase
         $city->translations()->create(['locale' => 'tr', 'label' => 'İzmir']);
         $county = LookupItem::query()->create(['group' => 'counties', 'external_id' => '1', 'position' => 1]);
         $county->translations()->create(['locale' => 'tr', 'label' => 'Konak']);
+        $reonixId = 8;
         Http::fake([
-            'http://reonix.test/*' => Http::response(['data' => ['id' => 9]], 201),
+            'http://reonix.test/*' => function () use (&$reonixId) {
+                $reonixId++;
+
+                return Http::response(['data' => ['id' => $reonixId]], 201);
+            },
         ]);
     }
 }
