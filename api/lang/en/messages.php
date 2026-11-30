@@ -56,6 +56,8 @@ return [
         'phone_taken' => 'This phone number is already used by another user.',
         'invoice_closed' => 'This invoice is closed.',
         'payment_exceeds' => 'The amount is higher than the balance due.',
+        'payment_exceeds_balance' => 'The collection cannot exceed the open balance.',
+        'read_only_role' => 'You do not have permission for this action.',
         'forbidden_permissions' => 'This role cannot be given system administration permissions.',
         'role_not_allowed' => 'That name belongs to a system role. Choose another name.',
         'role_taken' => 'A role with this name already exists in this scope.',

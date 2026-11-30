@@ -381,6 +381,80 @@ class PortalSessionController extends Controller
         return $this->proxy($request, 'post', "offices/{$id}/limit-requests", $data);
     }
 
+
+    public function duesSettings(Request $request): JsonResponse
+    {
+        return $this->proxy($request, 'get', 'dues/settings');
+    }
+
+    public function updateDuesSettings(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'default_royalty_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'default_agent_monthly_fee' => ['sometimes', 'numeric', 'min:0'],
+            'default_office_monthly_fee' => ['sometimes', 'numeric', 'min:0'],
+            'late_fee_monthly_percent' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'vat_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'dues_scheduler_enabled' => ['sometimes', 'boolean'],
+        ]);
+
+        $response = $this->proxy($request, 'put', 'dues/settings', $data);
+        if ($response->getStatusCode() >= 200 && $response->getStatusCode() < 300) {
+            $payload = json_decode($response->getContent(), true);
+            if (is_array($payload)) {
+                $payload['message'] = 'Ayarlar kaydedildi.';
+
+                return response()->json($payload);
+            }
+        }
+
+        return $response;
+    }
+
+    public function duesOffices(Request $request): JsonResponse
+    {
+        return $this->proxy($request, 'get', 'dues/offices');
+    }
+
+    public function duesOffice(Request $request, int $id): JsonResponse
+    {
+        return $this->proxy($request, 'get', "dues/offices/{$id}");
+    }
+
+    public function duesCharge(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
+            'description' => ['required', 'string', 'max:255'],
+            'type' => ['sometimes', 'in:dues,royalty,agent_fee,late_fee'],
+            'due_in_days' => ['sometimes', 'integer', 'min:0', 'max:365'],
+        ]);
+
+        return $this->proxyCreated($request, "dues/offices/{$id}/charges", $data, 'Borçlandırma kaydedildi.');
+    }
+
+    public function duesCollect(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'method' => ['sometimes', 'in:eft,havale,transfer,other'],
+        ]);
+
+        return $this->proxyCreated($request, "dues/offices/{$id}/collections", $data, 'Tahsilat kaydedildi.');
+    }
+
+    public function duesAdjust(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
+            'direction' => ['required', 'in:debit,credit'],
+            'description' => ['required', 'string', 'max:255'],
+        ]);
+
+        return $this->proxyCreated($request, "dues/offices/{$id}/adjustments", $data, 'Düzeltme kaydedildi.');
+    }
+
     private function storeMember(Request $request, int $id, string $kind): JsonResponse
     {
         $data = $request->validate([
@@ -547,7 +621,7 @@ class PortalSessionController extends Controller
         try {
             $remote = $this->reonix->{$method}($path, $data, $session['token']);
         } catch (ReonixException $e) {
-            $status = $e->error === 'forbidden' ? 403 : 422;
+            $status = $e->status >= 400 && $e->status < 600 ? $e->status : ($e->error === 'forbidden' || $e->error === 'read_only_role' ? 403 : 422);
 
             return response()->json(['message' => $this->message($e->error)], $status);
         }

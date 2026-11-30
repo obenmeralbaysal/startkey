@@ -138,6 +138,9 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   if (role === "owner" || role === "office_manager") {
     manage.push(item("turnover", "/portal/office/turnover", copy.turnoverInvoice, "manage", "tag"));
   }
+  if (role === "owner" || role === "manager" || role === "office_manager") {
+    manage.push(item("aidat", "/portal/office/aidat", copy.dues, "manage", "wallet"));
+  }
   if (settingsAllowed("notifications", role, office)) {
     manage.push(item("notifications", "/portal/office/settings/notifications", copy.notifications, "manage", "bell"));
   }
@@ -158,6 +161,7 @@ export function officeSectionDenied(parts: readonly string[], role: OfficeRole, 
   if (head === "earnings" || (head === "reports" && parts[1] === "earnings")) return true;
   if (head === "branches") return !(canManageOffice(role, office) || canWriteBranches(role));
   if (head === "turnover") return role !== "owner" && role !== "office_manager";
+  if (head === "aidat") return role !== "owner" && role !== "manager" && role !== "office_manager";
   if (head === "settings") {
     const page = parts[1];
     if (!page) return false;
@@ -228,6 +232,8 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
     collaborations: copy.collaborations,
     lease: copy.lease,
     branches: copy.branches,
+    turnover: copy.turnoverInvoice,
+    aidat: copy.dues,
   };
   return titles[head] ?? copy.summary;
 }

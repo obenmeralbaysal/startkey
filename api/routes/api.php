@@ -92,6 +92,13 @@ Route::prefix('v1')->group(function () {
         Route::post('portal/portfolios/{id}/catalogue', [PortalSessionController::class, 'portfolioCatalogue'])->whereNumber('id');
         Route::post('portal/offices/{id}/invoices', [PortalSessionController::class, 'storeInvoice'])->whereNumber('id');
         Route::post('portal/invoices/{id}/payments', [PortalSessionController::class, 'payInvoice'])->whereNumber('id');
+        Route::get('portal/dues/settings', [PortalSessionController::class, 'duesSettings']);
+        Route::put('portal/dues/settings', [PortalSessionController::class, 'updateDuesSettings']);
+        Route::get('portal/dues/offices', [PortalSessionController::class, 'duesOffices']);
+        Route::get('portal/dues/offices/{id}', [PortalSessionController::class, 'duesOffice'])->whereNumber('id');
+        Route::post('portal/dues/offices/{id}/charges', [PortalSessionController::class, 'duesCharge'])->whereNumber('id');
+        Route::post('portal/dues/offices/{id}/collections', [PortalSessionController::class, 'duesCollect'])->whereNumber('id');
+        Route::post('portal/dues/offices/{id}/adjustments', [PortalSessionController::class, 'duesAdjust'])->whereNumber('id');
         Route::post('portal/offices/{id}/limit-requests', [PortalSessionController::class, 'storeLimitRequest'])->whereNumber('id');
         Route::match(['get', 'post', 'put', 'patch', 'delete'], 'portal/office/{path}', OfficeProxyController::class)->where('path', '.*');
         Route::get('portal/media/{path}', PortalMediaController::class)->where('path', '.*');

@@ -21,6 +21,8 @@ test("desk paths cover panel, applications, office list and detail", () => {
   assert.equal(deskPath("danismanlar", 4), "/portal/desk/danismanlar");
   assert.equal(deskPath("portfoyler"), "/portal/desk/portfoyler");
   assert.equal(deskPath("portfoyler", 4), "/portal/desk/portfoyler");
+  assert.equal(deskPath("aidat"), "/portal/desk/aidat");
+  assert.equal(deskPath("aidat", 12), "/portal/desk/aidat/12");
   assert.deepEqual(parseDeskParts([]), { section: "panel", officeId: null });
   assert.deepEqual(parseDeskParts(["panel"]), { section: "panel", officeId: null });
   assert.deepEqual(parseDeskParts(["basvurular"]), { section: "basvurular", officeId: null });
@@ -28,6 +30,9 @@ test("desk paths cover panel, applications, office list and detail", () => {
   assert.deepEqual(parseDeskParts(["ofisler", "9"]), { section: "ofisler", officeId: "9" });
   assert.deepEqual(parseDeskParts(["danismanlar"]), { section: "danismanlar", officeId: null });
   assert.deepEqual(parseDeskParts(["portfoyler"]), { section: "portfoyler", officeId: null });
+  assert.deepEqual(parseDeskParts(["aidat"]), { section: "aidat", officeId: null });
+  assert.deepEqual(parseDeskParts(["aidat", "12"]), { section: "aidat", officeId: "12" });
+  assert.equal(parseDeskParts(["aidat", "x"]), null);
   assert.equal(parseDeskParts(["danismanlar", "4"]), null);
   assert.equal(parseDeskParts(["portfoyler", "4"]), null);
   assert.equal(parseDeskParts(["ofisler", "x"]), null);

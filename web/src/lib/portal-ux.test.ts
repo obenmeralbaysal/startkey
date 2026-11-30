@@ -63,7 +63,7 @@ test("role badges stay Turkish labels and never raw slugs", () => {
 
 test("office menu follows role access and the mobile bar is the four work items", () => {
   const owner = officeMenu("owner", office("owner"), "tr");
-  assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "branches", "turnover", "notifications", "settings"]);
+  assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "branches", "turnover", "aidat", "notifications", "settings"]);
   assert.equal(owner.find((entry) => entry.id === "reports")?.label, "Raporlar");
   assert.equal(owner.some((entry) => entry.id === "earnings"), false);
   const portfolios = owner.find((entry) => entry.id === "portfolios");
@@ -101,6 +101,11 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(officeSectionDenied(["turnover"], "owner", office("owner")), false);
   assert.equal(officeSectionDenied(["turnover"], "office_manager", office("office_manager")), false);
   assert.equal(officeSectionDenied(["turnover"], "agent", office("agent")), true);
+  assert.equal(officeSectionDenied(["aidat"], "owner", office("owner")), false);
+  assert.equal(officeSectionDenied(["aidat"], "manager", office("manager")), false);
+  assert.equal(officeSectionDenied(["aidat"], "office_manager", office("office_manager")), false);
+  assert.equal(officeSectionDenied(["aidat"], "agent", office("agent")), true);
+  assert.equal(officeMenu("agent", office("agent"), "tr").some((entry) => entry.id === "aidat"), false);
   assert.equal(officeSectionDenied(["earnings"], "manager", office("manager")), true);
   assert.equal(officeSectionDenied(["reports", "earnings"], "manager", office("manager")), true);
   assert.equal(officeSectionDenied(["reports"], "manager", office("manager")), false);

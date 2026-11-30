@@ -6,11 +6,12 @@ import { useEffect, useState } from "react";
 import { DeskStats } from "@/components/portal/DeskStats";
 import { DeskApplications, loadApplicationCounts } from "@/components/portal/desk/applications";
 import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
+import { DuesApp } from "@/components/portal/dues";
 import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { officeCall } from "@/components/portal/office/api";
 import { HqApprovalInbox } from "@/components/portal/office/hq-inbox";
 import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
-import { Skeleton } from "@/components/portal/office/ui";
+import { Skeleton, useOffice } from "@/components/portal/office/ui";
 import { HqDeskShell } from "@/components/portal/desk/HqDeskShell";
 import { PORTAL_NETWORK_COPY } from "@/content/portal-network";
 import { countPendingStatus, type DeskSection, type PendingCounters } from "@/lib/desk-routes";
@@ -32,6 +33,7 @@ function DeskScreen({ section, officeId, user }: { section: DeskSection; officeI
   const params = useSearchParams();
   const lang = (params.get("lang") === "en" || params.get("lang") === "de" ? params.get("lang") : "tr") as Locale;
   const canWrite = user.canSeeHq;
+  const { notice } = useOffice();
   return (
     <>
       {section === "panel" ? <PanelScreen lang={lang} isAdmin={user.is_admin} role={user.role} canDecide={canWrite} /> : null}
@@ -39,6 +41,7 @@ function DeskScreen({ section, officeId, user }: { section: DeskSection; officeI
       {section === "ofisler" ? <FranchiseDesk officeId={officeId} searchable readOnly={!canWrite} /> : null}
       {section === "danismanlar" ? (canWrite ? <DeskConsultants /> : <DeskDenied />) : null}
       {section === "portfoyler" ? (canWrite ? <DeskPortfolios /> : <DeskDenied />) : null}
+      {section === "aidat" ? (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />) : null}
     </>
   );
 }

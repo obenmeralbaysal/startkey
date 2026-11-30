@@ -1,0 +1,338 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { ConfirmDialog } from "@/components/portal/office/ui";
+import {
+  duesGet,
+  duesWrite,
+  money,
+  typeLabel,
+  type DuesMovement,
+  type DuesOfficeDetail,
+  type DuesOfficeSummary,
+} from "@/components/portal/dues/api";
+
+type Notice = (message: string) => void;
+
+export type DuesOfficePanelProps = {
+  officeId: number;
+  canWrite: boolean;
+  onNotice: Notice;
+  currency?: string;
+};
+
+type PendingAction =
+  | { kind: "charge"; amount: number; description: string; type: string; due_in_days: number }
+  | { kind: "collect"; amount: number; description: string; method: string }
+  | { kind: "adjust"; amount: number; description: string; direction: "debit" | "credit" };
+
+/**
+ * Self-contained HQ dues panel for one office.
+ * The later #2971 Aidat tab can mount this without other desk chrome.
+ */
+export function DuesOfficePanel({ officeId, canWrite, onNotice, currency = "TRY" }: DuesOfficePanelProps) {
+  const [detail, setDetail] = useState<DuesOfficeDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [pending, setPending] = useState<PendingAction | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const data = (await duesGet(`dues/offices/${officeId}`)) as DuesOfficeDetail;
+    setDetail(data);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    duesGet(`dues/offices/${officeId}`)
+      .then((data) => {
+        if (!cancelled) setDetail(data as DuesOfficeDetail);
+      })
+      .catch((error: Error) => {
+        if (!cancelled) onNotice(`Hata: ${error.message}`);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [officeId, onNotice]);
+
+  async function confirm() {
+    if (!pending || busy) return;
+    setBusy(true);
+    try {
+      if (pending.kind === "charge") {
+        await duesWrite(`dues/offices/${officeId}/charges`, "POST", pending);
+        onNotice("Borçlandırma kaydedildi.");
+      } else if (pending.kind === "collect") {
+        await duesWrite(`dues/offices/${officeId}/collections`, "POST", pending);
+        onNotice("Tahsilat kaydedildi.");
+      } else {
+        await duesWrite(`dues/offices/${officeId}/adjustments`, "POST", pending);
+        onNotice("Düzeltme kaydedildi.");
+      }
+      setPending(null);
+      await load();
+    } catch (error) {
+      onNotice(`Hata: ${error instanceof Error ? error.message : "İşlem yapılamadı."}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading && !detail) {
+    return (
+      <section className="glass-card">
+        <p>Yükleniyor…</p>
+      </section>
+    );
+  }
+  if (!detail) {
+    return (
+      <section className="glass-card">
+        <p>Ofis aidat bilgisi alınamadı.</p>
+      </section>
+    );
+  }
+
+  const summary = detail as DuesOfficeSummary;
+  const movements: DuesMovement[] = Array.isArray(detail.movements) ? detail.movements : [];
+
+  return (
+    <div data-screen="dues-office">
+      <section className="glass-card">
+        <h2>{summary.office_name}</h2>
+        <div className="glass-kpis">
+          <article className="glass-kpi">
+            <small>Açık borç</small>
+            <strong>{money(summary.balance, currency)}</strong>
+          </article>
+          <article className="glass-kpi">
+            <small>Vadesi geçmiş</small>
+            <strong>{money(summary.overdue, currency)}</strong>
+          </article>
+        </div>
+        {detail.aging ? (
+          <p className="glass-muted">
+            Yaşlandırma: cari {money(detail.aging.current, currency)} · 1–30 {money(detail.aging.days_1_30, currency)} · 31–60 {money(detail.aging.days_31_60, currency)} · 61+ {money(detail.aging.days_61, currency)}
+          </p>
+        ) : null}
+      </section>
+
+      {canWrite ? (
+        <section className="glass-card">
+          <h3>İşlemler</h3>
+          <ChargeForm
+            onSubmit={(action) => {
+              setPending(action);
+              onNotice("Onay bekleniyor.");
+            }}
+          />
+          <CollectForm
+            max={summary.balance}
+            onSubmit={(action) => {
+              setPending(action);
+              onNotice("Onay bekleniyor.");
+            }}
+          />
+          <AdjustForm
+            onSubmit={(action) => {
+              setPending(action);
+              onNotice("Onay bekleniyor.");
+            }}
+          />
+        </section>
+      ) : (
+        <section className="glass-card">
+          <p>Bu ekran salt okunur.</p>
+        </section>
+      )}
+
+      <section className="glass-card">
+        <h3>Hareketler</h3>
+        {movements.length === 0 ? (
+          <p className="glass-muted">Henüz hareket yok.</p>
+        ) : (
+          <table className="glass-table">
+            <thead>
+              <tr>
+                <th>Tarih</th>
+                <th>Tür</th>
+                <th>Açıklama</th>
+                <th>Borç</th>
+                <th>Alacak</th>
+                <th>Bakiye</th>
+              </tr>
+            </thead>
+            <tbody>
+              {movements.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.created_at ? new Date(row.created_at).toLocaleString("tr-TR") : "—"}</td>
+                  <td>{typeLabel(row.type)}</td>
+                  <td>{row.description}</td>
+                  <td>{row.debit ? money(row.debit, currency) : "—"}</td>
+                  <td>{row.credit ? money(row.credit, currency) : "—"}</td>
+                  <td>{money(row.balance_after, currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <ConfirmDialog
+        open={pending !== null}
+        title="İşlemi onaylayın"
+        message={pendingMessage(pending, currency)}
+        confirmLabel={busy ? "Kaydediliyor…" : "Onayla"}
+        cancelLabel="Vazgeç"
+        onConfirm={() => {
+          void confirm();
+        }}
+        onCancel={() => {
+          setPending(null);
+          onNotice("İşlem iptal edildi.");
+        }}
+      />
+    </div>
+  );
+}
+
+function pendingMessage(pending: PendingAction | null, currency: string): string {
+  if (!pending) return "";
+  if (pending.kind === "charge") {
+    return `${money(pending.amount, currency)} tutarında KDV dahil borçlandırma kaydedilecek. ${pending.description}`;
+  }
+  if (pending.kind === "collect") {
+    return `${money(pending.amount, currency)} tutarında havale/EFT tahsilatı kaydedilecek. Faturaya eşlenmez.`;
+  }
+  return `${money(pending.amount, currency)} tutarında ${pending.direction === "debit" ? "borç" : "alacak"} düzeltmesi kaydedilecek. ${pending.description}`;
+}
+
+function ChargeForm({ onSubmit }: { onSubmit: (action: Extract<PendingAction, { kind: "charge" }>) => void }) {
+  return (
+    <form
+      className="glass-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const amount = Number(form.get("amount"));
+        const description = String(form.get("description") ?? "").trim();
+        if (amount <= 0 || !description) return;
+        onSubmit({
+          kind: "charge",
+          amount,
+          description,
+          type: String(form.get("type") ?? "dues"),
+          due_in_days: Number(form.get("due_in_days") || 15),
+        });
+      }}
+    >
+      <h4>Borçlandır</h4>
+      <label>
+        Tutar (KDV dahil)
+        <input name="amount" type="number" step="0.01" min="0.01" required />
+      </label>
+      <label>
+        Tür
+        <select name="type" defaultValue="dues">
+          <option value="dues">Ofis aidatı</option>
+          <option value="agent_fee">Masa aidatı</option>
+          <option value="royalty">Royalty</option>
+          <option value="late_fee">Vade farkı</option>
+        </select>
+      </label>
+      <label>
+        Vade (gün)
+        <input name="due_in_days" type="number" min="0" max="365" defaultValue={15} />
+      </label>
+      <label>
+        Açıklama
+        <input name="description" required maxLength={255} />
+      </label>
+      <button className="glass-btn" type="submit">Borçlandır</button>
+    </form>
+  );
+}
+
+function CollectForm({ max, onSubmit }: { max: number; onSubmit: (action: Extract<PendingAction, { kind: "collect" }>) => void }) {
+  return (
+    <form
+      className="glass-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const amount = Number(form.get("amount"));
+        if (amount <= 0) return;
+        onSubmit({
+          kind: "collect",
+          amount,
+          description: String(form.get("description") ?? "").trim(),
+          method: String(form.get("method") ?? "havale"),
+        });
+      }}
+    >
+      <h4>Tahsil et</h4>
+      <p className="glass-muted">Yalnız havale/EFT. En fazla {money(max)}.</p>
+      <label>
+        Tutar
+        <input name="amount" type="number" step="0.01" min="0.01" max={Math.max(0.01, max)} required />
+      </label>
+      <label>
+        Yöntem
+        <select name="method" defaultValue="havale">
+          <option value="havale">Havale</option>
+          <option value="eft">EFT</option>
+          <option value="other">Diğer</option>
+        </select>
+      </label>
+      <label>
+        Açıklama (dekont no)
+        <input name="description" maxLength={255} />
+      </label>
+      <button className="glass-btn" type="submit" disabled={max <= 0}>Tahsil et</button>
+    </form>
+  );
+}
+
+function AdjustForm({ onSubmit }: { onSubmit: (action: Extract<PendingAction, { kind: "adjust" }>) => void }) {
+  return (
+    <form
+      className="glass-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const amount = Number(form.get("amount"));
+        const description = String(form.get("description") ?? "").trim();
+        if (amount <= 0 || !description) return;
+        onSubmit({
+          kind: "adjust",
+          amount,
+          description,
+          direction: String(form.get("direction")) === "credit" ? "credit" : "debit",
+        });
+      }}
+    >
+      <h4>Açılış / düzeltme</h4>
+      <label>
+        Tutar
+        <input name="amount" type="number" step="0.01" min="0.01" required />
+      </label>
+      <label>
+        Yön
+        <select name="direction" defaultValue="debit">
+          <option value="debit">Borç ekle</option>
+          <option value="credit">Alacak ekle</option>
+        </select>
+      </label>
+      <label>
+        Açıklama
+        <input name="description" required maxLength={255} />
+      </label>
+      <button className="glass-btn" type="submit">Düzelt</button>
+    </form>
+  );
+}
