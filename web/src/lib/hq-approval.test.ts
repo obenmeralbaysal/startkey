@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import {
   canActOnMemberRow,
+  canUploadTurnoverDirect,
   canWithdrawHqRequest,
   decideBody,
   hqRequestBody,
@@ -45,6 +46,8 @@ test("request body and type-specific questions stay complete", () => {
   assert.deepEqual(photoAdmin, ["subject", "quality"]);
   assert.deepEqual(photoOffice, ["subject", "note"]);
   assert.equal(requestTypeLabel("turnover_invoice"), "Ciro faturası");
+  assert.equal(requestTypeLabel("branch_change"), "Şube değişikliği");
+  assert.equal(requestTypeLabel("ttbs_change"), "TTBS değişikliği");
   assert.equal(requestStatusLabel("pending"), "Onay bekliyor");
 });
 
@@ -83,4 +86,13 @@ test("pending HQ requests can be withdrawn by the requester or office manager", 
   assert.equal(rows[0]?.status, "withdrawn");
   assert.equal(rows[0]?.requested_by, "Ada");
   assert.equal(rows[0]?.requested_by_id, 7);
+});
+
+test("center roles upload turnover invoices without approval, office cannot", () => {
+  assert.equal(canUploadTurnoverDirect("franchise_admin"), true);
+  assert.equal(canUploadTurnoverDirect("franchise_staff"), true);
+  assert.equal(canUploadTurnoverDirect("admin", true), true);
+  assert.equal(canUploadTurnoverDirect("owner"), false);
+  assert.equal(canUploadTurnoverDirect("office_manager"), false);
+  assert.equal(canUploadTurnoverDirect("agent"), false);
 });

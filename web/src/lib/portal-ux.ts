@@ -55,7 +55,8 @@ export type OfficeMenuIcon =
   | "key"
   | "sliders"
   | "grid"
-  | "bell";
+  | "bell"
+  | "tag";
 
 export type OfficeMenuItem = {
   id: string;
@@ -134,6 +135,9 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   if (canManageOffice(role, office) || canWriteBranches(role)) {
     manage.push(item("branches", "/portal/office/branches", copy.branches, "manage", "grid"));
   }
+  if (role === "owner" || role === "office_manager") {
+    manage.push(item("turnover", "/portal/office/turnover", copy.turnoverInvoice, "manage", "tag"));
+  }
   if (settingsAllowed("notifications", role, office)) {
     manage.push(item("notifications", "/portal/office/settings/notifications", copy.notifications, "manage", "bell"));
   }
@@ -153,6 +157,7 @@ export function officeSectionDenied(parts: readonly string[], role: OfficeRole, 
   if (!head) return false;
   if (head === "earnings" || (head === "reports" && parts[1] === "earnings")) return true;
   if (head === "branches") return !(canManageOffice(role, office) || canWriteBranches(role));
+  if (head === "turnover") return role !== "owner" && role !== "office_manager";
   if (head === "settings") {
     const page = parts[1];
     if (!page) return false;

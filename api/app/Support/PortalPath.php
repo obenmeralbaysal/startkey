@@ -47,6 +47,7 @@ final class PortalPath
         'global-search',
         'hq/finance/invoices',
         'hq/invoices',
+        'hq-requests',
         'hq/office',
         'leaderboard',
         'locations',

@@ -9,11 +9,12 @@ import { DeskApplications, loadApplicationCounts } from "@/components/portal/des
 import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { officeCall } from "@/components/portal/office/api";
 import { HqApprovalInbox } from "@/components/portal/office/hq-inbox";
+import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
 import { OfficeProvider, Skeleton } from "@/components/portal/office/ui";
 import { AppShell, Icon, initials, ToastProvider, useToast, type IconName, type ShellLink } from "@/components/portal/shell";
 import { PORTAL_NETWORK_COPY } from "@/content/portal-network";
 import { countPendingStatus, deskPath, type DeskSection, type PendingCounters } from "@/lib/desk-routes";
-import { HQ_REQUESTS_PATH, parseHqRequests } from "@/lib/hq-approval";
+import { canUploadTurnoverDirect, HQ_REQUESTS_PATH, parseHqRequests } from "@/lib/hq-approval";
 import { networkApiUrl, networkRole, openNetworkHome, toSummary } from "@/lib/portal-network";
 import { isAdminUser, withLang } from "@/lib/portal-ux";
 import type { Locale } from "@/lib/locales";
@@ -144,7 +145,7 @@ function DeskShell({ section, officeId }: { section: DeskSection; officeId: stri
         }
       >
         <div className="glass-view" data-screen={`desk-${section}`}>
-          {section === "panel" ? <PanelScreen lang={lang} isAdmin={user.is_admin} canDecide={canWrite} /> : null}
+          {section === "panel" ? <PanelScreen lang={lang} isAdmin={user.is_admin} role={user.role} canDecide={canWrite} /> : null}
           {section === "basvurular" ? <DeskApplications canWrite={canWrite} showPackage={user.is_admin} /> : null}
           {section === "ofisler" ? <FranchiseDesk officeId={officeId} searchable readOnly={!canWrite} /> : null}
         </div>
@@ -153,13 +154,15 @@ function DeskShell({ section, officeId }: { section: DeskSection; officeId: stri
   );
 }
 
-function PanelScreen({ lang, isAdmin, canDecide }: { lang: Locale; isAdmin: boolean; canDecide: boolean }) {
+function PanelScreen({ lang, isAdmin, role, canDecide }: { lang: Locale; isAdmin: boolean; role: string; canDecide: boolean }) {
+  const canDirect = canUploadTurnoverDirect(role, isAdmin);
   return (
     <>
       <PendingCounterRow />
       <NetworkSummaryCards lang={lang} />
       {isAdmin ? <DeskStats /> : null}
       <HqApprovalInbox canDecide={canDecide} sourcePath={HQ_REQUESTS_PATH} />
+      {canDirect ? <DeskTurnoverInvoice canDirect /> : null}
     </>
   );
 }
@@ -264,4 +267,18 @@ function asRecord(value: unknown): Record<string, unknown> {
     if (user && typeof user === "object") return user as Record<string, unknown>;
   }
   return {};
+}
+
+function DeskTurnoverInvoice({ canDirect }: { canDirect: boolean }) {
+  const [offices, setOffices] = useState<{ id: number; name: string }[]>([]);
+  useEffect(() => {
+    fetch("/api/v1/portal/desk/offices", { credentials: "include", headers: { Accept: "application/json" } })
+      .then((response) => response.json().catch(() => ({})))
+      .then((body) => {
+        const rows = Array.isArray(body?.data) ? body.data : Array.isArray(body) ? body : [];
+        setOffices(rows.map((row: { id?: number; name?: string }) => ({ id: Number(row.id), name: String(row.name ?? row.id) })).filter((row: { id: number }) => row.id > 0));
+      })
+      .catch(() => setOffices([]));
+  }, []);
+  return <TurnoverInvoiceForm offices={offices} canDirect={canDirect} />;
 }

@@ -6,6 +6,8 @@ export const HQ_REQUEST_TYPES = [
   "photo",
   "turnover_invoice",
   "review",
+  "branch_change",
+  "ttbs_change",
 ] as const;
 
 export type HqRequestType = (typeof HQ_REQUEST_TYPES)[number];
@@ -89,6 +91,12 @@ export function canActOnMemberRow(actorUserId: number, actorRole: string, member
   return true;
 }
 
+export function canUploadTurnoverDirect(role?: string | null, isAdmin = false): boolean {
+  if (isAdmin) return true;
+  const slug = String(role ?? "");
+  return slug === "franchise_admin" || slug === "franchise_staff" || slug === "admin" || slug === "super_admin" || slug === "is_admin";
+}
+
 export function hqRequestBody(type: HqRequestType, payload: HqRequestPayload, note = ""): { type: HqRequestType; payload: HqRequestPayload; note: string } {
   return { type, payload, note: note.trim() };
 }
@@ -137,6 +145,18 @@ export function questionsFor(type: HqRequestType, actorRole: string): HqQuestion
           ? { id: "publish", label: "Yayın", kind: "select", options: ["Yayınla", "Reddet"] }
           : reason,
       ];
+    case "branch_change":
+      return [
+        { id: "action", label: "İşlem", kind: "select", options: ["create", "update", "delete", "assign"] },
+        { id: "name", label: "Şube adı", kind: "text" },
+        reason,
+      ];
+    case "ttbs_change":
+      return [
+        { id: "scope", label: "Kapsam", kind: "select", options: ["office", "member"] },
+        { id: "ttbs_no", label: "TTBS", kind: "text" },
+        reason,
+      ];
     case "limit":
     default:
       return [
@@ -155,6 +175,8 @@ export function requestTypeLabel(type: HqRequestType): string {
     case "photo": return "Fotoğraf";
     case "turnover_invoice": return "Ciro faturası";
     case "review": return "Yorum";
+    case "branch_change": return "Şube değişikliği";
+    case "ttbs_change": return "TTBS değişikliği";
     case "limit": return "Limit";
   }
 }
