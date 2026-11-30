@@ -4459,3 +4459,6 @@ button.portfolio-choice {
     grid-column: 1 / -1;
   }
 }
+
+.ux-photo-previews{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:8px 0;}
+.ux-photo-previews img{width:96px;height:96px;object-fit:cover;border-radius:8px;background:#f2f2f2;}

@@ -6,12 +6,16 @@ import {
   canUploadTurnoverDirect,
   canWithdrawHqRequest,
   decideBody,
+  hqPhotoPreviewPath,
+  hqPhotoPreviewUrl,
   hqRequestBody,
   hqWithdrawPath,
   memberPendingRequest,
   normalizeHqStatus,
   parseHqRequests,
   pendingCounts,
+  photoFilesOf,
+  photoUploadError,
   questionsFor,
   rejectReasonMissing,
   requestStatusLabel,
@@ -95,4 +99,28 @@ test("center roles upload turnover invoices without approval, office cannot", ()
   assert.equal(canUploadTurnoverDirect("owner"), false);
   assert.equal(canUploadTurnoverDirect("office_manager"), false);
   assert.equal(canUploadTurnoverDirect("agent"), false);
+});
+
+test("photo preview paths stay inside the office proxy allowlist", () => {
+  assert.equal(hqPhotoPreviewPath(18, "01-ab.jpg"), "hq-requests/18/photos/01-ab.jpg");
+  assert.equal(hqPhotoPreviewPath(18, "01-ab.jpg", true), "admin/portal-limit-requests/18/photos/01-ab.jpg");
+  assert.equal(hqPhotoPreviewUrl(18, "a b.jpg", true), "/api/v1/portal/office/admin/portal-limit-requests/18/photos/a%20b.jpg");
+});
+
+test("photoFilesOf reads stored names and drops traversal", () => {
+  assert.deepEqual(photoFilesOf({ files: [{ name: "salon.jpg", stored: "01-ab.jpg", size: 12, mime: "image/jpeg" }] }), [
+    { name: "salon.jpg", stored: "01-ab.jpg", size: 12, mime: "image/jpeg" },
+  ]);
+  assert.deepEqual(photoFilesOf({ files: [{ stored: "../etc/passwd" }, { stored: "ok.png" }] }), [
+    { name: "ok.png", stored: "ok.png", size: undefined, mime: undefined },
+  ]);
+});
+
+test("photoUploadError enforces count, size, and type on the client", () => {
+  const file = (name: string, size: number, type: string) => ({ name, size, type }) as File;
+  assert.equal(photoUploadError([]), "Gönderilecek dosya seçin.");
+  assert.equal(photoUploadError(Array.from({ length: 21 }, () => file("a.jpg", 10, "image/jpeg"))) !== null, true);
+  assert.equal(photoUploadError([file("big.jpg", 15 * 1024 * 1024 + 1, "image/jpeg")]), "Her görsel en fazla 15 MB olabilir.");
+  assert.equal(photoUploadError([file("clip.mp4", 20, "video/mp4")]), "Yalnız jpeg, png veya webp kabul edilir.");
+  assert.equal(photoUploadError([file("salon.jpg", 20, "image/jpeg"), file("cephe.png", 20, "image/png")]), null);
 });

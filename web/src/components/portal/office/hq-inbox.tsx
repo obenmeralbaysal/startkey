@@ -10,9 +10,11 @@ import {
   decideBody,
   HQ_DECISION_PATH,
   HQ_REQUESTS_PATH,
+  hqPhotoPreviewUrl,
   hqWithdrawPath,
   parseHqRequests,
   pendingCounts,
+  photoFilesOf,
   questionsFor,
   rejectReasonMissing,
   requestStatusLabel,
@@ -173,8 +175,23 @@ export function HqApprovalInbox({
   );
 }
 
+function HqPhotoThumbs({ request }: { request: HqRequest }) {
+  const files = photoFilesOf(request.payload);
+  if (request.type !== "photo" || files.length === 0) return null;
+  return (
+    <ul className="ux-photo-previews">
+      {files.map((file) => (
+        <li key={file.stored}>
+          <img src={hqPhotoPreviewUrl(request.id, file.stored, true)} alt={file.name} width={96} height={96} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function HqDecisionFields({ request, reason, onReason, reject }: { request: HqRequest; reason: string; onReason: (value: string) => void; reject: boolean }) {
   const extras = questionsFor(request.type, "franchise_admin").filter((question) => question.id !== "reason");
+  const portfolioId = request.payload?.portfolio_id;
   return (
     <>
       {extras.length > 0 ? (
@@ -185,6 +202,8 @@ function HqDecisionFields({ request, reason, onReason, reject }: { request: HqRe
           })}
         </ul>
       ) : null}
+      {request.type === "photo" && portfolioId != null && portfolioId !== "" ? <p>Portföy: {String(portfolioId)}</p> : null}
+      <HqPhotoThumbs request={request} />
       {request.note ? <p>Not: {request.note}</p> : null}
       {reject ? (
         <label className="ux-field">
@@ -226,7 +245,7 @@ function HqRequestTable({
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}>
-              <td>{requestTypeLabel(row.type)}</td>
+              <td>{requestTypeLabel(row.type)}{row.type === "photo" && photoFilesOf(row.payload).length > 0 ? ` · ${photoFilesOf(row.payload).length} görsel` : ""}</td>
               <td>{row.office_name || "—"}</td>
               <td>{requestStatusLabel(row.status)}{row.reject_reason ? ` · ${row.reject_reason}` : ""}</td>
               <td>{row.created_at ? new Date(row.created_at).toLocaleString(locale === "en" ? "en-GB" : "tr-TR") : "—"}</td>
