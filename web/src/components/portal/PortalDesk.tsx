@@ -10,7 +10,7 @@ import { AppShell, Icon, initials, ToastProvider, useToast, type IconName, type 
 import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
 import { contentHref } from "@/lib/desk-content";
 import { networkHome, openNetworkHome } from "@/lib/portal-network";
-import { portalLandingHref } from "@/lib/portal-ux";
+import { portalLandingHref, portalLocale } from "@/lib/portal-ux";
 
 export type PortalOffice = { id: number; name: string; role: string | null };
 
@@ -118,7 +118,7 @@ function DeskScreen({ user, lang, onLogout }: { user: PortalUser; lang: string; 
   const active = anchors.some(([href]) => href === hash) ? hash : anchors[0]?.[0] ?? "";
   const links: ShellLink[] = [
     ...anchors.map(([href, label, icon]) => ({ href, label, icon, current: href === active })),
-    ...(isAdmin ? [{ href: contentHref("pages", lang), label: PORTAL_CONTENT_COPY[lang].menu, icon: "globe" as IconName, current: false }] : []),
+    ...(isAdmin ? [{ href: contentHref("pages", lang), label: PORTAL_CONTENT_COPY[portalLocale(lang)].menu, icon: "globe" as IconName, current: false }] : []),
     ...(user.offices.length > 0 ? [{ href: "/portal/office", label: "Ofis", icon: "home" as IconName, current: false }] : []),
   ];
 
