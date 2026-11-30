@@ -24,6 +24,11 @@ class ReonixClient
         return $this->send('put', $path, $data, $token);
     }
 
+    public function delete(string $path, array $data = [], ?string $token = null): array
+    {
+        return $this->send('delete', $path, $data, $token);
+    }
+
     private function send(string $method, string $path, array $data, ?string $token): array
     {
         $base = (string) config('reonix.base_url');

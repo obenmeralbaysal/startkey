@@ -8,6 +8,7 @@ use App\Services\ReonixException;
 use App\Support\WatermarkFlags;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -315,6 +316,27 @@ class PortalSessionController extends Controller
         ]);
     }
 
+
+    public function officeLogo(Request $request, int $id): JsonResponse
+    {
+        return $this->proxyUpload($request, "offices/{$id}/logo", 'logo');
+    }
+
+    public function deleteOfficeLogo(Request $request, int $id): JsonResponse
+    {
+        return $this->proxyDelete($request, "offices/{$id}/logo", 'Görsel kaldırıldı.');
+    }
+
+    public function officeUserPhoto(Request $request, int $officeId, int $userId): JsonResponse
+    {
+        return $this->proxyUpload($request, "offices/{$officeId}/users/{$userId}/photo", 'photo');
+    }
+
+    public function deleteOfficeUserPhoto(Request $request, int $officeId, int $userId): JsonResponse
+    {
+        return $this->proxyDelete($request, "offices/{$officeId}/users/{$userId}/photo", 'Görsel kaldırıldı.');
+    }
+
     public function officePresence(Request $request, int $id): JsonResponse
     {
         $data = $request->validate([
@@ -609,6 +631,70 @@ class PortalSessionController extends Controller
         $payload['message'] = $message;
 
         return response()->json($payload, 201);
+    }
+
+
+    private function proxyUpload(Request $request, string $path, string $fileField): JsonResponse
+    {
+        $session = $this->session($request);
+        if ($session === null) {
+            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+        }
+        $file = $request->file($fileField) ?? $request->file('file');
+        if (! $file instanceof UploadedFile || ! $file->isValid()) {
+            return response()->json(['message' => 'Görsel gerekli.'], 422);
+        }
+        $realPath = $file->getRealPath();
+        $contents = is_string($realPath) ? file_get_contents($realPath) : false;
+        if ($contents === false) {
+            return response()->json(['message' => 'Görsel okunamadı.'], 422);
+        }
+        $files = [
+            $fileField => [
+                'contents' => $contents,
+                'filename' => $file->getClientOriginalName(),
+                'type' => $file->getMimeType() ?: 'application/octet-stream',
+            ],
+        ];
+        try {
+            $upstream = $this->reonix->exchange('post', $path, [], [], $files, $session['token']);
+        } catch (ReonixException) {
+            return response()->json(['message' => __('messages.portal.unavailable')], 422);
+        }
+        $payload = $upstream->json();
+        $payload = is_array($payload) ? $payload : [];
+        $status = $upstream->status();
+        if ($status < 200 || $status >= 300) {
+            $error = is_string($payload['error'] ?? null) ? $payload['error'] : 'unavailable';
+            $message = is_string($payload['message'] ?? null) ? $payload['message'] : $this->message($error);
+
+            return response()->json(['message' => $message], $status >= 400 && $status < 600 ? $status : 422);
+        }
+        if (! isset($payload['message'])) {
+            $payload['message'] = 'Kaydedildi.';
+        }
+
+        return response()->json($payload, $status);
+    }
+
+    private function proxyDelete(Request $request, string $path, string $fallbackMessage): JsonResponse
+    {
+        $session = $this->session($request);
+        if ($session === null) {
+            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+        }
+        try {
+            $remote = $this->reonix->delete($path, [], $session['token']);
+        } catch (ReonixException $e) {
+            $status = $e->error === 'forbidden' ? 403 : ($e->status >= 400 && $e->status < 600 ? $e->status : 422);
+
+            return response()->json(['message' => $this->message($e->error)], $status);
+        }
+        if (! isset($remote['message'])) {
+            $remote['message'] = $fallbackMessage;
+        }
+
+        return response()->json($remote);
     }
 
     private function proxy(Request $request, string $method, string $path, array $data = []): JsonResponse

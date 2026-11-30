@@ -89,6 +89,10 @@ Route::prefix('v1')->group(function () {
         Route::put('portal/offices/{id}/presence', [PortalSessionController::class, 'officePresence'])->whereNumber('id');
         Route::put('portal/offices/{id}/currency', [PortalSessionController::class, 'officeCurrency'])->whereNumber('id');
         Route::put('portal/offices/{id}/location', [PortalSessionController::class, 'officeLocation'])->whereNumber('id');
+        Route::post('portal/offices/{id}/logo', [PortalSessionController::class, 'officeLogo'])->whereNumber('id');
+        Route::delete('portal/offices/{id}/logo', [PortalSessionController::class, 'deleteOfficeLogo'])->whereNumber('id');
+        Route::post('portal/offices/{officeId}/users/{userId}/photo', [PortalSessionController::class, 'officeUserPhoto'])->whereNumber('officeId')->whereNumber('userId');
+        Route::delete('portal/offices/{officeId}/users/{userId}/photo', [PortalSessionController::class, 'deleteOfficeUserPhoto'])->whereNumber('officeId')->whereNumber('userId');
         Route::post('portal/portfolios/{id}/catalogue', [PortalSessionController::class, 'portfolioCatalogue'])->whereNumber('id');
         Route::post('portal/offices/{id}/invoices', [PortalSessionController::class, 'storeInvoice'])->whereNumber('id');
         Route::post('portal/invoices/{id}/payments', [PortalSessionController::class, 'payInvoice'])->whereNumber('id');
