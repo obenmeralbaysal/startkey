@@ -340,7 +340,7 @@ function OfficeCard({
             ))}
             <form className="glass-fields" onSubmit={(event) => submitInvoice(event, office.id, send)}>
               <input name="description" placeholder="Fatura açıklaması" required />
-              <input name="amount" type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="Tutar, KDV hariç" required />
+              <input name="amount" type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="Tutar, KDV dahil" required />
               <button className="glass-btn-lite" type="submit">
                 Fatura kes
               </button>
