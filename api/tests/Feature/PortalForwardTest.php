@@ -50,6 +50,13 @@ class PortalForwardTest extends TestCase
         $this->getJson('/api/v1/portal/desk/portfolios')->assertUnauthorized();
         $this->getJson('/api/v1/portal/desk/portfolios/counts')->assertUnauthorized();
         $this->postJson('/api/v1/portal/desk/portfolios/8/approve')->assertUnauthorized();
+        $this->postJson('/api/v1/portal/desk/offices', ['office_name' => 'Bornova'])->assertUnauthorized();
+        $this->postJson('/api/v1/portal/desk/consultants', [
+            'office_id' => 1,
+            'first_name' => 'Can',
+            'last_name' => 'Demir',
+            'email' => 'can@example.com',
+        ])->assertUnauthorized();
         $this->postJson('/api/v1/portal/desk/portfolios/catalogue-batch', [
             'ids' => [8],
             'action' => 'approve',
@@ -448,6 +455,105 @@ class PortalForwardTest extends TestCase
             && $request['latitude'] == 40.9876543
             && $request->hasHeader('Authorization', 'Bearer secret-token'));
         Http::assertSentCount(2);
+    }
+
+    public function test_desk_store_office_is_forwarded(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/offices' => Http::response([
+                'data' => ['id' => 12, 'name' => 'Bornova', 'package_code' => 'startkey'],
+            ], 201),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/desk/offices', [
+                'office_name' => 'Bornova',
+                'owner_first_name' => 'Ada',
+                'owner_last_name' => 'Yılmaz',
+                'owner_email' => 'ada.owner@example.com',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.id', 12)
+            ->assertJsonPath('data.name', 'Bornova')
+            ->assertJsonPath('message', 'Ofis eklendi.');
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/offices'
+            && $request->hasHeader('Authorization', 'Bearer secret-token')
+            && $request['office_name'] === 'Bornova'
+            && $request['owner_email'] === 'ada.owner@example.com');
+    }
+
+    public function test_desk_store_consultant_is_forwarded(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/consultants' => Http::response([
+                'data' => ['id' => 44, 'email' => 'can.demir@example.com', 'role' => 'agent', 'office_id' => 7],
+            ], 201),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/desk/consultants', [
+                'office_id' => 7,
+                'first_name' => 'Can',
+                'last_name' => 'Demir',
+                'email' => 'can.demir@example.com',
+                'role' => 'agent',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.id', 44)
+            ->assertJsonPath('data.role', 'agent')
+            ->assertJsonPath('message', 'Danışman eklendi.');
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/consultants'
+            && $request->hasHeader('Authorization', 'Bearer secret-token')
+            && $request['office_id'] === 7
+            && $request['email'] === 'can.demir@example.com');
+    }
+
+    public function test_desk_store_office_forwards_a_forbidden_error(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 2, 'first_name' => 'Can']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/offices' => Http::response([
+                'error' => 'forbidden',
+            ], 403),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'can@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/desk/offices', ['office_name' => 'Yetkisiz'])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
     }
 
     public function test_portal_data_routes_allow_a_valid_session(): void

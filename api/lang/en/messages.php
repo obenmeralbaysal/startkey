@@ -56,6 +56,8 @@ return [
         'phone_taken' => 'This phone number is already used by another user.',
         'invoice_closed' => 'This invoice is closed.',
         'payment_exceeds' => 'The amount is higher than the balance due.',
+        'office_open_failed' => 'The office could not be opened. Please try again.',
+        'owner_incomplete' => 'To add an owner, enter first name, last name and email.',
         'limit_pending' => 'A request for this limit is already waiting.',
     ],
 ];

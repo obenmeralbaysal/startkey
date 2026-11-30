@@ -56,6 +56,8 @@ return [
         'phone_taken' => 'Bu telefon başka bir kullanıcıda kayıtlı.',
         'invoice_closed' => 'Bu fatura kapatılmış.',
         'payment_exceeds' => 'Tutar kalan borçtan büyük.',
+        'office_open_failed' => 'Ofis açılamadı. Lütfen yeniden deneyin.',
+        'owner_incomplete' => 'Yetkili eklemek için ad, soyad ve e-posta girin.',
         'limit_pending' => 'Bu limit için bekleyen bir talep var.',
     ],
 ];

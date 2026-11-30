@@ -185,6 +185,37 @@ class PortalSessionController extends Controller
         return $this->proxy($request, 'get', 'desk/offices');
     }
 
+    public function deskStoreOffice(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'office_name' => ['required', 'string', 'max:200'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'email' => ['nullable', 'email', 'max:200'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'owner_first_name' => ['nullable', 'string', 'max:100'],
+            'owner_last_name' => ['nullable', 'string', 'max:100'],
+            'owner_email' => ['nullable', 'email', 'max:200'],
+            'owner_phone' => ['nullable', 'string', 'max:40'],
+            'package' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        return $this->proxyCreated($request, 'desk/offices', $data, 'Ofis eklendi.');
+    }
+
+    public function deskStoreConsultant(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'office_id' => ['required', 'integer', 'min:1'],
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:200'],
+            'phone' => ['nullable', 'string', 'max:40'],
+            'role' => ['nullable', 'in:owner,office_manager,agent'],
+        ]);
+
+        return $this->proxyCreated($request, 'desk/consultants', $data, 'Danışman eklendi.');
+    }
+
     public function deskStats(Request $request): JsonResponse
     {
         return $this->proxy($request, 'get', 'desk/stats');
@@ -449,6 +480,22 @@ class PortalSessionController extends Controller
         }
 
         return 0;
+    }
+
+    private function proxyCreated(Request $request, string $path, array $data, string $message): JsonResponse
+    {
+        $response = $this->proxy($request, 'post', $path, $data);
+        if ($response->getStatusCode() < 200 || $response->getStatusCode() >= 300) {
+            return $response;
+        }
+
+        $payload = json_decode($response->getContent(), true);
+        if (! is_array($payload)) {
+            return $response;
+        }
+        $payload['message'] = $message;
+
+        return response()->json($payload, 201);
     }
 
     private function proxy(Request $request, string $method, string $path, array $data = []): JsonResponse

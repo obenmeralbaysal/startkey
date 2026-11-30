@@ -56,6 +56,8 @@ return [
         'phone_taken' => 'Diese Telefonnummer wird bereits von einem anderen Benutzer verwendet.',
         'invoice_closed' => 'Diese Rechnung ist geschlossen.',
         'payment_exceeds' => 'Der Betrag ist höher als die offene Schuld.',
+        'office_open_failed' => 'Das Büro konnte nicht eröffnet werden. Bitte erneut versuchen.',
+        'owner_incomplete' => 'Für einen Inhaber sind Vorname, Nachname und E-Mail erforderlich.',
         'limit_pending' => 'Für dieses Limit liegt bereits eine Anfrage vor.',
     ],
 ];

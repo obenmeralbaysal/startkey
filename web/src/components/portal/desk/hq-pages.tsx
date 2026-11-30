@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
-import { useToast } from "@/components/portal/shell";
+import { Sheet, useToast } from "@/components/portal/shell";
 import { refreshPortfolioPending } from "@/lib/desk-shell";
 
 const PER_PAGE = 20;
@@ -86,7 +86,10 @@ export function DeskConsultants() {
 
   return (
     <section className="glass-card" data-screen="desk-danismanlar" aria-busy={list.loading}>
-      <h2>Danışmanlar</h2>
+      <div className="glass-card-head">
+        <h2>Danışmanlar</h2>
+        <CreateConsultantButton offices={offices} defaultOfficeId={officeId} onCreated={list.reload} />
+      </div>
       <DeskFilters
         draft={search.draft}
         placeholder="Ad, e-posta veya telefon"
@@ -122,6 +125,126 @@ export function DeskConsultants() {
         <DeskPager pagination={list.pagination} onPage={search.setPage} />
       ) : null}
     </section>
+  );
+}
+
+function CreateConsultantButton({
+  offices,
+  defaultOfficeId,
+  onCreated,
+}: {
+  offices: OfficeOption[];
+  defaultOfficeId: string;
+  onCreated: () => void;
+}) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<Record<string, string> | null>(null);
+
+  function close() {
+    if (busy) return;
+    setOpen(false);
+    setConfirm(false);
+    setDraft(null);
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const payload: Record<string, string> = {};
+    for (const key of ["office_id", "first_name", "last_name", "email", "phone", "role"]) {
+      const value = String(data.get(key) ?? "").trim();
+      if (value !== "") payload[key] = value;
+    }
+    if (!payload.office_id || !payload.first_name || !payload.last_name || !payload.email) {
+      toast("Ofis, ad, soyad ve e-posta gerekli.", "error");
+      return;
+    }
+    if (!payload.role) payload.role = "agent";
+    setDraft(payload);
+    setConfirm(true);
+  }
+
+  async function confirmCreate() {
+    if (!draft || busy) return;
+    setBusy(true);
+    const response = await fetch("/api/v1/portal/desk/consultants", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        ...draft,
+        office_id: Number(draft.office_id),
+      }),
+    });
+    const body = await response.json().catch(() => ({}));
+    toast(body.message || (response.ok ? "Danışman eklendi." : "İşlem tamamlanamadı."), response.ok ? "info" : "error");
+    setBusy(false);
+    if (!response.ok) {
+      setConfirm(false);
+      return;
+    }
+    setConfirm(false);
+    setOpen(false);
+    setDraft(null);
+    onCreated();
+  }
+
+  return (
+    <>
+      <button className="glass-btn-lite" type="button" onClick={() => setOpen(true)}>Danışman ekle</button>
+      <Sheet open={open} title="Danışman ekle" onClose={close}>
+        <form className="glass-fields" onSubmit={onSubmit}>
+          <label>
+            Ofis
+            <select name="office_id" defaultValue={defaultOfficeId} required>
+              <option value="">Ofis seçin</option>
+              {offices.map((office) => (
+                <option key={office.id} value={office.id}>{office.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Ad
+            <input name="first_name" required maxLength={100} />
+          </label>
+          <label>
+            Soyad
+            <input name="last_name" required maxLength={100} />
+          </label>
+          <label>
+            E-posta
+            <input name="email" type="email" required maxLength={200} />
+          </label>
+          <label>
+            Telefon
+            <input name="phone" maxLength={40} />
+          </label>
+          <label>
+            Rol
+            <select name="role" defaultValue="agent">
+              <option value="agent">Danışman</option>
+              <option value="office_manager">Ofis yöneticisi</option>
+              <option value="owner">Broker</option>
+            </select>
+          </label>
+          <div className="glass-actions">
+            <button className="glass-btn-lite" type="button" onClick={close}>Vazgeç</button>
+            <button className="glass-btn" type="submit">Ekle</button>
+          </div>
+        </form>
+      </Sheet>
+      <ConfirmDialog
+        open={confirm}
+        title="Danışman eklensin mi?"
+        message="Danışman bu ofise eklenecek. Yeni kullanıcıysa giriş bilgisi e-posta ile gidebilir."
+        confirmLabel={busy ? "Ekleniyor…" : "Ekle"}
+        onCancel={() => { if (!busy) setConfirm(false); }}
+        onConfirm={() => { void confirmCreate(); }}
+      />
+    </>
   );
 }
 
