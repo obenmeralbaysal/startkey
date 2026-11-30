@@ -12,7 +12,9 @@ import { HqApprovalInbox } from "@/components/portal/office/hq-inbox";
 import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
 import { OfficeProvider, Skeleton } from "@/components/portal/office/ui";
 import { AppShell, Icon, initials, ToastProvider, useToast, type IconName, type ShellLink } from "@/components/portal/shell";
+import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
 import { PORTAL_NETWORK_COPY } from "@/content/portal-network";
+import { contentHref } from "@/lib/desk-content";
 import { countPendingStatus, deskPath, type DeskSection, type PendingCounters } from "@/lib/desk-routes";
 import { canUploadTurnoverDirect, HQ_REQUESTS_PATH, parseHqRequests } from "@/lib/hq-approval";
 import { networkApiUrl, networkRole, openNetworkHome, toSummary } from "@/lib/portal-network";
@@ -103,6 +105,7 @@ function DeskShell({ section, officeId }: { section: DeskSection; officeId: stri
       icon,
       current: key === section,
     })),
+    { href: contentHref("pages", lang), label: PORTAL_CONTENT_COPY[lang].menu, icon: "globe" as IconName, current: false },
     { href: withLang("/portal/office", lang), label: "Ofis", icon: "home" as IconName, current: false },
   ];
 

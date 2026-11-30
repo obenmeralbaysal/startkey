@@ -7,8 +7,10 @@ import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { officeCall } from "@/components/portal/office/api";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { AppShell, Icon, initials, ToastProvider, useToast, type IconName, type ShellLink } from "@/components/portal/shell";
+import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
+import { contentHref } from "@/lib/desk-content";
 import { deskPathFromHash } from "@/lib/desk-routes";
-import { portalLandingHref, withLang } from "@/lib/portal-ux";
+import { portalLandingHref, portalLocale, withLang } from "@/lib/portal-ux";
 
 export type PortalOffice = { id: number; name: string; role: string | null };
 
@@ -113,6 +115,7 @@ function DeskScreen({ user, lang, onLogout }: { user: PortalUser; lang: string; 
   const active = anchors.some(([href]) => href === hash) ? hash : anchors[0]?.[0] ?? "";
   const links: ShellLink[] = [
     ...anchors.map(([href, label, icon]) => ({ href, label, icon, current: href === active })),
+    ...(isAdmin ? [{ href: contentHref("pages", lang), label: PORTAL_CONTENT_COPY[portalLocale(lang)].menu, icon: "globe" as IconName, current: false }] : []),
     ...(user.offices.length > 0 ? [{ href: "/portal/office", label: "Ofis", icon: "home" as IconName, current: false }] : []),
   ];
 

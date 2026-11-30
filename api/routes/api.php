@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\CatalogueMediaController;
+use App\Http\Controllers\Api\V1\CmsMediaController;
 use App\Http\Controllers\Api\V1\ConsultantApplicationController;
 use App\Http\Controllers\Api\V1\ConsultantCommentController;
 use App\Http\Controllers\Api\V1\ContactMessageController;
@@ -12,11 +13,13 @@ use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\NewsletterController;
 use App\Http\Controllers\Api\V1\OfficeProxyController;
 use App\Http\Controllers\Api\V1\PortalMediaController;
+use App\Http\Controllers\Api\V1\PortalContentController;
 use App\Http\Controllers\Api\V1\PortalNetworkController;
 use App\Http\Controllers\Api\V1\PortalSessionController;
 use App\Http\Controllers\Api\V1\PublicPortalController;
 use App\Http\Controllers\Api\V1\SeminarCountController;
 use App\Http\Controllers\Api\V1\TrainingApplicationController;
+use App\Http\Middleware\AuthenticatePortalContent;
 use App\Http\Middleware\AuthenticatePortalSession;
 use Illuminate\Support\Facades\Route;
 
@@ -31,6 +34,7 @@ Route::prefix('v1')->group(function () {
         ->where('index', '[0-9]+')
         ->middleware('throttle:600,1');
     Route::get('corporate/alternate', [CorporateController::class, 'alternate']);
+    Route::get('cms-media/{file}', [CmsMediaController::class, 'show'])->where('file', '[A-Za-z0-9._-]+');
 
     Route::get('lookups/{endpoint}', LookupController::class);
 
@@ -79,6 +83,17 @@ Route::prefix('v1')->group(function () {
         Route::post('portal/offices/{id}/limit-requests', [PortalSessionController::class, 'storeLimitRequest'])->whereNumber('id');
         Route::match(['get', 'post', 'put', 'patch', 'delete'], 'portal/office/{path}', OfficeProxyController::class)->where('path', '.*');
         Route::get('portal/media/{path}', PortalMediaController::class)->where('path', '.*');
+    });
+    Route::middleware(AuthenticatePortalContent::class)->group(function () {
+        Route::get('portal/desk/content/pages', [PortalContentController::class, 'pages']);
+        Route::get('portal/desk/content/pages/{id}', [PortalContentController::class, 'showPage'])->whereNumber('id');
+        Route::post('portal/desk/content/pages', [PortalContentController::class, 'storePage']);
+        Route::put('portal/desk/content/pages/{id}', [PortalContentController::class, 'updatePage'])->whereNumber('id');
+        Route::get('portal/desk/content/articles', [PortalContentController::class, 'articles']);
+        Route::get('portal/desk/content/articles/{id}', [PortalContentController::class, 'showArticle'])->whereNumber('id');
+        Route::post('portal/desk/content/articles', [PortalContentController::class, 'storeArticle']);
+        Route::put('portal/desk/content/articles/{id}', [PortalContentController::class, 'updateArticle'])->whereNumber('id');
+        Route::post('portal/desk/content/media', [PortalContentController::class, 'storeMedia']);
     });
     Route::match(['get', 'post'], 'portal/public/{path}', PublicPortalController::class)
         ->where('path', '.*')
