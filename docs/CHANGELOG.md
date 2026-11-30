@@ -1,5 +1,6 @@
 ## [2026-11-30]
 
+- **[UI]**: İçerik tablosu dar ekranda hücre genişliğini sıfırlar; tarih ve rozet alt alta kırılmaz. #2182 #2314
 - **[Portal]**: HQ Portföyler Onay bekleyen, Yayında ve Kaldırılmış sekmeleri, tekli ve toplu onay/kaldırma ile menüdeki bekleyen rozetini kullanır. Yayındaki mevcut ilanlar değişmez; Reonix göçü onları onaylı olarak doldurur. #2182 #2315
 - **[UI]**: HQ İçerik listesi tam genişlikte tablodur: başlık, durum, güncelleme tarihi, Düzenle ve Yayından kaldır. «Yeni» sağ üstte normal boyuttadır. Yayından kaldırma onay ister ve kaydı silmez. Menü HQ masasıyla aynıdır. #2182 #2314
 - **[Bugfix]**: Portal şifre sıfırlama, doğrulama geçse bile `password_confirmation` yüzünden 500 vermez; alan Reonix'e iletilir. #2182 #2311

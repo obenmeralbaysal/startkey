@@ -4644,13 +4644,19 @@ button.portfolio-choice {
   .desk-content-table,
   .desk-content-table tbody,
   .desk-content-table tr,
-  .desk-content-table td {
+  .desk-content-table td,
+  .desk-content-table th:nth-child(n),
+  .desk-content-table td:nth-child(n) {
     display: block;
     width: auto;
   }
 
   .desk-content-table {
     table-layout: auto;
+  }
+
+  .desk-content-table td {
+    overflow-wrap: break-word;
   }
 
   .desk-content-table tr {
