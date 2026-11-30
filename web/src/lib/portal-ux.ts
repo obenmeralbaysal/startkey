@@ -55,7 +55,8 @@ export type OfficeMenuIcon =
   | "key"
   | "sliders"
   | "grid"
-  | "bell";
+  | "bell"
+  | "tag";
 
 export type OfficeMenuItem = {
   id: string;
