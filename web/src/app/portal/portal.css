@@ -4680,3 +4680,68 @@ button.portfolio-choice {
     font-weight: 600;
   }
 }
+
+
+/* HQ office edit tabs: in-page only. Do not reuse .glass-tabbar (app bottom nav). */
+.desk-office-tabs {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  margin: 4px -4px 16px;
+  padding: 8px 4px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  -webkit-backdrop-filter: var(--blur-thin);
+  backdrop-filter: var(--blur-thin);
+  border-bottom: 1px solid var(--separator);
+}
+
+.glass-page a.desk-office-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: var(--pill);
+  color: var(--label-2);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.glass-page a.desk-office-tab:hover {
+  color: var(--label);
+  background: var(--fill);
+  text-decoration: none;
+}
+
+.glass-page a.desk-office-tab[aria-current="page"] {
+  color: #fff;
+  background: var(--red);
+}
+
+@media (max-width: 1023px) {
+  .desk-office-tabs {
+    top: 60px;
+  }
+}
+
+@media (max-width: 719px) {
+  .desk-office-tabs {
+    top: 52px;
+    margin-bottom: 12px;
+    /* Stay in normal flow under the header; never a fixed bottom bar. */
+    position: sticky;
+  }
+}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from
 
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { Sheet, useToast } from "@/components/portal/shell";
+import { SiteImageField } from "@/components/portal/desk/SiteImageField";
 import { refreshPortfolioPending } from "@/lib/desk-shell";
 
 const PER_PAGE = 20;
@@ -22,9 +23,11 @@ type DeskConsultant = {
   name: string;
   email: string | null;
   phone: string | null;
+  officeId: number | null;
   officeName: string;
   roleLabel: string | null;
   titleLabel: string | null;
+  hasPhoto: boolean;
 };
 
 type DeskRole = {
@@ -132,6 +135,16 @@ export function DeskConsultants() {
                 {row.titleLabel ? ` · ${row.titleLabel}` : ""}
               </span>
             </p>
+            {row.officeId ? (
+              <SiteImageField
+                label="Danışman görseli"
+                uploadUrl={`/api/v1/portal/offices/${row.officeId}/users/${row.id}/photo`}
+                fieldName="photo"
+                previewUrl={row.hasPhoto ? `/api/v1/catalogue/media/consultants/${row.id}` : null}
+                hasImage={row.hasPhoto}
+                onChanged={list.reload}
+              />
+            ) : null}
           </div>
         )}
       />
@@ -928,9 +941,11 @@ function mapConsultants(rows: unknown[]): DeskConsultant[] {
       name: personName(record),
       email: text(record.email) || null,
       phone: text(record.phone) || null,
+      officeId: Number(office.id || record.office_id) > 0 ? Number(office.id || record.office_id) : null,
       officeName: text(office.name) || text(record.office_name) || "—",
       roleLabel: role === "" ? null : (ROLE_LABELS[role] ?? role),
       titleLabel: titleName === "" ? null : titleName,
+      hasPhoto: record.has_photo === true,
     }];
   });
 }
