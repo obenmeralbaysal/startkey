@@ -438,7 +438,7 @@ class PortalSessionController extends Controller
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
             'description' => ['nullable', 'string', 'max:255'],
-            'method' => ['sometimes', 'in:eft,havale,transfer,other'],
+            'method' => ['sometimes', 'in:eft,havale'],
         ]);
 
         return $this->proxyCreated($request, "dues/offices/{$id}/collections", $data, 'Tahsilat kaydedildi.');

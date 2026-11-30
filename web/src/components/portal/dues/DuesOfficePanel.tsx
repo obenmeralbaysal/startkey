@@ -286,7 +286,6 @@ function CollectForm({ max, onSubmit }: { max: number; onSubmit: (action: Extrac
         <select name="method" defaultValue="havale">
           <option value="havale">Havale</option>
           <option value="eft">EFT</option>
-          <option value="other">Diğer</option>
         </select>
       </label>
       <label>
