@@ -4745,3 +4745,19 @@ button.portfolio-choice {
     position: sticky;
   }
 }
+
+
+/* #2970 Aidat tab: keep the office movements table inside the viewport */
+[data-screen="office-aidat"],
+[data-screen="dues-office"] {
+  min-width: 0;
+  max-width: 100%;
+}
+[data-screen="dues-office"] .glass-muted {
+  overflow-wrap: anywhere;
+}
+.glass-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}

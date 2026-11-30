@@ -156,6 +156,7 @@ export function DuesOfficePanel({ officeId, canWrite, onNotice, currency = "TRY"
         {movements.length === 0 ? (
           <p className="glass-muted">Henüz hareket yok.</p>
         ) : (
+          <div className="glass-table-wrap">
           <table className="glass-table">
             <thead>
               <tr>
@@ -180,6 +181,7 @@ export function DuesOfficePanel({ officeId, canWrite, onNotice, currency = "TRY"
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
 
