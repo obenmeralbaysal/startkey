@@ -21,6 +21,8 @@ test("desk paths cover panel, applications, office list and detail", () => {
   assert.equal(deskPath("danismanlar", 4), "/portal/desk/danismanlar");
   assert.equal(deskPath("portfoyler"), "/portal/desk/portfoyler");
   assert.equal(deskPath("portfoyler", 4), "/portal/desk/portfoyler");
+  assert.equal(deskPath("aidat"), "/portal/desk/aidat");
+  assert.equal(deskPath("aidat", 12), "/portal/desk/aidat/12");
   assert.deepEqual(parseDeskParts([]), { section: "panel", officeId: null, officeTab: null });
   assert.deepEqual(parseDeskParts(["panel"]), { section: "panel", officeId: null, officeTab: null });
   assert.deepEqual(parseDeskParts(["basvurular"]), { section: "basvurular", officeId: null, officeTab: null });
@@ -28,6 +30,10 @@ test("desk paths cover panel, applications, office list and detail", () => {
   assert.deepEqual(parseDeskParts(["ofisler", "9"]), { section: "ofisler", officeId: "9", officeTab: "genel" });
   assert.deepEqual(parseDeskParts(["danismanlar"]), { section: "danismanlar", officeId: null, officeTab: null });
   assert.deepEqual(parseDeskParts(["portfoyler"]), { section: "portfoyler", officeId: null, officeTab: null });
+  assert.deepEqual(parseDeskParts(["aidat"]), { section: "aidat", officeId: null, officeTab: null });
+  assert.deepEqual(parseDeskParts(["aidat", "12"]), { section: "aidat", officeId: "12", officeTab: null });
+  assert.equal(parseDeskParts(["aidat", "x"]), null);
+  assert.equal(parseDeskParts(["aidat", "12", "extra"]), null);
   assert.equal(parseDeskParts(["danismanlar", "4"]), null);
   assert.equal(parseDeskParts(["portfoyler", "4"]), null);
   assert.equal(parseDeskParts(["ofisler", "x"]), null);
@@ -38,6 +44,7 @@ test("desk paths cover panel, applications, office list and detail", () => {
   assert.equal(parseDeskParts(["ofisler", "9", "gorseller", "extra"]), null);
   assert.equal(deskPath("ofisler", 12, "genel"), "/portal/desk/ofisler/12");
   assert.equal(deskPath("ofisler", 12, "gorseller"), "/portal/desk/ofisler/12/gorseller");
+  assert.equal(deskPath("ofisler", 12, "aidat"), "/portal/desk/ofisler/12/aidat");
   assert.equal(parseDeskParts(["unknown"]), null);
 });
 

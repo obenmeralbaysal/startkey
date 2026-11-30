@@ -21,6 +21,7 @@ import { TeamSettings } from "@/components/portal/office/team-settings";
 import { OfficeHqRequests } from "@/components/portal/office/hq-inbox";
 import { Matches } from "@/components/portal/office/matches";
 import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
+import { OfficeDuesView } from "@/components/portal/dues";
 import { ConfirmButton, ConfirmDialog, PageFrame, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
@@ -108,6 +109,7 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
   if (head === "reports") return roleOf(office) === "agent" ? <SimpleList title={PORTAL_UX_COPY[locale].performance} path="reports/closings" /> : <ReportsHub parts={parts} tab={tab} />;
   if (head === "collaborations") return <Collaborations />;
   if (head === "turnover") return <TurnoverInvoiceForm />;
+  if (head === "aidat") return <OfficeDuesView />;
   if (head === "lease") return <Lease />;
   if (head === "branches") return <BranchList />;
   if (head === "settings") return <Settings parts={parts.slice(1)} />;

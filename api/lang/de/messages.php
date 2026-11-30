@@ -56,6 +56,8 @@ return [
         'phone_taken' => 'Diese Telefonnummer wird bereits von einem anderen Benutzer verwendet.',
         'invoice_closed' => 'Diese Rechnung ist geschlossen.',
         'payment_exceeds' => 'Der Betrag ist höher als die offene Schuld.',
+        'payment_exceeds_balance' => 'Die Zahlung darf den offenen Saldo nicht übersteigen.',
+        'read_only_role' => 'Sie haben keine Berechtigung für diese Aktion.',
         'forbidden_permissions' => 'Dieser Rolle können keine Systemverwaltungsrechte gegeben werden.',
         'role_not_allowed' => 'Dieser Name gehört zu einer Systemrolle. Wählen Sie einen anderen Namen.',
         'role_taken' => 'Eine Rolle mit diesem Namen existiert in diesem Bereich bereits.',

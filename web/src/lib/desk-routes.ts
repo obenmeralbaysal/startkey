@@ -1,7 +1,7 @@
 /** StartKey admin / franchise desk routes (A1–A3, 2282). */
-export type DeskSection = "panel" | "basvurular" | "ofisler" | "danismanlar" | "portfoyler";
+export type DeskSection = "panel" | "basvurular" | "ofisler" | "danismanlar" | "portfoyler" | "aidat";
 
-export const DESK_SECTIONS: readonly DeskSection[] = ["panel", "basvurular", "ofisler", "danismanlar", "portfoyler"];
+export const DESK_SECTIONS: readonly DeskSection[] = ["panel", "basvurular", "ofisler", "danismanlar", "portfoyler", "aidat"];
 
 export const OFFICE_TABS = ["genel", "danismanlar", "gorseller", "paket", "aidat"] as const;
 
@@ -37,6 +37,9 @@ export function deskPath(
     }
     return base;
   }
+  if (section === "aidat" && officeId != null && String(officeId) !== "") {
+    return `/portal/desk/aidat/${encodeURIComponent(String(officeId))}`;
+  }
   return `/portal/desk/${section}`;
 }
 
@@ -57,6 +60,13 @@ export function parseDeskParts(parts: string[] | undefined): DeskRoute | null {
     if (officeId && list[2] && !isOfficeTab(tabRaw)) return null;
     if (list[3]) return null;
     return { section: "ofisler", officeId, officeTab: officeId ? (isOfficeTab(tabRaw) ? tabRaw : "genel") : null };
+  }
+  if (first === "aidat") {
+    const raw = list[1] ?? "";
+    const officeId = /^\d+$/.test(raw) ? raw : null;
+    if (raw && officeId === null) return null;
+    if (list[2]) return null;
+    return { section: "aidat", officeId, officeTab: null };
   }
   if (first === "danismanlar" || first === "portfoyler") {
     if ((list[1] ?? "") !== "") return null;

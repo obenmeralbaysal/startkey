@@ -6,6 +6,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { ConfirmDialog, EmptyState, PasswordInput, Skeleton } from "@/components/portal/office/ui";
 import { OfficePinEditor } from "@/components/portal/OfficePinEditor";
 import { Sheet, useToast } from "@/components/portal/shell";
+import { DuesOfficePanel } from "@/components/portal/dues/DuesOfficePanel";
 import { OfficeSectionTabs } from "@/components/portal/desk/OfficeSectionTabs";
 import { SiteImageField } from "@/components/portal/desk/SiteImageField";
 import { deskPath, type OfficeTab } from "@/lib/desk-routes";
@@ -204,6 +205,8 @@ function OfficeCard({
 }) {
   const current: OfficeTab = tab ?? "genel";
   const tabbed = tab != null;
+  const toast = useToast();
+
 
   const genel = (
     <>
@@ -305,7 +308,7 @@ function OfficeCard({
         <>
           <div className="glass-section">
             <h4>StartKey ödemeleri</h4>
-            <p className="glass-muted">Bu kayıtlar StartKey ürün faturalarıdır. Franchise aidatı ayrı bir sekmede, yakında.</p>
+            <p className="glass-muted">Bu kayıtlar StartKey ürün faturalarıdır. Franchise aidatı Aidat sekmesindedir.</p>
             {office.invoices.map((invoice) => (
               <form
                 key={invoice.id}
@@ -337,7 +340,7 @@ function OfficeCard({
             ))}
             <form className="glass-fields" onSubmit={(event) => submitInvoice(event, office.id, send)}>
               <input name="description" placeholder="Fatura açıklaması" required />
-              <input name="amount" type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="Tutar, KDV hariç" required />
+              <input name="amount" type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="Tutar, KDV dahil" required />
               <button className="glass-btn-lite" type="submit">
                 Fatura kes
               </button>
@@ -425,9 +428,13 @@ function OfficeCard({
           onChanged={onReload}
         />
       ) : current === "paket" ? paket : (
-        <div className="glass-section" data-screen="office-aidat-placeholder">
-          <h4>Aidat</h4>
-          <p className="glass-muted">Franchise aidatı borçlandırma ve tahsilatı yakında bu sekmede olacak.</p>
+        <div className="glass-section" data-screen="office-aidat">
+          <DuesOfficePanel
+            officeId={office.id}
+            canWrite={!readOnly}
+            onNotice={(message) => toast(message, message.startsWith("Hata:") ? "error" : "info")}
+            currency={office.currency}
+          />
         </div>
       )}
     </article>

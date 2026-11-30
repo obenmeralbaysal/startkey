@@ -3,7 +3,7 @@ import { deskPath, type DeskSection } from "./desk-routes.ts";
 import { networkRole, openNetworkHome } from "./portal-network.ts";
 import { isAdminUser, withLang } from "./portal-ux.ts";
 
-export type DeskShellIcon = "chart" | "inbox" | "grid" | "people" | "tag" | "globe" | "home";
+export type DeskShellIcon = "chart" | "inbox" | "grid" | "people" | "tag" | "globe" | "home" | "wallet";
 
 export type DeskShellLink = {
   href: string;
@@ -19,6 +19,7 @@ const MENU: Array<{ section: DeskSection; label: string; icon: DeskShellIcon; ad
   { section: "ofisler", label: "Ofisler", icon: "grid", adminOnly: false },
   { section: "danismanlar", label: "Danışmanlar", icon: "people", adminOnly: true },
   { section: "portfoyler", label: "Portföyler", icon: "tag", adminOnly: true },
+  { section: "aidat", label: "Aidat", icon: "wallet", adminOnly: true },
 ];
 
 const pendingListeners = new Set<() => void>();

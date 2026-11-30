@@ -56,6 +56,8 @@ return [
         'phone_taken' => 'Bu telefon başka bir kullanıcıda kayıtlı.',
         'invoice_closed' => 'Bu fatura kapatılmış.',
         'payment_exceeds' => 'Tutar kalan borçtan büyük.',
+        'payment_exceeds_balance' => 'Tahsilat açık borçtan fazla olamaz.',
+        'read_only_role' => 'Bu işlem için yetkiniz yok.',
         'forbidden_permissions' => 'Bu role sistem yönetimi yetkisi verilemez.',
         'role_not_allowed' => 'Bu ad bir sistem rolüne ait. Başka bir ad seçin.',
         'role_taken' => 'Bu kapsamda aynı adlı bir rol zaten var.',

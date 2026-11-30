@@ -15,6 +15,7 @@ export type PortalUxCopy = {
   myEarnings: string;
   collaborations: string;
   turnoverInvoice: string;
+  dues: string;
   collaborationIn: string;
   collaborationOut: string;
   summaryClosed: string;
@@ -217,6 +218,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     myEarnings: "Hakedişim",
     collaborations: "İşbirlikleri",
     turnoverInvoice: "Ciro faturası",
+    dues: "Aidat",
     collaborationIn: "Gelen",
     collaborationOut: "Giden",
     summaryClosed: "Bu kart rolünüz için kapalı.",
@@ -422,6 +424,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     myEarnings: "My earnings",
     collaborations: "Collaborations",
     turnoverInvoice: "Turnover invoice",
+    dues: "Dues",
     collaborationIn: "Incoming",
     collaborationOut: "Outgoing",
     summaryClosed: "This card is closed for your role.",
@@ -627,6 +630,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     myEarnings: "Meine Provision",
     collaborations: "Zusammenarbeit",
     turnoverInvoice: "Umsatzrechnung",
+    dues: "Beiträge",
     collaborationIn: "Eingehend",
     collaborationOut: "Ausgehend",
     summaryClosed: "Diese Karte ist für Ihre Rolle geschlossen.",
