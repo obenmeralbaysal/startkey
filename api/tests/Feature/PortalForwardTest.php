@@ -342,6 +342,11 @@ class PortalForwardTest extends TestCase
         ])->assertOk()->assertJsonPath('data.updated', 2);
 
         $desk()->postJson('/api/v1/portal/desk/portfolios/catalogue-batch', [
+            'ids' => [8, 9],
+            'action' => 'approve',
+        ])->assertOk()->assertJsonPath('data.updated', 2);
+
+        $desk()->postJson('/api/v1/portal/desk/portfolios/catalogue-batch', [
             'ids' => [8],
             'action' => 'archive',
         ])->assertStatus(422);
@@ -351,7 +356,12 @@ class PortalForwardTest extends TestCase
             && $request['action'] === 'hold'
             && $request['ids'] === [8, 9]
             && $request->hasHeader('Authorization', 'Bearer secret-token'));
-        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/portfolios/catalogue-batch'
+            && $request['action'] === 'approve'
+            && $request['ids'] === [8, 9]
+            && $request->hasHeader('Authorization', 'Bearer secret-token'));
+        Http::assertSentCount(3);
     }
 
     public function test_desk_lists_default_pagination_when_upstream_omits_it(): void
