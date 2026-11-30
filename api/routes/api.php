@@ -70,6 +70,8 @@ Route::prefix('v1')->group(function () {
         Route::put('portal/offices/{officeId}/users/{userId}', [PortalSessionController::class, 'updateOfficeUser'])->whereNumber('officeId')->whereNumber('userId');
         Route::put('portal/offices/{officeId}/users/{userId}/password', [PortalSessionController::class, 'updateOfficeUserPassword'])->whereNumber('officeId')->whereNumber('userId');
         Route::get('portal/desk/offices', [PortalSessionController::class, 'deskOffices']);
+        Route::get('portal/desk/consultants', [PortalSessionController::class, 'deskConsultants']);
+        Route::get('portal/desk/portfolios', [PortalSessionController::class, 'deskPortfolios']);
         Route::get('portal/desk/stats', [PortalSessionController::class, 'deskStats']);
         Route::get('portal/network/summary', [PortalNetworkController::class, 'summary']);
         Route::get('portal/network/offices', [PortalNetworkController::class, 'offices']);

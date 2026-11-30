@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { DeskStats } from "@/components/portal/DeskStats";
 import { DeskApplications, loadApplicationCounts } from "@/components/portal/desk/applications";
+import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
 import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { officeCall } from "@/components/portal/office/api";
 import { HqApprovalInbox } from "@/components/portal/office/hq-inbox";
@@ -35,7 +36,11 @@ const MENU: Array<[DeskSection, string, IconName]> = [
   ["panel", "Panel", "chart"],
   ["basvurular", "Başvurular", "inbox"],
   ["ofisler", "Ofisler", "grid"],
+  ["danismanlar", "Danışmanlar", "people"],
+  ["portfoyler", "Portföyler", "tag"],
 ];
+
+const HQ_SECTIONS = new Set<DeskSection>(["danismanlar", "portfoyler"]);
 
 export function DeskApp({ section, officeId }: { section: DeskSection; officeId: string | null }) {
   return (
@@ -99,7 +104,7 @@ function DeskShell({ section, officeId }: { section: DeskSection; officeId: stri
 
   const canWrite = user.is_admin || user.role === "franchise_admin";
   const links: ShellLink[] = [
-    ...MENU.map(([key, label, icon]) => ({
+    ...MENU.filter(([key]) => canWrite || !HQ_SECTIONS.has(key)).map(([key, label, icon]) => ({
       href: withLang(deskPath(key), lang),
       label,
       icon,
@@ -151,6 +156,8 @@ function DeskShell({ section, officeId }: { section: DeskSection; officeId: stri
           {section === "panel" ? <PanelScreen lang={lang} isAdmin={user.is_admin} role={user.role} canDecide={canWrite} /> : null}
           {section === "basvurular" ? <DeskApplications canWrite={canWrite} showPackage={user.is_admin} /> : null}
           {section === "ofisler" ? <FranchiseDesk officeId={officeId} searchable readOnly={!canWrite} /> : null}
+          {section === "danismanlar" ? (canWrite ? <DeskConsultants /> : <DeskDenied />) : null}
+          {section === "portfoyler" ? (canWrite ? <DeskPortfolios /> : <DeskDenied />) : null}
         </div>
       </AppShell>
     </OfficeProvider>
@@ -258,6 +265,14 @@ function NetworkSummaryCards({ lang }: { lang: Locale }) {
           </article>
         ))}
       </div>
+    </section>
+  );
+}
+
+function DeskDenied() {
+  return (
+    <section className="glass-card">
+      <p>Bu işlem için yetkiniz yok.</p>
     </section>
   );
 }

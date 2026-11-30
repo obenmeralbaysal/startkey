@@ -190,6 +190,16 @@ class PortalSessionController extends Controller
         return $this->proxy($request, 'get', 'desk/stats');
     }
 
+    public function deskConsultants(Request $request): JsonResponse
+    {
+        return $this->deskIndex($request, 'desk/consultants', ['page', 'per_page', 'q', 'office_id']);
+    }
+
+    public function deskPortfolios(Request $request): JsonResponse
+    {
+        return $this->deskIndex($request, 'desk/portfolios', ['page', 'per_page', 'q', 'office_id', 'status']);
+    }
+
     public function officePresence(Request $request, int $id): JsonResponse
     {
         $data = $request->validate([
@@ -266,6 +276,59 @@ class PortalSessionController extends Controller
         ]);
 
         return $this->proxy($request, 'post', "offices/{$id}/{$kind}", $data);
+    }
+
+    /**
+     * Desk lists keep upstream pagination. `proxy()` returns only `data`.
+     *
+     * @param  list<string>  $keys
+     */
+    private function deskIndex(Request $request, string $path, array $keys): JsonResponse
+    {
+        $session = $this->session($request);
+        if ($session === null) {
+            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+        }
+
+        $query = [];
+        foreach ($keys as $key) {
+            $value = $request->query($key);
+            if (! is_scalar($value)) {
+                continue;
+            }
+            $value = trim((string) $value);
+            if ($value === '') {
+                continue;
+            }
+            $query[$key] = $value;
+        }
+
+        try {
+            $remote = $this->reonix->get($path, $query, $session['token']);
+        } catch (ReonixException $e) {
+            $forbidden = $e->error === 'forbidden' || $e->status === 403;
+
+            return response()->json([
+                'message' => $this->message($forbidden ? 'forbidden' : $e->error),
+            ], $forbidden ? 403 : 422);
+        }
+
+        $rows = $remote['data'] ?? [];
+        if (! is_array($rows) || array_is_list($rows) === false) {
+            $rows = [];
+        }
+
+        $pagination = is_array($remote['pagination'] ?? null) ? $remote['pagination'] : [
+            'current_page' => 1,
+            'per_page' => 20,
+            'total_items' => 0,
+            'total_pages' => 0,
+        ];
+
+        return response()->json([
+            'data' => $rows,
+            'pagination' => $pagination,
+        ]);
     }
 
     private function proxy(Request $request, string $method, string $path, array $data = []): JsonResponse

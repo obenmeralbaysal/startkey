@@ -17,7 +17,7 @@ export default async function NetworkPage({
   let path = deskPathFromNetworkParts(section ?? []);
   const q = typeof query.q === "string" ? query.q : "";
   const lang = typeof query.lang === "string" ? query.lang : null;
-  if (q && path.includes("/ofisler")) {
+  if (q && (path.includes("/ofisler") || path.includes("/danismanlar"))) {
     path += (path.includes("?") ? "&" : "?") + `q=${encodeURIComponent(q)}`;
   }
   redirect(withLang(path, lang));

@@ -1,6 +1,8 @@
 ## [2026-11-30]
 
 - **[Bugfix]**: Portal şifre sıfırlama, doğrulama geçse bile `password_confirmation` yüzünden 500 vermez; alan Reonix'e iletilir. #2182 #2311
+- **[Portal]**: HQ masasına ağın tüm aktif danışmanlarını arama, ofis süzmesi ve sayfalama ile gösteren «Danışmanlar» sayfası eklendi. `/portal/network/consultants` bu sayfaya gider. #2182 #2314
+- **[Portal]**: Aynı masaya «Portföyler» sayfası eklendi: arama, ofis ve durum süzmesi, sayfalama; satırda Yayınla / Siteden kaldır (mevcut catalogue ucu; kaldırmada onay). #2182 #2314
 
 ## [2026-11-29]
 

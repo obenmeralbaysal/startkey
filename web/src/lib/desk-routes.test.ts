@@ -17,11 +17,19 @@ test("desk paths cover panel, applications, office list and detail", () => {
   assert.equal(deskPath("ofisler"), "/portal/desk/ofisler");
   assert.equal(deskPath("ofisler", 12), "/portal/desk/ofisler/12");
   assert.equal(deskPath("ofisler", "12"), "/portal/desk/ofisler/12");
+  assert.equal(deskPath("danismanlar"), "/portal/desk/danismanlar");
+  assert.equal(deskPath("danismanlar", 4), "/portal/desk/danismanlar");
+  assert.equal(deskPath("portfoyler"), "/portal/desk/portfoyler");
+  assert.equal(deskPath("portfoyler", 4), "/portal/desk/portfoyler");
   assert.deepEqual(parseDeskParts([]), { section: "panel", officeId: null });
   assert.deepEqual(parseDeskParts(["panel"]), { section: "panel", officeId: null });
   assert.deepEqual(parseDeskParts(["basvurular"]), { section: "basvurular", officeId: null });
   assert.deepEqual(parseDeskParts(["ofisler"]), { section: "ofisler", officeId: null });
   assert.deepEqual(parseDeskParts(["ofisler", "9"]), { section: "ofisler", officeId: "9" });
+  assert.deepEqual(parseDeskParts(["danismanlar"]), { section: "danismanlar", officeId: null });
+  assert.deepEqual(parseDeskParts(["portfoyler"]), { section: "portfoyler", officeId: null });
+  assert.equal(parseDeskParts(["danismanlar", "4"]), null);
+  assert.equal(parseDeskParts(["portfoyler", "4"]), null);
   assert.equal(parseDeskParts(["ofisler", "x"]), null);
   assert.equal(parseDeskParts(["unknown"]), null);
 });
@@ -41,9 +49,11 @@ test("old network paths map onto the merged desk", () => {
   assert.equal(deskPathFromNetworkParts([]), "/portal/desk/panel");
   assert.equal(deskPathFromNetworkParts(["summary"]), "/portal/desk/panel");
   assert.equal(deskPathFromNetworkParts(["offices"]), "/portal/desk/ofisler");
-  assert.equal(deskPathFromNetworkParts(["consultants"]), "/portal/desk/ofisler");
+  assert.equal(deskPathFromNetworkParts(["consultants"]), "/portal/desk/danismanlar");
   assert.equal(deskPathFromNetworkPath("/portal/network/summary"), "/portal/desk/panel");
   assert.equal(deskPathFromNetworkPath("/portal/network/offices/"), "/portal/desk/ofisler");
+  assert.equal(deskPathFromNetworkPath("/portal/network/consultants"), "/portal/desk/danismanlar");
+  assert.equal(deskPathFromNetworkPath("/portal/network/consultants/"), "/portal/desk/danismanlar");
   assert.equal(deskPathFromNetworkPath("/portal/office"), null);
 });
 

@@ -1,7 +1,7 @@
 /** StartKey admin / franchise desk routes (A1–A3, 2282). */
-export type DeskSection = "panel" | "basvurular" | "ofisler";
+export type DeskSection = "panel" | "basvurular" | "ofisler" | "danismanlar" | "portfoyler";
 
-export const DESK_SECTIONS: readonly DeskSection[] = ["panel", "basvurular", "ofisler"];
+export const DESK_SECTIONS: readonly DeskSection[] = ["panel", "basvurular", "ofisler", "danismanlar", "portfoyler"];
 
 export type DeskRoute = {
   section: DeskSection;
@@ -38,6 +38,10 @@ export function parseDeskParts(parts: string[] | undefined): DeskRoute | null {
     if (raw && officeId === null) return null;
     return { section: "ofisler", officeId };
   }
+  if (first === "danismanlar" || first === "portfoyler") {
+    if ((list[1] ?? "") !== "") return null;
+    return { section: first, officeId: null };
+  }
   return null;
 }
 
@@ -49,7 +53,8 @@ export function deskPathFromHash(hash: string): string {
 
 export function deskPathFromNetworkParts(parts: string[] | undefined): string {
   const first = (parts?.[0] ?? "summary").toLowerCase();
-  if (first === "offices" || first === "consultants") return deskPath("ofisler");
+  if (first === "offices") return deskPath("ofisler");
+  if (first === "consultants") return deskPath("danismanlar");
   return deskPath("panel");
 }
 
