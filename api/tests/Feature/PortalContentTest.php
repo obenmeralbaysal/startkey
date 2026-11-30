@@ -66,6 +66,25 @@ class PortalContentTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.external_id', CmsContentAccess::PANEL_EXTERNAL_ID_FLOOR);
     }
 
+    public function test_page_and_article_payloads_include_updated_at(): void
+    {
+        $cookie = $this->login('franchise_staff');
+        CmsPage::query()->create(['key' => 'about', 'published' => true, 'position' => 0]);
+        $pages = $this->callWith($cookie)->getJson('/api/v1/portal/desk/content/pages');
+        $pages->assertOk();
+        $this->assertIsString($pages->json('data.0.updated_at'));
+
+        $article = CmsArticle::query()->create([
+            'type' => 'news',
+            'external_id' => 91001,
+            'published' => true,
+            'position' => 0,
+        ]);
+        $show = $this->callWith($cookie)->getJson('/api/v1/portal/desk/content/articles/'.$article->id);
+        $show->assertOk();
+        $this->assertIsString($show->json('data.updated_at'));
+    }
+
     public function test_office_roles_are_denied(): void
     {
         $office = $this->login('owner');

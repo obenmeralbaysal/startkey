@@ -16,6 +16,14 @@ export const PORTAL_CONTENT_COPY: Record<Locale, {
   image: string;
   published: string;
   draft: string;
+  status: string;
+  updatedAt: string;
+  actions: string;
+  edit: string;
+  unpublish: string;
+  unpublishConfirm: string;
+  unpublished: string;
+  forbidden: string;
   key: string;
   empty: string;
   loading: string;
@@ -40,6 +48,14 @@ export const PORTAL_CONTENT_COPY: Record<Locale, {
     image: "Görsel",
     published: "Yayında",
     draft: "Taslak",
+    status: "Durum",
+    updatedAt: "Güncelleme tarihi",
+    actions: "İşlemler",
+    edit: "Düzenle",
+    unpublish: "Yayından kaldır",
+    unpublishConfirm: "Bu kayıt yayından kaldırılacak.",
+    unpublished: "Yayından kaldırıldı.",
+    forbidden: "Bu işlem için yetkiniz yok.",
     key: "Anahtar",
     empty: "Henüz kayıt yok.",
     loading: "Yükleniyor",
@@ -64,6 +80,14 @@ export const PORTAL_CONTENT_COPY: Record<Locale, {
     image: "Image",
     published: "Published",
     draft: "Draft",
+    status: "Status",
+    updatedAt: "Updated",
+    actions: "Actions",
+    edit: "Edit",
+    unpublish: "Unpublish",
+    unpublishConfirm: "This item will be unpublished.",
+    unpublished: "Unpublished.",
+    forbidden: "You do not have permission for this action.",
     key: "Key",
     empty: "No records yet.",
     loading: "Loading",
@@ -88,6 +112,14 @@ export const PORTAL_CONTENT_COPY: Record<Locale, {
     image: "Bild",
     published: "Veröffentlicht",
     draft: "Entwurf",
+    status: "Status",
+    updatedAt: "Aktualisiert",
+    actions: "Aktionen",
+    edit: "Bearbeiten",
+    unpublish: "Veröffentlichung aufheben",
+    unpublishConfirm: "Dieser Eintrag wird aus der Veröffentlichung genommen.",
+    unpublished: "Veröffentlichung aufgehoben.",
+    forbidden: "Sie haben keine Berechtigung für diese Aktion.",
     key: "Schlüssel",
     empty: "Noch keine Einträge.",
     loading: "Wird geladen",

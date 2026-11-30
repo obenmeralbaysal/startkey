@@ -12,11 +12,11 @@ import { officeCall } from "@/components/portal/office/api";
 import { HqApprovalInbox } from "@/components/portal/office/hq-inbox";
 import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
 import { OfficeProvider, Skeleton } from "@/components/portal/office/ui";
-import { AppShell, Icon, initials, ToastProvider, useToast, type IconName, type ShellLink } from "@/components/portal/shell";
+import { AppShell, Icon, initials, ToastProvider, useToast } from "@/components/portal/shell";
 import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
 import { PORTAL_NETWORK_COPY } from "@/content/portal-network";
-import { contentHref } from "@/lib/desk-content";
 import { countPendingStatus, deskPath, type DeskSection, type PendingCounters } from "@/lib/desk-routes";
+import { hqDeskLinks } from "@/lib/desk-shell";
 import { canUploadTurnoverDirect, HQ_REQUESTS_PATH, parseHqRequests } from "@/lib/hq-approval";
 import { networkApiUrl, networkRole, openNetworkHome, toSummary } from "@/lib/portal-network";
 import { isAdminUser, withLang } from "@/lib/portal-ux";
@@ -31,16 +31,6 @@ type DeskUser = {
   is_admin: boolean;
   role: string;
 };
-
-const MENU: Array<[DeskSection, string, IconName]> = [
-  ["panel", "Panel", "chart"],
-  ["basvurular", "Başvurular", "inbox"],
-  ["ofisler", "Ofisler", "grid"],
-  ["danismanlar", "Danışmanlar", "people"],
-  ["portfoyler", "Portföyler", "tag"],
-];
-
-const HQ_SECTIONS = new Set<DeskSection>(["danismanlar", "portfoyler"]);
 
 export function DeskApp({ section, officeId }: { section: DeskSection; officeId: string | null }) {
   return (
@@ -103,16 +93,12 @@ function DeskShell({ section, officeId }: { section: DeskSection; officeId: stri
   }
 
   const canWrite = user.is_admin || user.role === "franchise_admin";
-  const links: ShellLink[] = [
-    ...MENU.filter(([key]) => canWrite || !HQ_SECTIONS.has(key)).map(([key, label, icon]) => ({
-      href: withLang(deskPath(key), lang),
-      label,
-      icon,
-      current: key === section,
-    })),
-    { href: contentHref("pages", lang), label: PORTAL_CONTENT_COPY[lang].menu, icon: "globe" as IconName, current: false },
-    { href: withLang("/portal/office", lang), label: "Ofis", icon: "home" as IconName, current: false },
-  ];
+  const links = hqDeskLinks({
+    lang,
+    canSeeHq: canWrite,
+    contentLabel: PORTAL_CONTENT_COPY[lang].menu,
+    current: section,
+  });
 
   async function logout() {
     await fetch("/api/v1/portal/session", { method: "DELETE", credentials: "include" });

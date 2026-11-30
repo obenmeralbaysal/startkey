@@ -355,6 +355,7 @@ class PortalContentController extends Controller
             'key' => $page->key,
             'published' => (bool) $page->published,
             'position' => (int) $page->position,
+            'updated_at' => $page->updated_at?->toIso8601String(),
             'translations' => $this->presentTranslations($page->translations, 'heading'),
         ];
     }
@@ -370,6 +371,7 @@ class PortalContentController extends Controller
             'external_id' => (int) $article->external_id,
             'published' => (bool) $article->published,
             'position' => (int) $article->position,
+            'updated_at' => $article->updated_at?->toIso8601String(),
             'translations' => $this->presentTranslations($article->translations, 'title'),
         ];
     }

@@ -4462,3 +4462,131 @@ button.portfolio-choice {
 
 .ux-photo-previews{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:8px 0;}
 .ux-photo-previews img{width:96px;height:96px;object-fit:cover;border-radius:8px;background:#f2f2f2;}
+
+/* HQ İçerik list. Scoped so .glass-btn and .glass-network-row stay unchanged. */
+
+.desk-content-head .glass-btn-lite {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.desk-content-table-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.desk-content-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.desk-content-table th {
+  color: var(--label-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.desk-content-table th,
+.desk-content-table td {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--separator);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.desk-content-table th:nth-child(1),
+.desk-content-table td:nth-child(1) {
+  width: 40%;
+}
+
+.desk-content-table th:nth-child(2),
+.desk-content-table td:nth-child(2) {
+  width: 14%;
+}
+
+.desk-content-table th:nth-child(3),
+.desk-content-table td:nth-child(3) {
+  width: 18%;
+}
+
+.desk-content-table th:nth-child(4),
+.desk-content-table td:nth-child(4) {
+  width: 28%;
+}
+
+.desk-content-title {
+  display: inline;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  appearance: none;
+}
+
+.desk-content-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.desk-content-actions .glass-btn-lite,
+.desk-content-actions .glass-btn-danger {
+  width: auto;
+}
+
+@media (max-width: 719px) {
+  .desk-content-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .desk-content-table,
+  .desk-content-table tbody,
+  .desk-content-table tr,
+  .desk-content-table td {
+    display: block;
+    width: auto;
+  }
+
+  .desk-content-table {
+    table-layout: auto;
+  }
+
+  .desk-content-table tr {
+    margin-bottom: 12px;
+    padding: 8px 0;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.72);
+  }
+
+  .desk-content-table td {
+    border-bottom: 0;
+    padding: 8px 12px;
+  }
+
+  .desk-content-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--label-2);
+    font-size: 12px;
+    font-weight: 600;
+  }
+}

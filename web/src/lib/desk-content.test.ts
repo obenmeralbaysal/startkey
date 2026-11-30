@@ -7,6 +7,7 @@ import {
   canWriteContent,
   CONTENT_PATH,
   contentHref,
+  formatContentUpdatedAt,
   isContentPath,
   networkAndContentHrefs,
   tabFromParts,
@@ -34,6 +35,16 @@ test("is_admin and franchise_admin write; staff reads; office roles are denied",
   assert.equal(canReadContent({ role: "owner" }), false);
   assert.equal(canWriteContent({ role: "owner" }), false);
   assert.equal(canReadContent(null), false);
+});
+
+test("content updated_at formats as a short date or an em dash", () => {
+  assert.equal(formatContentUpdatedAt(null, "tr"), "—");
+  assert.equal(formatContentUpdatedAt(undefined, "de"), "—");
+  assert.equal(formatContentUpdatedAt("", "en"), "—");
+  assert.equal(formatContentUpdatedAt("not-a-date", "tr"), "—");
+  assert.match(formatContentUpdatedAt("2026-11-30T12:00:00.000Z", "tr"), /30\.11\.2026/);
+  assert.match(formatContentUpdatedAt("2026-11-30T12:00:00.000Z", "en"), /30\/11\/2026/);
+  assert.match(formatContentUpdatedAt("2026-11-30T12:00:00.000Z", "de"), /30\.11\.2026/);
 });
 
 test("İçerik is an extra href and does not replace the three network sections", () => {

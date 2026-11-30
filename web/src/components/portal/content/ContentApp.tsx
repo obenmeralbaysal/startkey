@@ -4,20 +4,24 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
+import { AppShell, Icon, initials, ToastProvider, useToast } from "@/components/portal/shell";
 import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
 import { PORTAL_NETWORK_COPY } from "@/content/portal-network";
-import { PORTAL_UX_COPY } from "@/content/portal-ux";
-import { AppShell, Icon, initials, ToastProvider, useToast, type ShellLink } from "@/components/portal/shell";
 import {
   articleType,
   canReadContent,
   canWriteContent,
   contentHref,
+  formatContentUpdatedAt,
   tabFromParts,
   type ContentTab,
 } from "@/lib/desk-content";
+import { deskPath } from "@/lib/desk-routes";
+import { hqDeskLinks } from "@/lib/desk-shell";
 import type { Locale } from "@/lib/locales";
-import { networkHref, networkHome, NETWORK_MENU, networkLang, networkRole } from "@/lib/portal-network";
+import { networkLang, networkRole } from "@/lib/portal-network";
+import { withLang } from "@/lib/portal-ux";
 
 type Gate = {
   status: "loading" | "ready" | "denied";
@@ -41,6 +45,7 @@ type ContentItem = {
   key?: string;
   type?: string;
   published: boolean;
+  updated_at?: string | null;
   translations: Record<string, Translation>;
 };
 
@@ -114,18 +119,15 @@ function ContentScreen({ parts }: { parts: string[] }) {
     void loadList();
   }, [gate.status, loadList]);
 
-  const links: ShellLink[] = useMemo(() => {
-    const networkLinks = NETWORK_MENU.map((item) => ({
-      href: networkHref(item.section, { lang }),
-      label: networkCopy[item.section],
-      icon: item.icon,
-      current: false,
-    }));
-    return [
-      ...networkLinks,
-      { href: contentHref("pages", lang), label: copy.menu, icon: "globe" as const, current: true },
-    ];
-  }, [copy.menu, lang, networkCopy]);
+  const links = useMemo(
+    () => hqDeskLinks({
+      lang,
+      canSeeHq: gate.canWrite,
+      contentLabel: copy.menu,
+      current: "icerik",
+    }),
+    [copy.menu, gate.canWrite, lang],
+  );
 
   async function logout() {
     await fetch("/api/v1/portal/session", { method: "DELETE", credentials: "include" });
@@ -146,7 +148,7 @@ function ContentScreen({ parts }: { parts: string[] }) {
       <main className="glass-view">
         <section className="glass-card">
           <p>{copy.denied}</p>
-          <Link className="glass-btn" href={networkHome(lang)}>{networkCopy.summary}</Link>
+          <Link className="glass-btn-lite" href={withLang(deskPath("panel"), lang)}>Panel</Link>
         </section>
       </main>
     );
@@ -154,14 +156,8 @@ function ContentScreen({ parts }: { parts: string[] }) {
 
   return (
     <AppShell
-      variant="ux"
       links={links}
-      bottom={links}
-      primary={4}
-      moreLabel={PORTAL_UX_COPY[lang].more}
-      menuLabel={PORTAL_UX_COPY[lang].menu}
-      closeLabel={PORTAL_UX_COPY[lang].close}
-      homeHref={networkHome(lang)}
+      homeHref={withLang(deskPath("panel"), lang)}
       footer={
         <div className="glass-side-group">
           <div className="glass-who">
@@ -213,11 +209,27 @@ function ContentScreen({ parts }: { parts: string[] }) {
             canWrite={gate.canWrite}
             onNew={() => setEditing("new")}
             onEdit={setEditing}
+            onReload={loadList}
           />
         )}
       </div>
     </AppShell>
   );
+}
+
+function itemTitle(item: ContentItem, lang: Locale): string {
+  const translation = item.translations[lang] ?? item.translations.tr ?? Object.values(item.translations)[0];
+  return translation?.heading || translation?.title || item.key || `#${item.id}`;
+}
+
+function translationPayload(item: ContentItem): Record<string, Translation> {
+  const translations: Record<string, Translation> = {};
+  for (const code of LOCALES) {
+    const row = item.translations[code];
+    if (!row) continue;
+    if (row.url_path || row.heading || row.title || row.body_html || row.image) translations[code] = row;
+  }
+  return translations;
 }
 
 function ContentList({
@@ -227,6 +239,7 @@ function ContentList({
   canWrite,
   onNew,
   onEdit,
+  onReload,
 }: {
   lang: Locale;
   tab: ContentTab;
@@ -234,35 +247,115 @@ function ContentList({
   canWrite: boolean;
   onNew: () => void;
   onEdit: (item: ContentItem) => void;
+  onReload: () => Promise<void>;
 }) {
   const copy = PORTAL_CONTENT_COPY[lang];
-  if (items === null) {
-    return <p>{copy.loading}</p>;
+  const toast = useToast();
+  const [pending, setPending] = useState<ContentItem | null>(null);
+  const isPage = tab === "pages";
+  const heading = copy[tab === "pages" ? "pages" : tab];
+
+  async function unpublish(item: ContentItem) {
+    const payload: Record<string, unknown> = {
+      published: false,
+      translations: translationPayload(item),
+    };
+    const url = `/api/v1/portal/desk/content/${isPage ? "pages" : "articles"}/${item.id}`;
+    const response = await fetch(url, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (response.status === 403) {
+      toast(copy.forbidden, "error");
+      return;
+    }
+    if (!response.ok) {
+      toast(copy.denied, "error");
+      return;
+    }
+    toast(copy.unpublished);
+    await onReload();
   }
+
   return (
     <section className="glass-card">
-      <div className="glass-network-head">
-        <h2>{copy[tab === "pages" ? "pages" : tab]}</h2>
+      <div className="glass-card-head desk-content-head">
+        <h2>{heading}</h2>
         {canWrite ? (
-          <button className="glass-btn" type="button" onClick={onNew}>{copy.newItem}</button>
+          <button className="glass-btn-lite" type="button" onClick={onNew}>{copy.newItem}</button>
         ) : <span>{copy.readOnly}</span>}
       </div>
-      {items.length === 0 ? <p>{copy.empty}</p> : (
-        <ul className="glass-list">
-          {items.map((item) => {
-            const translation = item.translations[lang] ?? item.translations.tr ?? Object.values(item.translations)[0];
-            const title = translation?.heading || translation?.title || item.key || `#${item.id}`;
-            return (
-              <li key={item.id}>
-                <button className="glass-network-row" type="button" onClick={() => onEdit(item)}>
-                  <span>{title}</span>
-                  <small>{item.published ? copy.published : copy.draft}</small>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {items === null ? <Skeleton label={copy.loading} /> : items.length === 0 ? <EmptyState message={copy.empty} /> : (
+        <div className="desk-content-table-wrap">
+          <table className="desk-content-table">
+            <thead>
+              <tr>
+                <th>{copy.title}</th>
+                <th>{copy.status}</th>
+                <th>{copy.updatedAt}</th>
+                <th>{copy.actions}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => {
+                const title = itemTitle(item, lang);
+                return (
+                  <tr key={item.id}>
+                    <td data-label={copy.title}>
+                      <button className="desk-content-title" type="button" onClick={() => onEdit(item)}>{title}</button>
+                    </td>
+                    <td data-label={copy.status}>
+                      <span className="glass-pill" {...(item.published ? { "data-tone": "active" } : {})}>
+                        {item.published ? copy.published : copy.draft}
+                      </span>
+                    </td>
+                    <td data-label={copy.updatedAt}>{formatContentUpdatedAt(item.updated_at, lang)}</td>
+                    <td data-label={copy.actions}>
+                      <div className="desk-content-actions">
+                        <button
+                          className="glass-btn-lite glass-btn-sm"
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onEdit(item);
+                          }}
+                        >
+                          {copy.edit}
+                        </button>
+                        <button
+                          className="glass-btn-danger glass-btn-sm"
+                          type="button"
+                          disabled={!canWrite || !item.published}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setPending(item);
+                          }}
+                        >
+                          {copy.unpublish}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
+      <ConfirmDialog
+        open={pending !== null}
+        title={copy.unpublish}
+        message={pending ? `${copy.unpublishConfirm} ${itemTitle(pending, lang)}` : copy.unpublishConfirm}
+        confirmLabel={copy.unpublish}
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          const item = pending;
+          setPending(null);
+          if (item) void unpublish(item);
+        }}
+      />
     </section>
   );
 }
