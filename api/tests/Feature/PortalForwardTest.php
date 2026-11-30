@@ -181,4 +181,47 @@ class PortalForwardTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.captchaError', 'Verifizierung ist erforderlich.');
     }
+
+    public function test_password_reset_forwards_the_confirmation_field(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/reset-password' => Http::response([
+                'data' => ['ok' => true],
+            ], 200),
+        ]);
+
+        $this->postJson('/api/v1/portal/password/reset', [
+            'token' => 'fake-reset-token',
+            'password' => 'example-pass-1',
+            'password_confirmation' => 'example-pass-1',
+        ])->assertOk()
+            ->assertJsonPath('message', 'Şifreniz güncellendi.');
+
+        Http::assertSent(fn ($request) => $request->url() === 'http://reonix.test/api/v1/integrations/portal/reset-password'
+            && $request['token'] === 'fake-reset-token'
+            && $request['password'] === 'example-pass-1'
+            && $request['password_confirmation'] === 'example-pass-1');
+    }
+
+    public function test_password_reset_rejects_a_missing_or_mismatched_confirmation(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/*' => Http::response(['data' => ['ok' => true]], 200),
+        ]);
+
+        $this->postJson('/api/v1/portal/password/reset', [
+            'token' => 'fake-reset-token',
+            'password' => 'example-pass-1',
+            'password_confirmation' => 'other-pass-2',
+        ])->assertStatus(422);
+
+        $this->postJson('/api/v1/portal/password/reset', [
+            'token' => 'fake-reset-token',
+            'password' => 'example-pass-1',
+        ])->assertStatus(422);
+
+        Http::assertNothingSent();
+    }
 }
