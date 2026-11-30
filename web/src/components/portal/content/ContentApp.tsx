@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
+import { HqDeskShell } from "@/components/portal/desk/HqDeskShell";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
-import { AppShell, Icon, initials, ToastProvider, useToast } from "@/components/portal/shell";
+import { useToast } from "@/components/portal/shell";
 import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
-import { PORTAL_NETWORK_COPY } from "@/content/portal-network";
 import {
   articleType,
   canReadContent,
@@ -18,18 +18,10 @@ import {
   type ContentTab,
 } from "@/lib/desk-content";
 import { deskPath } from "@/lib/desk-routes";
-import { hqDeskLinks, loadPortfolioPendingCount, subscribePortfolioPending } from "@/lib/desk-shell";
+import type { HqDeskAccount } from "@/lib/desk-shell";
 import type { Locale } from "@/lib/locales";
-import { networkLang, networkRole } from "@/lib/portal-network";
+import { networkLang } from "@/lib/portal-network";
 import { withLang } from "@/lib/portal-ux";
-
-type Gate = {
-  status: "loading" | "ready" | "denied";
-  first: string;
-  last: string;
-  roleLabel: string;
-  canWrite: boolean;
-};
 
 type Translation = {
   url_path?: string;
@@ -52,22 +44,34 @@ type ContentItem = {
 const LOCALES: Locale[] = ["tr", "en", "de"];
 
 export function ContentApp({ parts }: { parts: string[] }) {
+  const params = useSearchParams();
+  const lang = networkLang(params.get("lang"));
   return (
-    <ToastProvider>
-      <ContentScreen parts={parts} />
-    </ToastProvider>
+    <HqDeskShell current="icerik" screen="desk-icerik" blocked={<ContentDenied lang={lang} />}>
+      {(user) => <ContentScreen parts={parts} user={user} />}
+    </HqDeskShell>
   );
 }
 
-function ContentScreen({ parts }: { parts: string[] }) {
+function ContentDenied({ lang, bare = false }: { lang: Locale; bare?: boolean }) {
+  const copy = PORTAL_CONTENT_COPY[lang];
+  const card = (
+    <section className="glass-card">
+      <p>{copy.denied}</p>
+      <Link className="glass-btn-lite" href={withLang(deskPath("panel"), lang)}>Panel</Link>
+    </section>
+  );
+  if (bare) return card;
+  return <main className="glass-view">{card}</main>;
+}
+
+function ContentScreen({ parts, user }: { parts: string[]; user: HqDeskAccount }) {
   const params = useSearchParams();
   const lang = networkLang(params.get("lang"));
   const copy = PORTAL_CONTENT_COPY[lang];
-  const networkCopy = PORTAL_NETWORK_COPY[lang];
   const tab = tabFromParts(parts);
   const toast = useToast();
-  const [gate, setGate] = useState<Gate>({ status: "loading", first: "", last: "", roleLabel: "", canWrite: false });
-  const [portfolioPending, setPortfolioPending] = useState<number | null>(null);
+  const canWrite = canWriteContent(user.source);
   const [items, setItems] = useState<ContentItem[] | null>(null);
   const [editing, setEditing] = useState<ContentItem | "new" | null>(null);
   const [error, setError] = useState("");
@@ -89,149 +93,56 @@ function ContentScreen({ parts }: { parts: string[] }) {
   }, [copy.denied, tab]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const response = await fetch("/api/v1/portal/session", { credentials: "include" });
-      const body = response.ok ? await response.json() : null;
-      const user = body?.data?.user ?? body?.user ?? null;
-      if (cancelled) return;
-      if (!canReadContent(user)) {
-        setGate({ status: "denied", first: "", last: "", roleLabel: "", canWrite: false });
-        return;
-      }
-      const role = networkRole(user);
-      setGate({
-        status: "ready",
-        first: String(user.first_name ?? ""),
-        last: String(user.last_name ?? ""),
-        roleLabel: user.is_admin === true || role === "franchise_admin" ? networkCopy.roleAdmin : networkCopy.roleStaff,
-        canWrite: canWriteContent(user),
-      });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [networkCopy.roleAdmin, networkCopy.roleStaff]);
-
-  useEffect(() => {
-    if (gate.status !== "ready") return;
+    if (!canReadContent(user.source)) return;
     setEditing(null);
     setItems(null);
     void loadList();
-  }, [gate.status, loadList]);
+  }, [loadList, user.source]);
 
-  useEffect(() => {
-    if (gate.status !== "ready" || !gate.canWrite) return;
-    let cancelled = false;
-    const load = () => {
-      void loadPortfolioPendingCount().then((count) => {
-        if (!cancelled) setPortfolioPending(count);
-      });
-    };
-    load();
-    const stop = subscribePortfolioPending(load);
-    return () => {
-      cancelled = true;
-      stop();
-    };
-  }, [gate.canWrite, gate.status]);
-
-  const links = useMemo(
-    () => hqDeskLinks({
-      lang,
-      canSeeHq: gate.canWrite,
-      contentLabel: copy.menu,
-      current: "icerik",
-      portfolioPending,
-    }),
-    [copy.menu, gate.canWrite, lang, portfolioPending],
-  );
-
-  async function logout() {
-    await fetch("/api/v1/portal/session", { method: "DELETE", credentials: "include" });
-    window.location.href = "/portal";
-  }
-
-  if (gate.status === "loading") {
-    return (
-      <main className="glass-loading" aria-busy="true">
-        <img className="glass-logo" alt="StartKey" src="/portal/img/startkey_logo.png" />
-        <span className="glass-spinner" />
-      </main>
-    );
-  }
-
-  if (gate.status === "denied") {
-    return (
-      <main className="glass-view">
-        <section className="glass-card">
-          <p>{copy.denied}</p>
-          <Link className="glass-btn-lite" href={withLang(deskPath("panel"), lang)}>Panel</Link>
-        </section>
-      </main>
-    );
+  if (!canReadContent(user.source)) {
+    return <ContentDenied lang={lang} bare />;
   }
 
   return (
-    <AppShell
-      links={links}
-      homeHref={withLang(deskPath("panel"), lang)}
-      footer={
-        <div className="glass-side-group">
-          <div className="glass-who">
-            <span className="glass-avatar">{initials(gate.first, gate.last)}</span>
-            <span>
-              <strong>{`${gate.first} ${gate.last}`.trim() || copy.menu}</strong>
-              <small>{gate.roleLabel}{gate.canWrite ? "" : ` · ${copy.readOnly}`}</small>
-            </span>
-          </div>
-          <button className="glass-nav-item" type="button" onClick={logout}>
-            <Icon name="logout" />
-            <span>{networkCopy.logout}</span>
-          </button>
-        </div>
-      }
-    >
-      <div className="glass-view">
-        <nav className="glass-lang-row" aria-label={copy.menu}>
-          {([
-            ["pages", copy.pages],
-            ["news", copy.news],
-            ["announcement", copy.announcement],
-            ["blog", copy.blog],
-          ] as const).map(([id, label]) => (
-            <Link key={id} className="glass-btn-lite" href={contentHref(id, lang)} aria-current={tab === id ? "page" : undefined}>
-              {label}
-            </Link>
-          ))}
-        </nav>
-        {error ? <p className="glass-card">{error}</p> : null}
-        {editing ? (
-          <ContentForm
-            lang={lang}
-            tab={tab}
-            item={editing === "new" ? null : editing}
-            canWrite={gate.canWrite}
-            onCancel={() => setEditing(null)}
-            onSaved={async () => {
-              toast(copy.saved);
-              setEditing(null);
-              await loadList();
-            }}
-          />
-        ) : (
-          <ContentList
-            lang={lang}
-            tab={tab}
-            items={items}
-            canWrite={gate.canWrite}
-            onNew={() => setEditing("new")}
-            onEdit={setEditing}
-            onReload={loadList}
-          />
-        )}
-      </div>
-    </AppShell>
+    <>
+      <nav className="glass-lang-row" aria-label={copy.menu}>
+        {([
+          ["pages", copy.pages],
+          ["news", copy.news],
+          ["announcement", copy.announcement],
+          ["blog", copy.blog],
+        ] as const).map(([id, label]) => (
+          <Link key={id} className="glass-btn-lite" href={contentHref(id, lang)} aria-current={tab === id ? "page" : undefined}>
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {error ? <p className="glass-card">{error}</p> : null}
+      {editing ? (
+        <ContentForm
+          lang={lang}
+          tab={tab}
+          item={editing === "new" ? null : editing}
+          canWrite={canWrite}
+          onCancel={() => setEditing(null)}
+          onSaved={async () => {
+            toast(copy.saved);
+            setEditing(null);
+            await loadList();
+          }}
+        />
+      ) : (
+        <ContentList
+          lang={lang}
+          tab={tab}
+          items={items}
+          canWrite={canWrite}
+          onNew={() => setEditing("new")}
+          onEdit={setEditing}
+          onReload={loadList}
+        />
+      )}
+    </>
   );
 }
 

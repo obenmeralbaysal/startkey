@@ -1,5 +1,6 @@
 ## [2026-11-30]
 
+- **[UI]**: İçerik ile HQ masa sayfaları tek paylaşılan kenar çubuğu ve yerleşimi kullanır: Panel, Başvurular, Ofisler, Danışmanlar, Portföyler, İçerik. #2182 #2314
 - **[UI]**: İçerik tablosu dar ekranda hücre genişliğini sıfırlar; tarih ve rozet alt alta kırılmaz. #2182 #2314
 - **[Portal]**: HQ Portföyler Onay bekleyen, Yayında ve Kaldırılmış sekmeleri, tekli ve toplu onay/kaldırma ile menüdeki bekleyen rozetini kullanır. Yayındaki mevcut ilanlar değişmez; Reonix göçü onları onaylı olarak doldurur. #2182 #2315
 - **[UI]**: HQ İçerik listesi tam genişlikte tablodur: başlık, durum, güncelleme tarihi, Düzenle ve Yayından kaldır. «Yeni» sağ üstte normal boyuttadır. Yayından kaldırma onay ister ve kaydı silmez. Menü HQ masasıyla aynıdır. #2182 #2314
