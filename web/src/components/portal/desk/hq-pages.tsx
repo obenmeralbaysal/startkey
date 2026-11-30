@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
-import { useToast } from "@/components/portal/shell";
+import { Sheet, useToast } from "@/components/portal/shell";
 import { refreshPortfolioPending } from "@/lib/desk-shell";
 
 const PER_PAGE = 20;
@@ -24,7 +24,20 @@ type DeskConsultant = {
   phone: string | null;
   officeName: string;
   roleLabel: string | null;
+  titleLabel: string | null;
 };
+
+type DeskRole = {
+  id: number;
+  name: string;
+  kind: "system" | "custom";
+  scope_type: "network" | "office" | null;
+  scope_id: number | null;
+};
+
+type DeskTitle = { id: number; name: string };
+
+type DeskPermission = { name: string; group_name: string; description: string };
 
 type PortfolioStatus = "pending" | "listed" | "held";
 
@@ -86,7 +99,10 @@ export function DeskConsultants() {
 
   return (
     <section className="glass-card" data-screen="desk-danismanlar" aria-busy={list.loading}>
-      <h2>Danışmanlar</h2>
+      <div className="glass-card-head">
+        <h2>Danışmanlar</h2>
+        <CreateConsultantButton offices={offices} defaultOfficeId={officeId} onCreated={list.reload} />
+      </div>
       <DeskFilters
         draft={search.draft}
         placeholder="Ad, e-posta veya telefon"
@@ -113,6 +129,7 @@ export function DeskConsultants() {
                 {" · "}{row.phone || "—"}
                 {" · "}{row.officeName}
                 {row.roleLabel ? ` · ${row.roleLabel}` : ""}
+                {row.titleLabel ? ` · ${row.titleLabel}` : ""}
               </span>
             </p>
           </div>
@@ -121,8 +138,399 @@ export function DeskConsultants() {
       {list.rows && list.pagination && !list.error ? (
         <DeskPager pagination={list.pagination} onPage={search.setPage} />
       ) : null}
+      <RolesAndTitles offices={offices} />
     </section>
   );
+}
+
+function CreateConsultantButton({
+  offices,
+  defaultOfficeId,
+  onCreated,
+}: {
+  offices: OfficeOption[];
+  defaultOfficeId: string;
+  onCreated: () => void;
+}) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<Record<string, string> | null>(null);
+  const [roles, setRoles] = useState<DeskRole[]>([]);
+  const [titles, setTitles] = useState<DeskTitle[]>([]);
+  const [selectedOffice, setSelectedOffice] = useState(defaultOfficeId);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    Promise.all([
+      fetch("/api/v1/portal/desk/roles", { credentials: "include", headers: { Accept: "application/json" } }).then((r) => r.json().catch(() => ({}))),
+      fetch("/api/v1/portal/desk/titles", { credentials: "include", headers: { Accept: "application/json" } }).then((r) => r.json().catch(() => ({}))),
+    ]).then(([roleBody, titleBody]) => {
+      if (cancelled) return;
+      setRoles(Array.isArray(roleBody.data) ? roleBody.data.filter(isDeskRole) : []);
+      setTitles(Array.isArray(titleBody.data) ? titleBody.data.filter(isDeskTitle) : []);
+    }).catch(() => {
+      if (!cancelled) {
+        setRoles([]);
+        setTitles([]);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [open]);
+
+  function close() {
+    if (busy) return;
+    setOpen(false);
+    setConfirm(false);
+    setDraft(null);
+  }
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const payload: Record<string, string> = {};
+    for (const key of ["office_id", "first_name", "last_name", "email", "phone", "role_choice", "title_id"]) {
+      const value = String(data.get(key) ?? "").trim();
+      if (value !== "") payload[key] = value;
+    }
+    if (!payload.office_id || !payload.first_name || !payload.last_name || !payload.email) {
+      toast("Ofis, ad, soyad ve e-posta gerekli.", "error");
+      return;
+    }
+    if (!payload.role_choice) payload.role_choice = "agent";
+    setDraft(payload);
+    setConfirm(true);
+  }
+
+  async function confirmCreate() {
+    if (!draft || busy) return;
+    setBusy(true);
+    const bodyPayload: Record<string, unknown> = {
+      office_id: Number(draft.office_id),
+      first_name: draft.first_name,
+      last_name: draft.last_name,
+      email: draft.email,
+    };
+    if (draft.phone) bodyPayload.phone = draft.phone;
+    if (draft.role_choice?.startsWith("custom:")) {
+      bodyPayload.role_id = Number(draft.role_choice.slice(7));
+    } else {
+      bodyPayload.role = draft.role_choice || "agent";
+    }
+    if (draft.title_id) bodyPayload.title_id = Number(draft.title_id);
+    const response = await fetch("/api/v1/portal/desk/consultants", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(bodyPayload),
+    });
+    const body = await response.json().catch(() => ({}));
+    toast(body.message || (response.ok ? "Danışman eklendi." : "İşlem tamamlanamadı."), response.ok ? "info" : "error");
+    setBusy(false);
+    if (!response.ok) {
+      setConfirm(false);
+      return;
+    }
+    setConfirm(false);
+    setOpen(false);
+    setDraft(null);
+    onCreated();
+  }
+
+  return (
+    <>
+      <button className="glass-btn-lite" type="button" onClick={() => setOpen(true)}>Danışman ekle</button>
+      <Sheet open={open} title="Danışman ekle" onClose={close}>
+        <form className="glass-fields" onSubmit={onSubmit}>
+          <label>
+            Ofis
+            <select
+              name="office_id"
+              defaultValue={defaultOfficeId}
+              required
+              onChange={(event) => setSelectedOffice(event.target.value)}
+            >
+              <option value="">Ofis seçin</option>
+              {offices.map((office) => (
+                <option key={office.id} value={office.id}>{office.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Ad
+            <input name="first_name" required maxLength={100} />
+          </label>
+          <label>
+            Soyad
+            <input name="last_name" required maxLength={100} />
+          </label>
+          <label>
+            E-posta
+            <input name="email" type="email" required maxLength={200} />
+          </label>
+          <label>
+            Telefon
+            <input name="phone" maxLength={40} />
+          </label>
+          <label>
+            Rol
+            <select name="role_choice" defaultValue="agent">
+              {roles.filter((role) => role.kind === "system").map((role) => (
+                <option key={role.id} value={role.name}>{ROLE_LABELS[role.name] ?? role.name}</option>
+              ))}
+              {roles.filter((role) => role.kind === "custom" && roleVisibleForOffice(role, selectedOffice)).length > 0 ? (
+                <option disabled value="">— Özel roller —</option>
+              ) : null}
+              {roles.filter((role) => role.kind === "custom" && roleVisibleForOffice(role, selectedOffice)).map((role) => (
+                <option key={role.id} value={`custom:${role.id}`}>{role.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Ünvan
+            <select name="title_id" defaultValue="">
+              <option value="">Yok</option>
+              {titles.map((title) => (
+                <option key={title.id} value={title.id}>{title.name}</option>
+              ))}
+            </select>
+          </label>
+          <div className="glass-actions">
+            <button className="glass-btn-lite" type="button" onClick={close}>Vazgeç</button>
+            <button className="glass-btn" type="submit">Ekle</button>
+          </div>
+        </form>
+      </Sheet>
+      <ConfirmDialog
+        open={confirm}
+        title="Danışman eklensin mi?"
+        message="Danışman bu ofise eklenecek. Yeni kullanıcıysa giriş bilgisi e-posta ile gidebilir."
+        confirmLabel={busy ? "Ekleniyor…" : "Ekle"}
+        onCancel={() => { if (!busy) setConfirm(false); }}
+        onConfirm={() => { void confirmCreate(); }}
+      />
+    </>
+  );
+}
+
+function RolesAndTitles({ offices }: { offices: OfficeOption[] }) {
+  const toast = useToast();
+  const [roles, setRoles] = useState<DeskRole[] | null>(null);
+  const [titles, setTitles] = useState<DeskTitle[] | null>(null);
+  const [roleOpen, setRoleOpen] = useState(false);
+  const [titleOpen, setTitleOpen] = useState(false);
+  const [confirmRole, setConfirmRole] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [permissions, setPermissions] = useState<DeskPermission[]>([]);
+  const [roleDraft, setRoleDraft] = useState<{ name: string; scope_type: string; scope_id: string; permissions: string[] } | null>(null);
+
+  function reloadCatalog() {
+    Promise.all([
+      fetch("/api/v1/portal/desk/roles", { credentials: "include", headers: { Accept: "application/json" } }).then((r) => r.json().catch(() => ({}))),
+      fetch("/api/v1/portal/desk/titles", { credentials: "include", headers: { Accept: "application/json" } }).then((r) => r.json().catch(() => ({}))),
+    ]).then(([roleBody, titleBody]) => {
+      setRoles(Array.isArray(roleBody.data) ? roleBody.data.filter(isDeskRole) : []);
+      setTitles(Array.isArray(titleBody.data) ? titleBody.data.filter(isDeskTitle) : []);
+    }).catch(() => {
+      setRoles([]);
+      setTitles([]);
+    });
+  }
+
+  useEffect(() => { reloadCatalog(); }, []);
+
+  useEffect(() => {
+    if (!roleOpen) return;
+    let cancelled = false;
+    fetch("/api/v1/portal/desk/role-permissions", { credentials: "include", headers: { Accept: "application/json" } })
+      .then((r) => r.json().catch(() => ({})))
+      .then((body) => {
+        if (!cancelled) setPermissions(Array.isArray(body.data) ? body.data.filter(isDeskPermission) : []);
+      })
+      .catch(() => { if (!cancelled) setPermissions([]); });
+    return () => { cancelled = true; };
+  }, [roleOpen]);
+
+  function onRoleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const name = String(data.get("name") ?? "").trim();
+    if (!name) {
+      toast("Rol adı gerekli.", "error");
+      return;
+    }
+    const scope = String(data.get("scope") ?? "network");
+    const permissionsSelected = data.getAll("permissions").map((value) => String(value));
+    setRoleDraft({
+      name,
+      scope_type: scope === "network" ? "network" : "office",
+      scope_id: scope === "network" ? "" : scope,
+      permissions: permissionsSelected,
+    });
+    setConfirmRole(true);
+  }
+
+  async function confirmRoleCreate() {
+    if (!roleDraft || busy) return;
+    setBusy(true);
+    const payload: Record<string, unknown> = {
+      name: roleDraft.name,
+      scope_type: roleDraft.scope_type,
+      permissions: roleDraft.permissions,
+    };
+    if (roleDraft.scope_type === "office") payload.scope_id = Number(roleDraft.scope_id);
+    const response = await fetch("/api/v1/portal/desk/roles", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const body = await response.json().catch(() => ({}));
+    toast(body.message || (response.ok ? "Rol eklendi." : "İşlem tamamlanamadı."), response.ok ? "info" : "error");
+    setBusy(false);
+    if (!response.ok) {
+      setConfirmRole(false);
+      return;
+    }
+    setConfirmRole(false);
+    setRoleOpen(false);
+    setRoleDraft(null);
+    reloadCatalog();
+  }
+
+  async function onTitleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get("name") ?? "").trim();
+    if (!name) {
+      toast("Ünvan adı gerekli.", "error");
+      return;
+    }
+    setBusy(true);
+    const response = await fetch("/api/v1/portal/desk/titles", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const body = await response.json().catch(() => ({}));
+    toast(body.message || (response.ok ? "Ünvan eklendi." : "İşlem tamamlanamadı."), response.ok ? "info" : "error");
+    setBusy(false);
+    if (response.ok) {
+      event.currentTarget.reset();
+      setTitleOpen(false);
+      reloadCatalog();
+    }
+  }
+
+  const customRoles = (roles ?? []).filter((role) => role.kind === "custom");
+  const permissionGroups = groupPermissions(permissions);
+
+  return (
+    <div className="glass-section">
+      <div className="glass-card-head">
+        <h3>Roller ve ünvanlar</h3>
+        <div className="glass-actions">
+          <button className="glass-btn-lite" type="button" onClick={() => setRoleOpen(true)}>Rol ekle</button>
+          <button className="glass-btn-lite" type="button" onClick={() => setTitleOpen(true)}>Ünvan ekle</button>
+        </div>
+      </div>
+      <p className="glass-muted">
+        {customRoles.length > 0 ? customRoles.map((role) => role.name).join(", ") : "Özel rol yok."}
+        {" · "}
+        {(titles ?? []).length > 0 ? (titles ?? []).map((title) => title.name).join(", ") : "Ünvan yok."}
+      </p>
+      <Sheet open={roleOpen} title="Rol ekle" onClose={() => { if (!busy) { setRoleOpen(false); setConfirmRole(false); } }}>
+        <form className="glass-fields" onSubmit={onRoleSubmit}>
+          <label>
+            Rol adı
+            <input name="name" required maxLength={100} />
+          </label>
+          <label>
+            Kapsam
+            <select name="scope" defaultValue="network">
+              <option value="network">Tüm ağ</option>
+              {offices.map((office) => (
+                <option key={office.id} value={String(office.id)}>{office.name}</option>
+              ))}
+            </select>
+          </label>
+          {permissionGroups.map((group) => (
+            <fieldset key={group.name} className="glass-fields">
+              <legend>{group.name}</legend>
+              {group.items.map((perm) => (
+                <label key={perm.name}>
+                  <input type="checkbox" name="permissions" value={perm.name} />
+                  {perm.description || perm.name}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+          <div className="glass-actions">
+            <button className="glass-btn-lite" type="button" onClick={() => { if (!busy) setRoleOpen(false); }}>Vazgeç</button>
+            <button className="glass-btn" type="submit">Ekle</button>
+          </div>
+        </form>
+      </Sheet>
+      <ConfirmDialog
+        open={confirmRole}
+        title="Rol eklensin mi?"
+        message="Bu rol, seçilen yetkilerle ağa veya ofise eklenecek. Sistem yönetimi yetkisi verilemez."
+        confirmLabel={busy ? "Ekleniyor…" : "Ekle"}
+        onCancel={() => { if (!busy) setConfirmRole(false); }}
+        onConfirm={() => { void confirmRoleCreate(); }}
+      />
+      <Sheet open={titleOpen} title="Ünvan ekle" onClose={() => { if (!busy) setTitleOpen(false); }}>
+        <form className="glass-fields" onSubmit={onTitleSubmit}>
+          <label>
+            Ünvan adı
+            <input name="name" required maxLength={100} />
+          </label>
+          <div className="glass-actions">
+            <button className="glass-btn-lite" type="button" onClick={() => { if (!busy) setTitleOpen(false); }}>Vazgeç</button>
+            <button className="glass-btn" type="submit" disabled={busy}>{busy ? "Ekleniyor…" : "Ekle"}</button>
+          </div>
+        </form>
+      </Sheet>
+    </div>
+  );
+}
+
+function roleVisibleForOffice(role: DeskRole, officeId: string): boolean {
+  if (role.kind !== "custom") return false;
+  if (role.scope_type === "network") return true;
+  if (!officeId) return true;
+  return String(role.scope_id) === officeId;
+}
+
+function isDeskRole(value: unknown): value is DeskRole {
+  const record = asRecord(value);
+  const id = Number(record.id);
+  const kind = text(record.kind);
+  return Number.isFinite(id) && id > 0 && text(record.name) !== "" && (kind === "system" || kind === "custom");
+}
+
+function isDeskTitle(value: unknown): value is DeskTitle {
+  const record = asRecord(value);
+  const id = Number(record.id);
+  return Number.isFinite(id) && id > 0 && text(record.name) !== "";
+}
+
+function isDeskPermission(value: unknown): value is DeskPermission {
+  const record = asRecord(value);
+  return text(record.name) !== "";
+}
+
+function groupPermissions(items: DeskPermission[]): Array<{ name: string; items: DeskPermission[] }> {
+  const groups: Array<{ name: string; items: DeskPermission[] }> = [];
+  for (const item of items) {
+    const name = item.group_name || "Diğer";
+    const group = groups.find((entry) => entry.name === name);
+    if (group) group.items.push(item);
+    else groups.push({ name, items: [item] });
+  }
+  return groups;
 }
 
 type PendingConfirm =
@@ -512,7 +920,9 @@ function mapConsultants(rows: unknown[]): DeskConsultant[] {
     const id = Number(record.id);
     if (!Number.isFinite(id) || id <= 0) return [];
     const office = asRecord(record.office);
-    const role = text(record.role) || text(record.role_name) || text(record.title);
+    const title = asRecord(record.title);
+    const role = text(record.role) || text(record.role_name);
+    const titleName = text(record.title_name) || text(title.name);
     return [{
       id,
       name: personName(record),
@@ -520,6 +930,7 @@ function mapConsultants(rows: unknown[]): DeskConsultant[] {
       phone: text(record.phone) || null,
       officeName: text(office.name) || text(record.office_name) || "—",
       roleLabel: role === "" ? null : (ROLE_LABELS[role] ?? role),
+      titleLabel: titleName === "" ? null : titleName,
     }];
   });
 }
