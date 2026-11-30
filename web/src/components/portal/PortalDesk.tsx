@@ -7,8 +7,8 @@ import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { officeCall } from "@/components/portal/office/api";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { AppShell, Icon, initials, ToastProvider, useToast, type IconName, type ShellLink } from "@/components/portal/shell";
-import { networkHome, openNetworkHome } from "@/lib/portal-network";
-import { portalLandingHref } from "@/lib/portal-ux";
+import { deskPathFromHash } from "@/lib/desk-routes";
+import { portalLandingHref, withLang } from "@/lib/portal-ux";
 
 export type PortalOffice = { id: number; name: string; role: string | null };
 
@@ -65,6 +65,7 @@ function DeskScreen({ user, lang, onLogout }: { user: PortalUser; lang: string; 
   useEffect(() => {
     let cancelled = false;
     const desk = new URLSearchParams(window.location.search).get("desk");
+    const hash = window.location.hash;
     const go = (href: string | null) => {
       if (cancelled) return;
       if (href) {
@@ -73,17 +74,13 @@ function DeskScreen({ user, lang, onLogout }: { user: PortalUser; lang: string; 
       }
       setGate("desk");
     };
-    if (openNetworkHome(user)) {
-      go(networkHome(lang));
+    if (hash) {
+      go(withLang(deskPathFromHash(hash), lang));
       return;
     }
     officeCall("me", null)
       .then((me) => {
-        if (openNetworkHome(me)) {
-          go(networkHome(lang));
-          return;
-        }
-        go(portalLandingHref(user, lang, desk));
+        go(portalLandingHref(me, lang, desk) ?? portalLandingHref(user, lang, desk));
       })
       .catch(() => {
         go(portalLandingHref(user, lang, desk));
