@@ -1,3 +1,7 @@
+## [2026-11-30]
+
+- **[Bugfix]**: Portal şifre sıfırlama, doğrulama geçse bile `password_confirmation` yüzünden 500 vermez; alan Reonix'e iletilir. #2182 #2311
+
 ## [2026-11-29]
 
 - **[UI]**: Ofis ayarlarından «Yöneticiler hakedişi görebilir» ve «Hakediş oranları» kalkar (2283 A). Mevcut kural kaydı kaydetmede olduğu gibi iletilir, arayüzden değiştirilmez. #2182

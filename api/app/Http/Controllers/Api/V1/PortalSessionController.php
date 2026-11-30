@@ -37,6 +37,7 @@ class PortalSessionController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password_confirmation' => ['required', 'string'],
         ]);
 
         try {
