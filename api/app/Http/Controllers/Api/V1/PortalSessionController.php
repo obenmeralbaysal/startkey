@@ -211,9 +211,48 @@ class PortalSessionController extends Controller
             'email' => ['required', 'email', 'max:200'],
             'phone' => ['nullable', 'string', 'max:40'],
             'role' => ['nullable', 'in:owner,office_manager,agent'],
+            'role_id' => ['nullable', 'integer', 'min:1'],
+            'title_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
         return $this->proxyCreated($request, 'desk/consultants', $data, 'Danışman eklendi.');
+    }
+
+    public function deskRoles(Request $request): JsonResponse
+    {
+        return $this->deskIndex($request, 'desk/roles', ['office_id']);
+    }
+
+    public function deskRolePermissions(Request $request): JsonResponse
+    {
+        return $this->proxy($request, 'get', 'desk/role-permissions');
+    }
+
+    public function deskStoreRole(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'scope_type' => ['nullable', 'in:network,office'],
+            'scope_id' => ['nullable', 'integer', 'min:1'],
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => ['string', 'max:100'],
+        ]);
+
+        return $this->proxyCreated($request, 'desk/roles', $data, 'Rol eklendi.');
+    }
+
+    public function deskTitles(Request $request): JsonResponse
+    {
+        return $this->proxy($request, 'get', 'desk/titles');
+    }
+
+    public function deskStoreTitle(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+        ]);
+
+        return $this->proxyCreated($request, 'desk/titles', $data, 'Ünvan eklendi.');
     }
 
     public function deskStats(Request $request): JsonResponse

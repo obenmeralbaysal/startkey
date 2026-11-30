@@ -73,6 +73,11 @@ Route::prefix('v1')->group(function () {
         Route::post('portal/desk/offices', [PortalSessionController::class, 'deskStoreOffice']);
         Route::get('portal/desk/consultants', [PortalSessionController::class, 'deskConsultants']);
         Route::post('portal/desk/consultants', [PortalSessionController::class, 'deskStoreConsultant']);
+        Route::get('portal/desk/roles', [PortalSessionController::class, 'deskRoles']);
+        Route::get('portal/desk/role-permissions', [PortalSessionController::class, 'deskRolePermissions']);
+        Route::post('portal/desk/roles', [PortalSessionController::class, 'deskStoreRole']);
+        Route::get('portal/desk/titles', [PortalSessionController::class, 'deskTitles']);
+        Route::post('portal/desk/titles', [PortalSessionController::class, 'deskStoreTitle']);
         Route::get('portal/desk/portfolios', [PortalSessionController::class, 'deskPortfolios']);
         Route::get('portal/desk/portfolios/counts', [PortalSessionController::class, 'deskPortfolioCounts']);
         Route::post('portal/desk/portfolios/catalogue-batch', [PortalSessionController::class, 'deskPortfolioCatalogueBatch']);

@@ -57,6 +57,10 @@ class PortalForwardTest extends TestCase
             'last_name' => 'Demir',
             'email' => 'can@example.com',
         ])->assertUnauthorized();
+        $this->getJson('/api/v1/portal/desk/roles')->assertUnauthorized();
+        $this->postJson('/api/v1/portal/desk/roles', ['name' => 'Closer'])->assertUnauthorized();
+        $this->getJson('/api/v1/portal/desk/titles')->assertUnauthorized();
+        $this->postJson('/api/v1/portal/desk/titles', ['name' => 'Kıdemli'])->assertUnauthorized();
         $this->postJson('/api/v1/portal/desk/portfolios/catalogue-batch', [
             'ids' => [8],
             'action' => 'approve',
@@ -554,6 +558,81 @@ class PortalForwardTest extends TestCase
             ->postJson('/api/v1/portal/desk/offices', ['office_name' => 'Yetkisiz'])
             ->assertForbidden()
             ->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
+    }
+
+    public function test_desk_store_role_and_title_are_forwarded(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/roles' => Http::response([
+                'data' => ['id' => 9, 'name' => 'Closer', 'kind' => 'custom', 'scope_type' => 'network', 'permissions' => ['portfolio.view']],
+            ], 201),
+            'http://reonix.test/api/v1/integrations/portal/desk/titles' => Http::response([
+                'data' => ['id' => 3, 'name' => 'Kıdemli Danışman'],
+            ], 201),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/desk/roles', [
+                'name' => 'Closer',
+                'permissions' => ['portfolio.view'],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'Closer')
+            ->assertJsonPath('message', 'Rol eklendi.');
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/desk/titles', [
+                'name' => 'Kıdemli Danışman',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.id', 3)
+            ->assertJsonPath('message', 'Ünvan eklendi.');
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/roles'
+            && $request['name'] === 'Closer'
+            && $request['permissions'] === ['portfolio.view']);
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/titles'
+            && $request['name'] === 'Kıdemli Danışman');
+    }
+
+    public function test_desk_store_role_forwards_forbidden_permissions(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/roles' => Http::response([
+                'error' => 'forbidden_permissions',
+            ], 422),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/desk/roles', [
+                'name' => 'AdminLike',
+                'permissions' => ['admin.access'],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Bu role sistem yönetimi yetkisi verilemez.');
     }
 
     public function test_portal_data_routes_allow_a_valid_session(): void
