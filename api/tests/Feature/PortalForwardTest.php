@@ -46,6 +46,14 @@ class PortalForwardTest extends TestCase
         $this->getJson('/api/v1/portal/applications')->assertUnauthorized();
         $this->postJson('/api/v1/portal/offices/1/agents', [])->assertUnauthorized();
         $this->getJson('/api/v1/portal/desk/stats')->assertUnauthorized();
+        $this->getJson('/api/v1/portal/desk/consultants')->assertUnauthorized();
+        $this->getJson('/api/v1/portal/desk/portfolios')->assertUnauthorized();
+        $this->getJson('/api/v1/portal/desk/portfolios/counts')->assertUnauthorized();
+        $this->postJson('/api/v1/portal/desk/portfolios/8/approve')->assertUnauthorized();
+        $this->postJson('/api/v1/portal/desk/portfolios/catalogue-batch', [
+            'ids' => [8],
+            'action' => 'approve',
+        ])->assertUnauthorized();
         $this->putJson('/api/v1/portal/offices/1/location', ['latitude' => 41, 'longitude' => 29])->assertUnauthorized();
         $this->getJson('/api/v1/portal/offices/1/users')->assertUnauthorized();
         $this->putJson('/api/v1/portal/offices/1/users/2/password', ['password' => 'long-enough'])->assertUnauthorized();
@@ -77,6 +85,310 @@ class PortalForwardTest extends TestCase
 
         Http::assertSent(fn ($request) => $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/stats'
             && $request->hasHeader('Authorization', 'Bearer secret-token'));
+    }
+
+    public function test_desk_consultants_forward_the_query_and_keep_contact_and_pagination(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/consultants*' => Http::response([
+                'data' => [[
+                    'id' => 3,
+                    'name' => 'Ada',
+                    'email' => 'ada@example.com',
+                    'phone' => '05000000000',
+                    'office' => ['id' => 10, 'name' => 'Karşıyaka'],
+                ]],
+                'pagination' => [
+                    'current_page' => 2,
+                    'per_page' => 20,
+                    'total_items' => 21,
+                    'total_pages' => 2,
+                ],
+            ], 200),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/v1/portal/desk/consultants?q=ada&office_id=10&page=2&per_page=20')
+            ->assertOk()
+            ->assertJsonPath('data.0.email', 'ada@example.com')
+            ->assertJsonPath('data.0.phone', '05000000000')
+            ->assertJsonPath('pagination.current_page', 2)
+            ->assertJsonPath('pagination.per_page', 20)
+            ->assertJsonPath('pagination.total_items', 21)
+            ->assertJsonPath('pagination.total_pages', 2);
+
+        Http::assertSent(function ($request) {
+            if ($request->method() !== 'GET') {
+                return false;
+            }
+            $parts = parse_url($request->url());
+            if (($parts['host'] ?? '') !== 'reonix.test' || ($parts['path'] ?? '') !== '/api/v1/integrations/portal/desk/consultants') {
+                return false;
+            }
+            parse_str((string) ($parts['query'] ?? ''), $query);
+
+            return ($query['q'] ?? null) === 'ada'
+                && (string) ($query['office_id'] ?? '') === '10'
+                && (string) ($query['page'] ?? '') === '2'
+                && (string) ($query['per_page'] ?? '') === '20'
+                && $request->hasHeader('Authorization', 'Bearer secret-token');
+        });
+    }
+
+    public function test_desk_portfolios_forward_status_and_keep_pagination(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/portfolios*' => Http::response([
+                'data' => [[
+                    'id' => 8,
+                    'title' => 'Daire',
+                    'status' => 'held',
+                ]],
+                'pagination' => [
+                    'current_page' => 1,
+                    'per_page' => 20,
+                    'total_items' => 1,
+                    'total_pages' => 1,
+                ],
+            ], 200),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/v1/portal/desk/portfolios?status=held&q=daire&office_id=10&page=1')
+            ->assertOk()
+            ->assertJsonPath('data.0.title', 'Daire')
+            ->assertJsonPath('data.0.status', 'held')
+            ->assertJsonPath('pagination.current_page', 1)
+            ->assertJsonPath('pagination.total_pages', 1);
+
+        Http::assertSent(function ($request) {
+            if ($request->method() !== 'GET') {
+                return false;
+            }
+            $parts = parse_url($request->url());
+            if (($parts['host'] ?? '') !== 'reonix.test' || ($parts['path'] ?? '') !== '/api/v1/integrations/portal/desk/portfolios') {
+                return false;
+            }
+            parse_str((string) ($parts['query'] ?? ''), $query);
+
+            return ($query['status'] ?? null) === 'held'
+                && ($query['q'] ?? null) === 'daire'
+                && (string) ($query['office_id'] ?? '') === '10'
+                && (string) ($query['page'] ?? '') === '1'
+                && $request->hasHeader('Authorization', 'Bearer secret-token');
+        });
+    }
+
+    public function test_desk_portfolios_forward_counts_with_pagination(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/portfolios*' => Http::response([
+                'data' => [[
+                    'id' => 8,
+                    'title' => 'Daire',
+                    'status' => 'pending',
+                ]],
+                'pagination' => [
+                    'current_page' => 1,
+                    'per_page' => 20,
+                    'total_items' => 4,
+                    'total_pages' => 1,
+                ],
+                'counts' => ['pending' => 4, 'listed' => 9, 'held' => 2],
+            ], 200),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/v1/portal/desk/portfolios?status=pending&q=daire&office_id=10&page=1&per_page=20')
+            ->assertOk()
+            ->assertJsonPath('data.0.status', 'pending')
+            ->assertJsonPath('pagination.current_page', 1)
+            ->assertJsonPath('pagination.per_page', 20)
+            ->assertJsonPath('pagination.total_items', 4)
+            ->assertJsonPath('pagination.total_pages', 1)
+            ->assertJsonPath('counts.pending', 4)
+            ->assertJsonPath('counts.listed', 9)
+            ->assertJsonPath('counts.held', 2);
+
+        Http::assertSent(function ($request) {
+            if ($request->method() !== 'GET') {
+                return false;
+            }
+            $parts = parse_url($request->url());
+            if (($parts['host'] ?? '') !== 'reonix.test' || ($parts['path'] ?? '') !== '/api/v1/integrations/portal/desk/portfolios') {
+                return false;
+            }
+            parse_str((string) ($parts['query'] ?? ''), $query);
+
+            return ($query['status'] ?? null) === 'pending'
+                && ($query['q'] ?? null) === 'daire'
+                && (string) ($query['office_id'] ?? '') === '10'
+                && (string) ($query['page'] ?? '') === '1'
+                && (string) ($query['per_page'] ?? '') === '20'
+                && $request->hasHeader('Authorization', 'Bearer secret-token');
+        });
+    }
+
+    public function test_desk_portfolio_counts_are_forwarded(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/portfolios/counts' => Http::response([
+                'counts' => ['pending' => 4, 'listed' => 9, 'held' => 2],
+            ], 200),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/v1/portal/desk/portfolios/counts')
+            ->assertOk()
+            ->assertJsonPath('counts.pending', 4)
+            ->assertJsonPath('counts.listed', 9)
+            ->assertJsonPath('counts.held', 2);
+
+        Http::assertSent(fn ($request) => $request->method() === 'GET'
+            && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/portfolios/counts'
+            && $request->hasHeader('Authorization', 'Bearer secret-token'));
+    }
+
+    public function test_desk_portfolio_approve_is_forwarded(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/portfolios/8/approve' => Http::response([
+                'data' => ['id' => 8, 'status' => 'listed'],
+            ], 200),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/desk/portfolios/8/approve')
+            ->assertOk()
+            ->assertJsonPath('data.id', 8)
+            ->assertJsonPath('data.status', 'listed');
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/portfolios/8/approve'
+            && $request->hasHeader('Authorization', 'Bearer secret-token'));
+    }
+
+    public function test_desk_portfolio_catalogue_batch_forwards_ids_and_action(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/portfolios/catalogue-batch' => Http::response([
+                'data' => ['updated' => 2],
+            ], 200),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+        $desk = fn () => $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+
+        $desk()->postJson('/api/v1/portal/desk/portfolios/catalogue-batch', [
+            'ids' => [8, 9],
+            'action' => 'hold',
+        ])->assertOk()->assertJsonPath('data.updated', 2);
+
+        $desk()->postJson('/api/v1/portal/desk/portfolios/catalogue-batch', [
+            'ids' => [8, 9],
+            'action' => 'approve',
+        ])->assertOk()->assertJsonPath('data.updated', 2);
+
+        $desk()->postJson('/api/v1/portal/desk/portfolios/catalogue-batch', [
+            'ids' => [8],
+            'action' => 'archive',
+        ])->assertStatus(422);
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/portfolios/catalogue-batch'
+            && $request['action'] === 'hold'
+            && $request['ids'] === [8, 9]
+            && $request->hasHeader('Authorization', 'Bearer secret-token'));
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/portfolios/catalogue-batch'
+            && $request['action'] === 'approve'
+            && $request['ids'] === [8, 9]
+            && $request->hasHeader('Authorization', 'Bearer secret-token'));
+        Http::assertSentCount(3);
+    }
+
+    public function test_desk_lists_default_pagination_when_upstream_omits_it(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => ['token' => 'secret-token', 'user' => ['id' => 1, 'first_name' => 'Ada', 'email' => 'ada@example.com']],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/consultants*' => Http::response([
+                'data' => [['id' => 3, 'name' => 'Ada', 'email' => 'ada@example.com']],
+            ], 200),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => 'ada@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/v1/portal/desk/consultants')
+            ->assertOk()
+            ->assertJsonPath('pagination.current_page', 1)
+            ->assertJsonPath('pagination.per_page', 20)
+            ->assertJsonPath('pagination.total_items', 0)
+            ->assertJsonPath('pagination.total_pages', 0);
     }
 
     public function test_an_office_user_password_is_forwarded_without_being_stored_here(): void

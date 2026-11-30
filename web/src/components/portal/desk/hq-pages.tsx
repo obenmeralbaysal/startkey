@@ -1,0 +1,647 @@
+"use client";
+
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+
+import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
+import { useToast } from "@/components/portal/shell";
+import { refreshPortfolioPending } from "@/lib/desk-shell";
+
+const PER_PAGE = 20;
+
+type DeskPagination = {
+  current_page: number;
+  per_page: number;
+  total_items: number;
+  total_pages: number;
+};
+
+type OfficeOption = { id: number; name: string };
+
+type DeskConsultant = {
+  id: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  officeName: string;
+  roleLabel: string | null;
+};
+
+type PortfolioStatus = "pending" | "listed" | "held";
+
+type DeskPortfolio = {
+  id: number;
+  title: string;
+  status: PortfolioStatus;
+  officeName: string;
+};
+
+type PortfolioCounts = { pending: number; listed: number; held: number };
+
+type JsonBody = {
+  message?: unknown;
+  data?: unknown;
+  pagination?: unknown;
+  counts?: unknown;
+};
+
+const STATUS_TABS: Array<{ status: PortfolioStatus; label: string }> = [
+  { status: "pending", label: "Onay bekleyen" },
+  { status: "listed", label: "Yayında" },
+  { status: "held", label: "Kaldırılmış" },
+];
+
+const STATUS_LABEL: Record<PortfolioStatus, string> = {
+  pending: "Onay bekleyen",
+  listed: "Yayında",
+  held: "Kaldırılmış",
+};
+
+const STATUS_TONE: Record<PortfolioStatus, "hidden" | "active" | "passive"> = {
+  pending: "hidden",
+  listed: "active",
+  held: "passive",
+};
+
+const EMPTY_PAGE: DeskPagination = {
+  current_page: 1,
+  per_page: PER_PAGE,
+  total_items: 0,
+  total_pages: 0,
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  agent: "Danışman",
+  owner: "Broker",
+  office_manager: "Ofis yöneticisi",
+  manager: "Yönetici",
+};
+
+export function DeskConsultants() {
+  const search = usePagedSearch();
+  const [officeId, setOfficeId] = useState("");
+  const offices = useOfficeOptions();
+  const url = `/api/v1/portal/desk/consultants?${listQuery({ page: search.page, q: search.q, officeId })}`;
+  const list = useDeskPage(url, mapConsultants);
+  useClampPage(search.page, list.pagination, search.setPage);
+
+  return (
+    <section className="glass-card" data-screen="desk-danismanlar" aria-busy={list.loading}>
+      <h2>Danışmanlar</h2>
+      <DeskFilters
+        draft={search.draft}
+        placeholder="Ad, e-posta veya telefon"
+        officeId={officeId}
+        offices={offices}
+        onDraft={search.setDraft}
+        onCommit={search.commit}
+        onOffice={(value) => {
+          setOfficeId(value);
+          search.setPage(1);
+        }}
+      />
+      <DeskRows
+        rows={list.rows}
+        error={list.error}
+        loading={list.loading}
+        empty="Kayıt yok."
+        render={(row) => (
+          <div key={row.id} className="glass-item">
+            <p>
+              <strong>{row.name}</strong>
+              <span className="glass-muted">
+                {" · "}{row.email || "—"}
+                {" · "}{row.phone || "—"}
+                {" · "}{row.officeName}
+                {row.roleLabel ? ` · ${row.roleLabel}` : ""}
+              </span>
+            </p>
+          </div>
+        )}
+      />
+      {list.rows && list.pagination && !list.error ? (
+        <DeskPager pagination={list.pagination} onPage={search.setPage} />
+      ) : null}
+    </section>
+  );
+}
+
+type PendingConfirm =
+  | { kind: "approve"; ids: number[] }
+  | { kind: "hold"; ids: number[]; titles: string[] };
+
+export function DeskPortfolios() {
+  const toast = useToast();
+  const search = usePagedSearch();
+  const [officeId, setOfficeId] = useState("");
+  const [status, setStatus] = useState<PortfolioStatus>("pending");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [acting, setActing] = useState(false);
+  const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
+  const offices = useOfficeOptions();
+  const url = `/api/v1/portal/desk/portfolios?${listQuery({ page: search.page, q: search.q, officeId, status })}`;
+  const list = useDeskPage(url, mapPortfolios);
+  useClampPage(search.page, list.pagination, search.setPage);
+
+  const rows = list.rows ?? [];
+  const pageIds = rows.map((row) => row.id);
+  const selectedRows = rows.filter((row) => selected.includes(row.id));
+  const approvable = selectedRows.filter((row) => row.status !== "listed").map((row) => row.id);
+  const removable = selectedRows.filter((row) => row.status === "listed");
+  const allChecked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+  const someChecked = selected.length > 0 && !allChecked;
+  const copy = confirm ? confirmCopy(confirm) : null;
+
+  useEffect(() => {
+    setSelected([]);
+  }, [url]);
+
+  async function run(kind: "approve" | "hold", ids: number[], single: boolean) {
+    if (ids.length === 0) return;
+    setActing(true);
+    try {
+      const response = single && kind === "approve"
+        ? await postJson(`/api/v1/portal/desk/portfolios/${ids[0]}/approve`, {})
+        : await postJson("/api/v1/portal/desk/portfolios/catalogue-batch", { ids, action: kind });
+      if (!response.ok) {
+        toast(response.message, "error");
+        return;
+      }
+      toast(response.message || successCopy(kind, ids.length));
+      setSelected([]);
+      list.reload();
+      refreshPortfolioPending();
+    } catch {
+      toast("İşlem tamamlanamadı.", "error");
+    } finally {
+      setActing(false);
+    }
+  }
+
+  return (
+    <section className="glass-card" data-screen="desk-portfoyler" aria-busy={list.loading}>
+      <h2>Portföyler</h2>
+      <nav className="glass-lang-row" aria-label="Durum">
+        {STATUS_TABS.map((tab) => (
+          <button
+            key={tab.status}
+            className="glass-btn-lite"
+            type="button"
+            aria-current={status === tab.status ? "page" : undefined}
+            onClick={() => {
+              setStatus(tab.status);
+              search.setPage(1);
+            }}
+          >
+            {tab.label}
+            {list.counts ? ` ${list.counts[tab.status]}` : ""}
+          </button>
+        ))}
+      </nav>
+      <DeskFilters
+        draft={search.draft}
+        placeholder="Başlık"
+        officeId={officeId}
+        offices={offices}
+        onDraft={search.setDraft}
+        onCommit={search.commit}
+        onOffice={(value) => {
+          setOfficeId(value);
+          search.setPage(1);
+        }}
+      />
+      {rows.length > 0 && !list.error ? (
+        <div className="glass-bulk">
+          <label className="glass-check">
+            <input
+              type="checkbox"
+              checked={allChecked}
+              ref={(node) => {
+                if (node) node.indeterminate = someChecked;
+              }}
+              disabled={acting}
+              aria-label="Sayfayı seç"
+              onChange={(event) => setSelected(event.target.checked ? pageIds : [])}
+            />
+            <span>Sayfayı seç</span>
+          </label>
+          <button
+            className="glass-btn-lite"
+            type="button"
+            disabled={acting || approvable.length === 0}
+            onClick={() => setConfirm({ kind: "approve", ids: approvable })}
+          >
+            Onayla ve yayınla
+          </button>
+          <button
+            className="glass-btn-lite"
+            type="button"
+            disabled={acting || removable.length === 0}
+            onClick={() => setConfirm({ kind: "hold", ids: removable.map((row) => row.id), titles: removable.map((row) => row.title) })}
+          >
+            Siteden kaldır
+          </button>
+        </div>
+      ) : null}
+      <DeskRows
+        rows={list.rows}
+        error={list.error}
+        loading={list.loading}
+        empty="Kayıt yok."
+        render={(row) => {
+          const checked = selected.includes(row.id);
+          return (
+            <div key={row.id} className="glass-item">
+              <label className="glass-check">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={acting}
+                  aria-label={`${row.title} seç`}
+                  onChange={() => {
+                    setSelected((current) => (current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id]));
+                  }}
+                />
+              </label>
+              <p>
+                <strong>{row.title}</strong>
+                <span className="glass-muted"> · {row.officeName}</span>
+              </p>
+              <span className="glass-pill" data-tone={STATUS_TONE[row.status]}>{STATUS_LABEL[row.status]}</span>
+              <div className="glass-fields">
+                <button
+                  className="glass-btn-lite"
+                  type="button"
+                  disabled={acting || row.status === "listed"}
+                  onClick={() => { void run("approve", [row.id], true); }}
+                >
+                  Onayla ve yayınla
+                </button>
+                <button
+                  className="glass-btn-lite"
+                  type="button"
+                  disabled={acting || row.status !== "listed"}
+                  onClick={() => setConfirm({ kind: "hold", ids: [row.id], titles: [row.title] })}
+                >
+                  Siteden kaldır
+                </button>
+              </div>
+            </div>
+          );
+        }}
+      />
+      {list.rows && list.pagination && !list.error ? (
+        <DeskPager pagination={list.pagination} onPage={search.setPage} />
+      ) : null}
+      <ConfirmDialog
+        open={confirm !== null}
+        title={copy?.title ?? "Onay"}
+        message={copy?.message}
+        confirmLabel={copy?.confirmLabel ?? "Onayla"}
+        onCancel={() => setConfirm(null)}
+        onConfirm={() => {
+          if (!confirm) return;
+          const next = confirm;
+          setConfirm(null);
+          void run(next.kind, next.ids, false);
+        }}
+      />
+    </section>
+  );
+}
+
+function DeskFilters({
+  draft,
+  placeholder,
+  officeId,
+  offices,
+  onDraft,
+  onCommit,
+  onOffice,
+}: {
+  draft: string;
+  placeholder: string;
+  officeId: string;
+  offices: OfficeOption[];
+  onDraft: (value: string) => void;
+  onCommit: () => void;
+  onOffice: (value: string) => void;
+}) {
+  return (
+    <div className="glass-fields">
+      <label>
+        Ara
+        <input
+          type="search"
+          value={draft}
+          placeholder={placeholder}
+          enterKeyHint="search"
+          onChange={(event) => onDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            onCommit();
+          }}
+        />
+      </label>
+      <label>
+        Ofis
+        <select value={officeId} onChange={(event) => onOffice(event.target.value)}>
+          <option value="">Tüm ofisler</option>
+          {offices.map((office) => (
+            <option key={office.id} value={String(office.id)}>{office.name}</option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function DeskRows<T>({
+  rows,
+  error,
+  loading,
+  empty,
+  render,
+}: {
+  rows: T[] | null;
+  error: string | null;
+  loading: boolean;
+  empty: string;
+  render: (row: T) => ReactNode;
+}) {
+  if (rows === null || (loading && error === null && rows.length === 0)) return <Skeleton />;
+  if (error) return <p className="glass-muted">{error}</p>;
+  if (rows.length === 0) return <EmptyState message={empty} />;
+  return <>{rows.map((row) => render(row))}</>;
+}
+
+function DeskPager({
+  pagination,
+  onPage,
+}: {
+  pagination: DeskPagination;
+  onPage: (page: number) => void;
+}) {
+  const pages = Math.max(pagination.total_pages, 1);
+  const current = pagination.current_page > 0 ? pagination.current_page : 1;
+  return (
+    <nav className="glass-pager" aria-label="Sayfalama">
+      <button className="glass-btn-lite" type="button" disabled={current <= 1} onClick={() => onPage(current - 1)}>
+        Önceki
+      </button>
+      <span>Sayfa {current} / {pages}</span>
+      <button
+        className="glass-btn-lite"
+        type="button"
+        disabled={pagination.total_pages < 1 || current >= pagination.total_pages}
+        onClick={() => onPage(current + 1)}
+      >
+        Sonraki
+      </button>
+    </nav>
+  );
+}
+
+function usePagedSearch() {
+  const [draft, setDraft] = useState("");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    if (draft === q) return;
+    const timer = window.setTimeout(() => {
+      setPage(1);
+      setQ(draft);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [draft, q]);
+
+  const commit = useCallback(() => {
+    setPage(1);
+    setQ(draft);
+  }, [draft]);
+
+  return { draft, setDraft, q, page, setPage, commit };
+}
+
+function useClampPage(page: number, pagination: DeskPagination | null, setPage: (page: number) => void) {
+  useEffect(() => {
+    if (!pagination) return;
+    if (pagination.total_pages > 0 && page > pagination.total_pages) {
+      setPage(pagination.total_pages);
+    }
+  }, [page, pagination, setPage]);
+}
+
+function useOfficeOptions(): OfficeOption[] {
+  const [offices, setOffices] = useState<OfficeOption[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/v1/portal/desk/offices", { credentials: "include", headers: { Accept: "application/json" } })
+      .then(async (response) => (await response.json().catch(() => ({}))) as JsonBody)
+      .then((body) => {
+        if (!cancelled) setOffices(Array.isArray(body.data) ? mapOffices(body.data) : []);
+      })
+      .catch(() => {
+        if (!cancelled) setOffices([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return offices;
+}
+
+function useDeskPage<T>(url: string, mapRows: (rows: unknown[]) => T[]) {
+  const [rows, setRows] = useState<T[] | null>(null);
+  const [pagination, setPagination] = useState<DeskPagination | null>(null);
+  const [counts, setCounts] = useState<PortfolioCounts | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setRows(null);
+    (async () => {
+      try {
+        const response = await fetch(url, { credentials: "include", headers: { Accept: "application/json" } });
+        const body = (await response.json().catch(() => ({}))) as JsonBody;
+        if (!response.ok) {
+          throw new Error(text(body.message) || (response.status === 403 ? "Bu işlem için yetkiniz yok." : "Liste alınamadı."));
+        }
+        if (cancelled) return;
+        setRows(Array.isArray(body.data) ? mapRows(body.data) : []);
+        setPagination(readPagination(body.pagination));
+        setCounts(readCounts(body.counts));
+        setError(null);
+      } catch (reason: unknown) {
+        if (cancelled) return;
+        setRows([]);
+        setPagination(null);
+        setCounts(null);
+        setError(reason instanceof Error && reason.message ? reason.message : "Liste alınamadı.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [url, mapRows, revision]);
+
+  const reload = useCallback(() => setRevision((value) => value + 1), []);
+  return { rows, pagination, counts, error, loading, reload };
+}
+
+function listQuery(input: { page: number; q: string; officeId: string; status?: PortfolioStatus }): string {
+  const params = new URLSearchParams();
+  params.set("page", String(input.page));
+  params.set("per_page", String(PER_PAGE));
+  if (input.status) params.set("status", input.status);
+  const q = input.q.trim();
+  if (q !== "") params.set("q", q);
+  if (input.officeId !== "") params.set("office_id", input.officeId);
+  return params.toString();
+}
+
+function mapConsultants(rows: unknown[]): DeskConsultant[] {
+  return rows.flatMap((row) => {
+    const record = asRecord(row);
+    const id = Number(record.id);
+    if (!Number.isFinite(id) || id <= 0) return [];
+    const office = asRecord(record.office);
+    const role = text(record.role) || text(record.role_name) || text(record.title);
+    return [{
+      id,
+      name: personName(record),
+      email: text(record.email) || null,
+      phone: text(record.phone) || null,
+      officeName: text(office.name) || text(record.office_name) || "—",
+      roleLabel: role === "" ? null : (ROLE_LABELS[role] ?? role),
+    }];
+  });
+}
+
+function mapPortfolios(rows: unknown[]): DeskPortfolio[] {
+  return rows.flatMap((row) => {
+    const record = asRecord(row);
+    const id = Number(record.id);
+    if (!Number.isFinite(id) || id <= 0) return [];
+    const office = asRecord(record.office);
+    return [{
+      id,
+      title: text(record.title) || "—",
+      status: portfolioStatus(record),
+      officeName: text(office.name) || text(record.office_name) || "—",
+    }];
+  });
+}
+
+function mapOffices(rows: unknown[]): OfficeOption[] {
+  return rows.flatMap((row) => {
+    const record = asRecord(row);
+    const id = Number(record.id);
+    if (!Number.isFinite(id) || id <= 0) return [];
+    return [{ id, name: text(record.name) || String(id) }];
+  });
+}
+
+function portfolioStatus(record: Record<string, unknown>): PortfolioStatus {
+  const status = text(record.status);
+  if (status === "pending" || status === "listed" || status === "held") return status;
+  if (record.held === true) return "held";
+  return "listed";
+}
+
+function readCounts(value: unknown): PortfolioCounts | null {
+  const record = asRecord(value);
+  if (!("pending" in record) && !("listed" in record) && !("held" in record)) return null;
+  return {
+    pending: Math.max(0, numberOr(record.pending, 0)),
+    listed: Math.max(0, numberOr(record.listed, 0)),
+    held: Math.max(0, numberOr(record.held, 0)),
+  };
+}
+
+function confirmCopy(pending: PendingConfirm): { title: string; message: string; confirmLabel: string } {
+  if (pending.kind === "approve") {
+    const count = pending.ids.length;
+    return {
+      title: "Onayla ve yayınla",
+      message: count === 1 ? "Seçilen portföy onaylanıp yayınlanacak." : `${count} portföy onaylanıp yayınlanacak.`,
+      confirmLabel: "Onayla ve yayınla",
+    };
+  }
+  if (pending.titles.length === 1) {
+    return {
+      title: "Siteden kaldır",
+      message: `«${pending.titles[0]}» siteden kaldırılacak.`,
+      confirmLabel: "Siteden kaldır",
+    };
+  }
+  return {
+    title: "Siteden kaldır",
+    message: `${pending.ids.length} portföy siteden kaldırılacak.`,
+    confirmLabel: "Siteden kaldır",
+  };
+}
+
+function successCopy(kind: "approve" | "hold", count: number): string {
+  if (kind === "approve") {
+    return count === 1 ? "Portföy onaylandı ve yayınlandı." : "Seçilen portföyler onaylandı ve yayınlandı.";
+  }
+  return count === 1 ? "Portföy siteden kaldırıldı." : "Seçilen portföyler siteden kaldırıldı.";
+}
+
+async function postJson(url: string, body: unknown): Promise<{ ok: boolean; message: string }> {
+  const response = await fetch(url, {
+    method: "POST",
+    credentials: "include",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = (await response.json().catch(() => ({}))) as JsonBody;
+  const message = text(payload.message) || text(asRecord(payload.data).message);
+  if (!response.ok) {
+    return { ok: false, message: message || (response.status === 403 ? "Bu işlem için yetkiniz yok." : "İşlem tamamlanamadı.") };
+  }
+  return { ok: true, message };
+}
+
+function personName(record: Record<string, unknown>): string {
+  const direct = text(record.name) || text(record.full_name);
+  if (direct) return direct;
+  const joined = [text(record.first_name), text(record.last_name)].filter((part) => part !== "").join(" ");
+  return joined || "—";
+}
+
+function readPagination(value: unknown): DeskPagination {
+  const record = asRecord(value);
+  if (Object.keys(record).length === 0) return EMPTY_PAGE;
+  return {
+    current_page: numberOr(record.current_page, 1),
+    per_page: numberOr(record.per_page, PER_PAGE),
+    total_items: numberOr(record.total_items, 0),
+    total_pages: numberOr(record.total_pages, 0),
+  };
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
+  return {};
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function numberOr(value: unknown, fallback: number): number {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return fallback;
+}

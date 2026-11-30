@@ -1,159 +1,45 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { DeskStats } from "@/components/portal/DeskStats";
 import { DeskApplications, loadApplicationCounts } from "@/components/portal/desk/applications";
+import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
 import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { officeCall } from "@/components/portal/office/api";
 import { HqApprovalInbox } from "@/components/portal/office/hq-inbox";
 import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
-import { OfficeProvider, Skeleton } from "@/components/portal/office/ui";
-import { AppShell, Icon, initials, ToastProvider, useToast, type IconName, type ShellLink } from "@/components/portal/shell";
-import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
+import { Skeleton } from "@/components/portal/office/ui";
+import { HqDeskShell } from "@/components/portal/desk/HqDeskShell";
 import { PORTAL_NETWORK_COPY } from "@/content/portal-network";
-import { contentHref } from "@/lib/desk-content";
-import { countPendingStatus, deskPath, type DeskSection, type PendingCounters } from "@/lib/desk-routes";
+import { countPendingStatus, type DeskSection, type PendingCounters } from "@/lib/desk-routes";
+import type { HqDeskAccount } from "@/lib/desk-shell";
 import { canUploadTurnoverDirect, HQ_REQUESTS_PATH, parseHqRequests } from "@/lib/hq-approval";
-import { networkApiUrl, networkRole, openNetworkHome, toSummary } from "@/lib/portal-network";
-import { isAdminUser, withLang } from "@/lib/portal-ux";
+import { networkApiUrl, toSummary } from "@/lib/portal-network";
 import type { Locale } from "@/lib/locales";
 import type { NetworkSummary } from "@/types/portal-network";
 
-type DeskUser = {
-  id: number;
-  first_name: string;
-  last_name: string;
-  email: string;
-  is_admin: boolean;
-  role: string;
-};
-
-const MENU: Array<[DeskSection, string, IconName]> = [
-  ["panel", "Panel", "chart"],
-  ["basvurular", "Başvurular", "inbox"],
-  ["ofisler", "Ofisler", "grid"],
-];
-
 export function DeskApp({ section, officeId }: { section: DeskSection; officeId: string | null }) {
   return (
-    <ToastProvider>
-      <DeskShell section={section} officeId={officeId} />
-    </ToastProvider>
+    <HqDeskShell current={section} screen={`desk-${section}`}>
+      {(user) => <DeskScreen section={section} officeId={officeId} user={user} />}
+    </HqDeskShell>
   );
 }
 
-function DeskShell({ section, officeId }: { section: DeskSection; officeId: string | null }) {
+function DeskScreen({ section, officeId, user }: { section: DeskSection; officeId: string | null; user: HqDeskAccount }) {
   const params = useSearchParams();
   const lang = (params.get("lang") === "en" || params.get("lang") === "de" ? params.get("lang") : "tr") as Locale;
-  const toast = useToast();
-  const [user, setUser] = useState<DeskUser | null>(null);
-
-  useEffect(() => {
-    document.title = "StartKey · Masa";
-    let cancelled = false;
-    (async () => {
-      const session = await fetch("/api/v1/portal/session", { credentials: "include", headers: { Accept: "application/json" } });
-      if (!session.ok) {
-        window.location.href = "/portal";
-        return;
-      }
-      const body = (await session.json()) as { data?: { user?: unknown } };
-      let payload: unknown = body.data?.user ?? {};
-      try {
-        payload = await officeCall("me", null);
-      } catch {
-        // session user is enough for role flags
-      }
-      if (cancelled) return;
-      if (!isAdminUser(payload) && !openNetworkHome(payload) && !isAdminUser(body.data?.user) && !openNetworkHome(body.data?.user)) {
-        window.location.href = "/portal";
-        return;
-      }
-      const record = asRecord(isAdminUser(payload) || openNetworkHome(payload) ? payload : body.data?.user);
-      const sessionUser = asRecord(body.data?.user);
-      setUser({
-        id: Number(sessionUser.id ?? record.id ?? 0),
-        first_name: String(sessionUser.first_name ?? record.first_name ?? ""),
-        last_name: String(sessionUser.last_name ?? record.last_name ?? ""),
-        email: String(sessionUser.email ?? record.email ?? ""),
-        is_admin: isAdminUser(payload) || isAdminUser(body.data?.user),
-        role: networkRole(payload) ?? networkRole(body.data?.user) ?? (isAdminUser(payload) ? "franchise_admin" : "franchise_staff"),
-      });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (!user) {
-    return (
-      <main className="glass-loading" aria-busy="true">
-        <img className="glass-logo" alt="StartKey" src="/portal/img/startkey_logo.png" />
-        <span className="glass-spinner" />
-      </main>
-    );
-  }
-
-  const canWrite = user.is_admin || user.role === "franchise_admin";
-  const links: ShellLink[] = [
-    ...MENU.map(([key, label, icon]) => ({
-      href: withLang(deskPath(key), lang),
-      label,
-      icon,
-      current: key === section,
-    })),
-    { href: contentHref("pages", lang), label: PORTAL_CONTENT_COPY[lang].menu, icon: "globe" as IconName, current: false },
-    { href: withLang("/portal/office", lang), label: "Ofis", icon: "home" as IconName, current: false },
-  ];
-
-  async function logout() {
-    await fetch("/api/v1/portal/session", { method: "DELETE", credentials: "include" });
-    window.location.href = "/portal";
-  }
-
+  const canWrite = user.canSeeHq;
   return (
-    <OfficeProvider
-      value={{
-        officeId: 0,
-        office: { role: user.role, role_slug: user.role },
-        isAdmin: user.is_admin,
-        firstName: user.first_name,
-        jobTitle: "",
-        locale: lang,
-        userId: user.id,
-        notice: (message) => toast(message),
-        reload: () => undefined,
-      }}
-    >
-      <AppShell
-        links={links}
-        homeHref={withLang(deskPath("panel"), lang)}
-        footer={
-          <div className="glass-side-group">
-            <div className="glass-who">
-              <span className="glass-avatar">{initials(user.first_name, user.last_name)}</span>
-              <span>
-                <strong>{user.first_name} {user.last_name}</strong>
-                <small>{user.email}</small>
-              </span>
-            </div>
-            <button className="glass-nav-item" type="button" onClick={() => { void logout(); }}>
-              <Icon name="logout" />
-              <span>Çıkış</span>
-            </button>
-          </div>
-        }
-      >
-        <div className="glass-view" data-screen={`desk-${section}`}>
-          {section === "panel" ? <PanelScreen lang={lang} isAdmin={user.is_admin} role={user.role} canDecide={canWrite} /> : null}
-          {section === "basvurular" ? <DeskApplications canWrite={canWrite} showPackage={user.is_admin} /> : null}
-          {section === "ofisler" ? <FranchiseDesk officeId={officeId} searchable readOnly={!canWrite} /> : null}
-        </div>
-      </AppShell>
-    </OfficeProvider>
+    <>
+      {section === "panel" ? <PanelScreen lang={lang} isAdmin={user.is_admin} role={user.role} canDecide={canWrite} /> : null}
+      {section === "basvurular" ? <DeskApplications canWrite={canWrite} showPackage={user.is_admin} /> : null}
+      {section === "ofisler" ? <FranchiseDesk officeId={officeId} searchable readOnly={!canWrite} /> : null}
+      {section === "danismanlar" ? (canWrite ? <DeskConsultants /> : <DeskDenied />) : null}
+      {section === "portfoyler" ? (canWrite ? <DeskPortfolios /> : <DeskDenied />) : null}
+    </>
   );
 }
 
@@ -262,14 +148,12 @@ function NetworkSummaryCards({ lang }: { lang: Locale }) {
   );
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
-  if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
-  const data = value && typeof value === "object" && "data" in value ? (value as { data?: unknown }).data : null;
-  if (data && typeof data === "object" && "user" in (data as object)) {
-    const user = (data as { user?: unknown }).user;
-    if (user && typeof user === "object") return user as Record<string, unknown>;
-  }
-  return {};
+function DeskDenied() {
+  return (
+    <section className="glass-card">
+      <p>Bu işlem için yetkiniz yok.</p>
+    </section>
+  );
 }
 
 function DeskTurnoverInvoice({ canDirect }: { canDirect: boolean }) {

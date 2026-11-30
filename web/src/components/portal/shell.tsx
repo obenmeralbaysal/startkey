@@ -57,7 +57,7 @@ export function Icon({ name }: { name: IconName }) {
   );
 }
 
-export type ShellLink = { href: string; label: string; icon: IconName; current: boolean; bottomLabel?: string };
+export type ShellLink = { href: string; label: string; icon: IconName; current: boolean; bottomLabel?: string; badge?: number | null };
 
 export type ShellGroup = { id: string; label?: string; links: ShellLink[] };
 
@@ -165,6 +165,7 @@ export function AppShell({
           <Link key={item.href} className="glass-tab" href={item.href} aria-current={item.current ? "page" : undefined}>
             <Icon name={item.icon} />
             <span>{item.bottomLabel ?? item.label}</span>
+            <CountBadge count={item.badge} />
           </Link>
         ))}
         {rest.length > 0 ? (
@@ -202,8 +203,14 @@ function NavItem({ item, onNavigate }: { item: ShellLink; onNavigate?: () => voi
     <Link className="glass-nav-item" href={item.href} aria-current={item.current ? "page" : undefined} onClick={onNavigate}>
       <Icon name={item.icon} />
       <span>{item.label}</span>
+      <CountBadge count={item.badge} />
     </Link>
   );
+}
+
+function CountBadge({ count }: { count?: number | null }) {
+  if (count == null || count <= 0) return null;
+  return <span className="glass-count-badge">{count > 99 ? "99+" : count}</span>;
 }
 
 const FOCUSABLE = ':is(a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]):not([tabindex="-1"])';

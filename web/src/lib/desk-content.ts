@@ -22,6 +22,21 @@ export function articleType(tab: ContentTab): "news" | "announcement" | "blog" |
   return tab === "pages" ? null : tab;
 }
 
+/** Short locale date for the İçerik table. Missing or invalid values render as an em dash. */
+export function formatContentUpdatedAt(value: string | null | undefined, lang: string): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const locale = lang === "en" ? "en-GB" : lang === "de" ? "de-DE" : "tr-TR";
+  return new Intl.DateTimeFormat(locale, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export function canReadContent(user: unknown): boolean {
   const record = asRecord(user);
   if (!record) return false;
