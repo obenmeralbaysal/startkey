@@ -297,48 +297,12 @@ function VoiceDraft({ kind, onDemandResolved }: { kind: "portfolio" | "demand"; 
   );
 }
 
-function PhotoHqRequestForm({ portfolioId, onDone }: { portfolioId: string; onDone?: () => void }) {
-  const { officeId, notice } = useOffice();
-  const [pending, setPending] = useState(false);
-
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    const formElement = event.currentTarget;
-    const files = formElement.elements.namedItem("files");
-    const list = files instanceof HTMLInputElement && files.files ? Array.from(files.files) : [];
-    const problem = photoUploadError(list);
-    if (problem) {
-      notice(problem);
-      return;
-    }
-    const note = String(new FormData(formElement).get("note") ?? "").trim();
-    const form = new FormData();
-    form.set("type", "photo");
-    form.set("portfolio_id", String(portfolioId));
-    if (note) form.set("note", note);
-    for (const file of list) form.append("files[]", file);
-    setPending(true);
-    try {
-      await officeCall(HQ_REQUESTS_PATH, officeId, { method: "POST", form });
-      formElement.reset();
-      notice("Fotoğraf talebi merkeze gönderildi. Onaydan sonra galeriye eklenir.");
-      onDone?.();
-    } catch (error) {
-      notice(`Hata: ${error instanceof Error ? error.message : "Talep gönderilemedi."}`);
-    } finally {
-      setPending(false);
-    }
-  }
-
+function PhotoHqRequestForm(_props: { portfolioId: string; onDone?: () => void }) {
   return (
-    <form className="glass-form" data-screen="photo-hq-request" onSubmit={(event) => { void send(event); }}>
-      <h3>Fotoğrafları merkeze gönder</h3>
-      <p className="glass-muted">Dosyalar merkez onayından sonra portföy galerisine eklenir. En fazla 20 görsel, her biri 15 MB, jpeg/png/webp.</p>
-      <input name="files" type="file" accept={HQ_PHOTO_ACCEPT} multiple required />
-      <textarea name="note" placeholder="Not (isteğe bağlı)" />
-      <button className="glass-btn-lite" type="submit" disabled={pending}>{pending ? "Gönderiliyor" : "Merkeze gönder"}</button>
-    </form>
+    <div className="glass-section" data-screen="office-photo-closed">
+      <h3>Portföy görselleri</h3>
+      <p className="glass-muted">Ofisten görsel yükleme kapatıldı. Site görsellerini merkez ofisin Danışmanlar ve Ofisler ekranından yönetin.</p>
+    </div>
   );
 }
 

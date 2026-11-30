@@ -13,22 +13,22 @@ import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice
 import { Skeleton } from "@/components/portal/office/ui";
 import { HqDeskShell } from "@/components/portal/desk/HqDeskShell";
 import { PORTAL_NETWORK_COPY } from "@/content/portal-network";
-import { countPendingStatus, type DeskSection, type PendingCounters } from "@/lib/desk-routes";
+import { countPendingStatus, type DeskSection, type OfficeTab, type PendingCounters } from "@/lib/desk-routes";
 import type { HqDeskAccount } from "@/lib/desk-shell";
 import { canUploadTurnoverDirect, HQ_REQUESTS_PATH, parseHqRequests } from "@/lib/hq-approval";
 import { networkApiUrl, toSummary } from "@/lib/portal-network";
 import type { Locale } from "@/lib/locales";
 import type { NetworkSummary } from "@/types/portal-network";
 
-export function DeskApp({ section, officeId }: { section: DeskSection; officeId: string | null }) {
+export function DeskApp({ section, officeId, officeTab }: { section: DeskSection; officeId: string | null; officeTab: OfficeTab | null }) {
   return (
     <HqDeskShell current={section} screen={`desk-${section}`}>
-      {(user) => <DeskScreen section={section} officeId={officeId} user={user} />}
+      {(user) => <DeskScreen section={section} officeId={officeId} officeTab={officeTab} user={user} />}
     </HqDeskShell>
   );
 }
 
-function DeskScreen({ section, officeId, user }: { section: DeskSection; officeId: string | null; user: HqDeskAccount }) {
+function DeskScreen({ section, officeId, officeTab, user }: { section: DeskSection; officeId: string | null; officeTab: OfficeTab | null; user: HqDeskAccount }) {
   const params = useSearchParams();
   const lang = (params.get("lang") === "en" || params.get("lang") === "de" ? params.get("lang") : "tr") as Locale;
   const canWrite = user.canSeeHq;
@@ -36,7 +36,7 @@ function DeskScreen({ section, officeId, user }: { section: DeskSection; officeI
     <>
       {section === "panel" ? <PanelScreen lang={lang} isAdmin={user.is_admin} role={user.role} canDecide={canWrite} /> : null}
       {section === "basvurular" ? <DeskApplications canWrite={canWrite} showPackage={user.is_admin} /> : null}
-      {section === "ofisler" ? <FranchiseDesk officeId={officeId} searchable readOnly={!canWrite} /> : null}
+      {section === "ofisler" ? <FranchiseDesk officeId={officeId} officeTab={officeTab} searchable readOnly={!canWrite} /> : null}
       {section === "danismanlar" ? (canWrite ? <DeskConsultants /> : <DeskDenied />) : null}
       {section === "portfoyler" ? (canWrite ? <DeskPortfolios /> : <DeskDenied />) : null}
     </>
