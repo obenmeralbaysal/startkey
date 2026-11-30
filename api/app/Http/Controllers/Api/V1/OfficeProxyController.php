@@ -28,6 +28,12 @@ class OfficeProxyController extends Controller
             return response()->json(['message' => __('messages.portal.forbidden')], 401);
         }
 
+        // HQ approval box (list, decision, photo preview). Office users keep 404;
+        // franchise_admin / franchise_staff / is_admin may continue.
+        if ($this->isHqApprovalPath($path) && ! $this->canUseHqApprovalPath($session['user'])) {
+            return response()->json(['message' => __('messages.portal.forbidden')], 404);
+        }
+
         if ($request->isMethod('GET') && $this->franchiseLimitQueue($path, $session['user'])) {
             return response()->json(['data' => []]);
         }
@@ -368,8 +374,32 @@ class OfficeProxyController extends Controller
      *
      * @param  array<string, mixed>  $user
      */
+    private function isHqApprovalPath(string $path): bool
+    {
+        $clean = trim($path, '/');
+
+        return $clean === 'admin/portal-limit-requests'
+            || str_starts_with($clean, 'admin/portal-limit-requests/');
+    }
+
+    /**
+     * @param  array<string, mixed>  $user
+     */
+    private function canUseHqApprovalPath(array $user): bool
+    {
+        if (($user['is_admin'] ?? false) === true) {
+            return true;
+        }
+
+        return PortalNetworkAccess::role($user) !== null;
+    }
+
     private function franchiseLimitQueue(string $path, array $user): bool
     {
+        if (! $this->isHqApprovalPath($path)) {
+            return false;
+        }
+        // Only the exact list is short-circuited; decision and photo preview still proxy.
         $clean = trim($path, '/');
         if ($clean !== 'admin/portal-limit-requests' && ! str_ends_with($clean, '/admin/portal-limit-requests')) {
             return false;
