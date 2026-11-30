@@ -788,7 +788,7 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
       ) : (
         <div data-screen="portfolio-manual-step-2">
           <input name="title" placeholder={manual.listingTitle} value={title} onChange={(event) => setTitle(event.target.value)} />
-          {portfolioId ? <PhotoHqRequestForm portfolioId={portfolioId} /> : <p className="glass-muted">Önce taslağı kaydedin; fotoğraf merkeze o kayıttan gönderilir.</p>}
+          {portfolioId ? <PhotoHqRequestForm portfolioId={portfolioId} /> : null}
           <div className="glass-actions">
             <button className="glass-btn-lite" type="button" onClick={() => { setStep(1); notice(manual.backToast); }}>{manual.back}</button>
             <button className="glass-btn" type="button" disabled={pending} onClick={() => { finish().catch(() => notice(manual.missing)); }}>{manual.finish}</button>

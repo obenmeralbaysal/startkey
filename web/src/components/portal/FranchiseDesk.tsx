@@ -6,6 +6,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { ConfirmDialog, EmptyState, PasswordInput, Skeleton } from "@/components/portal/office/ui";
 import { OfficePinEditor } from "@/components/portal/OfficePinEditor";
 import { Sheet, useToast } from "@/components/portal/shell";
+import { OfficeSectionTabs } from "@/components/portal/desk/OfficeSectionTabs";
 import { SiteImageField } from "@/components/portal/desk/SiteImageField";
 import { deskPath, type OfficeTab } from "@/lib/desk-routes";
 import { withLang } from "@/lib/portal-ux";
@@ -86,14 +87,6 @@ const PRESENCES: Array<[Presence, string]> = [
 ];
 
 const CURRENCIES = ["TRY", "USD", "EUR", "GBP", "AZN"];
-
-const OFFICE_TABS: Array<[OfficeTab, string]> = [
-  ["genel", "Genel bilgi"],
-  ["danismanlar", "Danışmanlar"],
-  ["gorseller", "Görseller"],
-  ["paket", "Paket-limit"],
-  ["aidat", "Aidat"],
-];
 
 export function FranchiseDesk({
   officeId = null,
@@ -390,20 +383,7 @@ function OfficeCard({
           <span className="glass-pill" data-tone="hidden" title={office.location_note ?? undefined}>Konum kontrol edilmeli</span>
         ) : null}
       </div>
-      {tabbed ? (
-        <nav className="glass-tabbar" aria-label="Ofis bölümleri" data-count={OFFICE_TABS.length}>
-          {OFFICE_TABS.map(([id, label]) => (
-            <Link
-              key={id}
-              className="glass-tab"
-              href={withLang(deskPath("ofisler", office.id, id))}
-              aria-current={current === id ? "page" : undefined}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
+      {tabbed ? <OfficeSectionTabs officeId={office.id} current={current} /> : null}
       {!tabbed ? (
         <>
           <div className="glass-stats">
@@ -516,47 +496,51 @@ function OfficeUsers({ officeId, readOnly = false }: { officeId: number; readOnl
                 readOnly={readOnly}
                 onChanged={() => { void load(); }}
               />
-              {readOnly ? null : <form
-                className="glass-fields"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const form = event.currentTarget;
-                  const data = new FormData(form);
-                  void save(
-                    `/api/v1/portal/offices/${officeId}/users/${user.id}`,
-                    {
-                      first_name: data.get("first_name"),
-                      last_name: data.get("last_name"),
-                      email: data.get("email"),
-                      phone: data.get("phone") || null,
-                    },
-                    form,
-                    false,
-                  );
-                }}
-              >
-                <input name="first_name" defaultValue={user.first_name} placeholder="Ad" required />
-                <input name="last_name" defaultValue={user.last_name} placeholder="Soyad" required />
-                <input name="email" type="email" defaultValue={user.email} placeholder="E-posta" required />
-                <input name="phone" defaultValue={user.phone ?? ""} placeholder="Telefon" />
-                <button className="glass-btn-lite" type="submit">
-                  Bilgileri kaydet
-                </button>
-              </form>
-              <form
-                className="glass-fields"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const form = event.currentTarget;
-                  const password = String(new FormData(form).get("password") || "");
-                  void save(`/api/v1/portal/offices/${officeId}/users/${user.id}/password`, { password }, form, true);
-                }}
-              >
-                <PasswordInput name="password" placeholder="Yeni şifre" autoComplete="new-password" minLength={8} required />
-                <button className="glass-btn-lite" type="submit">
-                  Şifreyi kaydet
-                </button>
-              </form>}
+              {readOnly ? null : (
+                <>
+                  <form
+                    className="glass-fields"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const form = event.currentTarget;
+                      const data = new FormData(form);
+                      void save(
+                        `/api/v1/portal/offices/${officeId}/users/${user.id}`,
+                        {
+                          first_name: data.get("first_name"),
+                          last_name: data.get("last_name"),
+                          email: data.get("email"),
+                          phone: data.get("phone") || null,
+                        },
+                        form,
+                        false,
+                      );
+                    }}
+                  >
+                    <input name="first_name" defaultValue={user.first_name} placeholder="Ad" required />
+                    <input name="last_name" defaultValue={user.last_name} placeholder="Soyad" required />
+                    <input name="email" type="email" defaultValue={user.email} placeholder="E-posta" required />
+                    <input name="phone" defaultValue={user.phone ?? ""} placeholder="Telefon" />
+                    <button className="glass-btn-lite" type="submit">
+                      Bilgileri kaydet
+                    </button>
+                  </form>
+                  <form
+                    className="glass-fields"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const form = event.currentTarget;
+                      const password = String(new FormData(form).get("password") || "");
+                      void save(`/api/v1/portal/offices/${officeId}/users/${user.id}/password`, { password }, form, true);
+                    }}
+                  >
+                    <PasswordInput name="password" placeholder="Yeni şifre" autoComplete="new-password" minLength={8} required />
+                    <button className="glass-btn-lite" type="submit">
+                      Şifreyi kaydet
+                    </button>
+                  </form>
+                </>
+              )}
             </div>
           ))
         : null}

@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/portal/office/ui";
 import { useToast } from "@/components/portal/shell";
-
-const ACCEPT = "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
+import { SITE_IMAGE_ACCEPT, siteImageError } from "@/lib/site-image";
 
 type Props = {
   label: string;
@@ -51,6 +50,11 @@ export function SiteImageField({
     const file = event.target.files?.[0] ?? null;
     event.target.value = "";
     if (!file) return;
+    const error = siteImageError(file);
+    if (error) {
+      toast(error, "error");
+      return;
+    }
     if (hasImage || localUrl) {
       setPendingFile(file);
       setConfirmReplace(true);
@@ -60,6 +64,13 @@ export function SiteImageField({
   }
 
   async function upload(file: File) {
+    const error = siteImageError(file);
+    if (error) {
+      toast(error, "error");
+      setConfirmReplace(false);
+      setPendingFile(null);
+      return;
+    }
     if (busy) return;
     setBusy(true);
     const body = new FormData();
@@ -109,7 +120,7 @@ export function SiteImageField({
       )}
       {readOnly ? null : (
         <div className="glass-actions">
-          <input ref={inputRef} type="file" accept={ACCEPT} hidden onChange={onFile} />
+          <input ref={inputRef} type="file" accept={SITE_IMAGE_ACCEPT} hidden onChange={onFile} />
           <button className="glass-btn-lite" type="button" disabled={busy} onClick={pick}>
             {hasImage || localUrl ? "Değiştir" : "Görsel ekle"}
           </button>
