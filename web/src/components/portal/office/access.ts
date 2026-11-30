@@ -106,6 +106,7 @@ const SETTINGS_PAGES = [
   ["notifications", "Bildirimler"],
   ["duty", "Nöbet"],
   ["team", "Ekip"],
+  ["requests", "Merkez talepleri"],
   ["office", "Ofis"],
   ["subscription", "Abonelik"],
   ["billing", "Faturalama"],
@@ -123,6 +124,7 @@ export function settingsAllowed(page: string, role: OfficeRole, office: OfficeMe
     case "duty":
       return canManageDuty(role);
     case "team":
+    case "requests":
       return canManageTeam(role);
     case "office":
       return isManager(role);

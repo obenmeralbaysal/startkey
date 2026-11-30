@@ -18,6 +18,7 @@ import { OfficeDashboard } from "@/components/portal/office/dashboard";
 import { OfficeSettingsForm } from "@/components/portal/office/office-settings-form";
 import { PortfolioList } from "@/components/portal/office/portfolio-list";
 import { TeamSettings } from "@/components/portal/office/team-settings";
+import { OfficeHqRequests } from "@/components/portal/office/hq-inbox";
 import { ConfirmButton, ConfirmDialog, PageFrame, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
@@ -2080,6 +2081,7 @@ function Settings({ parts }: { parts: string[] }) {
   if (page === "notifications") return <SimpleList title="Bildirimler" path="notifications" />;
   if (page === "duty") return <DutyForm />;
   if (page === "team") return <TeamSettings />;
+  if (page === "requests") return <OfficeHqRequests />;
   if (page === "office") return <OfficeSettingsForm />;
   if (page === "matchmaking") return <MatchmakingForm />;
   if (page === "badges") return <BadgeForm />;

@@ -83,3 +83,10 @@ test("a me payload decides the settings HTTP status", () => {
   assert.equal(settingsHttpDecision("commission", {}), "unknown");
   assert.equal(settingsHttpDecision("badges", { data: { user: { office_id: 7 }, offices: [office("owner")] } }), "allow");
 });
+
+test("team managers also see the headquarters request list", () => {
+  const owner = settingsLinks("owner", office("owner")).map((link) => link.slug);
+  assert.equal(owner.includes("requests"), true);
+  assert.equal(settingsPageAccess("requests", "agent", office("agent")), "deny");
+  assert.equal(settingsPageAccess("requests", "office_manager", office("office_manager")), "allow");
+});

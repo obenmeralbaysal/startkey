@@ -1,0 +1,209 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+
+import { OfficeError, officeCall } from "@/components/portal/office/api";
+import { ConfirmDialog, PageFrame, useOffice } from "@/components/portal/office/ui";
+import {
+  decideBody,
+  HQ_DECISION_PATH,
+  HQ_REQUESTS_PATH,
+  parseHqRequests,
+  pendingCounts,
+  questionsFor,
+  rejectReasonMissing,
+  requestStatusLabel,
+  requestTypeLabel,
+  type HqRequest,
+  type HqRequestType,
+} from "@/lib/hq-approval";
+
+export function OfficeHqRequests() {
+  const { officeId, locale, notice } = useOffice();
+  const [rows, setRows] = useState<HqRequest[] | null>(null);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    officeCall(HQ_REQUESTS_PATH, officeId)
+      .then((payload) => {
+        if (!cancelled) setRows(parseHqRequests(payload));
+      })
+      .catch((error: Error) => {
+        if (!cancelled) {
+          setRows([]);
+          notice(`Hata: ${error.message}`);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [officeId, notice, version]);
+  return (
+    <PageFrame title="Merkez talepleri">
+      <HqRequestTable rows={rows} empty="Henüz merkez talebi yok." onReload={() => setVersion((value) => value + 1)} locale={locale} />
+    </PageFrame>
+  );
+}
+
+export function HqApprovalInbox({
+  title = "Onay kutusu",
+  canDecide = true,
+  sourcePath = HQ_DECISION_PATH,
+}: {
+  title?: string;
+  canDecide?: boolean;
+  sourcePath?: string;
+}) {
+  const { officeId, notice, locale } = useOffice();
+  const [rows, setRows] = useState<HqRequest[] | null>(null);
+  const [version, setVersion] = useState(0);
+  const [picked, setPicked] = useState<HqRequest | null>(null);
+  const [reason, setReason] = useState("");
+  const [mode, setMode] = useState<"approved" | "rejected" | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    officeCall(sourcePath, officeId)
+      .then((payload) => {
+        if (!cancelled) setRows(parseHqRequests(payload));
+      })
+      .catch((error: Error) => {
+        if (!cancelled) {
+          setRows([]);
+          notice(`Hata: ${error.message}`);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sourcePath, officeId, notice, version]);
+
+  const pending = pendingCounts(rows ?? []);
+
+  async function decide() {
+    if (!picked || !mode) return;
+    const body = decideBody(mode, reason, picked.type);
+    if (!body) {
+      notice("Red nedeni zorunludur.");
+      return;
+    }
+    try {
+      await officeCall(`${HQ_DECISION_PATH}/${picked.id}/decision`, officeId, { method: "POST", body });
+      notice(mode === "approved" ? "Talep onaylandı." : "Talep reddedildi.");
+      setPicked(null);
+      setReason("");
+      setMode(null);
+      setVersion((value) => value + 1);
+    } catch (error) {
+      notice(error instanceof OfficeError || error instanceof Error ? error.message : "Karar kaydedilemedi.");
+    }
+  }
+
+  return (
+    <section className="glass-card" data-screen="hq-approval-inbox">
+      <h2>{title}</h2>
+      <p className="ux-pending-line">Bekleyen: {pending.total}</p>
+      <HqRequestTable
+        rows={rows}
+        empty="Bekleyen talep yok."
+        onReload={() => setVersion((value) => value + 1)}
+        locale={locale}
+        actions={canDecide ? (row) => (
+          row.status === "pending" ? (
+            <span className="glass-actions">
+              <button className="glass-btn" type="button" onClick={() => { setPicked(row); setMode("approved"); setReason(""); }}>Onayla</button>
+              <button className="glass-btn-lite" type="button" onClick={() => { setPicked(row); setMode("rejected"); setReason(""); }}>Reddet</button>
+            </span>
+          ) : null
+        ) : undefined}
+      />
+      <ConfirmDialog
+        open={picked != null && mode != null}
+        title={mode === "rejected" ? "Talebi reddet" : "Talebi onayla"}
+        message={picked ? `${requestTypeLabel(picked.type)} · ${picked.office_name ?? ""}`.trim() : ""}
+        confirmLabel={mode === "rejected" ? "Reddet" : "Onayla"}
+        onConfirm={() => {
+          if (mode === "rejected" && rejectReasonMissing(reason)) {
+            notice("Red nedeni zorunludur.");
+            return;
+          }
+          void decide();
+        }}
+        onCancel={() => { setPicked(null); setMode(null); setReason(""); }}
+      >
+        {picked ? <HqDecisionFields request={picked} reason={reason} onReason={setReason} reject={mode === "rejected"} /> : null}
+      </ConfirmDialog>
+    </section>
+  );
+}
+
+function HqDecisionFields({ request, reason, onReason, reject }: { request: HqRequest; reason: string; onReason: (value: string) => void; reject: boolean }) {
+  const extras = questionsFor(request.type, "franchise_admin").filter((question) => question.id !== "reason");
+  return (
+    <>
+      {extras.length > 0 ? (
+        <ul className="ux-muted">
+          {extras.map((question) => {
+            const value = request.payload?.[question.id];
+            return <li key={question.id}><strong>{question.label}:</strong> {value == null || value === "" ? "—" : String(value)}</li>;
+          })}
+        </ul>
+      ) : null}
+      {request.note ? <p>Not: {request.note}</p> : null}
+      {reject ? (
+        <label className="ux-field">
+          <span>Red nedeni</span>
+          <textarea value={reason} onChange={(event) => onReason(event.target.value)} />
+        </label>
+      ) : null}
+    </>
+  );
+}
+
+function HqRequestTable({
+  rows,
+  empty,
+  onReload,
+  locale,
+  actions,
+}: {
+  rows: HqRequest[] | null;
+  empty: string;
+  onReload: () => void;
+  locale: string;
+  actions?: (row: HqRequest) => ReactNode;
+}) {
+  if (rows == null) return <p className="ux-muted">…</p>;
+  if (rows.length === 0) return <p className="ux-muted">{empty}</p>;
+  return (
+    <div className="ux-table-wrap">
+      <table className="ux-table">
+        <thead>
+          <tr>
+            <th>Tür</th>
+            <th>Ofis</th>
+            <th>Durum</th>
+            <th>Tarih</th>
+            {actions ? <th /> : null}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id}>
+              <td>{requestTypeLabel(row.type)}</td>
+              <td>{row.office_name || "—"}</td>
+              <td>{requestStatusLabel(row.status)}{row.reject_reason ? ` · ${row.reject_reason}` : ""}</td>
+              <td>{row.created_at ? new Date(row.created_at).toLocaleString(locale === "en" ? "en-GB" : "tr-TR") : "—"}</td>
+              {actions ? <td>{actions(row)}</td> : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button className="glass-btn-lite" type="button" onClick={onReload}>Yenile</button>
+    </div>
+  );
+}
+
+export function hqInboxTypeFilter(rows: readonly HqRequest[], type: HqRequestType | "all"): HqRequest[] {
+  return type === "all" ? [...rows] : rows.filter((row) => row.type === type);
+}
