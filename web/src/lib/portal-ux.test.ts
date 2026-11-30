@@ -63,7 +63,7 @@ test("role badges stay Turkish labels and never raw slugs", () => {
 
 test("office menu follows role access and the mobile bar is the four work items", () => {
   const owner = officeMenu("owner", office("owner"), "tr");
-  assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "branches", "notifications", "settings"]);
+  assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "branches", "turnover", "notifications", "settings"]);
   assert.equal(owner.find((entry) => entry.id === "reports")?.label, "Raporlar");
   assert.equal(owner.some((entry) => entry.id === "earnings"), false);
   const portfolios = owner.find((entry) => entry.id === "portfolios");
@@ -98,6 +98,9 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(branched.includes("branches"), true);
   assert.equal(branched.includes("team"), true);
 
+  assert.equal(officeSectionDenied(["turnover"], "owner", office("owner")), false);
+  assert.equal(officeSectionDenied(["turnover"], "office_manager", office("office_manager")), false);
+  assert.equal(officeSectionDenied(["turnover"], "agent", office("agent")), true);
   assert.equal(officeSectionDenied(["earnings"], "manager", office("manager")), true);
   assert.equal(officeSectionDenied(["reports", "earnings"], "manager", office("manager")), true);
   assert.equal(officeSectionDenied(["reports"], "manager", office("manager")), false);
@@ -124,11 +127,11 @@ test("office menu follows role access and the mobile bar is the four work items"
 test("portal home sends office roles to the summary and network roles to the network", () => {
   assert.equal(portalLandingHref({ offices: [{ id: 3, role: "agent" }], role: "agent" }, "tr"), "/portal/office");
   assert.equal(portalLandingHref({ offices: [{ id: 3 }], role: "owner" }, "de"), "/portal/office?lang=de");
-  assert.equal(portalLandingHref({ context: "network", role: "franchise_staff" }, "en"), "/portal/network/summary?lang=en");
-  assert.equal(portalLandingHref({ data: { user: { context: "network", role: "franchise_admin" } } }, null), "/portal/network/summary");
+  assert.equal(portalLandingHref({ context: "network", role: "franchise_staff" }, "en"), "/portal/desk/panel?lang=en");
+  assert.equal(portalLandingHref({ data: { user: { context: "network", role: "franchise_admin" } } }, null), "/portal/desk/panel");
   assert.equal(portalLandingHref({ is_admin: true, offices: [{ id: 1 }] }, "tr"), "/portal/office");
-  assert.equal(portalLandingHref({ is_admin: true, offices: [{ id: 1 }] }, "tr", "1"), null);
-  assert.equal(portalLandingHref({ is_admin: true, offices: [] }, "tr"), null);
+  assert.equal(portalLandingHref({ is_admin: true, offices: [{ id: 1 }] }, "tr", "1"), "/portal/desk/panel");
+  assert.equal(portalLandingHref({ is_admin: true, offices: [] }, "tr"), "/portal/desk/panel");
 });
 
 test("network chrome stays the three read-only items", () => {

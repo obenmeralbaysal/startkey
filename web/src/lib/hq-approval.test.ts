@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  canActOnMemberRow,
+  canUploadTurnoverDirect,
+  canWithdrawHqRequest,
+  decideBody,
+  hqRequestBody,
+  hqWithdrawPath,
+  memberPendingRequest,
+  normalizeHqStatus,
+  parseHqRequests,
+  pendingCounts,
+  questionsFor,
+  rejectReasonMissing,
+  requestStatusLabel,
+  requestTypeLabel,
+} from "./hq-approval.ts";
+
+test("reject reason is required except for legacy limit decisions", () => {
+  assert.equal(rejectReasonMissing("  "), true);
+  assert.equal(decideBody("rejected", "", "role_change"), null);
+  assert.deepEqual(decideBody("rejected", "  Eksik evrak  ", "person_add"), { status: "rejected", reject_reason: "Eksik evrak" });
+  assert.deepEqual(decideBody("approved", "", "role_change"), { status: "done" });
+  assert.deepEqual(decideBody("rejected", "", "limit"), { status: "rejected" });
+});
+
+test("owner cannot act on their own team row", () => {
+  assert.equal(canActOnMemberRow(9, "owner", 9, "owner"), false);
+  assert.equal(canActOnMemberRow(9, "owner", 4, "agent"), true);
+  assert.equal(canActOnMemberRow(4, "office_manager", 4, "office_manager"), false);
+  assert.equal(canActOnMemberRow(4, "office_manager", 9, "owner"), true);
+});
+
+test("request body and type-specific questions stay complete", () => {
+  assert.deepEqual(hqRequestBody("role_change", { user_id: 4, role_id: 2 }, "yükseltme"), {
+    type: "role_change",
+    payload: { user_id: 4, role_id: 2 },
+    note: "yükseltme",
+  });
+  const roleQs = questionsFor("role_change", "owner").map((q) => q.id);
+  assert.deepEqual(roleQs, ["role_id", "reason"]);
+  const photoAdmin = questionsFor("photo", "franchise_admin").map((q) => q.id);
+  const photoOffice = questionsFor("photo", "owner").map((q) => q.id);
+  assert.deepEqual(photoAdmin, ["subject", "quality"]);
+  assert.deepEqual(photoOffice, ["subject", "note"]);
+  assert.equal(requestTypeLabel("turnover_invoice"), "Ciro faturası");
+  assert.equal(requestTypeLabel("branch_change"), "Şube değişikliği");
+  assert.equal(requestTypeLabel("ttbs_change"), "TTBS değişikliği");
+  assert.equal(requestStatusLabel("pending"), "Onay bekliyor");
+});
+
+test("parses mixed limit and franchise rows and counts pending", () => {
+  const rows = parseHqRequests({
+    data: [
+      { id: 1, type: "role_change", status: "pending", payload: { user_id: 4 } },
+      { id: 2, resource: "users", quantity: 3, status: "pending" },
+      { id: 3, type: "person_add", status: "done" },
+      { id: 4, type: "review", status: "rejected", reject_reason: "uygunsuz" },
+    ],
+  });
+  assert.equal(rows.length, 4);
+  assert.equal(rows[1]?.type, "limit");
+  assert.equal(rows[2]?.status, "approved");
+  const counts = pendingCounts(rows);
+  assert.equal(counts.total, 2);
+  assert.equal(counts.byType.role_change, 1);
+  assert.equal(counts.byType.limit, 1);
+  assert.equal(memberPendingRequest(rows, 4, "role_change")?.id, 1);
+});
+
+test("pending HQ requests can be withdrawn by the requester or office manager", () => {
+  assert.equal(hqWithdrawPath(18), "hq-requests/18/withdraw");
+  assert.equal(normalizeHqStatus("withdrawn"), "withdrawn");
+  assert.equal(normalizeHqStatus("cancelled"), "withdrawn");
+  assert.equal(requestStatusLabel("withdrawn"), "Geri çekildi");
+  const pending = { status: "pending", requested_by_id: 7, requested_by: "Ada Yılmaz" };
+  assert.equal(canWithdrawHqRequest(pending, { userId: 7, role: "agent" }), true);
+  assert.equal(canWithdrawHqRequest(pending, { userId: 8, role: "agent" }), false);
+  assert.equal(canWithdrawHqRequest(pending, { userId: 8, role: "owner" }), true);
+  assert.equal(canWithdrawHqRequest({ status: "withdrawn", requested_by_id: 7 }, { userId: 7, role: "owner" }), false);
+  assert.equal(canWithdrawHqRequest({ status: "approved", requested_by_id: 7 }, { userId: 7, role: "agent" }), false);
+  assert.equal(canWithdrawHqRequest({ status: "pending", requested_by: "7" }, { userId: 7, role: "agent" }), true);
+  const rows = parseHqRequests({ data: [{ id: 9, type: "photo", status: "withdrawn", requested_by: "Ada", requested_by_id: 7 }] });
+  assert.equal(rows[0]?.status, "withdrawn");
+  assert.equal(rows[0]?.requested_by, "Ada");
+  assert.equal(rows[0]?.requested_by_id, 7);
+});
+
+test("center roles upload turnover invoices without approval, office cannot", () => {
+  assert.equal(canUploadTurnoverDirect("franchise_admin"), true);
+  assert.equal(canUploadTurnoverDirect("franchise_staff"), true);
+  assert.equal(canUploadTurnoverDirect("admin", true), true);
+  assert.equal(canUploadTurnoverDirect("owner"), false);
+  assert.equal(canUploadTurnoverDirect("office_manager"), false);
+  assert.equal(canUploadTurnoverDirect("agent"), false);
+});

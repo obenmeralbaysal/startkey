@@ -18,10 +18,15 @@ import { OfficeDashboard } from "@/components/portal/office/dashboard";
 import { OfficeSettingsForm } from "@/components/portal/office/office-settings-form";
 import { PortfolioList } from "@/components/portal/office/portfolio-list";
 import { TeamSettings } from "@/components/portal/office/team-settings";
+import { OfficeHqRequests } from "@/components/portal/office/hq-inbox";
+import { Matches } from "@/components/portal/office/matches";
+import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
 import { ConfirmButton, ConfirmDialog, PageFrame, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { HQ_REQUESTS_PATH, hqRequestBody } from "@/lib/hq-approval";
+import { APPROVAL_SENT } from "@/lib/office-settings";
 import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
 import {
   applyDemandVoiceDraft,
@@ -97,11 +102,12 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
   if (head === "listings") return <PortfolioList />;
   if (head === "portfolios") return id === "new" ? <PortfolioNew step={parts[2]} /> : id ? <PortfolioDetail id={id} /> : <PortfolioList />;
   if (head === "demands") return <DemandScreen id={id} />;
-  if (head === "matches") return <SimpleList title={PORTAL_UX_COPY[locale].matches} path="matches" />;
+  if (head === "matches") return <Matches />;
   if (head === "calendar") return <Calendar />;
   if (head === "earnings") return <section className="glass-card"><p>{PORTAL_UX_COPY[locale].denied}</p></section>;
   if (head === "reports") return roleOf(office) === "agent" ? <SimpleList title={PORTAL_UX_COPY[locale].performance} path="reports/closings" /> : <ReportsHub parts={parts} tab={tab} />;
   if (head === "collaborations") return <Collaborations />;
+  if (head === "turnover") return <TurnoverInvoiceForm />;
   if (head === "lease") return <Lease />;
   if (head === "branches") return <BranchList />;
   if (head === "settings") return <Settings parts={parts.slice(1)} />;
@@ -291,52 +297,50 @@ function VoiceDraft({ kind, onDemandResolved }: { kind: "portfolio" | "demand"; 
   );
 }
 
-function ChunkedMedia({ id, onDone }: { id: string; onDone: () => void }) {
+function PhotoHqRequestForm({ portfolioId, onDone }: { portfolioId: string; onDone?: () => void }) {
   const { officeId, notice } = useOffice();
-  const [progress, setProgress] = useState("");
+  const [pending, setPending] = useState(false);
 
-  async function send(file: File) {
-    const fileType = file.type.startsWith("video/") ? "video" : "image";
-    const max = fileType === "video" ? 200 * 1024 * 1024 : 10 * 1024 * 1024;
-    if (file.size > max) {
-      notice(fileType === "video" ? "Video 200 MB sınırını aşıyor." : "Görsel 10 MB sınırını aşıyor.");
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const files = formElement.elements.namedItem("files");
+    const list = files instanceof HTMLInputElement && files.files ? Array.from(files.files) : [];
+    if (list.length === 0) {
+      notice("Gönderilecek dosya seçin.");
       return;
     }
-    const uploadId = crypto.randomUUID();
-    const chunkSize = 2 * 1024 * 1024;
-    const total = Math.max(1, Math.ceil(file.size / chunkSize));
-    for (let index = 0; index < total; index += 1) {
-      const form = new FormData();
-      form.append("file", file.slice(index * chunkSize, (index + 1) * chunkSize), file.name);
-      form.append("upload_id", uploadId);
-      form.append("chunk_index", String(index));
-      form.append("total_chunks", String(total));
-      form.append("file_name", file.name);
-      form.append("file_type", fileType);
-      setProgress(`${index + 1}/${total}`);
-      await officeCall(`portfolios/${id}/media/upload-chunk`, officeId, { method: "POST", form });
+    const note = String(form.get("note") ?? "").trim();
+    setPending(true);
+    try {
+      await officeCall(HQ_REQUESTS_PATH, officeId, {
+        method: "POST",
+        body: hqRequestBody("photo", {
+          portfolio_id: Number(portfolioId) || portfolioId,
+          file_names: list.map((file) => file.name),
+          file_sizes: list.map((file) => file.size),
+          file_types: list.map((file) => file.type),
+        }, note),
+      });
+      formElement.reset();
+      notice("Fotoğraf talebi merkeze gönderildi. Dosyalar bu turda portföye eklenmez.");
+      onDone?.();
+    } catch (error) {
+      notice(`Hata: ${error instanceof Error ? error.message : "Talep gönderilemedi."}`);
+    } finally {
+      setPending(false);
     }
-    await officeCall(`portfolios/${id}/media/finalize-upload`, officeId, {
-      method: "POST",
-      body: { upload_id: uploadId, total_chunks: total, file_name: file.name, file_type: fileType, total_size: file.size },
-    });
-    setProgress("");
-    notice("Dosya eklendi.");
-    onDone();
   }
 
   return (
-    <form className="glass-form" onSubmit={(event) => {
-      event.preventDefault();
-      const file = event.currentTarget.elements.namedItem("file");
-      if (!(file instanceof HTMLInputElement) || !file.files?.[0]) {
-        return;
-      }
-      send(file.files[0]).catch((error: Error) => { setProgress(""); notice(`Hata: ${error.message}`); });
-    }}>
-      <h3>Büyük dosya</h3>
-      <input name="file" type="file" accept="image/*,video/mp4,video/webm" required />
-      <button className="glass-btn-lite" type="submit">{progress ? `Yükleniyor ${progress}` : "Parça parça yükle"}</button>
+    <form className="glass-form" data-screen="photo-hq-request" onSubmit={(event) => { void send(event); }}>
+      <h3>Fotoğrafları merkeze gönder</h3>
+      <p className="glass-muted">Ofisten doğrudan yükleme yok. Danışman dosya adlarını merkez onay kutusuna fotoğraf talebi olarak yollar.</p>
+      <input name="files" type="file" accept="image/*,video/mp4,video/webm,application/pdf" multiple required />
+      <textarea name="note" placeholder="Not (isteğe bağlı)" />
+      <button className="glass-btn-lite" type="submit" disabled={pending}>{pending ? "Gönderiliyor" : "Merkeze gönder"}</button>
     </form>
   );
 }
@@ -718,27 +722,6 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
     }
   }
 
-  async function uploadMedia(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!portfolioId || pending) return;
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    const file = form.get("files[]");
-    if (!(file instanceof File) || file.size === 0) {
-      notice(manual.missing);
-      return;
-    }
-    setPending(true);
-    try {
-      await officeCall(`portfolios/${portfolioId}/media`, officeId, { method: "POST", form });
-      formElement.reset();
-      notice(manual.uploaded);
-    } catch (error) {
-      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
-    } finally {
-      setPending(false);
-    }
-  }
 
   async function finish() {
     if (!portfolioId || pending) return;
@@ -844,11 +827,7 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
       ) : (
         <div data-screen="portfolio-manual-step-2">
           <input name="title" placeholder={manual.listingTitle} value={title} onChange={(event) => setTitle(event.target.value)} />
-          <form className="glass-form" onSubmit={(event) => { uploadMedia(event).catch(() => notice(manual.missing)); }}>
-            <input name="files[]" type="file" accept="image/*,video/mp4,application/pdf" required />
-            <button className="glass-btn-lite" type="submit" disabled={pending}>{manual.upload}</button>
-          </form>
-          {portfolioId ? <ChunkedMedia id={portfolioId} onDone={() => undefined} /> : null}
+          {portfolioId ? <PhotoHqRequestForm portfolioId={portfolioId} /> : <p className="glass-muted">Önce taslağı kaydedin; fotoğraf merkeze o kayıttan gönderilir.</p>}
           <div className="glass-actions">
             <button className="glass-btn-lite" type="button" onClick={() => { setStep(1); notice(manual.backToast); }}>{manual.back}</button>
             <button className="glass-btn" type="button" disabled={pending} onClick={() => { finish().catch(() => notice(manual.missing)); }}>{manual.finish}</button>
@@ -1217,15 +1196,7 @@ function PortfolioDetail({ id }: { id: string }) {
         <input id="sahibinden-url" name="url" placeholder="Sahibinden ilan adresi" required />
         <button className="glass-btn-lite" type="submit">Sahibinden üzerinden doldur</button>
       </form>
-      <form onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        officeCall(`portfolios/${id}/media`, officeId, { method: "POST", form }).then(() => { notice("Görsel eklendi."); item.reload(); }).catch((error: Error) => notice(`Hata: ${error.message}`));
-      }}>
-        <input name="files[]" type="file" accept="image/*,video/mp4,application/pdf" required />
-        <button className="glass-btn-lite" type="submit">Dosya yükle</button>
-      </form>
-      <ChunkedMedia id={id} onDone={() => item.reload()} />
+      <PhotoHqRequestForm portfolioId={id} onDone={() => item.reload()} />
       {canVerify(office) ? (
         <Form title="Geri çevir" onSubmit={async (form) => { await act(`portfolios/${id}/reject`, { rejection_reason: form.get("rejection_reason") }); }}>
           <textarea name="rejection_reason" minLength={5} placeholder="Gerekçe" required />
@@ -2080,6 +2051,7 @@ function Settings({ parts }: { parts: string[] }) {
   if (page === "notifications") return <SimpleList title="Bildirimler" path="notifications" />;
   if (page === "duty") return <DutyForm />;
   if (page === "team") return <TeamSettings />;
+  if (page === "requests") return <OfficeHqRequests />;
   if (page === "office") return <OfficeSettingsForm />;
   if (page === "matchmaking") return <MatchmakingForm />;
   if (page === "badges") return <BadgeForm />;
@@ -2118,10 +2090,12 @@ function BranchList() {
     }
     setFieldError("");
     try {
-      await officeCall("branches", officeId, { method: "POST", body: branchBody(name) });
+      await officeCall(HQ_REQUESTS_PATH, officeId, {
+        method: "POST",
+        body: hqRequestBody("branch_change", { action: "create", name: name.trim() }),
+      });
       setName("");
-      notice(copy.saved);
-      list.reload();
+      notice(APPROVAL_SENT);
     } catch (error) {
       if (error instanceof OfficeError && error.fields.name) setFieldError(error.fields.name);
       else notice(error instanceof Error ? error.message : copy.savedError);
@@ -2131,9 +2105,11 @@ function BranchList() {
   async function rename(id: string, next: string) {
     if (!writable || !next.trim()) return;
     try {
-      await officeCall(`branches/${id}`, officeId, { method: "PUT", body: branchBody(next) });
-      notice(copy.saved);
-      list.reload();
+      await officeCall(HQ_REQUESTS_PATH, officeId, {
+        method: "POST",
+        body: hqRequestBody("branch_change", { action: "update", branch_id: Number(id), name: next.trim() }),
+      });
+      notice(APPROVAL_SENT);
     } catch (error) {
       notice(error instanceof Error ? error.message : copy.savedError);
     }

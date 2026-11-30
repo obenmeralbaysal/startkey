@@ -8,7 +8,8 @@ import {
 } from "../components/portal/office/access.ts";
 import { PORTAL_UX_COPY } from "../content/portal-ux.ts";
 import type { Locale } from "./locales.ts";
-import { NETWORK_MENU, networkHome, networkWriteControls, showNetworkPortal } from "./portal-network.ts";
+import { deskPath } from "./desk-routes.ts";
+import { NETWORK_MENU, networkWriteControls, showNetworkPortal } from "./portal-network.ts";
 
 export const SECTION_DENIED_TEXT = "Bu sekmeye erişiminiz yok.";
 
@@ -54,7 +55,8 @@ export type OfficeMenuIcon =
   | "key"
   | "sliders"
   | "grid"
-  | "bell";
+  | "bell"
+  | "tag";
 
 export type OfficeMenuItem = {
   id: string;
@@ -133,6 +135,9 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   if (canManageOffice(role, office) || canWriteBranches(role)) {
     manage.push(item("branches", "/portal/office/branches", copy.branches, "manage", "grid"));
   }
+  if (role === "owner" || role === "office_manager") {
+    manage.push(item("turnover", "/portal/office/turnover", copy.turnoverInvoice, "manage", "tag"));
+  }
   if (settingsAllowed("notifications", role, office)) {
     manage.push(item("notifications", "/portal/office/settings/notifications", copy.notifications, "manage", "bell"));
   }
@@ -152,6 +157,7 @@ export function officeSectionDenied(parts: readonly string[], role: OfficeRole, 
   if (!head) return false;
   if (head === "earnings" || (head === "reports" && parts[1] === "earnings")) return true;
   if (head === "branches") return !(canManageOffice(role, office) || canWriteBranches(role));
+  if (head === "turnover") return role !== "owner" && role !== "office_manager";
   if (head === "settings") {
     const page = parts[1];
     if (!page) return false;
@@ -256,9 +262,10 @@ export function showPendingCard(meta: DashboardMeta, localRole: string, denied: 
 
 /** Logged-in office roles leave /portal. Franchise desk stays only for an admin without an office, or an admin who asked for it. */
 export function portalLandingHref(user: unknown, lang?: string | null, desk?: string | null): string | null {
-  if (showNetworkPortal(user)) return networkHome(lang);
-  if (desk === "1" && isAdminUser(user)) return null;
+  if (showNetworkPortal(user)) return withLang(deskPath("panel"), lang);
+  if (desk === "1" && isAdminUser(user)) return withLang(deskPath("panel"), lang);
   if (officesOf(user).length > 0 || !isAdminUser(user)) return officeHome(lang);
+  if (isAdminUser(user)) return withLang(deskPath("panel"), lang);
   return null;
 }
 
@@ -451,7 +458,7 @@ function unwrapUser(source: unknown): Record<string, unknown> {
   return root;
 }
 
-function isAdminUser(user: unknown): boolean {
+export function isAdminUser(user: unknown): boolean {
   return unwrapUser(user).is_admin === true;
 }
 
