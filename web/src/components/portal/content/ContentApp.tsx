@@ -18,7 +18,7 @@ import {
   type ContentTab,
 } from "@/lib/desk-content";
 import { deskPath } from "@/lib/desk-routes";
-import { hqDeskLinks } from "@/lib/desk-shell";
+import { hqDeskLinks, loadPortfolioPendingCount, subscribePortfolioPending } from "@/lib/desk-shell";
 import type { Locale } from "@/lib/locales";
 import { networkLang, networkRole } from "@/lib/portal-network";
 import { withLang } from "@/lib/portal-ux";
@@ -67,6 +67,7 @@ function ContentScreen({ parts }: { parts: string[] }) {
   const tab = tabFromParts(parts);
   const toast = useToast();
   const [gate, setGate] = useState<Gate>({ status: "loading", first: "", last: "", roleLabel: "", canWrite: false });
+  const [portfolioPending, setPortfolioPending] = useState<number | null>(null);
   const [items, setItems] = useState<ContentItem[] | null>(null);
   const [editing, setEditing] = useState<ContentItem | "new" | null>(null);
   const [error, setError] = useState("");
@@ -119,14 +120,31 @@ function ContentScreen({ parts }: { parts: string[] }) {
     void loadList();
   }, [gate.status, loadList]);
 
+  useEffect(() => {
+    if (gate.status !== "ready" || !gate.canWrite) return;
+    let cancelled = false;
+    const load = () => {
+      void loadPortfolioPendingCount().then((count) => {
+        if (!cancelled) setPortfolioPending(count);
+      });
+    };
+    load();
+    const stop = subscribePortfolioPending(load);
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [gate.canWrite, gate.status]);
+
   const links = useMemo(
     () => hqDeskLinks({
       lang,
       canSeeHq: gate.canWrite,
       contentLabel: copy.menu,
       current: "icerik",
+      portfolioPending,
     }),
-    [copy.menu, gate.canWrite, lang],
+    [copy.menu, gate.canWrite, lang, portfolioPending],
   );
 
   async function logout() {

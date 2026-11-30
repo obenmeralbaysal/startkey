@@ -16,7 +16,7 @@ import { AppShell, Icon, initials, ToastProvider, useToast } from "@/components/
 import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
 import { PORTAL_NETWORK_COPY } from "@/content/portal-network";
 import { countPendingStatus, deskPath, type DeskSection, type PendingCounters } from "@/lib/desk-routes";
-import { hqDeskLinks } from "@/lib/desk-shell";
+import { hqDeskLinks, loadPortfolioPendingCount, subscribePortfolioPending } from "@/lib/desk-shell";
 import { canUploadTurnoverDirect, HQ_REQUESTS_PATH, parseHqRequests } from "@/lib/hq-approval";
 import { networkApiUrl, networkRole, openNetworkHome, toSummary } from "@/lib/portal-network";
 import { isAdminUser, withLang } from "@/lib/portal-ux";
@@ -45,6 +45,8 @@ function DeskShell({ section, officeId }: { section: DeskSection; officeId: stri
   const lang = (params.get("lang") === "en" || params.get("lang") === "de" ? params.get("lang") : "tr") as Locale;
   const toast = useToast();
   const [user, setUser] = useState<DeskUser | null>(null);
+  const [portfolioPending, setPortfolioPending] = useState<number | null>(null);
+  const canWrite = user !== null && (user.is_admin || user.role === "franchise_admin");
 
   useEffect(() => {
     document.title = "StartKey · Masa";
@@ -83,6 +85,22 @@ function DeskShell({ section, officeId }: { section: DeskSection; officeId: stri
     };
   }, []);
 
+  useEffect(() => {
+    if (!canWrite) return;
+    let cancelled = false;
+    const load = () => {
+      void loadPortfolioPendingCount().then((count) => {
+        if (!cancelled) setPortfolioPending(count);
+      });
+    };
+    load();
+    const stop = subscribePortfolioPending(load);
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [canWrite]);
+
   if (!user) {
     return (
       <main className="glass-loading" aria-busy="true">
@@ -92,12 +110,12 @@ function DeskShell({ section, officeId }: { section: DeskSection; officeId: stri
     );
   }
 
-  const canWrite = user.is_admin || user.role === "franchise_admin";
   const links = hqDeskLinks({
     lang,
     canSeeHq: canWrite,
     contentLabel: PORTAL_CONTENT_COPY[lang].menu,
     current: section,
+    portfolioPending,
   });
 
   async function logout() {

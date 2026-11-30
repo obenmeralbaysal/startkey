@@ -197,7 +197,52 @@ class PortalSessionController extends Controller
 
     public function deskPortfolios(Request $request): JsonResponse
     {
-        return $this->deskIndex($request, 'desk/portfolios', ['page', 'per_page', 'q', 'office_id', 'status']);
+        return $this->deskIndex($request, 'desk/portfolios', ['page', 'per_page', 'q', 'office_id', 'status'], true);
+    }
+
+    public function deskPortfolioCounts(Request $request): JsonResponse
+    {
+        $session = $this->session($request);
+        if ($session === null) {
+            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+        }
+
+        try {
+            $remote = $this->reonix->get('desk/portfolios/counts', [], $session['token']);
+        } catch (ReonixException $e) {
+            $forbidden = $e->error === 'forbidden' || $e->status === 403;
+
+            return response()->json([
+                'message' => $this->message($forbidden ? 'forbidden' : $e->error),
+            ], $forbidden ? 403 : 422);
+        }
+
+        return response()->json([
+            'counts' => $this->portfolioCounts($remote) ?? [
+                'pending' => 0,
+                'listed' => 0,
+                'held' => 0,
+            ],
+        ]);
+    }
+
+    public function deskPortfolioApprove(Request $request, int $id): JsonResponse
+    {
+        return $this->proxy($request, 'post', "desk/portfolios/{$id}/approve");
+    }
+
+    public function deskPortfolioCatalogueBatch(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'min:1'],
+            'action' => ['required', 'in:approve,hold'],
+        ]);
+
+        return $this->proxy($request, 'post', 'desk/portfolios/catalogue-batch', [
+            'ids' => array_values($data['ids']),
+            'action' => $data['action'],
+        ]);
     }
 
     public function officePresence(Request $request, int $id): JsonResponse
@@ -279,11 +324,12 @@ class PortalSessionController extends Controller
     }
 
     /**
-     * Desk lists keep upstream pagination. `proxy()` returns only `data`.
+     * Desk lists keep upstream pagination. `proxy()` returns only `data`,
+     * so portfolio `counts` are copied here when Reonix sends them.
      *
      * @param  list<string>  $keys
      */
-    private function deskIndex(Request $request, string $path, array $keys): JsonResponse
+    private function deskIndex(Request $request, string $path, array $keys, bool $withCounts = false): JsonResponse
     {
         $session = $this->session($request);
         if ($session === null) {
@@ -325,10 +371,84 @@ class PortalSessionController extends Controller
             'total_pages' => 0,
         ];
 
-        return response()->json([
+        $body = [
             'data' => $rows,
             'pagination' => $pagination,
-        ]);
+        ];
+        if ($withCounts) {
+            $counts = $this->portfolioCounts($remote);
+            if ($counts !== null) {
+                $body['counts'] = $counts;
+            }
+        }
+
+        return response()->json($body);
+    }
+
+    /**
+     * @param  array<string, mixed>  $remote
+     * @return array{pending: int, listed: int, held: int}|null
+     */
+    private function portfolioCounts(array $remote): ?array
+    {
+        $sources = [];
+        if (is_array($remote['counts'] ?? null)) {
+            $sources[] = $remote['counts'];
+        }
+        $data = $remote['data'] ?? null;
+        if (is_array($data) && array_is_list($data) === false) {
+            if (is_array($data['counts'] ?? null)) {
+                $sources[] = $data['counts'];
+            }
+            $sources[] = $data;
+        }
+
+        foreach ($sources as $source) {
+            $counts = $this->normalizePortfolioCounts($source);
+            if ($counts !== null) {
+                return $counts;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $source
+     * @return array{pending: int, listed: int, held: int}|null
+     */
+    private function normalizePortfolioCounts(array $source): ?array
+    {
+        $keys = ['pending', 'listed', 'held'];
+        $present = false;
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $source)) {
+                $present = true;
+                break;
+            }
+        }
+        if (! $present) {
+            return null;
+        }
+
+        $counts = [];
+        foreach ($keys as $key) {
+            $counts[$key] = $this->countValue($source[$key] ?? 0);
+        }
+
+        return $counts;
+    }
+
+    private function countValue(mixed $value): int
+    {
+        if (is_int($value)) {
+            return max(0, $value);
+        }
+        if (is_float($value) || (is_string($value) && is_numeric($value))) {
+            return max(0, (int) $value);
+        }
+
+        return 0;
     }
 
     private function proxy(Request $request, string $method, string $path, array $data = []): JsonResponse

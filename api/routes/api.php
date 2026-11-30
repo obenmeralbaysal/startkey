@@ -72,6 +72,9 @@ Route::prefix('v1')->group(function () {
         Route::get('portal/desk/offices', [PortalSessionController::class, 'deskOffices']);
         Route::get('portal/desk/consultants', [PortalSessionController::class, 'deskConsultants']);
         Route::get('portal/desk/portfolios', [PortalSessionController::class, 'deskPortfolios']);
+        Route::get('portal/desk/portfolios/counts', [PortalSessionController::class, 'deskPortfolioCounts']);
+        Route::post('portal/desk/portfolios/catalogue-batch', [PortalSessionController::class, 'deskPortfolioCatalogueBatch']);
+        Route::post('portal/desk/portfolios/{id}/approve', [PortalSessionController::class, 'deskPortfolioApprove'])->whereNumber('id');
         Route::get('portal/desk/stats', [PortalSessionController::class, 'deskStats']);
         Route::get('portal/network/summary', [PortalNetworkController::class, 'summary']);
         Route::get('portal/network/offices', [PortalNetworkController::class, 'offices']);

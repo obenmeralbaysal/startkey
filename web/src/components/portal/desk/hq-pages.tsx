@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { useToast } from "@/components/portal/shell";
+import { refreshPortfolioPending } from "@/lib/desk-shell";
 
 const PER_PAGE = 20;
 
@@ -25,19 +26,40 @@ type DeskConsultant = {
   roleLabel: string | null;
 };
 
+type PortfolioStatus = "pending" | "listed" | "held";
+
 type DeskPortfolio = {
   id: number;
   title: string;
-  held: boolean;
+  status: PortfolioStatus;
   officeName: string;
 };
 
-type PortfolioStatus = "" | "listed" | "held";
+type PortfolioCounts = { pending: number; listed: number; held: number };
 
 type JsonBody = {
   message?: unknown;
   data?: unknown;
   pagination?: unknown;
+  counts?: unknown;
+};
+
+const STATUS_TABS: Array<{ status: PortfolioStatus; label: string }> = [
+  { status: "pending", label: "Onay bekleyen" },
+  { status: "listed", label: "Yayında" },
+  { status: "held", label: "Kaldırılmış" },
+];
+
+const STATUS_LABEL: Record<PortfolioStatus, string> = {
+  pending: "Onay bekleyen",
+  listed: "Yayında",
+  held: "Kaldırılmış",
+};
+
+const STATUS_TONE: Record<PortfolioStatus, "hidden" | "active" | "passive"> = {
+  pending: "hidden",
+  listed: "active",
+  held: "passive",
 };
 
 const EMPTY_PAGE: DeskPagination = {
@@ -103,81 +125,163 @@ export function DeskConsultants() {
   );
 }
 
+type PendingConfirm =
+  | { kind: "approve"; ids: number[] }
+  | { kind: "hold"; ids: number[]; titles: string[] };
+
 export function DeskPortfolios() {
   const toast = useToast();
   const search = usePagedSearch();
   const [officeId, setOfficeId] = useState("");
-  const [status, setStatus] = useState<PortfolioStatus>("");
-  const [busyId, setBusyId] = useState<number | null>(null);
-  const [holdId, setHoldId] = useState<number | null>(null);
+  const [status, setStatus] = useState<PortfolioStatus>("pending");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [acting, setActing] = useState(false);
+  const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
   const offices = useOfficeOptions();
   const url = `/api/v1/portal/desk/portfolios?${listQuery({ page: search.page, q: search.q, officeId, status })}`;
   const list = useDeskPage(url, mapPortfolios);
   useClampPage(search.page, list.pagination, search.setPage);
-  const hold = list.rows?.find((row) => row.id === holdId) ?? null;
 
-  async function catalogue(id: number, held: boolean) {
-    setBusyId(id);
+  const rows = list.rows ?? [];
+  const pageIds = rows.map((row) => row.id);
+  const selectedRows = rows.filter((row) => selected.includes(row.id));
+  const approvable = selectedRows.filter((row) => row.status !== "listed").map((row) => row.id);
+  const removable = selectedRows.filter((row) => row.status === "listed");
+  const allChecked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
+  const someChecked = selected.length > 0 && !allChecked;
+  const copy = confirm ? confirmCopy(confirm) : null;
+
+  useEffect(() => {
+    setSelected([]);
+  }, [url]);
+
+  async function run(kind: "approve" | "hold", ids: number[], single: boolean) {
+    if (ids.length === 0) return;
+    setActing(true);
     try {
-      const response = await fetch(`/api/v1/portal/portfolios/${id}/catalogue`, {
-        method: "POST",
-        credentials: "include",
-        headers: { Accept: "application/json", "Content-Type": "application/json" },
-        body: JSON.stringify({ held }),
-      });
-      const body = (await response.json().catch(() => ({}))) as JsonBody;
+      const response = single && kind === "approve"
+        ? await postJson(`/api/v1/portal/desk/portfolios/${ids[0]}/approve`, {})
+        : await postJson("/api/v1/portal/desk/portfolios/catalogue-batch", { ids, action: kind });
       if (!response.ok) {
-        toast(text(body.message) || (response.status === 403 ? "Bu işlem için yetkiniz yok." : "İşlem tamamlanamadı."), "error");
+        toast(response.message, "error");
         return;
       }
-      toast(text(body.message) || (held ? "Portföy siteden kaldırıldı." : "Portföy yayınlandı."));
+      toast(response.message || successCopy(kind, ids.length));
+      setSelected([]);
       list.reload();
+      refreshPortfolioPending();
     } catch {
       toast("İşlem tamamlanamadı.", "error");
     } finally {
-      setBusyId(null);
+      setActing(false);
     }
   }
 
   return (
     <section className="glass-card" data-screen="desk-portfoyler" aria-busy={list.loading}>
       <h2>Portföyler</h2>
+      <nav className="glass-lang-row" aria-label="Durum">
+        {STATUS_TABS.map((tab) => (
+          <button
+            key={tab.status}
+            className="glass-btn-lite"
+            type="button"
+            aria-current={status === tab.status ? "page" : undefined}
+            onClick={() => {
+              setStatus(tab.status);
+              search.setPage(1);
+            }}
+          >
+            {tab.label}
+            {list.counts ? ` ${list.counts[tab.status]}` : ""}
+          </button>
+        ))}
+      </nav>
       <DeskFilters
         draft={search.draft}
         placeholder="Başlık"
         officeId={officeId}
         offices={offices}
-        status={status}
         onDraft={search.setDraft}
         onCommit={search.commit}
         onOffice={(value) => {
           setOfficeId(value);
           search.setPage(1);
         }}
-        onStatus={(value) => {
-          setStatus(value);
-          search.setPage(1);
-        }}
       />
+      {rows.length > 0 && !list.error ? (
+        <div className="glass-bulk">
+          <label className="glass-check">
+            <input
+              type="checkbox"
+              checked={allChecked}
+              ref={(node) => {
+                if (node) node.indeterminate = someChecked;
+              }}
+              disabled={acting}
+              aria-label="Sayfayı seç"
+              onChange={(event) => setSelected(event.target.checked ? pageIds : [])}
+            />
+            <span>Sayfayı seç</span>
+          </label>
+          <button
+            className="glass-btn-lite"
+            type="button"
+            disabled={acting || approvable.length === 0}
+            onClick={() => setConfirm({ kind: "approve", ids: approvable })}
+          >
+            Onayla ve yayınla
+          </button>
+          <button
+            className="glass-btn-lite"
+            type="button"
+            disabled={acting || removable.length === 0}
+            onClick={() => setConfirm({ kind: "hold", ids: removable.map((row) => row.id), titles: removable.map((row) => row.title) })}
+          >
+            Siteden kaldır
+          </button>
+        </div>
+      ) : null}
       <DeskRows
         rows={list.rows}
         error={list.error}
         loading={list.loading}
         empty="Kayıt yok."
         render={(row) => {
-          const busy = busyId === row.id;
+          const checked = selected.includes(row.id);
           return (
             <div key={row.id} className="glass-item">
+              <label className="glass-check">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={acting}
+                  aria-label={`${row.title} seç`}
+                  onChange={() => {
+                    setSelected((current) => (current.includes(row.id) ? current.filter((id) => id !== row.id) : [...current, row.id]));
+                  }}
+                />
+              </label>
               <p>
                 <strong>{row.title}</strong>
                 <span className="glass-muted"> · {row.officeName}</span>
               </p>
-              <span className="glass-pill">{row.held ? "Siteden kaldırılmış" : "Yayında"}</span>
+              <span className="glass-pill" data-tone={STATUS_TONE[row.status]}>{STATUS_LABEL[row.status]}</span>
               <div className="glass-fields">
-                <button className="glass-btn-lite" type="button" disabled={busy || !row.held} onClick={() => { void catalogue(row.id, false); }}>
-                  Yayınla
+                <button
+                  className="glass-btn-lite"
+                  type="button"
+                  disabled={acting || row.status === "listed"}
+                  onClick={() => { void run("approve", [row.id], true); }}
+                >
+                  Onayla ve yayınla
                 </button>
-                <button className="glass-btn-lite" type="button" disabled={busy || row.held} onClick={() => setHoldId(row.id)}>
+                <button
+                  className="glass-btn-lite"
+                  type="button"
+                  disabled={acting || row.status !== "listed"}
+                  onClick={() => setConfirm({ kind: "hold", ids: [row.id], titles: [row.title] })}
+                >
                   Siteden kaldır
                 </button>
               </div>
@@ -189,16 +293,16 @@ export function DeskPortfolios() {
         <DeskPager pagination={list.pagination} onPage={search.setPage} />
       ) : null}
       <ConfirmDialog
-        open={hold !== null}
-        title="Siteden kaldır"
-        message={hold ? `«${hold.title}» siteden kaldırılacak.` : "Bu portföy siteden kaldırılacak."}
-        confirmLabel="Siteden kaldır"
-        onCancel={() => setHoldId(null)}
+        open={confirm !== null}
+        title={copy?.title ?? "Onay"}
+        message={copy?.message}
+        confirmLabel={copy?.confirmLabel ?? "Onayla"}
+        onCancel={() => setConfirm(null)}
         onConfirm={() => {
-          if (holdId === null) return;
-          const id = holdId;
-          setHoldId(null);
-          void catalogue(id, true);
+          if (!confirm) return;
+          const next = confirm;
+          setConfirm(null);
+          void run(next.kind, next.ids, false);
         }}
       />
     </section>
@@ -210,21 +314,17 @@ function DeskFilters({
   placeholder,
   officeId,
   offices,
-  status,
   onDraft,
   onCommit,
   onOffice,
-  onStatus,
 }: {
   draft: string;
   placeholder: string;
   officeId: string;
   offices: OfficeOption[];
-  status?: PortfolioStatus;
   onDraft: (value: string) => void;
   onCommit: () => void;
   onOffice: (value: string) => void;
-  onStatus?: (value: PortfolioStatus) => void;
 }) {
   return (
     <div className="glass-fields">
@@ -252,16 +352,6 @@ function DeskFilters({
           ))}
         </select>
       </label>
-      {onStatus ? (
-        <label>
-          Durum
-          <select value={status ?? ""} onChange={(event) => onStatus(asStatus(event.target.value))}>
-            <option value="">Tümü</option>
-            <option value="listed">Yayında</option>
-            <option value="held">Siteden kaldırılmış</option>
-          </select>
-        </label>
-      ) : null}
     </div>
   );
 }
@@ -365,6 +455,7 @@ function useOfficeOptions(): OfficeOption[] {
 function useDeskPage<T>(url: string, mapRows: (rows: unknown[]) => T[]) {
   const [rows, setRows] = useState<T[] | null>(null);
   const [pagination, setPagination] = useState<DeskPagination | null>(null);
+  const [counts, setCounts] = useState<PortfolioCounts | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
@@ -383,11 +474,13 @@ function useDeskPage<T>(url: string, mapRows: (rows: unknown[]) => T[]) {
         if (cancelled) return;
         setRows(Array.isArray(body.data) ? mapRows(body.data) : []);
         setPagination(readPagination(body.pagination));
+        setCounts(readCounts(body.counts));
         setError(null);
       } catch (reason: unknown) {
         if (cancelled) return;
         setRows([]);
         setPagination(null);
+        setCounts(null);
         setError(reason instanceof Error && reason.message ? reason.message : "Liste alınamadı.");
       } finally {
         if (!cancelled) setLoading(false);
@@ -399,17 +492,17 @@ function useDeskPage<T>(url: string, mapRows: (rows: unknown[]) => T[]) {
   }, [url, mapRows, revision]);
 
   const reload = useCallback(() => setRevision((value) => value + 1), []);
-  return { rows, pagination, error, loading, reload };
+  return { rows, pagination, counts, error, loading, reload };
 }
 
 function listQuery(input: { page: number; q: string; officeId: string; status?: PortfolioStatus }): string {
   const params = new URLSearchParams();
   params.set("page", String(input.page));
   params.set("per_page", String(PER_PAGE));
+  if (input.status) params.set("status", input.status);
   const q = input.q.trim();
   if (q !== "") params.set("q", q);
   if (input.officeId !== "") params.set("office_id", input.officeId);
-  if (input.status) params.set("status", input.status);
   return params.toString();
 }
 
@@ -440,7 +533,7 @@ function mapPortfolios(rows: unknown[]): DeskPortfolio[] {
     return [{
       id,
       title: text(record.title) || "—",
-      held: isHeld(record),
+      status: portfolioStatus(record),
       officeName: text(office.name) || text(record.office_name) || "—",
     }];
   });
@@ -455,10 +548,66 @@ function mapOffices(rows: unknown[]): OfficeOption[] {
   });
 }
 
-function isHeld(record: Record<string, unknown>): boolean {
-  if (record.held === true) return true;
-  if (record.held === false) return false;
-  return record.status === "held";
+function portfolioStatus(record: Record<string, unknown>): PortfolioStatus {
+  const status = text(record.status);
+  if (status === "pending" || status === "listed" || status === "held") return status;
+  if (record.held === true) return "held";
+  return "listed";
+}
+
+function readCounts(value: unknown): PortfolioCounts | null {
+  const record = asRecord(value);
+  if (!("pending" in record) && !("listed" in record) && !("held" in record)) return null;
+  return {
+    pending: Math.max(0, numberOr(record.pending, 0)),
+    listed: Math.max(0, numberOr(record.listed, 0)),
+    held: Math.max(0, numberOr(record.held, 0)),
+  };
+}
+
+function confirmCopy(pending: PendingConfirm): { title: string; message: string; confirmLabel: string } {
+  if (pending.kind === "approve") {
+    const count = pending.ids.length;
+    return {
+      title: "Onayla ve yayınla",
+      message: count === 1 ? "Seçilen portföy onaylanıp yayınlanacak." : `${count} portföy onaylanıp yayınlanacak.`,
+      confirmLabel: "Onayla ve yayınla",
+    };
+  }
+  if (pending.titles.length === 1) {
+    return {
+      title: "Siteden kaldır",
+      message: `«${pending.titles[0]}» siteden kaldırılacak.`,
+      confirmLabel: "Siteden kaldır",
+    };
+  }
+  return {
+    title: "Siteden kaldır",
+    message: `${pending.ids.length} portföy siteden kaldırılacak.`,
+    confirmLabel: "Siteden kaldır",
+  };
+}
+
+function successCopy(kind: "approve" | "hold", count: number): string {
+  if (kind === "approve") {
+    return count === 1 ? "Portföy onaylandı ve yayınlandı." : "Seçilen portföyler onaylandı ve yayınlandı.";
+  }
+  return count === 1 ? "Portföy siteden kaldırıldı." : "Seçilen portföyler siteden kaldırıldı.";
+}
+
+async function postJson(url: string, body: unknown): Promise<{ ok: boolean; message: string }> {
+  const response = await fetch(url, {
+    method: "POST",
+    credentials: "include",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload = (await response.json().catch(() => ({}))) as JsonBody;
+  const message = text(payload.message) || text(asRecord(payload.data).message);
+  if (!response.ok) {
+    return { ok: false, message: message || (response.status === 403 ? "Bu işlem için yetkiniz yok." : "İşlem tamamlanamadı.") };
+  }
+  return { ok: true, message };
 }
 
 function personName(record: Record<string, unknown>): string {
@@ -477,11 +626,6 @@ function readPagination(value: unknown): DeskPagination {
     total_items: numberOr(record.total_items, 0),
     total_pages: numberOr(record.total_pages, 0),
   };
-}
-
-function asStatus(value: string): PortfolioStatus {
-  if (value === "listed" || value === "held") return value;
-  return "";
 }
 
 function asRecord(value: unknown): Record<string, unknown> {

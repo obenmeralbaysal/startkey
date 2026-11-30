@@ -1064,6 +1064,23 @@ a.glass-list-row:active {
   transition: color var(--fast) var(--ease);
 }
 
+.glass-count-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #1d1d1f;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .glass-nav-item:active {
   transform: scale(0.98);
 }
@@ -1587,6 +1604,32 @@ a.glass-list-row:active {
 
 .glass-item > .glass-fields {
   flex: 1 1 100%;
+}
+
+.glass-item > .glass-check {
+  flex: none;
+}
+
+.glass-check {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.glass-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.glass-bulk .glass-btn-lite {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
 }
 
 .glass-item > .glass-pill {
@@ -2618,6 +2661,7 @@ button.glass-chip {
   }
 
   .glass-sidebar .glass-nav-item {
+    position: relative;
     flex-direction: column;
     gap: 4px;
     min-height: 58px;
@@ -2631,6 +2675,17 @@ button.glass-chip {
   .glass-sidebar .glass-nav-item .glass-icon {
     width: 22px;
     height: 22px;
+  }
+
+  .glass-sidebar .glass-count-badge {
+    position: absolute;
+    top: 4px;
+    right: 8px;
+    min-width: 16px;
+    height: 16px;
+    margin-left: 0;
+    padding: 0 4px;
+    font-size: 10px;
   }
 
   .glass-topbar {
@@ -2706,6 +2761,7 @@ button.glass-chip {
   }
 
   .glass-tab {
+    position: relative;
     display: grid;
     justify-items: center;
     align-content: center;
@@ -2738,6 +2794,17 @@ button.glass-chip {
   .glass-tab .glass-icon {
     width: 23px;
     height: 23px;
+  }
+
+  .glass-tab .glass-count-badge {
+    position: absolute;
+    top: 2px;
+    right: 6px;
+    min-width: 16px;
+    height: 16px;
+    margin-left: 0;
+    padding: 0 4px;
+    font-size: 10px;
   }
 
   .glass-tab:active {
@@ -3098,6 +3165,23 @@ button.portfolio-choice {
 }
 
 .glass-lang-row a[aria-current="true"] {
+  color: #fff;
+  background: #1d1d1f;
+}
+
+.glass-lang-row button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--material);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.glass-lang-row button[aria-current="page"] {
   color: #fff;
   background: #1d1d1f;
 }
