@@ -2,6 +2,24 @@
 
 Faz 1 (ana sayfa) kapsamında bilerek geçici bırakılan uygulamalar.
 
+### TD-028 — HQ üyelik şube listesi katalogdan gelmiyor
+
+**Alan:** Portal / Ekip Yönetimi
+
+**Mevcut Durum:**
+
+Üyelik düzenlemedeki şube seçimi, aynı ofisin ekip satırlarında görünen şubelerden kurulur. Ayrı bir şube kataloğu ucu #3024 sözleşmesinde yok.
+
+**Geçici Olmasının Nedeni:**
+
+Sözleşme `branch_id` yazar, şube listesi vermez. Uydurma bir şube ucu açılmadı.
+
+**Gelecekteki Implementasyon:**
+
+Reonix şube listesi HQ sözleşmesine girince seçenekler oradan dolar.
+
+**Durum:** Açık
+
 ### TD-027 — Ofis içi talep havuzu yok
 
 **Alan:** Portal / Talepler

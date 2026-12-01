@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 
 import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { DeskApplications } from "@/components/portal/desk/applications";
+import { BolgelerScreen } from "@/components/portal/desk/bolgeler/BolgelerScreen";
+import { EkipScreen } from "@/components/portal/desk/ekip/EkipScreen";
 import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
 import { DeskDenied, PanelScreen } from "@/components/portal/desk/panel";
 import { DuesApp } from "@/components/portal/dues";
@@ -30,6 +32,8 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   danismanlar: ({ canWrite }) => (canWrite ? <DeskConsultants /> : <DeskDenied />),
   portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolios /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
+  ekip: ({ canWrite }) => (canWrite ? <EkipScreen /> : <DeskDenied />),
+  bolgeler: ({ canWrite }) => (canWrite ? <BolgelerScreen /> : <DeskDenied />),
 };
 
 export function DeskScreen({

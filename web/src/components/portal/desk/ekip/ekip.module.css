@@ -1,0 +1,24 @@
+.tabs.tabs {
+  grid-auto-flow: row;
+}
+
+.tabs.tabs button {
+  min-height: var(--tap);
+  white-space: normal;
+}
+
+@media (min-width: 641px) {
+  .tabs.tabs {
+    grid-auto-flow: column;
+  }
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drag {
+  cursor: grab;
+}

@@ -1,16 +1,15 @@
 "use client";
 
 import { OfficePinEditor } from "@/components/portal/OfficePinEditor";
+import { OfficeProfileCard } from "@/components/portal/desk/office/OfficeProfileCard";
 import { presenceText } from "@/components/portal/desk/office/format";
 import { CURRENCIES, PRESENCES, type OfficeTabScreenProps } from "@/components/portal/desk/office/types";
 
 export function GeneralTab({ office, send, readOnly }: OfficeTabScreenProps) {
   return (
     <>
+      <OfficeProfileCard office={office} readOnly={readOnly} />
       <p className="glass-muted">{presenceText(office.presence)}</p>
-      {office.phone || office.email ? (
-        <p className="glass-muted">{[office.phone, office.email].filter(Boolean).join(" · ")}</p>
-      ) : null}
       {readOnly ? <p className="glass-muted">Yalnız görüntüleme.</p> : null}
       {readOnly ? null : (
         <div className="glass-fields">
