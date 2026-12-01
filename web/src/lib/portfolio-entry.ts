@@ -189,12 +189,20 @@ export const ENTRY_COPY: Record<Locale, {
   goActivate: string;
   goLive: string;
   goLiveToast: string;
+  activateConfirmTitle: string;
+  activateConfirmBody: string;
+  publishTitle: string;
+  publishLead: string;
+  publishSubmit: string;
+  publishConfirmTitle: string;
+  publishConfirmBody: string;
+  publishToast: string;
+  awaitingPublish: string;
+  publishedLabel: string;
   photosHint: string;
   addPhotos: string;
   uploaded: string;
   existingPhotos: string;
-  publishConfirmTitle: string;
-  publishConfirmBody: string;
   voiceToForm: string;
   voiceSaved: string;
   mediaStep: string;
@@ -208,17 +216,25 @@ export const ENTRY_COPY: Record<Locale, {
     quickHintFirst: "Sadece zorunlu evrakları gönderin. Onaydan sonra Sahibinden kodu ile ilan dolar.",
     importCard: "Dış kaynaktan doldur",
     importHint: "Şimdilik Sahibinden linki veya ilan numarası. Alanlar forma yazılır; eksik kalan sihirbazda tamamlanır.",
-    activateTitle: "Yayın onayı",
+    activateTitle: "Aktife al",
     activateLead: "Evrak ve EİDS bitiş tarihini girin. Tarih sizin girdiğiniz gündür; 90 gün eklenmez.",
-    goActivate: "Yayın onayına geç",
-    goLive: "Yayına al",
-    goLiveToast: "İlan yayına alındı.",
+    goActivate: "Aktife al",
+    goLive: "Aktife al",
+    goLiveToast: "Portföy aktife alındı.",
+    activateConfirmTitle: "Aktife alınsın mı?",
+    activateConfirmBody: "Evraklar aktivasyon kaydına iletilir. Bu adım ilanı yayına göndermez.",
+    publishTitle: "Yayına gönder",
+    publishLead: "İlan, franchise admin onayından sonra sitede görünür.",
+    publishSubmit: "Yayına gönder",
+    publishConfirmTitle: "Franchise admin onayı için yayına gönderilsin mi?",
+    publishConfirmBody: "Onaydan sonra ilan yayına çıkar. Evrak bu adımda yeniden istenmez.",
+    publishToast: "Yayın isteği gönderildi, franchise admin onayı bekleniyor.",
+    awaitingPublish: "Onay bekleniyor",
+    publishedLabel: "Yayında",
     photosHint: "Görselleri buraya ekleyin. Sahibinden’den gelenler varsa listelenir.",
     addPhotos: "Görsel ekle",
     uploaded: "Görseller yüklendi.",
     existingPhotos: "Kayıtlı görseller",
-    publishConfirmTitle: "Yayın onayına gönderilsin mi?",
-    publishConfirmBody: "Evraklar yayın denetimine iletilir.",
     voiceToForm: "Taslak forma aktarıldı. Eksik alanları tamamlayın.",
     voiceSaved: "Taslak kaydedildi.",
     mediaStep: "Görsel ve Medya",
@@ -232,17 +248,25 @@ export const ENTRY_COPY: Record<Locale, {
     quickHintFirst: "Send only the required papers. After approval, a Sahibinden code fills the listing.",
     importCard: "Fill from an external source",
     importHint: "Sahibinden only for now. Paste a link or listing number. Complete anything missing in the wizard.",
-    activateTitle: "Publish approval",
+    activateTitle: "Activate",
     activateLead: "Enter the papers and the EİDS end date you were given. No 90-day date is filled in.",
-    goActivate: "Go to publish approval",
-    goLive: "Publish",
-    goLiveToast: "The listing is now public.",
+    goActivate: "Activate",
+    goLive: "Activate",
+    goLiveToast: "The portfolio is now active.",
+    activateConfirmTitle: "Activate this portfolio?",
+    activateConfirmBody: "The papers go with activation. This step does not send the listing to publish.",
+    publishTitle: "Send to publish",
+    publishLead: "The listing goes live only after franchise admin approval.",
+    publishSubmit: "Send to publish",
+    publishConfirmTitle: "Send for franchise admin approval to publish?",
+    publishConfirmBody: "Approval publishes the listing. Papers are not sent again here.",
+    publishToast: "Publish request sent. Waiting for franchise admin approval.",
+    awaitingPublish: "Waiting for approval",
+    publishedLabel: "Published",
     photosHint: "Add photos here. Any photos already imported are listed.",
     addPhotos: "Add photos",
     uploaded: "Photos uploaded.",
     existingPhotos: "Saved photos",
-    publishConfirmTitle: "Send for publish approval?",
-    publishConfirmBody: "The papers will be sent for review.",
     voiceToForm: "The draft was copied into the form. Complete the missing fields.",
     voiceSaved: "Draft saved.",
     mediaStep: "Photos and media",
@@ -256,17 +280,25 @@ export const ENTRY_COPY: Record<Locale, {
     quickHintFirst: "Nur Pflichtunterlagen senden. Nach der Freigabe füllt der Sahibinden-Code die Anzeige.",
     importCard: "Aus externer Quelle übernehmen",
     importHint: "Derzeit nur Sahibinden. Link oder Anzeigennummer. Rest im Assistenten ergänzen.",
-    activateTitle: "Veröffentlichungsfreigabe",
+    activateTitle: "Aktivieren",
     activateLead: "Unterlagen und das eingegebene EİDS-Enddatum. Es wird kein 90-Tage-Datum gesetzt.",
-    goActivate: "Zur Freigabe",
-    goLive: "Veröffentlichen",
-    goLiveToast: "Die Anzeige ist jetzt öffentlich.",
+    goActivate: "Aktivieren",
+    goLive: "Aktivieren",
+    goLiveToast: "Das Portfolio ist jetzt aktiv.",
+    activateConfirmTitle: "Portfolio aktivieren?",
+    activateConfirmBody: "Die Unterlagen gehen mit der Aktivierung. Dieser Schritt sendet die Anzeige nicht zur Veröffentlichung.",
+    publishTitle: "Zur Veröffentlichung senden",
+    publishLead: "Die Anzeige erscheint erst nach Freigabe durch die Franchise-Verwaltung.",
+    publishSubmit: "Zur Veröffentlichung senden",
+    publishConfirmTitle: "Zur Freigabe der Franchise-Verwaltung senden?",
+    publishConfirmBody: "Die Freigabe veröffentlicht die Anzeige. Unterlagen werden hier nicht erneut gesendet.",
+    publishToast: "Veröffentlichungsanfrage gesendet. Die Franchise-Verwaltung muss noch freigeben.",
+    awaitingPublish: "Freigabe ausstehend",
+    publishedLabel: "Veröffentlicht",
     photosHint: "Fotos hier hinzufügen. Bereits importierte Fotos werden angezeigt.",
     addPhotos: "Fotos hinzufügen",
     uploaded: "Fotos hochgeladen.",
     existingPhotos: "Gespeicherte Fotos",
-    publishConfirmTitle: "Zur Freigabe senden?",
-    publishConfirmBody: "Die Unterlagen werden zur Prüfung gesendet.",
     voiceToForm: "Entwurf ins Formular übernommen. Bitte fehlende Felder ergänzen.",
     voiceSaved: "Entwurf gespeichert.",
     mediaStep: "Fotos und Medien",

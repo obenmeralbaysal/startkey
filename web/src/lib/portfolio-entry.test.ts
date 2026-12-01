@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  ENTRY_COPY,
   importAttributesFromPayload,
   intakeOrderOf,
   listingFirst,
@@ -9,6 +10,24 @@ import {
   voiceResolvedToDraft,
   withAttributes,
 } from "./portfolio-entry.ts";
+
+test("activate and publish copy stay distinct in every locale", () => {
+  for (const locale of ["tr", "en", "de"] as const) {
+    const copy = ENTRY_COPY[locale];
+    assert.notEqual(copy.activateTitle, copy.publishTitle);
+    assert.notEqual(copy.goActivate, copy.publishSubmit);
+    assert.notEqual(copy.activateConfirmTitle, copy.publishConfirmTitle);
+    assert.notEqual(copy.goLiveToast, copy.publishToast);
+    assert.equal(copy.awaitingPublish.length > 0, true);
+    assert.equal(copy.publishedLabel.length > 0, true);
+  }
+  assert.equal(ENTRY_COPY.tr.activateTitle, "Aktife al");
+  assert.equal(ENTRY_COPY.tr.publishSubmit, "Yayına gönder");
+  assert.equal(ENTRY_COPY.tr.awaitingPublish, "Onay bekleniyor");
+  assert.equal(ENTRY_COPY.tr.publishConfirmTitle, "Franchise admin onayı için yayına gönderilsin mi?");
+  assert.equal(ENTRY_COPY.tr.publishToast, "Yayın isteği gönderildi, franchise admin onayı bekleniyor.");
+  assert.equal(ENTRY_COPY.tr.activateTitle.includes("Yayın onayı"), false);
+});
 
 test("listingFirst follows the Reonix office setting", () => {
   assert.equal(listingFirst("import_then_prospect"), true);

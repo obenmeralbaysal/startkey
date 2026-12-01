@@ -58,6 +58,7 @@ import { branchBody } from "@/lib/office-settings";
 import { contactOptions, flattenCategories, searchCategories } from "@/lib/manual-listing";
 import { isUltraQuickDraft } from "@/lib/quick-publish";
 import { ActivatePage, ManualWizard, QuickPanel, SahibindenPanel } from "@/components/portal/office/portfolio-entry";
+import { listingActionLabel, listingGateAction, type ListingActionCopy } from "@/lib/listing-publish-gate";
 import { ENTRY_COPY, VOICE_DRAFT_KEY, voiceDraftComplete, voiceResolvedToDraft } from "@/lib/portfolio-entry";
 
 export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string }) {
@@ -374,16 +375,15 @@ function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
 }
 
 
-function needsActivate(portfolio: OfficeRecord | null): boolean {
-  if (!portfolio) return false;
+function activateOffer(portfolio: OfficeRecord | null): "activate" | "publish" | "awaiting" | null {
+  if (!portfolio) return null;
   const status = String(portfolio.status ?? "");
-  if (status === "closed" || status === "pending_closing_approval") return false;
-  const listed = portfolio.is_listed === true || portfolio.is_listed === 1;
-  const missing = isRecord(portfolio.completeness) && Array.isArray(portfolio.completeness.missing_labels)
-    ? portfolio.completeness.missing_labels
-    : [];
-  if (status === "active" && listed && missing.length === 0) return false;
-  return true;
+  if (status === "closed" || status === "pending_closing_approval") return null;
+  const action = listingGateAction(portfolio);
+  if (action === "published") return null;
+  if (action === "awaiting") return "awaiting";
+  if (action === "publish") return "publish";
+  return "activate";
 }
 
 function PortfolioDetail({ id }: { id: string }) {
@@ -401,6 +401,7 @@ function PortfolioDetail({ id }: { id: string }) {
   }
   const portfolio = one(item.data);
   const primary = portfolio ? portfolioPrimaryKind(portfolio, canVerify(office)) : null;
+  const offer = activateOffer(portfolio);
   function runPrimary(kind: PortfolioPrimaryKind) {
     if (kind === "approve") {
       void act(`portfolios/${id}/approve`);
@@ -425,10 +426,13 @@ function PortfolioDetail({ id }: { id: string }) {
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
       <PortfolioSummary portfolio={portfolio} primary={primary} onPrimary={runPrimary} />
       <PortfolioGallery portfolio={portfolio} />
-      {needsActivate(portfolio) ? (
+      {offer === "awaiting" ? (
+        <p className="glass-notice" data-tone="info" role="status">{ENTRY_COPY[locale].awaitingPublish}</p>
+      ) : null}
+      {offer === "activate" || offer === "publish" ? (
         <p className="glass-actions">
-          <Link className="glass-btn" href={withLang(`/portal/office/portfolios/${id}/activate`, locale)} onClick={() => notice(ENTRY_COPY[locale].goActivate)}>
-            {ENTRY_COPY[locale].goActivate}
+          <Link className="glass-btn" href={withLang(`/portal/office/portfolios/${id}/activate`, locale)} onClick={() => notice(offer === "publish" ? ENTRY_COPY[locale].publishSubmit : ENTRY_COPY[locale].goActivate)}>
+            {offer === "publish" ? ENTRY_COPY[locale].publishSubmit : ENTRY_COPY[locale].goActivate}
           </Link>
         </p>
       ) : null}
@@ -653,9 +657,17 @@ function PortfolioSummary({
   primary: PortfolioPrimaryKind | null;
   onPrimary: (kind: PortfolioPrimaryKind) => void;
 }) {
-  const { locale } = useOffice();
+  const { locale, notice } = useOffice();
   if (!portfolio) return null;
   const row = portfolio;
+  const labels: ListingActionCopy = {
+    activate: ENTRY_COPY[locale].goActivate,
+    publish: ENTRY_COPY[locale].publishSubmit,
+    awaiting: ENTRY_COPY[locale].awaitingPublish,
+    published: ENTRY_COPY[locale].publishedLabel,
+  };
+  const gate = listingGateAction(row);
+  const hidePublishClick = primary === "publish" && (gate === "published" || gate === "awaiting");
   const tab = rowTab(row);
   const status = tab && tab !== "all" ? PORTAL_UX_COPY[locale].listings.tabs[tab] : String(row.status ?? "");
   const cover = portfolioMedia(row)[0];
@@ -671,17 +683,19 @@ function PortfolioSummary({
         <h3>{portfolioTitle(row)}</h3>
         <p className="ux-port-meta">{[portfolioCode(row), shown, consultant].filter(Boolean).join(" · ")}</p>
         {status ? <span className="ux-port-pill" data-tab={tab ?? "all"}>{status}</span> : null}
-        {primary ? <button className="glass-btn" type="button" onClick={() => onPrimary(primary)}>{primaryLabel(primary, String(row.status ?? ""))}</button> : null}
+        {primary === "publish" && gate === "awaiting" ? <span className="ux-port-pill">{listingActionLabel("awaiting", labels)}</span> : null}
+        {primary === "publish" && gate === "published" ? <span className="ux-port-pill">{listingActionLabel("published", labels)}</span> : null}
+        {primary && !hidePublishClick ? <button className="glass-btn" type="button" onClick={() => { if (primary === "publish") notice(listingActionLabel(gate, labels)); onPrimary(primary); }}>{primaryLabel(primary, row, labels)}</button> : null}
       </div>
     </article>
   );
 }
 
-function primaryLabel(kind: PortfolioPrimaryKind, status: string): string {
+function primaryLabel(kind: PortfolioPrimaryKind, row: OfficeRecord, labels: ListingActionCopy): string {
   if (kind === "approve") return "Onayla";
   if (kind === "sahibinden") return "Sahibinden kodu";
   if (kind === "showcase") return "Vitrin bağlantısı";
-  return status === "active" ? "Sitede yayınla" : "Aktife al";
+  return listingActionLabel(listingGateAction(row), labels);
 }
 
 function DemandScreen({ id }: { id?: string }) {
