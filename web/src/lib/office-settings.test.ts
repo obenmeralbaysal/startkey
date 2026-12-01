@@ -61,6 +61,7 @@ test("office profile blocks an empty TTBS number and hides raw keys", () => {
   const rules = {
     require_owner_approval: true,
     requires_closing_verification: false,
+    activation_docs_required: true,
     managers_can_view_earnings: true,
   };
   const body = officeSettingsBody(profile, rules);
@@ -95,6 +96,7 @@ test("office settings read logo and colour without treating them as inputs", () 
           brand_color: "#002172",
           rules: {
             require_owner_approval: 1,
+            activation_docs_required: true,
             requires_closing_verification: false,
             managers_can_view_earnings: true,
           },
@@ -119,7 +121,7 @@ test("office settings read logo and colour without treating them as inputs", () 
       ttbs_no: "3500000",
       logo_url: "/portal/img/logo.png",
       brand_color: "#002172",
-      rules: { require_owner_approval: true, requires_closing_verification: true, managers_can_view_earnings: false },
+      rules: { require_owner_approval: true, requires_closing_verification: true, activation_docs_required: false, managers_can_view_earnings: false },
     },
   }).rules.requires_closing_verification, true);
   assert.equal(view.logoUrl, "/portal/img/logo.png");

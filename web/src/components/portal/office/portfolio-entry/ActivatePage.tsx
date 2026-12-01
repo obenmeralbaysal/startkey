@@ -7,6 +7,7 @@ import { OfficeError, officeCall, one, rows, text } from "@/components/portal/of
 import { ConfirmDialog, useOffice } from "@/components/portal/office/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { activationDocsExempt, isPackageLimit } from "@/lib/quick-publish";
+import { activationDocsRequired, requiresPublishConfirm } from "@/lib/listing-publish-gate";
 import { ENTRY_COPY } from "@/lib/portfolio-entry";
 import { withLang } from "@/lib/portal-ux";
 import { useOfficeData } from "./use-office-data";
@@ -29,6 +30,8 @@ export function ActivatePage({ id }: { id: string }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const exempt = activationDocsExempt(office);
+  const docsRequired = activationDocsRequired(office);
+  const confirmPublish = requiresPublishConfirm(office);
 
   const requirementData = one(requirements.data);
   const rules = Array.isArray(requirementData?.rules) ? requirementData.rules.filter(isRecord) : [];
@@ -137,11 +140,11 @@ export function ActivatePage({ id }: { id: string }) {
       {portfolio ? <p><strong>{text(portfolio, ["title"]) || `Portföy ${id}`}</strong></p> : null}
       {missing.length > 0 ? <p className="glass-notice" data-tone="error" role="status">{missing.join(" · ")}</p> : null}
       {exempt ? <p className="glass-notice" data-tone="info">{copy.quickPublish.exempt}</p> : null}
-      <form className="glass-form" onSubmit={(event) => { event.preventDefault(); notice(entry.publishConfirmTitle); setConfirmOpen(true); }}>
+      <form className="glass-form" onSubmit={(event) => { event.preventDefault(); if (!confirmPublish) { void publish(); return; } notice(entry.publishConfirmTitle); setConfirmOpen(true); }}>
         {rules.map((row) => {
           const rule = isRecord(row.rule) ? row.rule : null;
           if (!rule) return null;
-          const required = rule.is_required === true && !exempt;
+          const required = rule.is_required === true && !exempt && docsRequired;
           const ruleId = Number(rule.id);
           const inputType = String(rule.input_type ?? "text");
           if (inputType === "file") {
@@ -181,7 +184,7 @@ export function ActivatePage({ id }: { id: string }) {
         </div>
       </form>
       <ConfirmDialog
-        open={confirmOpen}
+        open={confirmPublish && confirmOpen}
         title={entry.publishConfirmTitle}
         message={entry.publishConfirmBody}
         confirmLabel={copy.quickPublish.submit}

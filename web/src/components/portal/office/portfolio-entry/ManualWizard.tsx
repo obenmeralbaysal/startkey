@@ -28,6 +28,7 @@ import {
   type AttributeMap,
   type EntryDraft,
 } from "@/lib/portfolio-entry";
+import { activationDocsRequired } from "@/lib/listing-publish-gate";
 import { mediaThumb, portfolioMedia } from "@/components/portal/office/watermark";
 import { useOfficeData } from "./use-office-data";
 
@@ -47,7 +48,7 @@ function readStoredDraft(): EntryDraft | null {
 }
 
 export function ManualWizard({ draft }: { draft?: EntryDraft | null }) {
-  const { officeId, locale, notice } = useOffice();
+  const { officeId, office, locale, notice } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
   const manual = copy.manual;
   const entry = ENTRY_COPY[locale];
@@ -237,6 +238,12 @@ export function ManualWizard({ draft }: { draft?: EntryDraft | null }) {
       }
       await persistAttributes(portfolioId);
       await uploadPhotos(portfolioId);
+      if (!activationDocsRequired(office)) {
+        const payload = await officeCall(`portfolios/${portfolioId}/status`, officeId, { method: "POST", body: { status: "active" } });
+        notice(typeof payload.message === "string" && payload.message !== "" ? payload.message : entry.goLiveToast);
+        window.location.href = withLang(`/portal/office/portfolios/${portfolioId}`, locale);
+        return;
+      }
       notice(entry.goActivate);
       window.location.href = withLang(`/portal/office/portfolios/${portfolioId}/activate`, locale);
     } catch (error) {
@@ -392,7 +399,7 @@ export function ManualWizard({ draft }: { draft?: EntryDraft | null }) {
           ) : null}
           <div className="glass-actions">
             <button className="glass-btn-lite" type="button" onClick={() => { setStep(1); notice(manual.backToast); }}>{manual.back}</button>
-            <button className="glass-btn" type="button" disabled={pending} onClick={() => { goActivate().catch(() => notice(manual.missing)); }}>{entry.goActivate}</button>
+            <button className="glass-btn" type="button" disabled={pending} onClick={() => { goActivate().catch(() => notice(manual.missing)); }}>{activationDocsRequired(office) ? entry.goActivate : entry.goLive}</button>
           </div>
         </div>
       )}

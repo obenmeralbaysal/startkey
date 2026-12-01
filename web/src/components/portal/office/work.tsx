@@ -293,7 +293,7 @@ function PortfolioNew({ step }: { step?: string }) {
   if (step === "manual") return <ManualWizard />;
   if (step === "voice") return <VoiceDraft kind="portfolio" />;
   if (step === "sahibinden") return <SahibindenImport />;
-  if (step === "quick") return <PortfolioQuick />;
+  if (step === "quick") return <SahibindenImport />;
   if (step) return <p className="glass-muted">Bu bölüm yok.</p>;
   return (
     <section className="glass-card" data-screen="portfolio-new">
@@ -324,21 +324,13 @@ function PortfolioNew({ step }: { step?: string }) {
             <small>{manual.voiceHint}</small>
           </span>
         </Link>
-        <Link className="portfolio-choice" href={withLang("/portal/office/portfolios/new/quick", locale)} data-choice="quick" onClick={() => notice(manual.quickToast)}>
-          <span className="portfolio-choice-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="28" height="28">
-              <path d="M13 2L5 14h6l-1 8 9-14h-6l0-6z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-            </svg>
-          </span>
+        <Link className="portfolio-choice" href={withLang("/portal/office/portfolios/new/sahibinden", locale)} data-choice="sahibinden">
           <span>
-            <strong>{manual.quick}</strong>
-            <small>{manual.quickHint}</small>
+            <strong>{ENTRY_COPY[locale].importCard}</strong>
+            <small>{ENTRY_COPY[locale].importHint}</small>
           </span>
         </Link>
       </div>
-      <p className="portfolio-secondary">
-        <Link className="glass-link" href={withLang("/portal/office/portfolios/new/sahibinden", locale)} data-choice="sahibinden">{manual.sahibinden}</Link>
-      </p>
     </section>
   );
 }

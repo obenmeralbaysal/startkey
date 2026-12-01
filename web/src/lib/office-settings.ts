@@ -33,6 +33,7 @@ export type OfficeProfileInput = {
 export type OfficeRules = {
   require_owner_approval: boolean;
   requires_closing_verification: boolean;
+  activation_docs_required: boolean;
   managers_can_view_earnings: boolean;
 };
 
@@ -75,6 +76,7 @@ export function officeSettingsBody(input: OfficeProfileInput, rules: OfficeRules
     rules: {
       require_owner_approval: rules.require_owner_approval,
       requires_closing_verification: rules.requires_closing_verification,
+      activation_docs_required: rules.activation_docs_required,
       managers_can_view_earnings: rules.managers_can_view_earnings,
     },
   };
@@ -105,6 +107,12 @@ export function readOfficeSettings(payload: unknown): OfficeSettingsView {
     rules: {
       require_owner_approval: boolAt(group, ["require_owner_approval", "rules.require_owner_approval"]),
       requires_closing_verification: boolAt(group, ["requires_closing_verification", "rules.requires_closing_verification"]),
+      activation_docs_required: valueAt(group, ["activation_docs_required", "rules.activation_docs_required"]) === false ||
+        valueAt(group, ["activation_docs_required", "rules.activation_docs_required"]) === 0 ||
+        valueAt(group, ["activation_docs_required", "rules.activation_docs_required"]) === "0" ||
+        valueAt(group, ["activation_docs_required", "rules.activation_docs_required"]) === "false"
+        ? false
+        : true,
       managers_can_view_earnings: boolAt(group, ["managers_can_view_earnings", "rules.managers_can_view_earnings"]),
     },
     logoUrl: stringAt(group, ["logo_url", "logo", "brand_logo_url"]),

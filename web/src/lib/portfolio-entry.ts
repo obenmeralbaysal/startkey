@@ -182,9 +182,13 @@ export const ENTRY_COPY: Record<Locale, {
   sahibindenHint: string;
   sahibindenHintFirst: string;
   quickHintFirst: string;
+  importCard: string;
+  importHint: string;
   activateTitle: string;
   activateLead: string;
   goActivate: string;
+  goLive: string;
+  goLiveToast: string;
   photosHint: string;
   addPhotos: string;
   uploaded: string;
@@ -202,9 +206,13 @@ export const ENTRY_COPY: Record<Locale, {
     sahibindenHint: "Link veya ilan no; dönen alanlar forma yazılır. Eksik kalırsa sihirbazda tamamlanır.",
     sahibindenHintFirst: "Önce ilanı potansiyele alın. Yayına almak için sonra onay istenir.",
     quickHintFirst: "Sadece zorunlu evrakları gönderin. Onaydan sonra Sahibinden kodu ile ilan dolar.",
+    importCard: "Dış kaynaktan doldur",
+    importHint: "Şimdilik Sahibinden linki veya ilan numarası. Alanlar forma yazılır; eksik kalan sihirbazda tamamlanır.",
     activateTitle: "Yayın onayı",
     activateLead: "Evrak ve EİDS bitiş tarihini girin. Tarih sizin girdiğiniz gündür; 90 gün eklenmez.",
     goActivate: "Yayın onayına geç",
+    goLive: "Yayına al",
+    goLiveToast: "İlan yayına alındı.",
     photosHint: "Görselleri buraya ekleyin. Sahibinden’den gelenler varsa listelenir.",
     addPhotos: "Görsel ekle",
     uploaded: "Görseller yüklendi.",
@@ -222,9 +230,13 @@ export const ENTRY_COPY: Record<Locale, {
     sahibindenHint: "Paste a link or listing number. Returned fields fill the form; complete anything missing in the wizard.",
     sahibindenHintFirst: "The listing is saved as a prospect first. Ask for publish approval later.",
     quickHintFirst: "Send only the required papers. After approval, a Sahibinden code fills the listing.",
+    importCard: "Fill from an external source",
+    importHint: "Sahibinden only for now. Paste a link or listing number. Complete anything missing in the wizard.",
     activateTitle: "Publish approval",
     activateLead: "Enter the papers and the EİDS end date you were given. No 90-day date is filled in.",
     goActivate: "Go to publish approval",
+    goLive: "Publish",
+    goLiveToast: "The listing is now public.",
     photosHint: "Add photos here. Any photos already imported are listed.",
     addPhotos: "Add photos",
     uploaded: "Photos uploaded.",
@@ -242,9 +254,13 @@ export const ENTRY_COPY: Record<Locale, {
     sahibindenHint: "Link oder Anzeigennummer. Zurückgegebene Felder füllen das Formular; Rest im Assistenten.",
     sahibindenHintFirst: "Zuerst als Potenzial speichern. Die Freigabe kommt danach.",
     quickHintFirst: "Nur Pflichtunterlagen senden. Nach der Freigabe füllt der Sahibinden-Code die Anzeige.",
+    importCard: "Aus externer Quelle übernehmen",
+    importHint: "Derzeit nur Sahibinden. Link oder Anzeigennummer. Rest im Assistenten ergänzen.",
     activateTitle: "Veröffentlichungsfreigabe",
     activateLead: "Unterlagen und das eingegebene EİDS-Enddatum. Es wird kein 90-Tage-Datum gesetzt.",
     goActivate: "Zur Freigabe",
+    goLive: "Veröffentlichen",
+    goLiveToast: "Die Anzeige ist jetzt öffentlich.",
     photosHint: "Fotos hier hinzufügen. Bereits importierte Fotos werden angezeigt.",
     addPhotos: "Fotos hinzufügen",
     uploaded: "Fotos hochgeladen.",
