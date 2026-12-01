@@ -413,7 +413,6 @@ class PortalSessionController extends Controller
     {
         $data = $request->validate([
             'default_royalty_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
-            'default_agent_monthly_fee' => ['sometimes', 'numeric', 'min:0'],
             'default_office_monthly_fee' => ['sometimes', 'numeric', 'min:0'],
             'late_fee_monthly_percent' => ['sometimes', 'numeric', 'min:0', 'max:100'],
             'vat_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
@@ -466,7 +465,7 @@ class PortalSessionController extends Controller
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
             'description' => ['required', 'string', 'max:255'],
-            'type' => ['sometimes', 'in:dues,royalty,agent_fee,late_fee'],
+            'type' => ['sometimes', 'in:dues,royalty,late_fee'],
             'due_in_days' => ['sometimes', 'integer', 'min:0', 'max:365'],
         ]);
 

@@ -85,7 +85,6 @@ export function typeLabel(type: string): string {
   const labels: Record<string, string> = {
     dues: "Ofis aidatı",
     royalty: "Royalty",
-    agent_fee: "Ofis aidatı",
     late_fee: "Vade farkı",
     payment: "Tahsilat",
     adjustment: "Düzeltme",
