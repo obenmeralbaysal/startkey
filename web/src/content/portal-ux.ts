@@ -90,6 +90,7 @@ export type PortalUxCopy = {
   officeAddressRequired: string;
   ruleOwnerApproval: string;
   ruleClosing: string;
+  ruleActivationDocs: string;
   ruleEarnings: string;
   teamRole: string;
   teamBranch: string;
@@ -298,6 +299,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     officeAddressRequired: "Adres zorunludur.",
     ruleOwnerApproval: "Portföy yayını için sahip onayı gerekir",
     ruleClosing: "Kapanış doğrulaması gerekir",
+    ruleActivationDocs: "Yayın için evrak (yetki belgesi / uyum) zorunlu",
     ruleEarnings: "Yöneticiler hakedişi görebilir",
     teamRole: "Rol",
     teamBranch: "Şube",
@@ -504,6 +506,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     officeAddressRequired: "Address is required.",
     ruleOwnerApproval: "Owner approval is required before a portfolio is published",
     ruleClosing: "Closing verification is required",
+    ruleActivationDocs: "Documents (authorization / compliance) are required to publish",
     ruleEarnings: "Managers can view earnings",
     teamRole: "Role",
     teamBranch: "Branch",
@@ -710,6 +713,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     officeAddressRequired: "Die Adresse ist erforderlich.",
     ruleOwnerApproval: "Vor der Veröffentlichung ist die Freigabe des Inhabers nötig",
     ruleClosing: "Abschlussprüfung ist nötig",
+    ruleActivationDocs: "Unterlagen (Vollmacht / Compliance) sind für die Veröffentlichung Pflicht",
     ruleEarnings: "Verwalter können die Provision sehen",
     teamRole: "Rolle",
     teamBranch: "Filiale",

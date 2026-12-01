@@ -22,6 +22,8 @@ export type OfficeMembership = {
   can_view_all_portfolios?: boolean;
   /** Office setting that decides whether Sahibinden import or quick publish comes first. */
   sahibinden_intake_order?: string | null;
+  /** When false, the office skips the document step. Missing means required (default ON). */
+  activation_docs_required?: boolean | null;
 };
 
 

@@ -44,8 +44,8 @@ import {
   type PortfolioTab,
 } from "@/lib/portfolio-list";
 import { withLang } from "@/lib/portal-ux";
-import { ChooserModal, QuickPanel, SahibindenPanel, type ChooserChoice } from "@/components/portal/office/portfolio-entry";
-import type { EntryDraft } from "@/lib/portfolio-entry";
+import { ChooserModal, SahibindenPanel, type ChooserChoice } from "@/components/portal/office/portfolio-entry";
+import { ENTRY_COPY, type EntryDraft } from "@/lib/portfolio-entry";
 
 export function PortfolioList() {
   const { officeId, office, locale, notice, userId } = useOffice();
@@ -68,7 +68,7 @@ export function PortfolioList() {
   const [noteError, setNoteError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [chooserOpen, setChooserOpen] = useState(false);
-  const [entrySheet, setEntrySheet] = useState<null | "quick" | "sahibinden">(null);
+  const [entrySheet, setEntrySheet] = useState<null | "sahibinden">(null);
 
 
   const applyPayload = useCallback((payload: unknown) => {
@@ -167,10 +167,6 @@ export function PortfolioList() {
 
   function choose(choice: ChooserChoice) {
     setChooserOpen(false);
-    if (choice === "quick") {
-      setEntrySheet("quick");
-      return;
-    }
     if (choice === "sahibinden") {
       setEntrySheet("sahibinden");
       return;
@@ -301,10 +297,7 @@ export function PortfolioList() {
         </form>
       </Sheet>
       <ChooserModal open={chooserOpen} onClose={() => setChooserOpen(false)} onChoose={choose} />
-      <Sheet open={entrySheet === "quick"} title={PORTAL_UX_COPY[locale].quickPublish.title} onClose={() => { setEntrySheet(null); notice(list.cancel); }}>
-        <QuickPanel onDone={(id) => { setEntrySheet(null); window.location.href = withLang(`/portal/office/portfolios/${id}`, locale); }} />
-      </Sheet>
-      <Sheet open={entrySheet === "sahibinden"} title="Sahibinden" onClose={() => { setEntrySheet(null); notice(list.cancel); }}>
+      <Sheet open={entrySheet === "sahibinden"} title={ENTRY_COPY[locale].importCard} onClose={() => { setEntrySheet(null); notice(list.cancel); }}>
         <SahibindenPanel onFilled={afterImport} />
       </Sheet>
     </section>

@@ -32,6 +32,7 @@ const EMPTY_PROFILE: OfficeProfileInput = {
 const EMPTY_RULES: OfficeRules = {
   require_owner_approval: false,
   requires_closing_verification: false,
+  activation_docs_required: true,
   managers_can_view_earnings: false,
 };
 
@@ -227,6 +228,7 @@ export function OfficeSettingsForm() {
           <form className="ux-office-form" onSubmit={saveProfile}>
             <Rule label={copy.ruleOwnerApproval} checked={rules.require_owner_approval} disabled={!editable} onChange={(checked) => setRules({ ...rules, require_owner_approval: checked })} />
             <Rule label={copy.ruleClosing} checked={rules.requires_closing_verification} disabled={!editable} onChange={(checked) => setRules({ ...rules, requires_closing_verification: checked })} />
+            <Rule label={copy.ruleActivationDocs} checked={rules.activation_docs_required} disabled={!editable} onChange={(checked) => setRules({ ...rules, activation_docs_required: checked })} />
             {editable ? <button className="ux-create" type="submit" disabled={pending}>{pending ? copy.saved : copy.save}</button> : null}
           </form>
         ) : null}
