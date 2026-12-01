@@ -25,7 +25,8 @@ export type DuesOfficePanelProps = {
 type PendingAction =
   | { kind: "charge"; amount: number; description: string; type: string; due_in_days: number }
   | { kind: "collect"; amount: number; description: string; method: string }
-  | { kind: "adjust"; amount: number; description: string; direction: "debit" | "credit" };
+  | { kind: "adjust"; amount: number; description: string; direction: "debit" | "credit" }
+  | { kind: "fee"; monthly_dues: number | null };
 
 /**
  * Self-contained HQ dues panel for one office.
@@ -70,9 +71,12 @@ export function DuesOfficePanel({ officeId, canWrite, onNotice, currency = "TRY"
       } else if (pending.kind === "collect") {
         await duesWrite(`dues/offices/${officeId}/collections`, "POST", pending);
         onNotice("Tahsilat kaydedildi.");
-      } else {
+      } else if (pending.kind === "adjust") {
         await duesWrite(`dues/offices/${officeId}/adjustments`, "POST", pending);
         onNotice("Düzeltme kaydedildi.");
+      } else {
+        await duesWrite(`dues/offices/${officeId}`, "PUT", { monthly_dues: pending.monthly_dues });
+        onNotice("Ofis aidatı kaydedildi.");
       }
       setPending(null);
       await load();
@@ -120,11 +124,23 @@ export function DuesOfficePanel({ officeId, canWrite, onNotice, currency = "TRY"
             Yaşlandırma: cari {money(detail.aging.current, currency)} · 1–30 {money(detail.aging.days_1_30, currency)} · 31–60 {money(detail.aging.days_31_60, currency)} · 61+ {money(detail.aging.days_61, currency)}
           </p>
         ) : null}
+        <p className="glass-muted">
+          Aylık aidat (KDV dahil): {money(summary.effective_monthly_dues ?? 0, currency)}
+          {summary.monthly_dues == null ? " (ağ varsayılanı)" : ""}
+        </p>
       </section>
 
       {canWrite ? (
         <section className="glass-card">
           <h3>İşlemler</h3>
+          <OfficeFeeForm
+            current={summary.monthly_dues ?? null}
+            networkDefault={detail.settings?.default_office_monthly_fee ?? 0}
+            onSubmit={(monthly_dues) => {
+              setPending({ kind: "fee", monthly_dues });
+              onNotice("Onay bekleniyor.");
+            }}
+          />
           <ChargeForm
             onSubmit={(action) => {
               setPending(action);
@@ -211,7 +227,13 @@ function pendingMessage(pending: PendingAction | null, currency: string): string
   if (pending.kind === "collect") {
     return `${money(pending.amount, currency)} tutarında havale/EFT tahsilatı kaydedilecek. Faturaya eşlenmez.`;
   }
-  return `${money(pending.amount, currency)} tutarında ${pending.direction === "debit" ? "borç" : "alacak"} düzeltmesi kaydedilecek. ${pending.description}`;
+  if (pending.kind === "adjust") {
+    return `${money(pending.amount, currency)} tutarında ${pending.direction === "debit" ? "borç" : "alacak"} düzeltmesi kaydedilecek. ${pending.description}`;
+  }
+  if (pending.monthly_dues == null) {
+    return "Bu ofis ağın varsayılan ofis aidatını kullanacak.";
+  }
+  return `${money(pending.monthly_dues, currency)} tutarında ofis aidatı (KDV dahil) bu ofis için kaydedilecek.`;
 }
 
 function ChargeForm({ onSubmit }: { onSubmit: (action: Extract<PendingAction, { kind: "charge" }>) => void }) {
@@ -242,7 +264,6 @@ function ChargeForm({ onSubmit }: { onSubmit: (action: Extract<PendingAction, { 
         Tür
         <select name="type" defaultValue="dues">
           <option value="dues">Ofis aidatı</option>
-          <option value="agent_fee">Masa aidatı</option>
           <option value="royalty">Royalty</option>
           <option value="late_fee">Vade farkı</option>
         </select>
@@ -278,10 +299,13 @@ function CollectForm({ max, onSubmit }: { max: number; onSubmit: (action: Extrac
       }}
     >
       <h4>Tahsil et</h4>
-      <p className="glass-muted">Yalnız havale/EFT. En fazla {money(max)}.</p>
+      <p className="glass-muted">
+        Yalnız havale/EFT. Fatura olmadan peşin tahsilat yapılabilir; tutar cari alacağına yazılır, sonraki borçlar FIFO düşer.
+        {max > 0 ? ` Açık borç ${money(max)}.` : ""}
+      </p>
       <label>
         Tutar
-        <input name="amount" type="number" step="0.01" min="0.01" max={Math.max(0.01, max)} required />
+        <input name="amount" type="number" step="0.01" min="0.01" required />
       </label>
       <label>
         Yöntem
@@ -294,7 +318,7 @@ function CollectForm({ max, onSubmit }: { max: number; onSubmit: (action: Extrac
         Açıklama (dekont no)
         <input name="description" maxLength={255} />
       </label>
-      <button className="glass-btn" type="submit" disabled={max <= 0}>Tahsil et</button>
+      <button className="glass-btn" type="submit">Tahsil et</button>
     </form>
   );
 }
@@ -334,6 +358,41 @@ function AdjustForm({ onSubmit }: { onSubmit: (action: Extract<PendingAction, { 
         <input name="description" required maxLength={255} />
       </label>
       <button className="glass-btn" type="submit">Düzelt</button>
+    </form>
+  );
+}
+
+function OfficeFeeForm({
+  current,
+  networkDefault,
+  onSubmit,
+}: {
+  current: number | null;
+  networkDefault: number;
+  onSubmit: (monthly_dues: number | null) => void;
+}) {
+  return (
+    <form
+      className="glass-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const raw = String(form.get("monthly_dues") ?? "").trim();
+        const useDefault = form.get("use_default") === "1";
+        onSubmit(useDefault || raw === "" ? null : Number(raw));
+      }}
+    >
+      <h4>Bu ofisin aylık aidatı</h4>
+      <p className="glass-muted">Ağ varsayılanı {money(networkDefault)}. Boş bırakılırsa veya varsayılan seçilirse ağ tutarı kullanılır.</p>
+      <label>
+        Tutar (KDV dahil)
+        <input name="monthly_dues" type="number" step="0.01" min="0" defaultValue={current == null ? "" : String(current)} />
+      </label>
+      <label>
+        <input name="use_default" type="checkbox" value="1" defaultChecked={current == null} />
+        Ağ varsayılanını kullan
+      </label>
+      <button className="glass-btn" type="submit">Ofis aidatını kaydet</button>
     </form>
   );
 }

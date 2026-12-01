@@ -2,7 +2,6 @@ export type DuesSettings = {
   vat_rate: number;
   dues_scheduler_enabled: boolean;
   default_royalty_rate: number;
-  default_agent_monthly_fee: number;
   default_office_monthly_fee: number;
   late_fee_monthly_percent: number;
 };
@@ -21,6 +20,8 @@ export type DuesOfficeSummary = {
   overdue: number;
   aging?: DuesAging;
   currency?: string;
+  monthly_dues?: number | null;
+  effective_monthly_dues?: number;
 };
 
 export type DuesMovement = {
@@ -84,7 +85,7 @@ export function typeLabel(type: string): string {
   const labels: Record<string, string> = {
     dues: "Ofis aidatı",
     royalty: "Royalty",
-    agent_fee: "Masa aidatı",
+    agent_fee: "Ofis aidatı",
     late_fee: "Vade farkı",
     payment: "Tahsilat",
     adjustment: "Düzeltme",

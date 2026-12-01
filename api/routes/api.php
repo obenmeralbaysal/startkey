@@ -100,6 +100,7 @@ Route::prefix('v1')->group(function () {
         Route::put('portal/dues/settings', [PortalSessionController::class, 'updateDuesSettings']);
         Route::get('portal/dues/offices', [PortalSessionController::class, 'duesOffices']);
         Route::get('portal/dues/offices/{id}', [PortalSessionController::class, 'duesOffice'])->whereNumber('id');
+        Route::put('portal/dues/offices/{id}', [PortalSessionController::class, 'updateDuesOfficeFee'])->whereNumber('id');
         Route::post('portal/dues/offices/{id}/charges', [PortalSessionController::class, 'duesCharge'])->whereNumber('id');
         Route::post('portal/dues/offices/{id}/collections', [PortalSessionController::class, 'duesCollect'])->whereNumber('id');
         Route::post('portal/dues/offices/{id}/adjustments', [PortalSessionController::class, 'duesAdjust'])->whereNumber('id');
