@@ -4761,3 +4761,85 @@ button.portfolio-choice {
   max-width: 100%;
   -webkit-overflow-scrolling: touch;
 }
+
+
+/* 2338 portfolio entry: chooser modal, wizard, activate */
+.entry-chooser,
+.entry-chooser-grid,
+[data-screen="portfolio-manual"],
+[data-screen="portfolio-activate"],
+[data-screen="portfolio-quick"],
+[data-screen="sahibinden-import"] {
+  min-width: 0;
+  max-width: 100%;
+}
+.entry-chooser-grid {
+  display: grid;
+  gap: 12px;
+}
+.portfolio-choice.is-recommended {
+  outline: 2px solid var(--glass-accent, #2f6fed);
+}
+.entry-recommended {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  background: #e8f0ff;
+  color: #1d4ed8;
+  vertical-align: middle;
+}
+.entry-drop {
+  display: block;
+  border: 1px dashed #c5d0e0;
+  border-radius: 12px;
+  padding: 16px;
+  min-width: 0;
+}
+.entry-drop input[type="file"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+.entry-file-list,
+.entry-media-grid {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 12px 0;
+  list-style: none;
+  min-width: 0;
+}
+.entry-file-list li,
+.entry-media-grid li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.entry-media-grid img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+@media (max-width: 430px) {
+  .entry-chooser,
+  .entry-chooser-grid,
+  [data-screen="portfolio-manual"],
+  [data-screen="portfolio-activate"],
+  [data-screen="portfolio-quick"],
+  .ux-listing-tools {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+  .portfolio-choice-grid,
+  .entry-chooser-grid {
+    grid-template-columns: 1fr;
+  }
+}

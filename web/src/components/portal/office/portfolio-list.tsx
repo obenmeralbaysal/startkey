@@ -44,6 +44,8 @@ import {
   type PortfolioTab,
 } from "@/lib/portfolio-list";
 import { withLang } from "@/lib/portal-ux";
+import { ChooserModal, QuickPanel, SahibindenPanel, type ChooserChoice } from "@/components/portal/office/portfolio-entry";
+import type { EntryDraft } from "@/lib/portfolio-entry";
 
 export function PortfolioList() {
   const { officeId, office, locale, notice, userId } = useOffice();
@@ -65,6 +67,9 @@ export function PortfolioList() {
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [entrySheet, setEntrySheet] = useState<null | "quick" | "sahibinden">(null);
+
 
   const applyPayload = useCallback((payload: unknown) => {
     setLoaded(rows(payload));
@@ -160,6 +165,25 @@ export function PortfolioList() {
     }
   }
 
+  function choose(choice: ChooserChoice) {
+    setChooserOpen(false);
+    if (choice === "quick") {
+      setEntrySheet("quick");
+      return;
+    }
+    if (choice === "sahibinden") {
+      setEntrySheet("sahibinden");
+      return;
+    }
+    const path = choice === "voice" ? "/portal/office/portfolios/new/voice" : "/portal/office/portfolios/new/manual";
+    window.location.href = withLang(path, locale);
+  }
+
+  function afterImport(_draft: EntryDraft) {
+    setEntrySheet(null);
+    window.location.href = withLang("/portal/office/portfolios/new/manual", locale);
+  }
+
   return (
     <section className="ux-screen ux-listings" data-ready={loaded ? "listings" : undefined}>
       <header className="ux-page-head">
@@ -169,7 +193,7 @@ export function PortfolioList() {
             <button type="button" aria-pressed={scope === "mine"} onClick={() => { setScope("mine"); setPage(1); }}>{list.mine}</button>
             {seeAll ? <button type="button" aria-pressed={scope === "all"} onClick={() => { setScope("all"); setPage(1); }}>{list.all}</button> : null}
           </div>
-          <Link className="ux-create" href={withLang("/portal/office/portfolios/new", locale)}>+ {list.create}</Link>
+          <button type="button" className="ux-create" onClick={() => { notice(list.create); setChooserOpen(true); }}>+ {list.create}</button>
         </div>
       </header>
       <div className="ux-port-tabs" role="tablist">
@@ -275,6 +299,13 @@ export function PortfolioList() {
             <button className="ux-port-approve" type="submit" disabled={busy}>{list.send}</button>
           </div>
         </form>
+      </Sheet>
+      <ChooserModal open={chooserOpen} onClose={() => setChooserOpen(false)} onChoose={choose} />
+      <Sheet open={entrySheet === "quick"} title={PORTAL_UX_COPY[locale].quickPublish.title} onClose={() => { setEntrySheet(null); notice(list.cancel); }}>
+        <QuickPanel onDone={(id) => { setEntrySheet(null); window.location.href = withLang(`/portal/office/portfolios/${id}`, locale); }} />
+      </Sheet>
+      <Sheet open={entrySheet === "sahibinden"} title="Sahibinden" onClose={() => { setEntrySheet(null); notice(list.cancel); }}>
+        <SahibindenPanel onFilled={afterImport} />
       </Sheet>
     </section>
   );
