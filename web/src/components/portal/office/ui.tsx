@@ -167,11 +167,12 @@ export function Skeleton({ lines = 4, label = "Yükleniyor" }: { lines?: number;
   );
 }
 
-export function EmptyState({ message = "Kayıt yok." }: { message?: string }) {
+export function EmptyState({ message = "Kayıt yok.", hint }: { message?: string; hint?: string }) {
   return (
     <div className="glass-empty">
       <Icon name="tray" />
       <p>{message}</p>
+      {hint ? <p className="glass-muted">{hint}</p> : null}
     </div>
   );
 }
