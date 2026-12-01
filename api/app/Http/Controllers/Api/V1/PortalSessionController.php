@@ -443,6 +443,24 @@ class PortalSessionController extends Controller
         return $this->proxy($request, 'get', "dues/offices/{$id}");
     }
 
+    public function updateDuesOfficeFee(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate([
+            'monthly_dues' => ['present', 'nullable', 'numeric', 'min:0'],
+        ]);
+        $response = $this->proxy($request, 'put', "dues/offices/{$id}", $data);
+        if ($response->getStatusCode() >= 200 && $response->getStatusCode() < 300) {
+            $payload = json_decode($response->getContent(), true);
+            if (is_array($payload)) {
+                $payload['message'] = 'Ofis aidatı kaydedildi.';
+
+                return response()->json($payload);
+            }
+        }
+
+        return $response;
+    }
+
     public function duesCharge(Request $request, int $id): JsonResponse
     {
         $data = $request->validate([

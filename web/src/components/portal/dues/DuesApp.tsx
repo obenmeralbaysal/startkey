@@ -132,7 +132,6 @@ function DuesSettingsForm({
           setPending({
             vat_rate: Number(form.get("vat_rate")),
             default_royalty_rate: Number(form.get("default_royalty_rate")),
-            default_agent_monthly_fee: Number(form.get("default_agent_monthly_fee")),
             default_office_monthly_fee: Number(form.get("default_office_monthly_fee")),
             late_fee_monthly_percent: Number(form.get("late_fee_monthly_percent")),
             dues_scheduler_enabled: form.get("dues_scheduler_enabled") === "1",
@@ -149,11 +148,7 @@ function DuesSettingsForm({
           <input name="default_royalty_rate" type="number" step="0.01" min="0" max="100" defaultValue={settings.default_royalty_rate} disabled={!canWrite} />
         </label>
         <label>
-          Danışman masa aidatı (KDV dahil)
-          <input name="default_agent_monthly_fee" type="number" step="0.01" min="0" defaultValue={settings.default_agent_monthly_fee} disabled={!canWrite} />
-        </label>
-        <label>
-          Sabit ofis aidatı (KDV dahil)
+          Ofis aidatı (KDV dahil)
           <input name="default_office_monthly_fee" type="number" step="0.01" min="0" defaultValue={settings.default_office_monthly_fee} disabled={!canWrite} />
         </label>
         <label>
