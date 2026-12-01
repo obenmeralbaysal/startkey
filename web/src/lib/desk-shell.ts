@@ -1,4 +1,5 @@
 import { contentHref } from "./desk-content.ts";
+import { DESK_SECTION_DEFS } from "./desk-registry.ts";
 import { deskPath, type DeskSection } from "./desk-routes.ts";
 import { networkRole, openNetworkHome } from "./portal-network.ts";
 import { isAdminUser, withLang } from "./portal-ux.ts";
@@ -13,14 +14,12 @@ export type DeskShellLink = {
   badge?: number;
 };
 
-const MENU: Array<{ section: DeskSection; label: string; icon: DeskShellIcon; adminOnly: boolean }> = [
-  { section: "panel", label: "Panel", icon: "chart", adminOnly: false },
-  { section: "basvurular", label: "Başvurular", icon: "inbox", adminOnly: false },
-  { section: "ofisler", label: "Ofisler", icon: "grid", adminOnly: false },
-  { section: "danismanlar", label: "Danışmanlar", icon: "people", adminOnly: true },
-  { section: "portfoyler", label: "Portföyler", icon: "tag", adminOnly: true },
-  { section: "aidat", label: "Aidat", icon: "wallet", adminOnly: true },
-];
+export const MENU: Array<{ section: DeskSection; label: string; icon: DeskShellIcon; adminOnly: boolean }> = DESK_SECTION_DEFS.map((item) => ({
+  section: item.section,
+  label: item.label,
+  icon: item.icon,
+  adminOnly: item.adminOnly,
+}));
 
 const pendingListeners = new Set<() => void>();
 

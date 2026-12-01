@@ -1,26 +1,25 @@
 /** StartKey admin / franchise desk routes (A1–A3, 2282). */
-export type DeskSection = "panel" | "basvurular" | "ofisler" | "danismanlar" | "portfoyler" | "aidat";
+import {
+  DESK_SECTION_DEFS,
+  HASH_TO_SECTION,
+  OFFICE_TAB_DEFS,
+  deskPathWith,
+  parseDeskPartsWith,
+  type DeskSection,
+  type OfficeTab,
+} from "./desk-registry.ts";
 
-export const DESK_SECTIONS: readonly DeskSection[] = ["panel", "basvurular", "ofisler", "danismanlar", "portfoyler", "aidat"];
+export type { DeskSection, OfficeTab };
+export { HASH_TO_SECTION };
 
-export const OFFICE_TABS = ["genel", "danismanlar", "gorseller", "paket", "aidat"] as const;
+export const DESK_SECTIONS: readonly DeskSection[] = DESK_SECTION_DEFS.map((item) => item.section);
 
-export type OfficeTab = (typeof OFFICE_TABS)[number];
+export const OFFICE_TABS: readonly OfficeTab[] = OFFICE_TAB_DEFS.map((item) => item.id);
 
 export type DeskRoute = {
   section: DeskSection;
   officeId: string | null;
   officeTab: OfficeTab | null;
-};
-
-const HASH_TO_SECTION: Record<string, DeskSection> = {
-  panel: "panel",
-  ofisler: "ofisler",
-  ofis: "ofisler",
-  basvurular: "basvurular",
-  basvuru: "basvurular",
-  danisman: "basvurular",
-  paket: "ofisler",
 };
 
 const PENDING_STATUSES = new Set(["new", "pending", "submitted", "waiting", "open"]);
@@ -30,17 +29,7 @@ export function deskPath(
   officeId?: string | number | null,
   officeTab?: OfficeTab | null,
 ): string {
-  if (section === "ofisler" && officeId != null && String(officeId) !== "") {
-    const base = `/portal/desk/ofisler/${encodeURIComponent(String(officeId))}`;
-    if (officeTab && officeTab !== "genel") {
-      return `${base}/${officeTab}`;
-    }
-    return base;
-  }
-  if (section === "aidat" && officeId != null && String(officeId) !== "") {
-    return `/portal/desk/aidat/${encodeURIComponent(String(officeId))}`;
-  }
-  return `/portal/desk/${section}`;
+  return deskPathWith(DESK_SECTION_DEFS, section, officeId, officeTab);
 }
 
 export function isOfficeTab(value: string | null | undefined): value is OfficeTab {
@@ -48,31 +37,13 @@ export function isOfficeTab(value: string | null | undefined): value is OfficeTa
 }
 
 export function parseDeskParts(parts: string[] | undefined): DeskRoute | null {
-  const list = parts ?? [];
-  const first = (list[0] ?? "panel").toLowerCase();
-  if (first === "panel") return { section: "panel", officeId: null, officeTab: null };
-  if (first === "basvurular" || first === "basvuru") return { section: "basvurular", officeId: null, officeTab: null };
-  if (first === "ofisler" || first === "ofis") {
-    const raw = list[1] ?? "";
-    const officeId = /^\d+$/.test(raw) ? raw : null;
-    if (raw && officeId === null) return null;
-    const tabRaw = (list[2] ?? "genel").toLowerCase();
-    if (officeId && list[2] && !isOfficeTab(tabRaw)) return null;
-    if (list[3]) return null;
-    return { section: "ofisler", officeId, officeTab: officeId ? (isOfficeTab(tabRaw) ? tabRaw : "genel") : null };
-  }
-  if (first === "aidat") {
-    const raw = list[1] ?? "";
-    const officeId = /^\d+$/.test(raw) ? raw : null;
-    if (raw && officeId === null) return null;
-    if (list[2]) return null;
-    return { section: "aidat", officeId, officeTab: null };
-  }
-  if (first === "danismanlar" || first === "portfoyler") {
-    if ((list[1] ?? "") !== "") return null;
-    return { section: first, officeId: null, officeTab: null };
-  }
-  return null;
+  const route = parseDeskPartsWith(DESK_SECTION_DEFS, parts, OFFICE_TABS);
+  if (!route) return null;
+  return {
+    section: route.section as DeskSection,
+    officeId: route.officeId,
+    officeTab: route.officeTab as OfficeTab | null,
+  };
 }
 
 export function deskPathFromHash(hash: string): string {

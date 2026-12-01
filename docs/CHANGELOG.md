@@ -1,3 +1,7 @@
+## [2026-12-01]
+
+- **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.
+
 ## [2026-11-30]
 
 - **[UI]**: İçerik ile HQ masa sayfaları tek paylaşılan kenar çubuğu ve yerleşimi kullanır: Panel, Başvurular, Ofisler, Danışmanlar, Portföyler, İçerik. #2182 #2314

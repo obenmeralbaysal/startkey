@@ -1,0 +1,56 @@
+.sk-export,
+.sk-filter,
+.sk-error-note {
+  max-width: 100%;
+}
+
+.sk-export {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 12px;
+}
+
+.sk-export-btn,
+.sk-filter .glass-btn-lite,
+.sk-error-note .glass-btn-lite {
+  min-height: var(--tap);
+}
+
+.sk-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  margin: 0 0 12px;
+}
+
+.sk-filter-title {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--label, var(--ux-navy));
+  font-size: 15px;
+}
+
+.sk-filter-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.sk-filter-fields > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sk-error-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  color: var(--ux-red, var(--red));
+}

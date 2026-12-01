@@ -105,6 +105,11 @@ Route::prefix('v1')->group(function () {
         Route::post('portal/dues/offices/{id}/collections', [PortalSessionController::class, 'duesCollect'])->whereNumber('id');
         Route::post('portal/dues/offices/{id}/adjustments', [PortalSessionController::class, 'duesAdjust'])->whereNumber('id');
         Route::post('portal/offices/{id}/limit-requests', [PortalSessionController::class, 'storeLimitRequest'])->whereNumber('id');
+        $portalRouteFiles = glob(__DIR__.'/portal/*.php') ?: [];
+        sort($portalRouteFiles);
+        foreach ($portalRouteFiles as $portalRouteFile) {
+            require $portalRouteFile;
+        }
         Route::match(['get', 'post', 'put', 'patch', 'delete'], 'portal/office/{path}', OfficeProxyController::class)->where('path', '.*');
         Route::get('portal/media/{path}', PortalMediaController::class)->where('path', '.*');
     });
