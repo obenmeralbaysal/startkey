@@ -7,7 +7,7 @@ import { OfficeError, officeCall, one, rows, text } from "@/components/portal/of
 import { ConfirmDialog, useOffice } from "@/components/portal/office/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { activationDocsExempt, isPackageLimit } from "@/lib/quick-publish";
-import { activationDocsRequired, requiresPublishConfirm } from "@/lib/listing-publish-gate";
+import { activationDocsRequired, listingGateAction, requiresPublishConfirm } from "@/lib/listing-publish-gate";
 import { ENTRY_COPY } from "@/lib/portfolio-entry";
 import { withLang } from "@/lib/portal-ux";
 import { useOfficeData } from "./use-office-data";
@@ -38,7 +38,7 @@ export function ActivatePage({ id }: { id: string }) {
   const missing = isRecord(portfolio?.completeness) && Array.isArray(portfolio.completeness.missing_labels)
     ? portfolio.completeness.missing_labels.filter((label): label is string => typeof label === "string")
     : [];
-  const status = String(portfolio?.status ?? "");
+  const action = listingGateAction(portfolio);
 
   useEffect(() => {
     if (!portfolio) return;
@@ -93,8 +93,16 @@ export function ActivatePage({ id }: { id: string }) {
     return true;
   }
 
-  async function publish() {
-    if (pending) return;
+  function fail(error: unknown) {
+    if (error instanceof OfficeError && isPackageLimit(error)) {
+      notice(error.message);
+      return;
+    }
+    notice(error instanceof Error ? error.message : "İşlem tamamlanamadı.");
+  }
+
+  async function activate() {
+    if (pending || action !== "activate") return;
     setPending(true);
     try {
       if (eidsCode !== "" || eidsExpiry !== "") {
@@ -107,40 +115,50 @@ export function ActivatePage({ id }: { id: string }) {
         });
       }
       await submitCompliance();
-      if (status === "active") {
-        await officeCall(`portfolios/${id}`, officeId, { method: "PUT", body: { is_listed: true } });
-        notice("İlan yayına alındı.");
-      } else {
-        try {
-          const payload = await officeCall(`portfolios/${id}/status`, officeId, { method: "POST", body: { status: "active" } });
-          notice(typeof payload.message === "string" ? payload.message : "Portföy aktife alındı.");
-        } catch (error) {
-          const onlyDocuments = error instanceof OfficeError && error.kinds.length > 0 && error.kinds.every((kind) => kind.startsWith("dynamic_rule_"));
-          if (!onlyDocuments) throw error;
-          await submitCompliance();
-        }
+      try {
+        await officeCall(`portfolios/${id}/status`, officeId, { method: "POST", body: { status: "active" } });
+        notice(entry.goLiveToast);
+      } catch (error) {
+        const onlyDocuments = error instanceof OfficeError && error.kinds.length > 0 && error.kinds.every((kind) => kind.startsWith("dynamic_rule_"));
+        if (!onlyDocuments) throw error;
+        await submitCompliance();
       }
       item.reload();
     } catch (error) {
-      if (error instanceof OfficeError && isPackageLimit(error)) {
-        notice(error.message);
-        return;
-      }
-      notice(`Hata: ${error instanceof Error ? error.message : "İşlem tamamlanamadı."}`);
+      fail(error);
     } finally {
       setPending(false);
       setConfirmOpen(false);
     }
   }
 
+  async function requestPublish() {
+    if (pending || action !== "publish") return;
+    setPending(true);
+    try {
+      await officeCall(`portfolios/${id}/publish`, officeId, { method: "POST", body: {} });
+      notice(entry.publishToast);
+      item.reload();
+    } catch (error) {
+      fail(error);
+    } finally {
+      setPending(false);
+      setConfirmOpen(false);
+    }
+  }
+
+  const title = action === "publish" ? entry.publishTitle : action === "awaiting" ? entry.awaitingPublish : action === "published" ? entry.publishedLabel : entry.activateTitle;
+  const lead = action === "publish" ? entry.publishLead : action === "activate" ? entry.activateLead : "";
+
   return (
-    <section className="glass-card" data-screen="portfolio-activate">
-      <h2>{entry.activateTitle}</h2>
-      <p className="glass-muted">{entry.activateLead}</p>
+    <section className="glass-card" data-screen="portfolio-activate" data-listing-action={action}>
+      <h2>{title}</h2>
+      {lead ? <p className="glass-muted">{lead}</p> : null}
       {portfolio ? <p><strong>{text(portfolio, ["title"]) || `Portföy ${id}`}</strong></p> : null}
       {missing.length > 0 ? <p className="glass-notice" data-tone="error" role="status">{missing.join(" · ")}</p> : null}
-      {exempt ? <p className="glass-notice" data-tone="info">{copy.quickPublish.exempt}</p> : null}
-      <form className="glass-form" onSubmit={(event) => { event.preventDefault(); if (!confirmPublish) { void publish(); return; } notice(entry.publishConfirmTitle); setConfirmOpen(true); }}>
+      {exempt && action === "activate" ? <p className="glass-notice" data-tone="info">{copy.quickPublish.exempt}</p> : null}
+      {action === "activate" ? (
+      <form className="glass-form" onSubmit={(event) => { event.preventDefault(); if (!confirmPublish) { notice(entry.goActivate); void activate(); return; } notice(entry.activateConfirmTitle); setConfirmOpen(true); }}>
         {rules.map((row) => {
           const rule = isRecord(row.rule) ? row.rule : null;
           if (!rule) return null;
@@ -180,17 +198,37 @@ export function ActivatePage({ id }: { id: string }) {
         <p className="glass-muted">EİDS bitiş tarihi yalnızca buraya yazdığınız gündür. 90 gün eklenmez.</p>
         <div className="glass-actions">
           <Link className="glass-btn-lite" href={withLang(`/portal/office/portfolios/${id}`, locale)} onClick={() => notice(copy.listings.cancel)}>{copy.listings.cancel}</Link>
-          <button className="glass-btn" type="submit" disabled={pending || !portfolio}>{copy.quickPublish.submit}</button>
+          <button className="glass-btn" type="submit" disabled={pending || !portfolio}>{entry.goActivate}</button>
         </div>
       </form>
+      ) : null}
+      {action === "publish" ? (
+        <form className="glass-form" onSubmit={(event) => { event.preventDefault(); notice(entry.publishConfirmTitle); setConfirmOpen(true); }}>
+          <div className="glass-actions">
+            <Link className="glass-btn-lite" href={withLang(`/portal/office/portfolios/${id}`, locale)} onClick={() => notice(copy.listings.cancel)}>{copy.listings.cancel}</Link>
+            <button className="glass-btn" type="submit" disabled={pending || !portfolio}>{entry.publishSubmit}</button>
+          </div>
+        </form>
+      ) : null}
+      {action === "awaiting" ? <p className="glass-notice" data-tone="info" role="status">{entry.awaitingPublish}</p> : null}
+      {action === "published" ? <p className="glass-muted" role="status">{entry.publishedLabel}</p> : null}
       <ConfirmDialog
-        open={confirmPublish && confirmOpen}
-        title={entry.publishConfirmTitle}
-        message={entry.publishConfirmBody}
-        confirmLabel={copy.quickPublish.submit}
+        open={action === "activate" && confirmPublish && confirmOpen}
+        title={entry.activateConfirmTitle}
+        message={entry.activateConfirmBody}
+        confirmLabel={entry.goActivate}
         cancelLabel={copy.listings.cancel}
         onCancel={() => { setConfirmOpen(false); notice(copy.listings.cancel); }}
-        onConfirm={() => { void publish(); }}
+        onConfirm={() => { notice(entry.goActivate); void activate(); }}
+      />
+      <ConfirmDialog
+        open={action === "publish" && confirmOpen}
+        title={entry.publishConfirmTitle}
+        message={entry.publishConfirmBody}
+        confirmLabel={entry.publishSubmit}
+        cancelLabel={copy.listings.cancel}
+        onCancel={() => { setConfirmOpen(false); notice(copy.listings.cancel); }}
+        onConfirm={() => { notice(entry.publishSubmit); void requestPublish(); }}
       />
     </section>
   );

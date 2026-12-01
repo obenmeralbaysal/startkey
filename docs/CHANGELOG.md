@@ -1,3 +1,7 @@
+## [2026-12-01]
+
+- **[Portal]**: Aktife alma ile yayına gönderme ayrıldı. Aktife al yalnız durumu aktif yapar ve evrakı bu adımda tutar; Yayına gönder franchise admin onay kuyruğuna `POST .../publish` ile gider. Onay bekleyen veya yayındaki ilanda ikinci gönderim yoktur. #2978 #2346
+
 ## [2026-11-30]
 
 - **[UI]**: İçerik ile HQ masa sayfaları tek paylaşılan kenar çubuğu ve yerleşimi kullanır: Panel, Başvurular, Ofisler, Danışmanlar, Portföyler, İçerik. #2182 #2314
