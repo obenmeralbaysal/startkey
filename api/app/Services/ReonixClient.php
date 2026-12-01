@@ -70,12 +70,6 @@ class ReonixClient
             $pending = $pending->withToken($token);
         }
         $headers = [];
-        if (str_starts_with(ltrim($path, '/'), 'integrations/portal/')) {
-            $key = (string) config('reonix.portal_key');
-            if ($key !== '') {
-                $headers['X-Portal-Key'] = $key;
-            }
-        }
         if ($officeId !== null && $officeId !== '') {
             $headers['X-Office-Id'] = $officeId;
         }
@@ -160,8 +154,7 @@ class ReonixClient
         }
         if ($response->failed()) {
             $error = is_string($body['error'] ?? null) ? $body['error'] : 'unavailable';
-            $errors = is_array($body['errors'] ?? null) ? $body['errors'] : [];
-            throw new ReonixException($error, $response->status(), $errors);
+            throw new ReonixException($error, $response->status());
         }
 
         return $body;

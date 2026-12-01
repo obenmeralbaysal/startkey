@@ -125,7 +125,7 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
             </label>
           </>
         )}
-      />
+      </FilterBar>
       {error ? <ErrorNote message={error} onRetry={reload} /> : null}
       {loading || rows === null ? <Skeleton label="Kullanıcılar yükleniyor" /> : null}
       {!loading && rows && rows.length === 0 && !error ? <EmptyState message="Bu süzgeçte kullanıcı yok." hint="Filtreleri temizleyip yeniden deneyin." /> : null}

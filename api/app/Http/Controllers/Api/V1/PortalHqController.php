@@ -3,18 +3,16 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Services\ReonixClient;
-use App\Services\ReonixException;
+use Illuminate\Http\Client\Response as UpstreamResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\Response;
 
 class PortalHqController extends Controller
 {
-    public function __construct(private readonly ReonixClient $reonix) {}
-
     public function users(Request $request): JsonResponse
     {
         $session = $this->session($request);
@@ -250,13 +248,14 @@ class PortalHqController extends Controller
         if ($session === null) {
             return $this->unauthenticated();
         }
-        try {
-            $upstream = $this->reonix->exchange('get', "integrations/portal/desk/users/{$userId}/myk-document/download", [], null, [], $session['token']);
-        } catch (ReonixException $e) {
-            return $this->upstreamError($e);
+        $upstream = $this->callReonix('get', "desk/users/{$userId}/myk-document/download", $session['token'], [], [], true);
+        if ($upstream instanceof JsonResponse) {
+            return $upstream;
         }
         if ($upstream->failed()) {
-            return $this->upstreamResponse($upstream->status(), $upstream->json());
+            $raw = $upstream->json();
+
+            return $this->upstreamResponse($upstream->status(), is_array($raw) ? $raw : null);
         }
         $disposition = $upstream->header('Content-Disposition');
         if (! is_string($disposition) || $disposition === '' || preg_match('/[\r\n]/', $disposition) === 1) {
@@ -379,22 +378,7 @@ class PortalHqController extends Controller
      */
     private function relay(string $method, string $path, array $data, string $token): JsonResponse
     {
-        try {
-            $remote = match ($method) {
-                'get' => $this->reonix->get($path, $data, $token),
-                'post' => $this->reonix->post($path, $data, $token),
-                'put' => $this->reonix->put($path, $data, $token),
-                'delete' => $this->reonix->delete($path, $data, $token),
-                default => throw new ReonixException('unavailable'),
-            };
-        } catch (ReonixException $e) {
-            return $this->upstreamError($e);
-        }
-        if (! is_array($remote)) {
-            return response()->json(['error' => 'unavailable', 'message' => __('messages.portal.unavailable')], 422);
-        }
-
-        return $this->dataResponse($remote);
+        return $this->jsonFromUpstream($this->callReonix($method, $path, $token, $data));
     }
 
     /**
@@ -403,10 +387,67 @@ class PortalHqController extends Controller
      */
     private function exchangeJson(string $method, string $path, array $fields, array $files, string $token): JsonResponse
     {
+        return $this->jsonFromUpstream($this->callReonix($method, $path, $token, $fields, $files));
+    }
+
+    /**
+     * Reonix portal vekili. JSON 15s, dosya ve indirme 60s, bağlantı 3s.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, array{contents: string, filename: string, type: string}>  $files
+     */
+    private function callReonix(string $method, string $path, string $token, array $data = [], array $files = [], bool $download = false): UpstreamResponse|JsonResponse
+    {
+        $base = rtrim((string) config('reonix.base_url'), '/');
+        $key = (string) config('reonix.portal_key');
+        if ($base === '' || $key === '') {
+            return response()->json(['error' => 'unavailable', 'message' => __('messages.portal.unavailable')], 422);
+        }
+
+        $pending = Http::withToken($token)
+            ->withHeaders([
+                'X-Portal-Key' => $key,
+                'Accept' => 'application/json',
+            ])
+            ->connectTimeout(3)
+            ->timeout($files !== [] || $download ? 60 : 15);
+        $url = $base.'/api/v1/integrations/portal/'.$path;
+
         try {
-            $upstream = $this->reonix->exchange($method, 'integrations/portal/'.$path, [], $fields, $files, $token);
-        } catch (ReonixException $e) {
-            return $this->upstreamError($e);
+            if ($files !== []) {
+                foreach ($files as $name => $file) {
+                    $pending = $pending->attach($name, $file['contents'], $file['filename'], ['Content-Type' => $file['type']]);
+                }
+                $parts = [];
+                foreach ($data as $name => $value) {
+                    if (is_array($value)) {
+                        $parts[] = ['name' => (string) $name, 'contents' => json_encode($value) ?: ''];
+
+                        continue;
+                    }
+                    if ($value === null) {
+                        continue;
+                    }
+                    $parts[] = ['name' => (string) $name, 'contents' => is_bool($value) ? ($value ? '1' : '0') : (string) $value];
+                }
+
+                return $pending->send(strtoupper($method), $url, ['multipart' => $parts]);
+            }
+
+            if ($download || $method === 'get') {
+                return $data === [] ? $pending->get($url) : $pending->get($url, $data);
+            }
+
+            return $pending->asJson()->{$method}($url, $data);
+        } catch (\Throwable) {
+            return response()->json(['error' => 'unavailable', 'message' => __('messages.portal.unavailable')], 422);
+        }
+    }
+
+    private function jsonFromUpstream(UpstreamResponse|JsonResponse $upstream): JsonResponse
+    {
+        if ($upstream instanceof JsonResponse) {
+            return $upstream;
         }
         $body = $upstream->json();
         if ($upstream->failed() || ! is_array($body)) {
@@ -430,13 +471,6 @@ class PortalHqController extends Controller
         }
 
         return response()->json($body);
-    }
-
-    private function upstreamError(ReonixException $e): JsonResponse
-    {
-        $status = $e->status >= 400 && $e->status < 600 ? $e->status : ($e->error === 'forbidden' || $e->error === 'read_only_role' ? 403 : 422);
-
-        return $this->errorBody($e->error, $e->errors, $status);
     }
 
     /**
