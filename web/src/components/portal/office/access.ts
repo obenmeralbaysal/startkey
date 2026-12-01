@@ -20,7 +20,10 @@ export type OfficeMembership = {
   managers_can_view_earnings?: boolean;
   /** Consultant may open the office-wide portfolio view. Absent means own rows only. */
   can_view_all_portfolios?: boolean;
+  /** Office setting that decides whether Sahibinden import or quick publish comes first. */
+  sahibinden_intake_order?: string | null;
 };
+
 
 export function officeNumber(office: OfficeMembership): number {
   return Number(office.office_id ?? office.id ?? 0);

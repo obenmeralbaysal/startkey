@@ -23,10 +23,9 @@ import { Matches } from "@/components/portal/office/matches";
 import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
 import { OfficeDuesView } from "@/components/portal/dues";
 import { ConfirmButton, ConfirmDialog, PageFrame, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
-import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
-import { HQ_PHOTO_ACCEPT, HQ_REQUESTS_PATH, hqRequestBody, photoUploadError } from "@/lib/hq-approval";
+import { HQ_REQUESTS_PATH, hqRequestBody } from "@/lib/hq-approval";
 import { APPROVAL_SENT } from "@/lib/office-settings";
 import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
 import {
@@ -56,37 +55,10 @@ import {
 } from "@/lib/portfolio-list";
 import { collaborationPath, officeSectionDenied, withLang } from "@/lib/portal-ux";
 import { branchBody } from "@/lib/office-settings";
-import {
-  contactCreateBody,
-  contactOptions,
-  filterContacts,
-  flattenCategories,
-  manualDraftBody,
-  manualDraftIssues,
-  preferCategoryTree,
-  recordId,
-  searchCategories,
-  type ManualField,
-} from "@/lib/manual-listing";
-import {
-  classifySahibindenImportFailure,
-  parseSahibindenListing,
-  portfolioDraftFromImport,
-  SAHIBINDEN_IMPORT_ERROR_TEXT,
-  type PortfolioImportDraft,
-  type SahibindenImportError,
-} from "@/lib/sahibinden-listing";
-import {
-  activationDocsExempt,
-  activationRules,
-  complianceSubmitBody,
-  isPackageLimit,
-  isUltraQuickDraft,
-  missingRequired,
-  submitNotice,
-  ultraQuickBody,
-  type QuickRule,
-} from "@/lib/quick-publish";
+import { contactOptions, flattenCategories, searchCategories } from "@/lib/manual-listing";
+import { isUltraQuickDraft } from "@/lib/quick-publish";
+import { ActivatePage, ManualWizard, QuickPanel, SahibindenPanel } from "@/components/portal/office/portfolio-entry";
+import { ENTRY_COPY, VOICE_DRAFT_KEY, voiceDraftComplete, voiceResolvedToDraft } from "@/lib/portfolio-entry";
 
 export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string }) {
   const { office, locale } = useOffice();
@@ -101,7 +73,12 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
   if (!head) return <OfficeDashboard />;
   if (head === "contacts") return id === "new" ? <ContactForm /> : id ? <ContactDetail id={id} /> : <ContactList />;
   if (head === "listings") return <PortfolioList />;
-  if (head === "portfolios") return id === "new" ? <PortfolioNew step={parts[2]} /> : id ? <PortfolioDetail id={id} /> : <PortfolioList />;
+  if (head === "portfolios") {
+    if (id === "new") return <PortfolioNew step={parts[2]} />;
+    if (id && parts[2] === "activate") return <ActivatePage id={id} />;
+    if (id) return <PortfolioDetail id={id} />;
+    return <PortfolioList />;
+  }
   if (head === "demands") return <DemandScreen id={id} />;
   if (head === "matches") return <Matches />;
   if (head === "calendar") return <Calendar />;
@@ -225,42 +202,51 @@ function startDictation(onText: (text: string) => void): boolean {
 }
 
 function VoiceDraft({ kind, onDemandResolved }: { kind: "portfolio" | "demand"; onDemandResolved?: (resolved: OfficeRecord) => void }) {
-  const { officeId, notice } = useOffice();
+  const { officeId, locale, notice } = useOffice();
   const [transcript, setTranscript] = useState("");
   const [draft, setDraft] = useState<OfficeRecord | null>(null);
   const resolved = draft && isRecord(draft.resolved) ? draft.resolved : null;
+
+  function openVoiceForm(source: OfficeRecord) {
+    const entryDraft = voiceResolvedToDraft(source);
+    try {
+      sessionStorage.setItem(VOICE_DRAFT_KEY, JSON.stringify(entryDraft));
+    } catch {
+      /* ignore */
+    }
+    notice(ENTRY_COPY[locale].voiceToForm);
+    window.location.href = withLang("/portal/office/portfolios/new/manual", locale);
+  }
 
   async function createFromDraft() {
     if (!resolved) {
       return;
     }
     if (kind === "portfolio") {
-      const contactId = Number(resolved.contact_id);
-      const categoryId = Number(resolved.category_id);
-      const cityId = Number(resolved.city_id);
-      const districtId = Number(resolved.district_id);
-      const neighborhoodId = Number(resolved.neighborhood_id);
-      const price = Number(resolved.price);
-      if (!contactId || !categoryId || !cityId || !districtId || !neighborhoodId || !price) {
-        notice("Taslak hazır. Eksik alanları formdan tamamlayın.");
+      const entryDraft = voiceResolvedToDraft(resolved);
+      if (!voiceDraftComplete(entryDraft)) {
+        openVoiceForm(resolved);
         return;
       }
       const payload = await officeCall("portfolios/quick", officeId, {
         method: "POST",
         body: {
-          contact_id: contactId,
-          category_id: categoryId,
-          city_id: cityId,
-          district_id: districtId,
-          neighborhood_id: neighborhoodId,
-          price,
-          type: resolved.type === "rent" ? "rent" : "sale",
-          title: resolved.title || null,
-          attributes: isRecord(resolved.attributes) ? resolved.attributes : {},
+          contact_id: Number(entryDraft.contactId),
+          category_id: Number(entryDraft.categoryId),
+          city_id: Number(entryDraft.cityId),
+          district_id: Number(entryDraft.districtId),
+          neighborhood_id: Number(entryDraft.neighborhoodId),
+          price: Number(entryDraft.price),
+          type: entryDraft.type === "rent" ? "rent" : "sale",
+          title: entryDraft.title || null,
+          attributes: entryDraft.attributes,
         },
       });
       const id = one(payload)?.id;
-      window.location.href = id ? `/portal/office/portfolios/${id}` : "/portal/office/portfolios";
+      notice(ENTRY_COPY[locale].voiceSaved);
+      window.location.href = id
+        ? withLang(`/portal/office/portfolios/${id}/activate`, locale)
+        : withLang("/portal/office/portfolios", locale);
       return;
     }
     if (onDemandResolved) {
@@ -286,6 +272,8 @@ function VoiceDraft({ kind, onDemandResolved }: { kind: "portfolio" | "demand"; 
               if (kind === "demand" && onDemandResolved && resolvedRow) {
                 onDemandResolved(resolvedRow);
                 notice("Taslak forma dolduruldu.");
+              } else if (kind === "portfolio" && resolvedRow && !voiceDraftComplete(voiceResolvedToDraft(resolvedRow))) {
+                openVoiceForm(resolvedRow);
               } else {
                 notice("Taslak hazır.");
               }
@@ -299,19 +287,10 @@ function VoiceDraft({ kind, onDemandResolved }: { kind: "portfolio" | "demand"; 
   );
 }
 
-function PhotoHqRequestForm(_props: { portfolioId: string; onDone?: () => void }) {
-  return (
-    <div className="glass-section" data-screen="office-photo-closed">
-      <h3>Portföy görselleri</h3>
-      <p className="glass-muted">Ofisten görsel yükleme kapatıldı. Site görsellerini merkez ofisin Danışmanlar ve Ofisler ekranından yönetin.</p>
-    </div>
-  );
-}
-
 function PortfolioNew({ step }: { step?: string }) {
   const { locale, notice } = useOffice();
   const manual = PORTAL_UX_COPY[locale].manual;
-  if (step === "manual") return <PortfolioForm />;
+  if (step === "manual") return <ManualWizard />;
   if (step === "voice") return <VoiceDraft kind="portfolio" />;
   if (step === "sahibinden") return <SahibindenImport />;
   if (step === "quick") return <PortfolioQuick />;
@@ -364,723 +343,22 @@ function PortfolioNew({ step }: { step?: string }) {
   );
 }
 
-function complianceForm(body: { stage: "activate"; items: Record<string, { value: string }> }, rules: readonly QuickRule[], files: Record<number, File | null>): FormData {
-  const form = new FormData();
-  form.append("stage", body.stage);
-  for (const [ruleId, item] of Object.entries(body.items)) {
-    form.append(`items[${ruleId}][value]`, item.value);
-  }
-  for (const rule of rules) {
-    const file = files[rule.id];
-    if (rule.inputType === "file" && file instanceof File) {
-      form.append(`items[${rule.id}][file]`, file);
-    }
-  }
-  return form;
-}
-
 function PortfolioQuick() {
-  const { officeId, office, locale, notice } = useOffice();
-  const copy = PORTAL_UX_COPY[locale].quickPublish;
-  const manual = PORTAL_UX_COPY[locale].manual;
-  const rulesPayload = useData("office/compliance-rules?stage=activate");
-  const loaded = rulesPayload.data !== undefined && rulesPayload.data !== null;
-  const rules = activationRules(rulesPayload.data);
-  const exempt = activationDocsExempt(office);
-  const [values, setValues] = useState<Record<number, string>>({});
-  const [files, setFiles] = useState<Record<number, File | null>>({});
-  const [listingType, setListingType] = useState("");
-  const [currency, setCurrency] = useState("");
-  const [createdId, setCreatedId] = useState("");
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [pending, setPending] = useState(false);
-
-  function fileFlags(): Record<number, boolean> {
-    const flags: Record<number, boolean> = {};
-    for (const [id, file] of Object.entries(files)) {
-      flags[Number(id)] = file instanceof File;
-    }
-    return flags;
-  }
-
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!loaded || pending) {
-      return;
-    }
-    if (missingRequired(rules, values, fileFlags(), exempt).length > 0) {
-      notice(copy.missing);
-      return;
-    }
-    notice(copy.confirmToast);
-    setConfirmOpen(true);
-  }
-
-  async function send() {
-    setConfirmOpen(false);
-    setPending(true);
-    try {
-      let id = createdId;
-      if (!id) {
-        const created = await officeCall("portfolios/ultra-quick", officeId, {
-          method: "POST",
-          body: ultraQuickBody({ type: listingType, currency }),
-        });
-        id = String(one(created)?.id ?? "");
-        if (!id) {
-          notice(copy.failed);
-          return;
-        }
-        setCreatedId(id);
-      }
-      const body = complianceSubmitBody(rules, values);
-      const attached = rules.some((rule) => rule.inputType === "file" && files[rule.id] instanceof File);
-      const payload = attached
-        ? await officeCall(`portfolios/${id}/compliance-submit`, officeId, { method: "POST", form: complianceForm(body, rules, files) })
-        : await officeCall(`portfolios/${id}/compliance-submit`, officeId, { method: "POST", body });
-      notice(submitNotice(payload, { pending: copy.pending, saved: copy.saved }));
-      window.location.href = `/portal/office/portfolios/${id}`;
-    } catch (error) {
-      if (error instanceof OfficeError && isPackageLimit(error)) {
-        notice(error.message);
-        return;
-      }
-      notice(`Hata: ${error instanceof Error ? error.message : copy.failed}`);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <section className="glass-card" data-screen="portfolio-quick" data-exempt={exempt ? "true" : "false"}>
-      <h2>{copy.title}</h2>
-      <p className="glass-muted">{copy.lead}</p>
-      <form className="glass-form" aria-busy={!loaded || pending} onSubmit={onSubmit}>
-        <select value={listingType} aria-label={copy.type} onChange={(event) => setListingType(event.target.value)}>
-          <option value="">{copy.typeEmpty}</option>
-          <option value="sale">{manual.sale}</option>
-          <option value="rent">{manual.rent}</option>
-        </select>
-        <input value={currency} maxLength={8} placeholder={copy.currency} aria-label={copy.currency} onChange={(event) => setCurrency(event.target.value)} />
-        <h3>{copy.section}</h3>
-        {loaded && rules.length === 0 ? <p className="glass-muted" data-rules="empty">{copy.empty}</p> : null}
-        {exempt ? <p className="glass-notice" data-tone="info">{copy.exempt}</p> : null}
-        {rules.map((rule) => {
-          if (rule.inputType === "file") {
-            return (
-              <label key={rule.id}>
-                {rule.label}
-                <input type="file" accept="image/*,application/pdf" onChange={(event) => setFiles((current) => ({ ...current, [rule.id]: event.target.files?.[0] ?? null }))} />
-              </label>
-            );
-          }
-          if (rule.inputType === "checkbox") {
-            return (
-              <label key={rule.id}>
-                <input type="checkbox" checked={values[rule.id] === "1"} onChange={(event) => setValues((current) => ({ ...current, [rule.id]: event.target.checked ? "1" : "" }))} />
-                {rule.label}
-              </label>
-            );
-          }
-          return (
-            <input
-              key={rule.id}
-              type={rule.inputType === "date" ? "date" : rule.inputType === "number" ? "number" : "text"}
-              placeholder={rule.label}
-              aria-label={rule.label}
-              value={values[rule.id] ?? ""}
-              onChange={(event) => setValues((current) => ({ ...current, [rule.id]: event.target.value }))}
-            />
-          );
-        })}
-        <div className="glass-actions">
-          <button className="glass-btn" type="submit" disabled={!loaded || pending}>{copy.submit}</button>
-        </div>
-      </form>
-      <Sheet open={confirmOpen} onClose={() => { setConfirmOpen(false); notice(copy.cancelToast); }} className="glass-confirm">
-        <h2>{copy.confirmTitle}</h2>
-        <p>{copy.confirmBody}</p>
-        <div className="glass-actions">
-          <button className="glass-btn-lite" type="button" onClick={() => { setConfirmOpen(false); notice(copy.cancelToast); }}>{copy.cancel}</button>
-          <button className="glass-btn" type="button" disabled={pending} onClick={() => { notice(copy.submit); void send(); }}>{copy.submit}</button>
-        </div>
-      </Sheet>
-      <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)} onClick={() => notice(manual.backToast)}>{manual.choices}</Link>
-    </section>
-  );
+  return <QuickPanel />;
 }
 
 function SahibindenImport() {
-  const { officeId, notice } = useOffice();
-  const [draft, setDraft] = useState<PortfolioImportDraft | null>(null);
-  const [error, setError] = useState<SahibindenImportError | null>(null);
-  const [pending, setPending] = useState(false);
-
-  async function readListing(raw: string) {
-    const parsed = parseSahibindenListing(raw);
-    if (!parsed.ok) {
-      setError("invalid");
-      return;
-    }
-    setError(null);
-    setPending(true);
-    try {
-      const payload = await officeCall("portfolios/import/sahibinden", officeId, { method: "POST", body: { url: parsed.url } });
-      setDraft(portfolioDraftFromImport(payload));
-      notice("İlan okundu. Alanları kontrol edip kaydedin.");
-    } catch (caught) {
-      const status = caught instanceof OfficeError ? caught.status : 0;
-      const message = caught instanceof Error ? caught.message : "";
-      setError(classifySahibindenImportFailure(status, message));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  if (draft) {
-    return <PortfolioForm draft={draft} />;
-  }
-
   return (
-    <section className="glass-card" data-screen="sahibinden-import" data-loading={pending ? "true" : "false"}>
-      <h2>Sahibinden linkiyle</h2>
-      <form className="glass-form" aria-busy={pending} onSubmit={(event) => {
-        event.preventDefault();
-        if (pending) return;
-        const form = new FormData(event.currentTarget);
-        readListing(String(form.get("url") ?? "")).catch(() => setError("upstream"));
-      }}>
-        <input name="url" placeholder="sahibinden.com ilan adresi veya ilan numarası" required aria-invalid={error ? true : undefined} disabled={pending} />
-        {error ? <p className="glass-notice" data-tone="error" role="alert" data-error={error}>{SAHIBINDEN_IMPORT_ERROR_TEXT[error]}</p> : null}
-        <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Okunuyor" : "Formu doldur"}</button>
-      </form>
-      <Link className="glass-link" href="/portal/office/portfolios/new">Seçenekler</Link>
-    </section>
+    <SahibindenPanel
+      onFilled={() => {
+        window.location.href = "/portal/office/portfolios/new/manual";
+      }}
+    />
   );
-}
-
-function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
-  const { officeId, locale, notice } = useOffice();
-  const copy = PORTAL_UX_COPY[locale];
-  const manual = copy.manual;
-  const contacts = useData("contacts?limit=100");
-  const tree = useData("categories/tree");
-  const treeReady = tree.data !== undefined;
-  const useTree = treeReady && preferCategoryTree(tree.data);
-  const categories = useData(treeReady && !useTree ? "categories" : "");
-  const cities = useData("locations/cities");
-  const [step, setStep] = useState<1 | 2>(1);
-  const [portfolioId, setPortfolioId] = useState("");
-  const [pending, setPending] = useState(false);
-  const [invalid, setInvalid] = useState<ManualField | null>(null);
-  const [title, setTitle] = useState(draft?.title ?? "");
-  const [contactId, setContactId] = useState(draft?.contactId ?? "");
-  const [contactQuery, setContactQuery] = useState("");
-  const [personOpen, setPersonOpen] = useState(false);
-  const [person, setPerson] = useState({ firstName: "", lastName: "", phone: "", email: "" });
-  const [categoryId, setCategoryId] = useState(draft?.categoryId ?? "");
-  const [categoryQuery, setCategoryQuery] = useState("");
-  const [type, setType] = useState(draft?.type ?? "sale");
-  const [price, setPrice] = useState(draft?.price ?? "");
-  const [city, setCity] = useState(draft?.cityId ?? "");
-  const [district, setDistrict] = useState(draft?.districtId ?? "");
-  const [neighborhood, setNeighborhood] = useState(draft?.neighborhoodId ?? "");
-  const districts = useData(city ? `locations/districts?city_id=${city}` : "");
-  const neighborhoods = useData(district ? `locations/neighborhoods?district_id=${district}` : "");
-  const people = contactOptions(contacts.data);
-  const shownPeople = filterContacts(people, contactQuery);
-  const categorySource = useTree ? tree.data : categories.data;
-  const categoryReady = useTree || categories.data !== undefined;
-  const categoryRows = categoryReady && categorySource != null ? flattenCategories(categorySource) : [];
-  const shownCategories = searchCategories(categoryRows, categoryQuery);
-  const categoryMissing = categoryReady && (categoryRows.length === 0 || (categoryQuery.trim() !== "" && shownCategories.length === 0));
-  const draftInput = { contactId, categoryId, type, price, cityId: city, districtId: district, neighborhoodId: neighborhood, title };
-
-  function mark(field: ManualField | null) {
-    setInvalid(field);
-    if (field === "price") notice(manual.priceInvalid);
-    else if (field) notice(manual.missing);
-  }
-
-  async function createDraft(): Promise<string> {
-    const body = manualDraftBody(draftInput);
-    if (!body) {
-      mark(manualDraftIssues(draftInput)[0] ?? "contact");
-      return "";
-    }
-    const payload = await officeCall("portfolios/quick", officeId, { method: "POST", body });
-    const id = recordId(payload);
-    if (!id) {
-      notice(manual.missing);
-      return "";
-    }
-    setPortfolioId(id);
-    setInvalid(null);
-    return id;
-  }
-
-  async function saveDraft() {
-    if (pending) return;
-    if (manualDraftIssues(draftInput).length > 0) {
-      mark(manualDraftIssues(draftInput)[0] ?? "contact");
-      return;
-    }
-    setPending(true);
-    try {
-      const id = await createDraft();
-      if (!id) return;
-      notice(manual.draftSaved);
-      window.location.href = withLang(`/portal/office/portfolios/${id}`, locale);
-    } catch (error) {
-      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function nextStep() {
-    if (pending) return;
-    if (manualDraftIssues(draftInput).length > 0) {
-      mark(manualDraftIssues(draftInput)[0] ?? "contact");
-      return;
-    }
-    setPending(true);
-    try {
-      const id = portfolioId || await createDraft();
-      if (!id) return;
-      notice(portfolioId ? manual.next : manual.draftSaved);
-      setStep(2);
-    } catch (error) {
-      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function createPerson(event: FormEvent) {
-    event.preventDefault();
-    if (pending) return;
-    const body = contactCreateBody(person);
-    if (!body) {
-      const named = person.firstName.trim() !== "" && person.lastName.trim() !== "" && person.phone.trim() !== "";
-      notice(named ? manual.emailInvalid : manual.missing);
-      return;
-    }
-    setPending(true);
-    try {
-      const payload = await officeCall("contacts", officeId, { method: "POST", body });
-      const id = recordId(payload);
-      if (id) {
-        setContactId(id);
-        setContactQuery(`${body.first_name} ${body.last_name}`);
-      }
-      setPersonOpen(false);
-      setPerson({ firstName: "", lastName: "", phone: "", email: "" });
-      contacts.reload();
-      notice(manual.personSaved);
-    } catch (error) {
-      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
-    } finally {
-      setPending(false);
-    }
-  }
-
-
-  async function finish() {
-    if (!portfolioId || pending) return;
-    setPending(true);
-    try {
-      const trimmed = title.trim();
-      if (trimmed) {
-        await officeCall(`portfolios/${portfolioId}`, officeId, { method: "PUT", body: { title: trimmed } });
-      }
-      notice(manual.saved);
-      window.location.href = withLang(`/portal/office/portfolios/${portfolioId}`, locale);
-    } catch (error) {
-      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <section className="glass-card" data-screen="portfolio-manual" data-wizard-step={step}>
-      <h2>{manual.title}</h2>
-      <ol className="manual-steps">
-        <li data-step="1" aria-current={step === 1 ? "step" : undefined}>{manual.step1}</li>
-        <li data-step="2" aria-current={step === 2 ? "step" : undefined}>{manual.step2}</li>
-      </ol>
-      {step === 1 ? (
-        <div data-screen="portfolio-manual-step-1">
-          <label className="manual-pick">
-            {manual.owner}
-            <input
-              name="contact_query"
-              placeholder={manual.ownerSearch}
-              value={contactQuery}
-              aria-invalid={invalid === "contact" || undefined}
-              onChange={(event) => { setContactQuery(event.target.value); if (invalid === "contact") setInvalid(null); }}
-            />
-          </label>
-          <ul className="manual-results" data-list="contacts">
-            {shownPeople.map((row) => (
-              <li key={row.id}>
-                <button type="button" aria-selected={contactId === row.id} onClick={() => { setContactId(row.id); setContactQuery(row.label); setInvalid(invalid === "contact" ? null : invalid); notice(manual.owner); }}>
-                  {row.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {personOpen ? (
-            <form className="glass-form" onSubmit={(event) => { createPerson(event).catch(() => notice(manual.missing)); }}>
-              <input name="first_name" placeholder={copy.firstName} required value={person.firstName} onChange={(event) => setPerson((current) => ({ ...current, firstName: event.target.value }))} />
-              <input name="last_name" placeholder={copy.lastName} required value={person.lastName} onChange={(event) => setPerson((current) => ({ ...current, lastName: event.target.value }))} />
-              <input name="phone" placeholder={copy.phone} required value={person.phone} onChange={(event) => setPerson((current) => ({ ...current, phone: event.target.value }))} />
-              <input name="email" type="email" placeholder={copy.email} value={person.email} onChange={(event) => setPerson((current) => ({ ...current, email: event.target.value }))} />
-              <div className="glass-actions">
-                <button className="glass-btn" type="submit" disabled={pending}>{copy.add}</button>
-                <button className="glass-btn-lite" type="button" onClick={() => { setPersonOpen(false); notice(copy.listings.cancel); }}>{copy.listings.cancel}</button>
-              </div>
-            </form>
-          ) : (
-            <button className="glass-btn-lite" type="button" onClick={() => { setPersonOpen(true); notice(manual.newPerson); }}>+ {manual.newPerson}</button>
-          )}
-          <label className="manual-pick">
-            {manual.category}
-            <input
-              name="category_query"
-              placeholder={manual.categorySearch}
-              value={categoryQuery}
-              aria-invalid={invalid === "category" || undefined}
-              onChange={(event) => { setCategoryQuery(event.target.value); if (invalid === "category") setInvalid(null); }}
-            />
-          </label>
-          {categoryMissing ? <p className="glass-notice" data-tone="error" role="status">{manual.categoryEmpty}</p> : null}
-          <ul className="manual-results" data-list="categories">
-            {shownCategories.map((row) => (
-              <li key={row.id}>
-                <button type="button" aria-selected={categoryId === row.id} style={{ paddingLeft: 12 + row.depth * 12 }} onClick={() => { setCategoryId(row.id); setCategoryQuery(row.label); setInvalid(invalid === "category" ? null : invalid); notice(manual.category); }}>
-                  {row.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <select name="type" required value={type} aria-invalid={invalid === "type" || undefined} onChange={(event) => setType(event.target.value === "rent" ? "rent" : "sale")}>
-            <option value="sale">{manual.sale}</option>
-            <option value="rent">{manual.rent}</option>
-          </select>
-          <input name="price" inputMode="decimal" placeholder={manual.price} required value={price} aria-invalid={invalid === "price" || undefined} onChange={(event) => { setPrice(event.target.value); if (invalid === "price") setInvalid(null); }} />
-          <select name="city_id" required value={city} aria-invalid={invalid === "city" || undefined} onChange={(event) => { setCity(event.target.value); setDistrict(""); setNeighborhood(""); if (invalid === "city") setInvalid(null); }}>
-            <option value="">{manual.city}</option>
-            {rows(cities.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
-          </select>
-          <select name="district_id" required value={district} aria-invalid={invalid === "district" || undefined} onChange={(event) => { setDistrict(event.target.value); setNeighborhood(""); if (invalid === "district") setInvalid(null); }}>
-            <option value="">{manual.district}</option>
-            {rows(districts.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
-          </select>
-          <select name="neighborhood_id" required value={neighborhood} aria-invalid={invalid === "neighborhood" || undefined} onChange={(event) => { setNeighborhood(event.target.value); if (invalid === "neighborhood") setInvalid(null); }}>
-            <option value="">{manual.neighborhood}</option>
-            {rows(neighborhoods.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
-          </select>
-          <div className="glass-actions">
-            <button className="glass-btn-lite" type="button" disabled={pending} onClick={() => { saveDraft().catch(() => notice(manual.missing)); }}>{manual.saveDraft}</button>
-            <button className="glass-btn" type="button" disabled={pending} onClick={() => { nextStep().catch(() => notice(manual.missing)); }}>{manual.next}</button>
-          </div>
-        </div>
-      ) : (
-        <div data-screen="portfolio-manual-step-2">
-          <input name="title" placeholder={manual.listingTitle} value={title} onChange={(event) => setTitle(event.target.value)} />
-          {portfolioId ? <PhotoHqRequestForm portfolioId={portfolioId} /> : null}
-          <div className="glass-actions">
-            <button className="glass-btn-lite" type="button" onClick={() => { setStep(1); notice(manual.backToast); }}>{manual.back}</button>
-            <button className="glass-btn" type="button" disabled={pending} onClick={() => { finish().catch(() => notice(manual.missing)); }}>{manual.finish}</button>
-          </div>
-        </div>
-      )}
-      <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)}>{manual.choices}</Link>
-    </section>
-  );
-}
-
-function requiredAtActive(definition: OfficeRecord, type: string): boolean {
-  const sale = Array.isArray(definition.required_stages_sale) ? definition.required_stages_sale.map(String) : [];
-  const rent = Array.isArray(definition.required_stages_rent) ? definition.required_stages_rent.map(String) : [];
-  if (sale.length > 0 || rent.length > 0) {
-    return (type === "rent" ? rent : sale).includes("active");
-  }
-  const stages = Array.isArray(definition.required_stages) ? definition.required_stages.map(String) : [];
-  if (stages.length > 0) {
-    return stages.includes("active");
-  }
-  return definition.is_required === true;
-}
-
-function choiceList(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.map(String).filter((item) => item !== "");
-  }
-  if (typeof value !== "string" || value === "") {
-    return [];
-  }
-  if (value.startsWith("[")) {
-    try {
-      const parsed = JSON.parse(value) as unknown;
-      if (Array.isArray(parsed)) {
-        return parsed.map(String);
-      }
-    } catch {
-      return [];
-    }
-  }
-  return value.split(";").map((item) => item.trim()).filter((item) => item !== "");
-}
-
-function storedAttribute(portfolio: OfficeRecord, definitionId: number): string {
-  if (!Array.isArray(portfolio.attributes)) {
-    return "";
-  }
-  for (const attribute of portfolio.attributes) {
-    if (isRecord(attribute) && Number(attribute.definition_id) === definitionId && attribute.value != null) {
-      return String(attribute.value);
-    }
-  }
-  return "";
 }
 
 function isRecord(value: unknown): value is OfficeRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio: OfficeRecord | null; onSaved: () => void }) {
-  const { officeId, notice } = useOffice();
-  const status = String(portfolio?.status ?? "");
-  const type = String(portfolio?.type ?? "sale");
-  const categoryId = Number(portfolio?.category_id ?? 0);
-  const definitions = useData(categoryId > 0 ? `categories/${categoryId}/attributes?type=${type}` : "");
-  const requirements = useData(`portfolios/${id}/compliance-requirements?stage=activate`);
-  const [values, setValues] = useState<Record<number, string>>({});
-  const [files, setFiles] = useState<Record<number, File | null>>({});
-
-  const definitionRows = rows(definitions.data).filter((definition) => {
-    const scope = String(definition.scope ?? "property");
-    const owner = definition.office_id;
-    const listingType = definition.listing_type;
-    if (scope === "complex") {
-      return false;
-    }
-    if (owner != null && owner !== "" && Number(owner) !== officeId) {
-      return false;
-    }
-    if (listingType != null && listingType !== "" && listingType !== type) {
-      return false;
-    }
-    if (!requiredAtActive(definition, type)) {
-      return false;
-    }
-    if (definition.parent_id) {
-      const parentValue = values[Number(definition.parent_id)] ?? "";
-      return parentValue !== "" && parentValue === String(definition.show_when_value ?? "");
-    }
-    return true;
-  });
-
-  useEffect(() => {
-    if (!portfolio) {
-      return;
-    }
-    const requirementData = one(requirements.data);
-    const loadedRules = Array.isArray(requirementData?.rules) ? requirementData.rules.filter(isRecord) : [];
-    setValues((current) => {
-      const next = { ...current };
-      for (const definition of rows(definitions.data)) {
-        const definitionId = Number(definition.id);
-        if (!next[definitionId]) {
-          const stored = storedAttribute(portfolio, definitionId);
-          if (stored !== "") {
-            next[definitionId] = stored;
-          }
-        }
-      }
-      for (const row of loadedRules) {
-        const rule = isRecord(row.rule) ? row.rule : null;
-        const item = isRecord(row.item) ? row.item : null;
-        if (!rule || !item || typeof item.submitted_value !== "string" || item.submitted_value === "") {
-          continue;
-        }
-        const key = -Number(rule.id);
-        if (!next[key]) {
-          next[key] = item.submitted_value;
-        }
-      }
-      return next;
-    });
-  }, [portfolio, definitions.data, requirements.data]);
-
-  const requirementData = one(requirements.data);
-  const rules = Array.isArray(requirementData?.rules) ? requirementData.rules.filter(isRecord) : [];
-  const missing = isRecord(portfolio?.completeness) && Array.isArray(portfolio.completeness.missing_labels)
-    ? portfolio.completeness.missing_labels.filter((label): label is string => typeof label === "string")
-    : [];
-  const listed = portfolio?.is_listed === true || portfolio?.is_listed === 1;
-  if (!portfolio || status === "closed" || status === "pending_closing_approval" || (status === "active" && listed && missing.length === 0)) {
-    return null;
-  }
-
-  async function saveFields(form: FormData) {
-    const attributes = definitionRows.flatMap((definition) => {
-      const definitionId = Number(definition.id);
-      const value = values[definitionId] ?? "";
-      return value === "" ? [] : [{ definition_id: definitionId, value }];
-    });
-    if (attributes.length > 0) {
-      await officeCall("portfolio-attributes", officeId, {
-        method: "POST",
-        body: { portfolio_id: Number(id), attributes },
-      });
-    }
-    const eidsCode = String(form.get("eids_code") ?? "");
-    const eidsExpiry = String(form.get("eids_expires_at") ?? "");
-    if (eidsCode !== "" || eidsExpiry !== "") {
-      await officeCall(`portfolios/${id}`, officeId, {
-        method: "PUT",
-        body: {
-          ...(eidsCode !== "" ? { eids_code: eidsCode } : {}),
-          ...(eidsExpiry !== "" ? { eids_expires_at: eidsExpiry } : {}),
-        },
-      });
-    }
-  }
-
-  async function submitCompliance() {
-    const items: Record<string, { value?: string }> = {};
-    const documents = new FormData();
-    documents.append("stage", "activate");
-    let filesAttached = false;
-    for (const row of rules) {
-      const rule = isRecord(row.rule) ? row.rule : null;
-      if (!rule) {
-        continue;
-      }
-      const ruleId = Number(rule.id);
-      const value = values[-ruleId] ?? "";
-      const file = files[ruleId];
-      if (value === "" && !file) {
-        continue;
-      }
-      if (value !== "") {
-        items[String(ruleId)] = { value };
-        documents.append(`items[${ruleId}][value]`, value);
-      }
-      if (file) {
-        documents.append(`items[${ruleId}][file]`, file);
-        filesAttached = true;
-      }
-    }
-    if (Object.keys(items).length === 0 && !filesAttached) {
-      return false;
-    }
-    const payload = filesAttached
-      ? await officeCall(`portfolios/${id}/compliance-submit`, officeId, { method: "POST", form: documents })
-      : await officeCall(`portfolios/${id}/compliance-submit`, officeId, { method: "POST", body: { stage: "activate", items } });
-    notice(typeof payload.message === "string" ? payload.message : "Evraklar kaydedildi.");
-    return true;
-  }
-
-  return (
-    <form className="glass-form" onSubmit={(event) => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      const publish = event.nativeEvent.submitter?.getAttribute("name") === "publish";
-      saveFields(form).then(async () => {
-        if (!publish) {
-          notice("Alanlar kaydedildi.");
-          onSaved();
-          return;
-        }
-        if (status === "active") {
-          await officeCall(`portfolios/${id}`, officeId, { method: "PUT", body: { is_listed: true } });
-          notice("İlan yayına alındı.");
-          onSaved();
-          return;
-        }
-        try {
-          const payload = await officeCall(`portfolios/${id}/status`, officeId, { method: "POST", body: { status: "active" } });
-          notice(typeof payload.message === "string" ? payload.message : "Portföy aktife alındı.");
-        } catch (error) {
-          const onlyDocuments = error instanceof OfficeError && error.kinds.length > 0 && error.kinds.every((kind) => kind.startsWith("dynamic_rule_"));
-          if (!onlyDocuments || !(await submitCompliance())) {
-            throw error;
-          }
-        }
-        onSaved();
-      }).catch((error: Error) => notice(`Hata: ${error.message}`));
-    }}>
-      <h3>Yayın için eksikler</h3>
-      {missing.length > 0 ? <p className="glass-muted">{missing.join(", ")}</p> : null}
-      {definitionRows.map((definition) => {
-        const definitionId = Number(definition.id);
-        const inputType = String(definition.input_type ?? definition.type ?? "text");
-        const choices = choiceList(definition.options);
-        const value = values[definitionId] ?? "";
-        if (inputType === "select" && choices.length > 0) {
-          return (
-            <select key={definitionId} value={value} onChange={(event) => setValues((current) => ({ ...current, [definitionId]: event.target.value }))}>
-              <option value="">{String(definition.label ?? "Alan")}</option>
-              {choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
-            </select>
-          );
-        }
-        if (inputType === "boolean" || inputType === "checkbox") {
-          return (
-            <label key={definitionId}>
-              <input type="checkbox" checked={value === "1"} onChange={(event) => setValues((current) => ({ ...current, [definitionId]: event.target.checked ? "1" : "" }))} />
-              {String(definition.label ?? "Alan")}
-            </label>
-          );
-        }
-        return (
-          <input
-            key={definitionId}
-            type={inputType === "number" ? "number" : "text"}
-            placeholder={String(definition.label ?? "Alan")}
-            value={value}
-            onChange={(event) => setValues((current) => ({ ...current, [definitionId]: event.target.value }))}
-          />
-        );
-      })}
-      {rules.map((row) => {
-        const rule = isRecord(row.rule) ? row.rule : null;
-        if (!rule || rule.is_required !== true) {
-          return null;
-        }
-        const ruleId = Number(rule.id);
-        const inputType = String(rule.input_type ?? "text");
-        if (inputType === "file") {
-          return (
-            <label key={ruleId}>
-              {String(rule.label ?? "Evrak")}
-              <input type="file" accept="image/*,application/pdf" onChange={(event) => setFiles((current) => ({ ...current, [ruleId]: event.target.files?.[0] ?? null }))} />
-            </label>
-          );
-        }
-        return (
-          <input
-            key={ruleId}
-            type={inputType === "date" ? "date" : inputType === "number" ? "number" : "text"}
-            placeholder={String(rule.label ?? "Evrak")}
-            value={values[-ruleId] ?? ""}
-            onChange={(event) => setValues((current) => ({ ...current, [-ruleId]: event.target.value }))}
-          />
-        );
-      })}
-      <input name="eids_code" placeholder="EİDS yetki kodu" defaultValue={typeof portfolio.eids_code === "string" ? portfolio.eids_code : ""} />
-      <input name="eids_expires_at" type="date" defaultValue={typeof portfolio.eids_expires_at === "string" ? portfolio.eids_expires_at.slice(0, 10) : ""} />
-      <div className="glass-actions">
-        <button className="glass-btn-lite" type="submit">Kaydet</button>
-        <button className="glass-btn" id="portfolio-publish" name="publish" type="submit">{status === "active" ? "Sitede yayınla" : "Aktife al"}</button>
-      </div>
-    </form>
-  );
 }
 
 function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
@@ -1101,6 +379,19 @@ function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
       })}
     </ul>
   );
+}
+
+
+function needsActivate(portfolio: OfficeRecord | null): boolean {
+  if (!portfolio) return false;
+  const status = String(portfolio.status ?? "");
+  if (status === "closed" || status === "pending_closing_approval") return false;
+  const listed = portfolio.is_listed === true || portfolio.is_listed === 1;
+  const missing = isRecord(portfolio.completeness) && Array.isArray(portfolio.completeness.missing_labels)
+    ? portfolio.completeness.missing_labels
+    : [];
+  if (status === "active" && listed && missing.length === 0) return false;
+  return true;
 }
 
 function PortfolioDetail({ id }: { id: string }) {
@@ -1133,10 +424,7 @@ function PortfolioDetail({ id }: { id: string }) {
       if (input instanceof HTMLInputElement) input.focus();
       return;
     }
-    document.getElementById("portfolio-publish")?.scrollIntoView({ block: "center" });
-    if (document.getElementById("portfolio-publish") instanceof HTMLButtonElement) {
-      (document.getElementById("portfolio-publish") as HTMLButtonElement).click();
-    }
+    window.location.href = withLang(`/portal/office/portfolios/${id}/activate`, locale);
   }
   return (
     <section className="glass-card">
@@ -1145,7 +433,13 @@ function PortfolioDetail({ id }: { id: string }) {
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
       <PortfolioSummary portfolio={portfolio} primary={primary} onPrimary={runPrimary} />
       <PortfolioGallery portfolio={portfolio} />
-      <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
+      {needsActivate(portfolio) ? (
+        <p className="glass-actions">
+          <Link className="glass-btn" href={withLang(`/portal/office/portfolios/${id}/activate`, locale)} onClick={() => notice(ENTRY_COPY[locale].goActivate)}>
+            {ENTRY_COPY[locale].goActivate}
+          </Link>
+        </p>
+      ) : null}
       <div className="glass-actions">
         {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
         <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/generate-showcase-link`)}>Vitrin bağlantısı</button>
@@ -1159,7 +453,6 @@ function PortfolioDetail({ id }: { id: string }) {
         <input id="sahibinden-url" name="url" placeholder="Sahibinden ilan adresi" required />
         <button className="glass-btn-lite" type="submit">Sahibinden üzerinden doldur</button>
       </form>
-      <PhotoHqRequestForm portfolioId={id} onDone={() => item.reload()} />
       {canVerify(office) ? (
         <Form title="Geri çevir" onSubmit={async (form) => { await act(`portfolios/${id}/reject`, { rejection_reason: form.get("rejection_reason") }); }}>
           <textarea name="rejection_reason" minLength={5} placeholder="Gerekçe" required />
