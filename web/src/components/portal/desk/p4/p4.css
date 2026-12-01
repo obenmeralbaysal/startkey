@@ -1,0 +1,46 @@
+.p4-screen {
+  min-width: 0;
+}
+
+.p4-screen button,
+.p4-screen .glass-btn,
+.p4-screen .glass-btn-lite,
+.p4-screen input,
+.p4-screen select,
+.p4-screen textarea {
+  min-height: var(--tap);
+  max-width: 100%;
+}
+
+.p4-tabs,
+.p4-actions,
+.p4-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.p4-tabs {
+  margin-bottom: 12px;
+}
+
+.p4-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(16rem, 0.8fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.p4-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 719px) {
+  .p4-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

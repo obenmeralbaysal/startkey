@@ -6,6 +6,9 @@ import type { ReactNode } from "react";
 import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { DeskApplications } from "@/components/portal/desk/applications";
 import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
+import { ApplicantsScreen } from "@/components/portal/desk/p4/ApplicantsScreen";
+import { InboxScreen } from "@/components/portal/desk/p4/InboxScreen";
+import { ReviewsScreen } from "@/components/portal/desk/p4/ReviewsScreen";
 import { DeskDenied, PanelScreen } from "@/components/portal/desk/panel";
 import { DuesApp } from "@/components/portal/dues";
 import { useOffice } from "@/components/portal/office/ui";
@@ -30,6 +33,9 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   danismanlar: ({ canWrite }) => (canWrite ? <DeskConsultants /> : <DeskDenied />),
   portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolios /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
+  "gelen-kutusu": ({ canWrite }) => (canWrite ? <InboxScreen /> : <DeskDenied />),
+  adaylar: ({ canWrite, officeId, lang }) => (canWrite ? <ApplicantsScreen applicationId={officeId} canWrite={canWrite} lang={lang} /> : <DeskDenied />),
+  yorumlar: ({ canWrite }) => (canWrite ? <ReviewsScreen /> : <DeskDenied />),
 };
 
 export function DeskScreen({

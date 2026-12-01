@@ -8,13 +8,16 @@ use App\Models\CmsTraining;
 use App\Models\TrainingApplication;
 use App\Services\CaptchaVerifier;
 use App\Services\ReonixContent;
+use App\Services\ReonixInboxRelay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 
 class TrainingApplicationController extends Controller
 {
-    public function __construct(private readonly CaptchaVerifier $captcha)
-    {
+    public function __construct(
+        private readonly CaptchaVerifier $captcha,
+        private readonly ReonixInboxRelay $relay,
+    ) {
     }
 
     /**
@@ -57,6 +60,20 @@ class TrainingApplicationController extends Controller
             'training_application_id' => $record->id,
             'external_id' => $training->external_id,
             'locale' => $record->locale,
+        ]);
+
+        $name = trim($record->first_name.' '.$record->last_name);
+        $this->relay->inbox($record, 'training', [
+            'full_name' => $name !== '' ? $name : $record->email,
+            'email' => $record->email,
+            'phone' => $record->phone !== '' ? $record->phone : null,
+            'subject' => 'Eğitim başvurusu',
+            'payload' => [
+                'locale' => $record->locale,
+                'gender_id' => $record->gender_id,
+                'training_external_id' => $training->external_id,
+            ],
+            'source_site' => 'startkey',
         ]);
 
         return response()->json(['data' => ['id' => $record->id]], 201);

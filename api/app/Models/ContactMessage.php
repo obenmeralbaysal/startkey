@@ -15,5 +15,10 @@ class ContactMessage extends Model
         'subject',
         'message',
         'ip_address',
+        'reonix_synced_at',
+    ];
+
+    protected $casts = [
+        'reonix_synced_at' => 'datetime',
     ];
 }

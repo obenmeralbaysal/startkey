@@ -1,0 +1,216 @@
+# REOS P4 API (#3025)
+
+Sözleşme StartKey portalı içindir. Tüm örnekler sahte veridir. HQ uçları dışarı e-posta, SMS veya ödeme göndermez. Hatırlatma yalnızca `next_reminder_at` alanına yazılır.
+
+Yetki: franchise yöneticisi (kendi ağı) ve süper yönetici. Ofis yöneticisi ve danışman `403`. Başka ağın kaydı `404`. Kişisel veri (e-posta, telefon, IP) yalnız bu yetkili yanıtlardadır. Uygulama loglarında e-posta, telefon ve IP maskelenir.
+
+Yanıt zarfı: `{ "status": "success", "data": ... }`. Hata: `{ "status": "error", "message": "..." }`.
+
+Sayfalama (yeni listeler ve `GET hq/applications?page=`): `meta.current_page`, `per_page` (varsayılan 25, en fazla 100), `total`, `last_page`. `page` gönderilmeyen `GET /hq/applications` eskisi gibi en fazla 200 kayıt döner, `meta` yoktur.
+
+XLSX dosya adı: `<rapor>-<yyyymmdd>.xlsx`. Filtre, liste/rapor ile aynıdır; export sayfa dilimini değil filtrenin tamamını alır. Kayıt yoksa dosya inmez: `422` ve `Dışa aktarılacak kayıt yok.`
+
+Kimlik: `Authorization: Bearer`. Public uçlar, public franchise başvurusu gibi reCAPTCHA grubundadır ve `throttle:10,60` kullanır. Ağ: `network_id` veya `network_slug`; ikisi de yoksa ilk ağ.
+
+## Sabit listeler
+
+### Başvuru durumu (değişmedi)
+
+`new`, `contacted`, `review`, `approved`, `rejected`.
+
+### Takip durumu (`follow_up_status`)
+
+| Anahtar | Etiket |
+| --- | --- |
+| basvuru_formu | Başvuru Formu |
+| ilk_gorusme | İlk Görüşme |
+| potansiyel | Potansiyel |
+| cok_sicak | Çok Sıcak |
+| sicak | Sıcak |
+| gd_oneri | GD Öneri |
+| takip | Takip |
+| atil | Atıl |
+| cevapsiz | Cevapsız |
+| kara_liste | Kara Liste |
+| cop_kutusu | Çöp Kutusu |
+
+`status` ile bağımsızdır.
+
+### Geliş kaynağı (`source`)
+
+| Anahtar | Etiket |
+| --- | --- |
+| ofis_ziyareti | Ofis Ziyareti |
+| fuar | Fuar |
+| seminer | Seminer |
+| telefon | Telefon |
+| referans | Referans Kişi |
+| google | Google |
+| facebook | Facebook |
+| instagram | Instagram |
+| twitter | Twitter |
+| linkedin | Linkedin |
+| whatsapp | Whatsapp |
+| dergi | Dergi |
+| internet | İnternet |
+| tv | TV |
+| sinema | Sinema |
+| radyo | Radyo |
+| brosur | Broşür |
+| gazete | Gazete |
+| diger | Diğer |
+
+### 11 varsayılan adım (`network_id` null)
+
+Sıra: Ön Görüşme Bilgileri (`on_gorusme_bilgileri`), Satış Uzmanına Yönlendirme (`satis_uzmanina_yonlendirme`), Müşteriye Yönlendirme (`musteriye_yonlendirme`), Mali ve Disc Analizleri (`mali_ve_disc_analizleri`), Genel Müdür Ara Değerlendirmesi (`genel_mudur_ara_degerlendirmesi`), Lokasyon Alternatifleri (`lokasyon_alternatifleri`), Ödeme Bilgisi (`odeme_bilgisi`), Genel Müdür Onayı (`genel_mudur_onayi`), Sözleşme (`sozlesme`), Lokasyon Seçimi (`lokasyon_secimi`), Ofis Oluşumu (`ofis_olusumu`).
+
+`fields` şimdilik `null`. Ağın kendi satırı yoksa genel liste kullanılır. Ağ için ilk yazma, genel listeyi ağa kopyalar; genel satır değişmez.
+
+Adım durumu: `pending` (Beklemede), `completed` (Tamamla).
+
+### Gelen kutusu türleri
+
+Tabloda: `contact`, `newsletter`, `training`, `brand_contact`, `offer`, `consultant_form`.
+
+Sanal sekme: `listing_inquiry` (mevcut talep kaydı, `demands.source = listing_inquiry`). Okundu alanı yoktur; sayaç kayıt sayısıdır.
+
+Danışman başvuruları ayrı tablodadır (`consultant_applications`); sayaç anahtarı `consultant_application`.
+
+Kayıt kanalı: `public_form`, `hq_manual`.
+
+## Aday hattı
+
+`GET /api/v1/hq/applications`
+
+Filtre: `search`, `network_id`, `status`, `follow_up_status`, `source`, `city`, `district`, `assigned_user_id`, `has_interview` (1/0), `referred_to_sales` (1/0), `office_formed` (1/0), `reminder_due=1`, `date_from`, `date_to` (`applied_at`, yoksa `created_at`), `page`, `per_page`.
+
+`GET /api/v1/hq/applications/{id}`
+
+Detayda sıralı `steps` (durum, kim, ne zaman), `follow_up_status`, `events`, atanan kişi.
+
+```json
+{
+  "status": "success",
+  "data": {
+    "id": 1,
+    "applicant_name": "Aday Örnek",
+    "email": "aday@example.test",
+    "phone": "+90 500 000 00 00",
+    "status": "new",
+    "follow_up_status": "potansiyel",
+    "assigned_user_name": "Ag Yoneticisi",
+    "steps": [{"key": "on_gorusme_bilgileri", "status": "completed", "completed_by_name": "Ag Yoneticisi"}],
+    "events": [{"type": "follow_up", "from": "basvuru_formu", "to": "potansiyel"}]
+  }
+}
+```
+
+`POST /api/v1/hq/applications` — elle aday. Zorunlu: `first_name`+`last_name` (veya `applicant_name`), `email`, `phone`, `applied_at`, `education_level`, `city`, `district`, `source`. `entry_channel` her zaman `hq_manual`. Ad ve soyad `applicant_name` alanına birleştirilir.
+
+`PUT /api/v1/hq/applications/{id}` — aynı alanlar, kısmi.
+
+`PUT /api/v1/hq/applications/{id}/status` — mevcut. `status`, `notes`, `rejection_reason`. Durum değişince `type=status` olay yazılır.
+
+`POST /api/v1/hq/applications/{id}/convert-to-office` — mevcut ofise dönüştürme. Başarılı olunca Ofis Oluşumu adımı `completed` olur.
+
+`PUT /api/v1/hq/applications/{id}/follow-up` — `{ "follow_up_status": "potansiyel", "note": "Arandı" }`
+
+`PUT /api/v1/hq/applications/{id}/assignment` — `{ "assigned_user_id": 4, "note": null }`. Uzman aynı ağda olmalıdır. `null` atamayı kaldırır.
+
+`PUT /api/v1/hq/applications/{id}/reminder` — `{ "next_reminder_at": "2026-12-15T09:00:00+03:00", "reminder_note": "Ara" }`. Bildirim gitmez. `reminder_due=1` zamanı gelmiş olanları listeler.
+
+`POST /api/v1/hq/applications/{id}/notes` — `{ "note": "Not" }`
+
+`POST /api/v1/hq/applications/{id}/interviews` — `{ "interviewed_at": "2026-12-01", "note": "Ofiste" }`. `type=interview`.
+
+`POST /api/v1/hq/applications/{id}/steps/{stepId}/complete` ve `.../pending` — `{ "note": null }`
+
+`GET /api/v1/hq/pipeline-steps?network_id=`
+
+`POST /api/v1/hq/pipeline-steps` — `key`, `name`, `position`, `is_active`, `fields`, `network_id`.
+
+`PUT /api/v1/hq/pipeline-steps/{id}` — ad, sıra, aktif, `fields`. Anahtar değişmez.
+
+`POST /api/v1/hq/pipeline-steps/{id}/deactivate` — silmez, `is_active=false`.
+
+## Rapor ve XLSX
+
+`GET /api/v1/hq/applications/interview-report` — aynı aday filtreleri.
+
+Kolonlar: Ad Soyad, Tarih (`applied_at`), Yönlendirilme Tarihi (ilk atama veya satış adımının tamamlanması), Franchise Satış Yöneticisi, Görüşme (sayı), İlk Görüşme Tarihi.
+
+`GET /api/v1/hq/applications/export` — `adaylar-<yyyymmdd>.xlsx`
+
+`GET /api/v1/hq/applications/interview-report/export` — `gorusme-raporu-<yyyymmdd>.xlsx`
+
+## Kariyer
+
+`POST /api/v1/public/career-applications` — `multipart`: `full_name`, `email`, `mobile`, `application_type`, `cv` (pdf/doc/docx, en fazla 5 MB, private disk). Opsiyonel: `birth_date`, `gender`, `message`, `network_id`, `network_slug`, `office_id`.
+
+Yanıt: `{ "status": "success", "data": { "id": 1 } }`
+
+`GET /api/v1/hq/career-applications` — `search`, `office_id`, `application_type`, `read=read|unread|all`, `date_from`, `date_to`.
+
+`POST /api/v1/hq/career-applications/{id}/read`
+
+`GET /api/v1/hq/career-applications/{id}/cv` — dosya. CV yolu JSON'da dönmez; `cv_available` vardır.
+
+`GET /api/v1/hq/career-applications/export` — `kariyer-basvurulari-<yyyymmdd>.xlsx`
+
+## Ekspertiz
+
+`POST /api/v1/public/appraisal-requests` — zorunlu: `full_name`, `phone`, `ada`, `pafta`, `parsel`, `address`. Opsiyonel: `email`, `requested_at`, ağ ve ofis.
+
+`GET /api/v1/hq/appraisal-requests`
+
+`POST /api/v1/hq/appraisal-requests/{id}/read`
+
+`GET /api/v1/hq/appraisal-requests/export` — `ekspertiz-talepleri-<yyyymmdd>.xlsx`
+
+## Gelen kutusu
+
+Tek tablo `hq_inbox_messages`: türler aynı kolonları paylaşır (ad, e-posta, telefon, konu, mesaj, JSON `payload`). İlan sorusu zaten talep olarak açıldığı için kopyalanmaz.
+
+`POST /api/v1/public/inbox/{type}` — `type` yukarıdaki altı değer. `email` zorunlu. `contact` için `message` zorunlu. `newsletter` için ad zorunlu değil. Opsiyonel: `phone`, `subject`, `payload` (eğitim adı, dil, iletişim tercihi), `source_site`, `office_id`, `consultant_user_id`, ağ.
+
+`GET /api/v1/hq/inbox` — `type`, `read`, `date_from`, `date_to`, `search`, `office_id`, `consultant_user_id`. `type` boşsa yalnız kutu tablosu. `type=listing_inquiry` talepleri salt okur.
+
+`GET /api/v1/hq/inbox/counts` — tür başına okunmamış adet. `listing_inquiry` okundu tutmaz; değer kayıt sayısıdır. `consultant_application` danışman başvurularının okunmamış sayısıdır.
+
+`POST /api/v1/hq/inbox/{id}/read` ve `.../unread`
+
+`POST /api/v1/hq/inbox/read` — `{ "ids": [1, 2] }` veya `{ "all": true }` (query filtresiyle).
+
+`GET /api/v1/hq/inbox/export` — `gelen-kutusu-<yyyymmdd>.xlsx`. İlan sorusu sekmesinde `ilan-sorulari-<yyyymmdd>.xlsx`.
+
+## Danışman başvuruları
+
+Mevcut `consultant_applications` kaydına `read_at` ve `ip` eklendi. Public/portal oluşturma IP'yi yazar.
+
+`GET /api/v1/hq/consultant-applications` — `search`, `status`, `office_id`, `read`, tarih.
+
+`POST .../{id}/read` ve `.../unread`
+
+`GET .../export` — `danisman-basvurulari-<yyyymmdd>.xlsx`
+
+## Yorum moderasyonu
+
+Public sitede yalnız `status=approved` görünür (katalog danışman ucu). Mevcut süper yönetici uçları durur: `GET/POST /api/v1/admin/consultant-reviews`.
+
+`GET /api/v1/hq/consultant-reviews` — `status` (`pending|approved|rejected|all`), `office_id`, `consultant_id`, `date_from`, `date_to`.
+
+Kolonlar: danışman, ofis, ad, soyad, cep, e-posta, yorum, tarih, IP, yıldız, durum, kaynak (`source`; boşsa içe aktarma anahtarı varsa `catalogue_import`, yoksa `portal`).
+
+`POST /api/v1/hq/consultant-reviews/{id}/decision`
+
+```json
+{ "decision": "approve" }
+```
+
+```json
+{ "decision": "reject", "rejection_reason": "Uygun değil" }
+```
+
+Karar, mevcut admin ucuyla aynı durum ve denetim kaydını kullanır.
+
+`GET /api/v1/hq/consultant-reviews/export` — `danisman-yorumlari-<yyyymmdd>.xlsx`

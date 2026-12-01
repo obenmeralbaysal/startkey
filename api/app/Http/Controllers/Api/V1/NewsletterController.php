@@ -6,13 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\NewsletterSubscriptionRequest;
 use App\Models\NewsletterSubscriber;
 use App\Services\CaptchaVerifier;
+use App\Services\ReonixInboxRelay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 
 class NewsletterController extends Controller
 {
-    public function __construct(private readonly CaptchaVerifier $captcha)
-    {
+    public function __construct(
+        private readonly CaptchaVerifier $captcha,
+        private readonly ReonixInboxRelay $relay,
+    ) {
     }
 
     /**
@@ -53,6 +56,14 @@ class NewsletterController extends Controller
             'subscriber_id' => $subscriber->id,
             'locale' => $subscriber->locale,
             'created' => $subscriber->wasRecentlyCreated,
+        ]);
+
+        $name = trim($subscriber->first_name.' '.$subscriber->last_name);
+        $this->relay->inbox($subscriber, 'newsletter', [
+            'full_name' => $name !== '' ? $name : null,
+            'email' => $subscriber->email,
+            'payload' => ['locale' => $subscriber->locale],
+            'source_site' => 'startkey',
         ]);
 
         return response()->json(['data' => ['id' => $subscriber->id]], 201);

@@ -6,18 +6,21 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ContactMessageRequest;
 use App\Models\ContactMessage;
 use App\Services\CaptchaVerifier;
+use App\Services\ReonixInboxRelay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 
 class ContactMessageController extends Controller
 {
-    public function __construct(private readonly CaptchaVerifier $captcha)
-    {
+    public function __construct(
+        private readonly CaptchaVerifier $captcha,
+        private readonly ReonixInboxRelay $relay,
+    ) {
     }
 
     /**
-     * Stores a public İletişim form submission. Delivery to mailbox/CRM is not
-     * implemented; the row is kept for Superadmin until that destination exists.
+     * Stores a public İletişim form submission locally, then copies it to the portal inbox.
+     * A portal failure leaves the local row and still returns success.
      */
     public function store(ContactMessageRequest $request): JsonResponse
     {
@@ -44,6 +47,16 @@ class ContactMessageController extends Controller
         Log::info('Contact message stored.', [
             'contact_message_id' => $record->id,
             'locale' => $record->locale,
+        ]);
+
+        $this->relay->inbox($record, 'contact', [
+            'full_name' => trim($record->name.' '.$record->surname),
+            'email' => $record->email,
+            'phone' => $record->phone !== '' ? $record->phone : null,
+            'subject' => $record->subject !== '' ? $record->subject : null,
+            'message' => $record->message,
+            'payload' => ['locale' => $record->locale],
+            'source_site' => 'startkey',
         ]);
 
         return response()->json(['data' => ['id' => $record->id]], 201);

@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { DESK_SECTION_DEFS, deskPathWith, parseDeskPartsWith } from "../../../../lib/desk-registry.ts";
+import { applicantQuery, applicantSearch, inboxExportPath, inboxListPath, unreadBadge } from "./query.ts";
+import { stepBarState } from "./steps.ts";
+
+test("applicant filters become one search phrase and the other query keys", () => {
+  assert.equal(applicantSearch({ name: "Ada", email: "ada@example.test", phone: "555" }), "ada@example.test");
+  assert.equal(applicantSearch({ name: "Ada", email: "", phone: "555" }), "555");
+  assert.equal(applicantSearch({ name: "Ada", email: " ", phone: "" }), "Ada");
+  const query = applicantQuery({
+    name: "",
+    email: "",
+    phone: "",
+    city: "İzmir",
+    district: "",
+    status: "new",
+    follow_up_status: "potansiyel",
+    source: "fuar",
+    assigned_user_id: "4",
+    has_interview: "1",
+    referred_to_sales: "0",
+    office_formed: "1",
+    date_from: "2026-12-01",
+    date_to: "2026-12-02",
+  }, 2);
+  const params = new URLSearchParams(query.slice(1));
+  assert.equal(params.get("city"), "İzmir");
+  assert.equal(params.get("status"), "new");
+  assert.equal(params.get("follow_up_status"), "potansiyel");
+  assert.equal(params.get("source"), "fuar");
+  assert.equal(params.get("assigned_user_id"), "4");
+  assert.equal(params.get("has_interview"), "1");
+  assert.equal(params.get("referred_to_sales"), "0");
+  assert.equal(params.get("office_formed"), "1");
+  assert.equal(params.get("page"), "2");
+  assert.equal(params.get("search"), null);
+});
+
+test("inbox paths follow the tab and skip read on listing questions", () => {
+  assert.equal(inboxListPath("contact", { read: "unread", date_from: "2026-12-01", date_to: "", search: "ada" }), "hq/inbox?type=contact&read=unread&date_from=2026-12-01&search=ada");
+  assert.equal(inboxListPath("listing_inquiry", { read: "unread", date_from: "", date_to: "", search: "" }), "hq/inbox?type=listing_inquiry");
+  assert.equal(inboxListPath("career", { read: "read", date_from: "", date_to: "", search: "" }), "hq/career-applications?read=read");
+  assert.equal(inboxExportPath("listing_inquiry", { read: "", date_from: "", date_to: "", search: "" }), "hq/inbox/export?type=listing_inquiry");
+  assert.equal(inboxExportPath("appraisal", { read: "unread", date_from: "", date_to: "", search: "" }), "hq/appraisal-requests/export?read=unread");
+});
+
+test("unread badges ignore empty and zero counts", () => {
+  assert.equal(unreadBadge({ contact: 2, newsletter: 0, training: undefined }, "contact"), 2);
+  assert.equal(unreadBadge({ contact: 2 }, "newsletter"), 0);
+  assert.equal(unreadBadge({ listing_inquiry: 4.8 }, "listing_inquiry"), 4);
+});
+
+test("step bar counts completed steps and the next pending key", () => {
+  const state = stepBarState([
+    { key: "on_gorusme_bilgileri", status: "completed" },
+    { key: "satis_uzmanina_yonlendirme", status: "pending" },
+    { key: "sozlesme", status: "pending" },
+  ]);
+  assert.deepEqual(state, { completed: 1, total: 3, nextKey: "satis_uzmanina_yonlendirme" });
+  assert.equal(stepBarState([{ key: "ofis_olusumu", status: "completed" }]).nextKey, null);
+});
+
+test("p4 desk sections stay at the end and parse an applicant id", () => {
+  assert.deepEqual(DESK_SECTION_DEFS.slice(-3).map((item) => item.section), ["gelen-kutusu", "adaylar", "yorumlar"]);
+  assert.equal(DESK_SECTION_DEFS.at(-3)?.adminOnly, true);
+  assert.equal(parseDeskPartsWith(DESK_SECTION_DEFS, ["gelen-kutusu", "4"]), null);
+  assert.deepEqual(parseDeskPartsWith(DESK_SECTION_DEFS, ["adaylar", "15"]), { section: "adaylar", officeId: "15", officeTab: null });
+  assert.equal(deskPathWith(DESK_SECTION_DEFS, "adaylar", 15), "/portal/desk/adaylar/15");
+  assert.equal(deskPathWith(DESK_SECTION_DEFS, "yorumlar"), "/portal/desk/yorumlar");
+});
