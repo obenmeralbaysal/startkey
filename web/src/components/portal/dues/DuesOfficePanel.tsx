@@ -299,10 +299,13 @@ function CollectForm({ max, onSubmit }: { max: number; onSubmit: (action: Extrac
       }}
     >
       <h4>Tahsil et</h4>
-      <p className="glass-muted">Yalnız havale/EFT. En fazla {money(max)}.</p>
+      <p className="glass-muted">
+        Yalnız havale/EFT. Fatura olmadan peşin tahsilat yapılabilir; tutar cari alacağına yazılır, sonraki borçlar FIFO düşer.
+        {max > 0 ? ` Açık borç ${money(max)}.` : ""}
+      </p>
       <label>
         Tutar
-        <input name="amount" type="number" step="0.01" min="0.01" max={Math.max(0.01, max)} required />
+        <input name="amount" type="number" step="0.01" min="0.01" required />
       </label>
       <label>
         Yöntem
@@ -315,7 +318,7 @@ function CollectForm({ max, onSubmit }: { max: number; onSubmit: (action: Extrac
         Açıklama (dekont no)
         <input name="description" maxLength={255} />
       </label>
-      <button className="glass-btn" type="submit" disabled={max <= 0}>Tahsil et</button>
+      <button className="glass-btn" type="submit">Tahsil et</button>
     </form>
   );
 }
