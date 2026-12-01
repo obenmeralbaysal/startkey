@@ -12,6 +12,7 @@ import {
   type DuesOfficeDetail,
   type DuesOfficeSummary,
 } from "@/components/portal/dues/api";
+import { collectConfirmMessage, openDebtOf, overpayWarning, prepaidCredit } from "@/components/portal/dues/overpay";
 
 type Notice = (message: string) => void;
 
@@ -70,7 +71,8 @@ export function DuesOfficePanel({ officeId, canWrite, onNotice, currency = "TRY"
         onNotice("Borçlandırma kaydedildi.");
       } else if (pending.kind === "collect") {
         await duesWrite(`dues/offices/${officeId}/collections`, "POST", pending);
-        onNotice("Tahsilat kaydedildi.");
+        const extra = prepaidCredit(pending.amount, openDebtOf(detail?.balance ?? 0));
+        onNotice(extra > 0 ? "Tahsilat kaydedildi. Fazlası peşin bakiye olarak kaldı." : "Tahsilat kaydedildi.");
       } else if (pending.kind === "adjust") {
         await duesWrite(`dues/offices/${officeId}/adjustments`, "POST", pending);
         onNotice("Düzeltme kaydedildi.");
@@ -148,7 +150,8 @@ export function DuesOfficePanel({ officeId, canWrite, onNotice, currency = "TRY"
             }}
           />
           <CollectForm
-            max={summary.balance}
+            openDebt={openDebtOf(summary.balance)}
+            currency={currency}
             onSubmit={(action) => {
               setPending(action);
               onNotice("Onay bekleniyor.");
@@ -204,7 +207,7 @@ export function DuesOfficePanel({ officeId, canWrite, onNotice, currency = "TRY"
       <ConfirmDialog
         open={pending !== null}
         title="İşlemi onaylayın"
-        message={pendingMessage(pending, currency)}
+        message={pendingMessage(pending, currency, openDebtOf(summary.balance))}
         confirmLabel={busy ? "Kaydediliyor…" : "Onayla"}
         cancelLabel="Vazgeç"
         onConfirm={() => {
@@ -219,13 +222,13 @@ export function DuesOfficePanel({ officeId, canWrite, onNotice, currency = "TRY"
   );
 }
 
-function pendingMessage(pending: PendingAction | null, currency: string): string {
+function pendingMessage(pending: PendingAction | null, currency: string, openDebt = 0): string {
   if (!pending) return "";
   if (pending.kind === "charge") {
     return `${money(pending.amount, currency)} tutarında KDV dahil borçlandırma kaydedilecek. ${pending.description}`;
   }
   if (pending.kind === "collect") {
-    return `${money(pending.amount, currency)} tutarında havale/EFT tahsilatı kaydedilecek. Faturaya eşlenmez.`;
+    return collectConfirmMessage(pending.amount, openDebt, currency);
   }
   if (pending.kind === "adjust") {
     return `${money(pending.amount, currency)} tutarında ${pending.direction === "debit" ? "borç" : "alacak"} düzeltmesi kaydedilecek. ${pending.description}`;
@@ -281,18 +284,28 @@ function ChargeForm({ onSubmit }: { onSubmit: (action: Extract<PendingAction, { 
   );
 }
 
-function CollectForm({ max, onSubmit }: { max: number; onSubmit: (action: Extract<PendingAction, { kind: "collect" }>) => void }) {
+function CollectForm({
+  openDebt,
+  currency,
+  onSubmit,
+}: {
+  openDebt: number;
+  currency: string;
+  onSubmit: (action: Extract<PendingAction, { kind: "collect" }>) => void;
+}) {
+  const [amount, setAmount] = useState("");
+  const warning = overpayWarning(Number(amount), openDebt, currency);
   return (
     <form
       className="glass-form"
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        const amount = Number(form.get("amount"));
-        if (amount <= 0) return;
+        const nextAmount = Number(form.get("amount"));
+        if (nextAmount <= 0) return;
         onSubmit({
           kind: "collect",
-          amount,
+          amount: nextAmount,
           description: String(form.get("description") ?? "").trim(),
           method: String(form.get("method") ?? "havale"),
         });
@@ -301,12 +314,13 @@ function CollectForm({ max, onSubmit }: { max: number; onSubmit: (action: Extrac
       <h4>Tahsil et</h4>
       <p className="glass-muted">
         Yalnız havale/EFT. Fatura olmadan peşin tahsilat yapılabilir; tutar cari alacağına yazılır, sonraki borçlar FIFO düşer.
-        {max > 0 ? ` Açık borç ${money(max)}.` : ""}
+        {openDebt > 0 ? ` Açık borç ${money(openDebt, currency)}.` : ""}
       </p>
       <label>
         Tutar
-        <input name="amount" type="number" step="0.01" min="0.01" required />
+        <input name="amount" type="number" step="0.01" min="0.01" required value={amount} onChange={(event) => setAmount(event.target.value)} />
       </label>
+      {warning ? <p className="glass-notice" data-tone="warning" role="status" data-warning="overpay">{warning}</p> : null}
       <label>
         Yöntem
         <select name="method" defaultValue="havale">
