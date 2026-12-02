@@ -117,7 +117,10 @@ class P4HqProxyTest extends TestCase
         ])->assertOk();
         $cookie = $login->getCookie('startkey_portal', false);
         $this->assertNotNull($cookie);
-        Http::fake();
+        $this->app->forgetInstance(Factory::class);
+        Http::clearResolvedInstances();
+        Http::preventStrayRequests();
+        Http::fake([]);
 
         return $cookie;
     }
