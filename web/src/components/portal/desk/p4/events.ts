@@ -1,4 +1,4 @@
-import { APPLICATION_STATUSES, FOLLOW_UPS, labelOf } from "./catalog";
+import { APPLICATION_STATUSES, FOLLOW_UPS, labelOf } from "./catalog.ts";
 
 export type AssigneeRef = { id: string; name: string };
 
