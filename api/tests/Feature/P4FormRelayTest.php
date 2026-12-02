@@ -185,7 +185,7 @@ class P4FormRelayTest extends TestCase
         $this->fakeCopies([]);
         Http::preventStrayRequests();
 
-        $this->post('/api/v1/career/applications', [
+        $this->withHeaders(['Accept' => 'application/json'])->post('/api/v1/career/applications', [
             'full_name' => 'Ada Deniz',
             'email' => 'ada@example.com',
             'mobile' => '+90 555 000 00 01',
@@ -193,7 +193,7 @@ class P4FormRelayTest extends TestCase
             'cv' => UploadedFile::fake()->create('cv.pdf', 20, 'application/pdf'),
         ])->assertStatus(422)->assertJsonValidationErrors(['application_type']);
 
-        $this->post('/api/v1/career/applications', [
+        $this->withHeaders(['Accept' => 'application/json'])->post('/api/v1/career/applications', [
             'full_name' => 'Ada Deniz',
             'email' => 'ada@example.com',
             'mobile' => '+90 555 000 00 01',
