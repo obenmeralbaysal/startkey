@@ -223,6 +223,145 @@ class P4FormRelayTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_forms_send_the_visitor_ip_and_ignore_a_spoofed_forwarded_header(): void
+    {
+        $visitor = '203.0.113.44';
+        $spoofed = '198.51.100.8';
+        $this->fakeCopies([
+            'https://reonix.test/api/v1/integrations/portal/inbox/contact' => Http::response(['status' => 'success', 'data' => ['id' => 1]], 201),
+            'https://reonix.test/api/v1/integrations/portal/inbox/newsletter' => Http::response(['status' => 'success', 'data' => ['id' => 2]], 201),
+            'https://reonix.test/api/v1/integrations/portal/inbox/training' => Http::response(['status' => 'success', 'data' => ['id' => 3]], 201),
+            'https://reonix.test/api/v1/integrations/portal/career-applications' => Http::response(['status' => 'success', 'data' => ['id' => 4]], 201),
+            'https://reonix.test/api/v1/integrations/portal/appraisal-requests' => Http::response(['status' => 'success', 'data' => ['id' => 5]], 201),
+        ]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => $visitor])
+            ->withHeaders([
+                'Accept' => 'application/json',
+                'X-Forwarded-For' => $spoofed,
+            ]);
+
+        $this->postJson('/api/v1/contact', $this->contact())->assertCreated();
+        $this->postJson('/api/v1/newsletter', [
+            'first_name' => 'Ada',
+            'last_name' => 'Deniz',
+            'email' => 'ada@example.com',
+            'locale' => 'tr',
+        ])->assertCreated();
+        $this->postJson('/api/v1/trainings/385/applications', [
+            'first_name' => 'Ada',
+            'last_name' => 'Deniz',
+            'email' => 'ada@example.com',
+            'phone' => '+90 555 000 00 00',
+            'gender_id' => 2,
+            'locale' => 'tr',
+        ])->assertCreated();
+        $this->post('/api/v1/career/applications', [
+            'full_name' => 'Ada Deniz',
+            'email' => 'ada@example.com',
+            'mobile' => '+90 555 000 00 01',
+            'application_type' => 'danisman',
+            'cv' => UploadedFile::fake()->create('cv.pdf', 20, 'application/pdf'),
+        ])->assertCreated();
+        $this->postJson('/api/v1/appraisal-requests', [
+            'full_name' => 'Ada Deniz',
+            'phone' => '+90 555 000 00 01',
+            'ada' => '1',
+            'pafta' => '2',
+            'parsel' => '3',
+            'address' => 'Örnek mahalle',
+        ])->assertCreated();
+
+        foreach ([
+            'https://reonix.test/api/v1/integrations/portal/inbox/contact',
+            'https://reonix.test/api/v1/integrations/portal/inbox/newsletter',
+            'https://reonix.test/api/v1/integrations/portal/inbox/training',
+            'https://reonix.test/api/v1/integrations/portal/career-applications',
+            'https://reonix.test/api/v1/integrations/portal/appraisal-requests',
+        ] as $url) {
+            Http::assertSent(fn (Request $request) => $request->url() === $url && $this->sentVisitorIp($request, $visitor, $spoofed));
+        }
+    }
+
+    public function test_a_portal_rate_limit_is_turkish_and_stores_nothing(): void
+    {
+        $this->fakeCopies([
+            'https://reonix.test/api/v1/integrations/portal/inbox/contact' => Http::response(['status' => 'error', 'message' => 'slow'], 429),
+        ]);
+
+        $this->postJson('/api/v1/contact', $this->contact())
+            ->assertStatus(429)
+            ->assertJsonPath('message', 'Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.');
+
+        $this->assertSame(0, ContactMessage::query()->count());
+    }
+
+    public function test_career_and_appraisal_errors_stay_turkish_when_the_app_locale_is_english(): void
+    {
+        config(['app.locale' => 'en']);
+        app()->setLocale('en');
+
+        $this->fakeCopies([
+            'https://reonix.test/api/v1/integrations/portal/career-applications' => Http::response(['status' => 'error'], 500),
+            'https://reonix.test/api/v1/integrations/portal/appraisal-requests' => Http::response(['status' => 'error'], 500),
+        ]);
+
+        $this->withHeaders(['Accept' => 'application/json'])->post('/api/v1/career/applications', [
+            'full_name' => 'Ada Deniz',
+            'email' => 'ada@example.com',
+            'mobile' => '+90 555 000 00 01',
+            'application_type' => 'danisman',
+            'cv' => UploadedFile::fake()->create('cv.pdf', 20, 'application/pdf'),
+        ])->assertStatus(503)
+            ->assertJsonPath('message', 'İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.');
+
+        $this->postJson('/api/v1/appraisal-requests', [
+            'full_name' => 'Ada Deniz',
+            'phone' => '+90 555 000 00 01',
+            'ada' => '1',
+            'pafta' => '2',
+            'parsel' => '3',
+            'address' => 'Örnek mahalle',
+        ])->assertStatus(503)
+            ->assertJsonPath('message', 'İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.');
+
+        $this->assertFalse(Schema::hasTable('career_applications'));
+        $this->assertFalse(Schema::hasTable('appraisal_requests'));
+    }
+
+    public function test_career_and_appraisal_rate_limits_stay_turkish_when_the_app_locale_is_english(): void
+    {
+        config(['app.locale' => 'en']);
+        app()->setLocale('en');
+
+        $this->fakeCopies([
+            'https://reonix.test/api/v1/integrations/portal/career-applications' => Http::response(['status' => 'error', 'message' => 'slow'], 429),
+            'https://reonix.test/api/v1/integrations/portal/appraisal-requests' => Http::response(['status' => 'error', 'message' => 'slow'], 429),
+        ]);
+
+        $this->withHeaders(['Accept' => 'application/json'])->post('/api/v1/career/applications', [
+            'full_name' => 'Ada Deniz',
+            'email' => 'ada@example.com',
+            'mobile' => '+90 555 000 00 01',
+            'application_type' => 'danisman',
+            'cv' => UploadedFile::fake()->create('cv.pdf', 20, 'application/pdf'),
+        ])->assertStatus(429)
+            ->assertJsonPath('message', 'Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.');
+
+        $this->postJson('/api/v1/appraisal-requests', [
+            'full_name' => 'Ada Deniz',
+            'phone' => '+90 555 000 00 01',
+            'ada' => '1',
+            'pafta' => '2',
+            'parsel' => '3',
+            'address' => 'Örnek mahalle',
+        ])->assertStatus(429)
+            ->assertJsonPath('message', 'Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.');
+
+        $this->assertFalse(Schema::hasTable('career_applications'));
+        $this->assertFalse(Schema::hasTable('appraisal_requests'));
+    }
+
     /**
      * @param  array<string, \Illuminate\Http\Client\Response|\GuzzleHttp\Promise\PromiseInterface>  $map
      */
@@ -269,5 +408,19 @@ class P4FormRelayTest extends TestCase
         return ! array_key_exists('network_id', $data)
             && ! array_key_exists('network_slug', $data)
             && ($data['client_ip'] ?? null) === '127.0.0.1';
+    }
+
+    private function sentVisitorIp(Request $request, string $visitor, string $spoofed): bool
+    {
+        if ($request->isMultipart()) {
+            $body = $request->body();
+
+            return str_contains($body, 'name="client_ip"')
+                && str_contains($body, $visitor)
+                && ! str_contains($body, $spoofed);
+        }
+
+        return ($request->data()['client_ip'] ?? null) === $visitor
+            && ! str_contains($request->body(), $spoofed);
     }
 }

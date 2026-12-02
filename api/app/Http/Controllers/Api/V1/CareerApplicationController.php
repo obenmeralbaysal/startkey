@@ -46,15 +46,16 @@ class CareerApplicationController extends Controller
             ], 422);
         }
 
+        $locale = $this->relay->localeOrTurkish($request);
         $file = $request->file('cv');
         if (! $file instanceof UploadedFile) {
-            return $this->relay->unavailable();
+            return $this->relay->unavailable($locale);
         }
 
         try {
             $contents = $file->get();
         } catch (\Throwable) {
-            return $this->relay->unavailable();
+            return $this->relay->unavailable($locale);
         }
 
         try {
@@ -73,8 +74,8 @@ class CareerApplicationController extends Controller
                     'type' => $file->getMimeType() ?: 'application/octet-stream',
                 ],
             ]);
-        } catch (ReonixException) {
-            return $this->relay->unavailable();
+        } catch (ReonixException $exception) {
+            return $this->relay->failed($exception, $locale);
         }
 
         return $this->relay->created($remote);

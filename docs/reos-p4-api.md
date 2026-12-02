@@ -10,7 +10,7 @@ Sayfalama (yeni listeler ve `GET hq/applications?page=`): `meta.current_page`, `
 
 XLSX dosya adı: `<rapor>-<yyyymmdd>.xlsx`. Filtre, liste/rapor ile aynıdır; export sayfa dilimini değil filtrenin tamamını alır. Kayıt yoksa dosya inmez: `422` ve `Dışa aktarılacak kayıt yok.`
 
-Kimlik: HQ için `Authorization: Bearer`. Kariyer, ekspertiz ve gelen kutusu formları `portal.key` grubundadır: `X-Portal-Key` ve `throttle:10,60`. Ağ, anahtarın ağıdır (`portal_network`). İstek gövdesindeki `network_id` ve `network_slug` yok sayılır. StartKey sunucusu ziyaretçi adresini `client_ip` ile iletir; değer geçerli IPv4 veya IPv6 ise kaydın `ip` alanına yazılır, aksi halde istek IP'si kullanılır.
+Kimlik: HQ için `Authorization: Bearer`. Kariyer, ekspertiz ve gelen kutusu formları `portal.key` grubundadır: `X-Portal-Key` ve `throttle:10,60` (`client_ip`). Ağ, anahtarın ağıdır (`portal_network`). İstek gövdesindeki `network_id` ve `network_slug` yok sayılır. StartKey sunucusu ziyaretçi adresini `client_ip` ile iletir (`$request->ip()`; ham `X-Forwarded-For` okunmaz); değer geçerli IPv4 veya IPv6 ise kaydın `ip` alanına yazılır, aksi halde istek IP'si kullanılır. Aşımda Reonix `429` ve Türkçe `message` döner. StartKey bunu `429` olarak iletir ve yerel satır yazmaz; diğer Reonix hataları `503` kalır. Kariyer ve ekspertiz hata metni istekte `locale` yoksa Türkçedir.
 
 ## Sabit listeler
 

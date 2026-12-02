@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Support\PiiMask;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -51,9 +52,44 @@ class ReonixInboxRelay
         return response()->json(['data' => $data], 201);
     }
 
-    public function unavailable(): JsonResponse
+    public function unavailable(?string $locale = null): JsonResponse
     {
-        return response()->json(['message' => __('messages.portal.unavailable')], 503);
+        return $this->message('messages.portal.unavailable', 503, $locale);
+    }
+
+    /**
+     * A portal 429 is returned as 429. Every other portal failure stays 503.
+     * A null locale keeps the current application locale.
+     */
+    public function failed(ReonixException $exception, ?string $locale = null): JsonResponse
+    {
+        if ($exception->status === 429) {
+            return $this->message('messages.portal.too_many', 429, $locale);
+        }
+
+        return $this->unavailable($locale);
+    }
+
+    /**
+     * Career and appraisal have no required locale. An absent or unknown
+     * value stays Turkish and does not follow APP_LOCALE.
+     */
+    public function localeOrTurkish(Request $request): string
+    {
+        $locale = $request->input('locale');
+        $allowed = config('site.locales');
+        if (is_string($locale) && is_array($allowed) && in_array($locale, $allowed, true)) {
+            return $locale;
+        }
+
+        return 'tr';
+    }
+
+    private function message(string $key, int $status, ?string $locale): JsonResponse
+    {
+        $text = $locale === null ? __($key) : __($key, [], $locale);
+
+        return response()->json(['message' => $text], $status);
     }
 
     /**

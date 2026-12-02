@@ -40,6 +40,7 @@ class AppraisalRequestController extends Controller
             ], 422);
         }
 
+        $locale = $this->relay->localeOrTurkish($request);
         $requestedAt = $data['requested_at'] ?? now()->toIso8601String();
 
         try {
@@ -53,8 +54,8 @@ class AppraisalRequestController extends Controller
                 'address' => trim($data['address']),
                 'requested_at' => $requestedAt,
             ], $request->ip());
-        } catch (ReonixException) {
-            return $this->relay->unavailable();
+        } catch (ReonixException $exception) {
+            return $this->relay->failed($exception, $locale);
         }
 
         return $this->relay->created($remote);

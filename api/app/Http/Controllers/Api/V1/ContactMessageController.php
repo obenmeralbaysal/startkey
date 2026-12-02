@@ -46,8 +46,8 @@ class ContactMessageController extends Controller
                 'payload' => ['locale' => $request->string('locale')->value()],
                 'source_site' => 'startkey',
             ], $request->ip());
-        } catch (ReonixException) {
-            return $this->relay->unavailable();
+        } catch (ReonixException $exception) {
+            return $this->relay->failed($exception);
         }
 
         return $this->relay->created($remote);

@@ -58,8 +58,8 @@ class TrainingApplicationController extends Controller
                 ],
                 'source_site' => 'startkey',
             ], $request->ip());
-        } catch (ReonixException) {
-            return $this->relay->unavailable();
+        } catch (ReonixException $exception) {
+            return $this->relay->failed($exception);
         }
 
         return $this->relay->created($remote);
