@@ -1,8 +1,18 @@
 export type XlsxColumn = {
   key: string;
   label: string;
-  type?: "text" | "money" | "date" | "number";
+  type?: "text" | "money" | "date" | "number" | "percent";
 };
+
+/** Stops spreadsheet apps from treating text as a formula. Numeric cells stay numbers. */
+export function safeCellText(value: string): string {
+  if (value.length === 0) return value;
+  const first = value[0];
+  if (first === "=" || first === "+" || first === "-" || first === "@" || first === "\t" || first === "\r") {
+    return `'${value}`;
+  }
+  return value;
+}
 
 const encoder = new TextEncoder();
 
@@ -92,9 +102,10 @@ function workbookRels(): string {
 function styles(): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="2">
+<numFmts count="3">
 <numFmt numFmtId="164" formatCode="#,##0.00 &quot;₺&quot;"/>
 <numFmt numFmtId="165" formatCode="dd.mm.yyyy"/>
+<numFmt numFmtId="166" formatCode="0.00%"/>
 </numFmts>
 <fonts count="2">
 <font><sz val="11"/><name val="Calibri"/></font>
@@ -106,11 +117,12 @@ function styles(): string {
 </fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4">
+<cellXfs count="5">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
@@ -131,9 +143,12 @@ function sheet(columns: readonly XlsxColumn[], rows: readonly Record<string, unk
 function dataCell(column: string, row: number, value: unknown, type: NonNullable<XlsxColumn["type"]>): string {
   const ref = `${column}${row}`;
   if (value == null || value === "") return `<c r="${ref}"/>`;
-  if (type === "money" || type === "number") {
+  if (type === "money" || type === "number" || type === "percent") {
     const numeric = typeof value === "number" ? value : Number(String(value).replace(/\s/g, "").replace(",", "."));
-    if (Number.isFinite(numeric)) return `<c r="${ref}" s="${type === "money" ? "2" : "0"}"><v>${numeric}</v></c>`;
+    if (Number.isFinite(numeric)) {
+      const style = type === "money" ? "2" : type === "percent" ? "4" : "0";
+      return `<c r="${ref}" s="${style}"><v>${numeric}</v></c>`;
+    }
   }
   if (type === "date") {
     const serial = dateSerial(value);
@@ -143,7 +158,7 @@ function dataCell(column: string, row: number, value: unknown, type: NonNullable
 }
 
 function inlineCell(column: string, row: number, value: string, style: string): string {
-  const text = xmlText(value);
+  const text = xmlText(safeCellText(value));
   const space = text !== value.trim() || text.includes("\n") ? ` xml:space="preserve"` : "";
   return `<c r="${column}${row}" t="inlineStr" s="${style}"><is><t${space}>${text}</t></is></c>`;
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildXlsx, crc32, excelSerial, exportFileName, xmlText } from "./xlsx.ts";
+import { buildXlsx, crc32, excelSerial, exportFileName, safeCellText, xmlText } from "./xlsx.ts";
 
 test("crc32 matches the known check value", () => {
   assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
@@ -38,4 +38,31 @@ test("xml escape strips control characters", () => {
 
 test("export file name uses the local calendar date", () => {
   assert.equal(exportFileName("kapama-listesi", new Date(2026, 11, 1)), "kapama-listesi-20261201.xlsx");
+});
+
+test("formula-like text is quoted and numeric cells stay numbers", () => {
+  assert.equal(safeCellText("=HYPERLINK(\"http://evil\")"), "'=HYPERLINK(\"http://evil\")");
+  assert.equal(safeCellText("+1+1"), "'+1+1");
+  assert.equal(safeCellText("-1+1"), "'-1+1");
+  assert.equal(safeCellText("@SUM(A1)"), "'@SUM(A1)");
+  assert.equal(safeCellText("\tcmd"), "'\tcmd");
+  assert.equal(safeCellText("\r=cmd"), "'\r=cmd");
+  assert.equal(safeCellText("Merhaba"), "Merhaba");
+
+  const bytes = buildXlsx(
+    [
+      { key: "title", label: "=HYPERLINK(\"a\")", type: "text" },
+      { key: "amount", label: "Tutar", type: "number" },
+      { key: "rate", label: "Oran", type: "percent" },
+    ],
+    [{ title: "+cmd", amount: -5, rate: 0.125 }],
+  );
+  const text = new TextDecoder().decode(bytes);
+  assert.equal(text.includes("'=HYPERLINK(&quot;a&quot;)"), true);
+  assert.equal(text.includes("'+cmd"), true);
+  assert.equal(text.includes("<v>-5</v>"), true);
+  assert.equal(text.includes("<v>0.125</v>"), true);
+  assert.equal(text.includes('formatCode="0.00%"'), true);
+  assert.equal(text.includes("0.00&quot;%&quot;"), false);
+  assert.equal(text.includes("'-5"), false);
 });

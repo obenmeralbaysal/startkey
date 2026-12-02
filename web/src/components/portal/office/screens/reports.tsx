@@ -1,11 +1,16 @@
 "use client";
 
-import { rows, type OfficeRecord } from "@/components/portal/office/api";
+import { useEffect, useState } from "react";
+
+import { rows } from "@/components/portal/office/api";
+import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
-import { PageFrame, RecordTable, useOffice } from "@/components/portal/office/ui";
+import { FilterBar, usePersistentFilters } from "@/components/portal/common/FilterBar";
+import { EmptyState, PageFrame, RecordTable, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
-import type { XlsxColumn } from "@/lib/xlsx";
+
+const CLOSING_FILTERS = { from: "", to: "", status: "" };
 
 export function ReportsHub({ parts, tab }: { parts: string[]; tab: string }) {
   void parts;
@@ -20,59 +25,84 @@ export function ReportsHub({ parts, tab }: { parts: string[]; tab: string }) {
 }
 
 export function ReportRows() {
-  const { locale } = useOffice();
-  const copy = PORTAL_UX_COPY[locale];
-  const list = useData("reports/closings");
-  const data = rows(list.data);
+  const filters = usePersistentFilters("office-closings", CLOSING_FILTERS);
+  const query = closingSearch(filters.values);
   return (
     <>
-      {list.data !== undefined ? <ExportButton report="kapama-listesi" columns={closingColumns(data)} rows={data} /> : null}
-      <RecordTable rows={data} loading={list.data === undefined} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
+      <FilterBar filterKey="office-closings" defaults={CLOSING_FILTERS}>
+        {({ values, setValues }) => <ClosingFilters values={values} setValues={setValues} />}
+      </FilterBar>
+      <ClosingResult key={query} query={query} />
     </>
   );
 }
 
-function isExportScalar(value: unknown): boolean {
-  return value == null || typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+function ClosingResult({ query }: { query: string }) {
+  const { locale, officeId } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
+  const list = useData(`reports/closings${query}`);
+  const data = rows(list.data);
+  const loading = list.data === undefined;
+  return (
+    <>
+      {list.failed ? <ErrorNote message="Kapama listesi alınamadı. Tekrar deneyin." onRetry={list.reload} /> : null}
+      {!loading && !list.failed && data.length > 0 ? (
+        <ExportButton
+          report="kapama-listesi"
+          href={`/api/v1/portal/office/reports/closings/export${query}`}
+          headers={officeId ? { "X-Portal-Office": String(officeId) } : undefined}
+        />
+      ) : null}
+      {loading ? <Skeleton /> : null}
+      {!loading && !list.failed && data.length === 0 ? (
+        <EmptyState message="Bu filtreyle kayıt yok." hint="Tarih aralığını veya durumu değiştirin." />
+      ) : null}
+      {!list.failed && data.length > 0 ? <RecordTable rows={data} recordLabel={copy.record} summaryLabel={copy.summaryColumn} /> : null}
+    </>
+  );
 }
 
-const CLOSING_LABELS: Record<string, string> = {
-  title: "Başlık",
-  name: "Ad",
-  status: "Durum",
-  price: "Fiyat",
-  amount: "Tutar",
-  total: "Tutar",
-  created_at: "Oluşturma tarihi",
-  closed_at: "Kapama tarihi",
-  updated_at: "Güncelleme tarihi",
-  date: "Tarih",
-};
-
-function closingColumns(data: OfficeRecord[]): XlsxColumn[] {
-  const keys: string[] = [];
-  const seen = new Map<string, unknown[]>();
-  for (const row of data) {
-    for (const [key, value] of Object.entries(row)) {
-      if (!isExportScalar(value)) continue;
-      const list = seen.get(key);
-      if (list) list.push(value);
-      else {
-        keys.push(key);
-        seen.set(key, [value]);
-      }
-    }
-  }
-  return keys.map((key) => ({
-    key,
-    label: CLOSING_LABELS[key] ?? key,
-    type: closingType(key, seen.get(key) ?? []),
-  }));
+function ClosingFilters({
+  values,
+  setValues,
+}: {
+  values: { from: string; to: string; status: string };
+  setValues: (next: { from: string; to: string; status: string }) => void;
+}) {
+  const [draft, setDraft] = useState(values);
+  useEffect(() => {
+    setDraft(values);
+  }, [values]);
+  return (
+    <>
+      <label className="ux-field">
+        <span>Başlangıç</span>
+        <input type="date" value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} />
+      </label>
+      <label className="ux-field">
+        <span>Bitiş</span>
+        <input type="date" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} />
+      </label>
+      <label className="ux-field">
+        <span>Durum</span>
+        <select value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value })}>
+          <option value="">Tümü</option>
+          <option value="success">Başarılı</option>
+          <option value="failure">Başarısız</option>
+        </select>
+      </label>
+      <button className="glass-btn" type="button" onClick={() => setValues(draft)}>
+        Filtrele
+      </button>
+    </>
+  );
 }
 
-function closingType(key: string, values: unknown[]): NonNullable<XlsxColumn["type"]> {
-  if (key === "price" || key === "amount" || key === "total" || key.endsWith("_price") || key.endsWith("_amount")) return "money";
-  if (key === "date" || key.endsWith("_at") || key.endsWith("_date")) return "date";
-  if (values.some((value) => typeof value === "number")) return "number";
-  return "text";
+function closingSearch(values: { from: string; to: string; status: string }): string {
+  const params = new URLSearchParams();
+  if (values.from) params.set("from", values.from);
+  if (values.to) params.set("to", values.to);
+  if (values.status) params.set("result", values.status);
+  const query = params.toString();
+  return query ? `?${query}` : "";
 }

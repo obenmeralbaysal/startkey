@@ -54,3 +54,24 @@
   margin: 0;
   color: var(--ux-red, var(--red));
 }
+
+.sk-filter-fields .ux-field {
+  flex: 1 1 9rem;
+  max-width: 100%;
+}
+
+.sk-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: baseline;
+  margin: 0 0 12px;
+}
+
+.sk-totals p {
+  margin: 0;
+}
+
+.sk-report-table {
+  overflow-wrap: anywhere;
+}
