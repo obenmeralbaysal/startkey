@@ -72,6 +72,28 @@ class P4HqProxyTest extends TestCase
             && $request->hasHeader('Authorization', 'Bearer secret-token'));
     }
 
+    public function test_franchise_admin_can_read_p4_options(): void
+    {
+        $cookie = $this->login(['is_admin' => false, 'role' => 'franchise_admin']);
+        Http::fake([
+            'http://reonix.test/api/v1/hq/p4/options' => Http::response([
+                'status' => 'success',
+                'data' => ['education_levels' => ['lise' => 'Lise']],
+            ]),
+        ]);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/v1/portal/p4/hq/p4/options')
+            ->assertOk()
+            ->assertJsonPath('data.education_levels.lise', 'Lise');
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/v1/portal/p4/hq/p4/secret')
+            ->assertNotFound();
+    }
+
     public function test_super_admin_can_post_a_review_decision(): void
     {
         $cookie = $this->login(['is_admin' => true]);

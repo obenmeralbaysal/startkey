@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\AppraisalRequest;
 use App\Services\CaptchaVerifier;
+use App\Services\ReonixException;
 use App\Services\ReonixInboxRelay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 class AppraisalRequestController extends Controller
 {
@@ -41,31 +40,23 @@ class AppraisalRequestController extends Controller
             ], 422);
         }
 
-        $record = AppraisalRequest::query()->create([
-            'full_name' => trim($data['full_name']),
-            'phone' => trim($data['phone']),
-            'email' => isset($data['email']) ? mb_strtolower(trim($data['email'])) : null,
-            'ada' => trim($data['ada']),
-            'pafta' => trim($data['pafta']),
-            'parsel' => trim($data['parsel']),
-            'address' => trim($data['address']),
-            'requested_at' => $data['requested_at'] ?? now(),
-            'ip_address' => $request->ip(),
-        ]);
+        $requestedAt = $data['requested_at'] ?? now()->toIso8601String();
 
-        Log::info('Appraisal request stored.', ['appraisal_request_id' => $record->id]);
+        try {
+            $remote = $this->relay->deliver('appraisal-requests', [
+                'full_name' => trim($data['full_name']),
+                'phone' => trim($data['phone']),
+                'email' => isset($data['email']) ? mb_strtolower(trim($data['email'])) : null,
+                'ada' => trim($data['ada']),
+                'pafta' => trim($data['pafta']),
+                'parsel' => trim($data['parsel']),
+                'address' => trim($data['address']),
+                'requested_at' => $requestedAt,
+            ], $request->ip());
+        } catch (ReonixException) {
+            return $this->relay->unavailable();
+        }
 
-        $this->relay->appraisal($record, [
-            'full_name' => $record->full_name,
-            'phone' => $record->phone,
-            'email' => $record->email,
-            'ada' => $record->ada,
-            'pafta' => $record->pafta,
-            'parsel' => $record->parsel,
-            'address' => $record->address,
-            'requested_at' => $record->requested_at?->toIso8601String(),
-        ]);
-
-        return response()->json(['data' => ['id' => $record->id]], 201);
+        return $this->relay->created($remote);
     }
 }

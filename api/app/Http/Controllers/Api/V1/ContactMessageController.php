@@ -4,11 +4,10 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ContactMessageRequest;
-use App\Models\ContactMessage;
 use App\Services\CaptchaVerifier;
+use App\Services\ReonixException;
 use App\Services\ReonixInboxRelay;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Log;
 
 class ContactMessageController extends Controller
 {
@@ -19,8 +18,7 @@ class ContactMessageController extends Controller
     }
 
     /**
-     * Stores a public İletişim form submission locally, then copies it to the portal inbox.
-     * A portal failure leaves the local row and still returns success.
+     * Validates the public contact form and relays it. No local row is stored.
      */
     public function store(ContactMessageRequest $request): JsonResponse
     {
@@ -33,32 +31,25 @@ class ContactMessageController extends Controller
             ], 422);
         }
 
-        $record = ContactMessage::query()->create([
-            'locale' => $request->string('locale')->value(),
-            'name' => trim($request->string('name')->value()),
-            'surname' => trim($request->string('surname')->value()),
-            'email' => mb_strtolower(trim($request->string('email')->value())),
-            'phone' => trim($request->string('phone')->value()),
-            'subject' => trim($request->string('subject')->value()),
-            'message' => trim($request->string('message')->value()),
-            'ip_address' => $request->ip(),
-        ]);
+        $name = trim($request->string('name')->value());
+        $surname = trim($request->string('surname')->value());
+        $phone = trim($request->string('phone')->value());
+        $subject = trim($request->string('subject')->value());
 
-        Log::info('Contact message stored.', [
-            'contact_message_id' => $record->id,
-            'locale' => $record->locale,
-        ]);
+        try {
+            $remote = $this->relay->deliver('inbox/contact', [
+                'full_name' => trim($name.' '.$surname),
+                'email' => mb_strtolower(trim($request->string('email')->value())),
+                'phone' => $phone !== '' ? $phone : null,
+                'subject' => $subject !== '' ? $subject : null,
+                'message' => trim($request->string('message')->value()),
+                'payload' => ['locale' => $request->string('locale')->value()],
+                'source_site' => 'startkey',
+            ], $request->ip());
+        } catch (ReonixException) {
+            return $this->relay->unavailable();
+        }
 
-        $this->relay->inbox($record, 'contact', [
-            'full_name' => trim($record->name.' '.$record->surname),
-            'email' => $record->email,
-            'phone' => $record->phone !== '' ? $record->phone : null,
-            'subject' => $record->subject !== '' ? $record->subject : null,
-            'message' => $record->message,
-            'payload' => ['locale' => $record->locale],
-            'source_site' => 'startkey',
-        ]);
-
-        return response()->json(['data' => ['id' => $record->id]], 201);
+        return $this->relay->created($remote);
     }
 }

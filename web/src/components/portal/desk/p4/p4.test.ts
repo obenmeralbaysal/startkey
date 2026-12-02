@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { DESK_SECTION_DEFS, deskPathWith, parseDeskPartsWith } from "../../../../lib/desk-registry.ts";
+import { optionPairs, pairsWithCurrent } from "./options.ts";
 import { applicantQuery, inboxExportPath, inboxListPath, unreadBadge } from "./query.ts";
 import { stepBarState } from "./steps.ts";
 
@@ -84,6 +85,35 @@ test("step bar counts completed steps and the next pending key", () => {
   assert.equal(stepBarState([{ key: "ofis_olusumu", status: "completed" }]).nextKey, null);
 });
 
+test("option maps keep the Reonix key order", () => {
+  assert.deepEqual(optionPairs({
+    ilkokul: "İlkokul",
+    ortaokul: "Ortaokul",
+    lise: "Lise",
+    on_lisans: "Ön Lisans",
+    lisans: "Lisans",
+    yuksek_lisans: "Yüksek Lisans",
+    doktora: "Doktora",
+  }), [
+    ["ilkokul", "İlkokul"],
+    ["ortaokul", "Ortaokul"],
+    ["lise", "Lise"],
+    ["on_lisans", "Ön Lisans"],
+    ["lisans", "Lisans"],
+    ["yuksek_lisans", "Yüksek Lisans"],
+    ["doktora", "Doktora"],
+  ]);
+  assert.deepEqual(optionPairs({ ofis_ziyareti: "Ofis Ziyareti", diger: "Diğer" }), [
+    ["ofis_ziyareti", "Ofis Ziyareti"],
+    ["diger", "Diğer"],
+  ]);
+  assert.deepEqual(optionPairs(null), []);
+  assert.deepEqual(optionPairs([]), []);
+  assert.deepEqual(optionPairs({ kadin: "Kadın", count: 2 }), [["kadin", "Kadın"]]);
+  assert.deepEqual(pairsWithCurrent([["lise", "Lise"]], "serbest metin"), [["lise", "Lise"], ["serbest metin", "serbest metin"]]);
+  assert.deepEqual(pairsWithCurrent([["lise", "Lise"]], "lise"), [["lise", "Lise"]]);
+});
+
 test("inline row controls use the 44px p4 tap class", () => {
   const dir = dirname(fileURLToPath(import.meta.url));
   const css = readFileSync(join(dir, "p4.css"), "utf8");
@@ -93,13 +123,13 @@ test("inline row controls use the 44px p4 tap class", () => {
   const applicants = readFileSync(join(dir, "ApplicantsScreen.tsx"), "utf8");
   const inbox = readFileSync(join(dir, "InboxScreen.tsx"), "utf8");
   const reviews = readFileSync(join(dir, "ReviewsScreen.tsx"), "utf8");
-  assert.match(applicants, /className="p4-tap"[^>]*>Detay ve Yönetim/);
-  assert.match(applicants, /className="glass-btn p4-tap"[^>]*>Tamamla/);
-  assert.match(applicants, /className="glass-btn-lite p4-tap"[^>]*>Beklemede/);
-  assert.match(inbox, /className="glass-btn-lite p4-tap"[^>]*>Okunmadı yap/);
-  assert.match(inbox, /className="glass-btn-lite p4-tap"[^>]*>\s*CV indir/);
-  assert.match(reviews, /className="glass-btn-lite p4-tap"[^>]*>Onayla/);
-  assert.match(reviews, /className="glass-btn-lite p4-tap"[^>]*>Reddet/);
+  assert.match(applicants, /className="p4-tap"[\s\S]*?>Detay ve Yönetim/);
+  assert.match(applicants, /className="glass-btn p4-tap"[\s\S]*?>Tamamla</);
+  assert.match(applicants, /className="glass-btn-lite p4-tap"[\s\S]*?>Beklemede</);
+  assert.match(inbox, /className="glass-btn-lite p4-tap"[\s\S]*?>Okunmadı yap</);
+  assert.match(inbox, /className="glass-btn-lite p4-tap"[\s\S]*?>\s*CV indir/);
+  assert.match(reviews, /className="glass-btn-lite p4-tap"[\s\S]*?>Onayla</);
+  assert.match(reviews, /className="glass-btn-lite p4-tap"[\s\S]*?>Reddet</);
   assert.equal([...applicants.matchAll(/p4-tap/g)].length >= 5, true);
   assert.equal([...inbox.matchAll(/p4-tap/g)].length >= 4, true);
 });

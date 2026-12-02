@@ -1,6 +1,6 @@
 # REOS P4 API (#3025)
 
-Sözleşme StartKey portalı içindir. Tüm örnekler sahte veridir. HQ uçları dışarı e-posta, SMS veya ödeme göndermez. Hatırlatma yalnızca `next_reminder_at` alanına yazılır.
+Sözleşme StartKey portalı içindir. Tüm örnekler sahte veridir. HQ uçları dışarı e-posta, SMS veya ödeme göndermez. Hatırlatma zamanı `next_reminder_at` alanına yazılır; zamanı gelince yalnız panel bildirimi gider (OneSignal, e-posta ve SMS yok).
 
 Yetki: franchise yöneticisi (kendi ağı) ve süper yönetici. Ofis yöneticisi ve danışman `403`. Başka ağın kaydı `404`. Kişisel veri (e-posta, telefon, IP) yalnız bu yetkili yanıtlardadır. Uygulama loglarında e-posta, telefon ve IP maskelenir.
 
@@ -60,6 +60,46 @@ Kimlik: HQ için `Authorization: Bearer`. Kariyer, ekspertiz ve gelen kutusu for
 | gazete | Gazete |
 | diger | Diğer |
 
+### Öğrenim (`education_level`)
+
+Anahtar `config/reos_p4.php` içindedir. Ekleme ve düzenlemede `Rule::in` ile doğrulanır; zorunludur. Eski serbest metin satırlar olduğu gibi kalır.
+
+| Anahtar | Etiket |
+| --- | --- |
+| ilkokul | İlkokul |
+| ortaokul | Ortaokul |
+| lise | Lise |
+| on_lisans | Ön Lisans |
+| lisans | Lisans |
+| yuksek_lisans | Yüksek Lisans |
+| doktora | Doktora |
+
+### Kariyer başvuru türü (`application_type`)
+
+Portal formunda zorunlu. Liste dışı değer `422`.
+
+| Anahtar | Etiket |
+| --- | --- |
+| danisman | Gayrimenkul Danışmanı |
+| ofis_personeli | Ofis Personeli |
+| yonetici | Yönetici |
+| stajyer | Stajyer |
+| diger | Diğer |
+
+### Cinsiyet (`gender`)
+
+Portal formunda opsiyonel (`nullable`). Liste dışı değer `422`.
+
+| Anahtar | Etiket |
+| --- | --- |
+| kadin | Kadın |
+| erkek | Erkek |
+| belirtmek_istemiyorum | Belirtmek İstemiyorum |
+
+Yanıtlarda `education_level_label`, `application_type_label` ve `gender_label` döner. Anahtar listede yoksa etiket ham değerdir.
+
+`GET /api/v1/hq/p4/options` — aynı yetki. `education_levels`, `sources`, `follow_up_statuses`, `application_types`, `genders`. Her biri anahtar → Türkçe etiket, yukarıdaki sırada.
+
 ### 11 varsayılan adım (`network_id` null)
 
 Sıra: Ön Görüşme Bilgileri (`on_gorusme_bilgileri`), Satış Uzmanına Yönlendirme (`satis_uzmanina_yonlendirme`), Müşteriye Yönlendirme (`musteriye_yonlendirme`), Mali ve Disc Analizleri (`mali_ve_disc_analizleri`), Genel Müdür Ara Değerlendirmesi (`genel_mudur_ara_degerlendirmesi`), Lokasyon Alternatifleri (`lokasyon_alternatifleri`), Ödeme Bilgisi (`odeme_bilgisi`), Genel Müdür Onayı (`genel_mudur_onayi`), Sözleşme (`sozlesme`), Lokasyon Seçimi (`lokasyon_secimi`), Ofis Oluşumu (`ofis_olusumu`).
@@ -109,7 +149,7 @@ Detayda sıralı `steps` (durum, kim, ne zaman), `follow_up_status`, `events`, a
 }
 ```
 
-`POST /api/v1/hq/applications` — elle aday. Zorunlu: `first_name`+`last_name` (veya `applicant_name`), `email`, `phone`, `applied_at`, `education_level`, `city`, `district`, `source`. `entry_channel` her zaman `hq_manual`. Ad ve soyad `applicant_name` alanına birleştirilir.
+`POST /api/v1/hq/applications` — elle aday. Zorunlu: `first_name`+`last_name` (veya `applicant_name`), `email`, `phone`, `applied_at`, `education_level` (listedeki anahtar), `city`, `district`, `source`. `entry_channel` her zaman `hq_manual`. Ad ve soyad `applicant_name` alanına birleştirilir. Liste dışı `education_level` `422`.
 
 `PUT /api/v1/hq/applications/{id}` — aynı alanlar, kısmi.
 
@@ -121,7 +161,11 @@ Detayda sıralı `steps` (durum, kim, ne zaman), `follow_up_status`, `events`, a
 
 `PUT /api/v1/hq/applications/{id}/assignment` — `{ "assigned_user_id": 4, "note": null }`. Kişi `GET .../assignees` listesinde olmalıdır. Listede yoksa `422`. `null` atamayı kaldırır.
 
-`PUT /api/v1/hq/applications/{id}/reminder` — `{ "next_reminder_at": "2026-12-15T09:00:00+03:00", "reminder_note": "Ara" }`. Bildirim gitmez. `reminder_due=1` zamanı gelmiş olanları listeler.
+`PUT /api/v1/hq/applications/{id}/reminder` — `{ "next_reminder_at": "2026-12-15T09:00:00+03:00", "reminder_note": "Ara" }`. Bu uç bildirim göndermez; `reminder_set_by` çağıran kullanıcı olur. `reminder_due=1` zamanı gelmiş olanları listeler.
+
+Zamanı gelen kayıtlar `app:dispatch-franchise-reminders` ile işlenir (`everyFiveMinutes`, `withoutOverlapping`). Koşul: `next_reminder_at <= now()` ve (`reminder_notified_at` boş veya `reminder_notified_at < next_reminder_at`). Satır kilidi altında `reminder_notified_at = now()` yazılır; ikinci çalışma aynı hatırlatmayı tekrar göndermez. Tarih son bildiriden sonraya alınırsa süre gelince yeniden gider.
+
+Alıcı: `assigned_user_id`, yoksa `reminder_set_by`. Bildirim `NotificationService::send(..., push: false)`. Başlık `Franchise aday hatırlatması`. Gövde yalnız aday adıdır (telefon ve e-posta yok). Veri: `application_id` ve `url` = `/portal/desk/adaylar/{id}`. Gönderimde `franchise_application_events.type = reminder` yazılır. E-posta, SMS ve OneSignal yoktur.
 
 `POST /api/v1/hq/applications/{id}/notes` — `{ "note": "Not" }`
 
@@ -143,13 +187,13 @@ Detayda sıralı `steps` (durum, kim, ne zaman), `follow_up_status`, `events`, a
 
 Kolonlar: Ad Soyad, Tarih (`applied_at`), Yönlendirilme Tarihi (ilk atama veya satış adımının tamamlanması), Franchise Satış Yöneticisi, Görüşme (sayı), İlk Görüşme Tarihi.
 
-`GET /api/v1/hq/applications/export` — `adaylar-<yyyymmdd>.xlsx`
+`GET /api/v1/hq/applications/export` — `adaylar-<yyyymmdd>.xlsx`. Kolonlar: Ad Soyad, E-posta, Telefon, İl, İlçe, Başvuru Durumu, Takip Durumu, Geliş Kaynağı (etiket), Satış Uzmanı, Ofis Oluşumu, Başvuru Tarihi, Öğrenim (etiket; anahtar yoksa ham değer).
 
 `GET /api/v1/hq/applications/interview-report/export` — `gorusme-raporu-<yyyymmdd>.xlsx`
 
 ## Kariyer
 
-`POST /api/v1/integrations/portal/career-applications` — `X-Portal-Key`. `multipart`: `full_name`, `email`, `mobile`, `application_type`, `cv` (pdf/doc/docx, en fazla 5 MB, private disk). Opsiyonel: `birth_date`, `gender`, `message`, `office_id`, `client_ip`. Anahtar yok veya yanlışsa `401`.
+`POST /api/v1/integrations/portal/career-applications` — `X-Portal-Key`. `multipart`: `full_name`, `email`, `mobile`, `application_type` (listedeki anahtar), `cv` (pdf/doc/docx, en fazla 5 MB, private disk). Opsiyonel: `birth_date`, `gender` (listedeki anahtar veya boş), `message`, `office_id`, `client_ip`. Anahtar yok veya yanlışsa `401`. Liste dışı `application_type` veya `gender` `422`.
 
 Yanıt: `{ "status": "success", "data": { "id": 1 } }`
 
@@ -159,7 +203,7 @@ Yanıt: `{ "status": "success", "data": { "id": 1 } }`
 
 `GET /api/v1/hq/career-applications/{id}/cv` — dosya. CV yolu JSON'da dönmez; `cv_available` vardır.
 
-`GET /api/v1/hq/career-applications/export` — `kariyer-basvurulari-<yyyymmdd>.xlsx`
+`GET /api/v1/hq/career-applications/export` — `kariyer-basvurulari-<yyyymmdd>.xlsx`. Başvuru türü ve cinsiyet kolonlarında etiket yazılır; anahtar yoksa ham değer. JSON listede `application_type_label` ve `gender_label` vardır.
 
 ## Ekspertiz
 

@@ -3,13 +3,11 @@
 namespace App\Services;
 
 use App\Support\PiiMask;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 /**
- * Copies a public form to Reonix after the local row is stored.
- * A remote failure stays on the local row and is not shown to the visitor.
+ * Sends a public form to Reonix and does not keep a local copy.
  */
 class ReonixInboxRelay
 {
@@ -17,71 +15,45 @@ class ReonixInboxRelay
 
     /**
      * @param  array<string, mixed>  $payload
-     */
-    public function inbox(Model $record, string $type, array $payload): void
-    {
-        $this->send($record, 'inbox/'.$type, $payload, []);
-    }
-
-    /**
-     * @param  array<string, mixed>  $fields
-     */
-    public function career(Model $record, array $fields, ?string $cvPath, ?string $cvName): void
-    {
-        $files = [];
-        if (is_string($cvPath) && $cvPath !== '' && Storage::disk('local')->exists($cvPath)) {
-            $contents = Storage::disk('local')->get($cvPath);
-            $files['cv'] = [
-                'contents' => $contents,
-                'filename' => $cvName !== null && $cvName !== '' ? $cvName : 'cv.pdf',
-                'type' => 'application/octet-stream',
-            ];
-        }
-        $this->send($record, 'career-applications', $fields, $files);
-    }
-
-    /**
-     * @param  array<string, mixed>  $fields
-     */
-    public function appraisal(Model $record, array $fields): void
-    {
-        $this->send($record, 'appraisal-requests', $fields, []);
-    }
-
-    /**
-     * Portal key posts to integrations/portal. An empty key leaves the local row and does not call out.
-     *
-     * @param  array<string, mixed>  $json
      * @param  array<string, array{contents: string, filename: string, type: string}>  $files
+     * @return array{id?: int|string}
      */
-    private function send(Model $record, string $path, array $json, array $files): void
+    public function deliver(string $path, array $payload, ?string $clientIp = null, array $files = []): array
     {
-        unset($json['network_id'], $json['network_slug']);
-        $ip = $record->getAttribute('ip_address');
-        if (is_string($ip) && $ip !== '') {
-            $json['client_ip'] = $ip;
-        }
-
-        if ((string) config('reonix.base_url') === '' || (string) config('reonix.portal_key') === '') {
-            return;
+        unset($payload['network_id'], $payload['network_slug']);
+        if (is_string($clientIp) && $clientIp !== '') {
+            $payload['client_ip'] = $clientIp;
         }
 
         try {
-            $this->reonix->post($path, $json, null, $files);
+            $body = $this->reonix->post($path, $payload, null, $files);
         } catch (ReonixException $exception) {
-            $this->logFailure($path, $json, $exception->status);
-
-            return;
+            $this->logFailure($path, $payload, $exception->status);
+            throw $exception;
         }
 
-        try {
-            $record->forceFill(['reonix_synced_at' => now()])->save();
-        } catch (\Throwable $exception) {
-            Log::warning('Public form copy was stored but the local sync mark was not.', [
-                'path' => $path,
-                'message' => $exception->getMessage(),
-            ]);
+        $data = $body['data'] ?? null;
+        $id = is_array($data) ? ($data['id'] ?? null) : null;
+        if (is_int($id) || is_float($id) || (is_string($id) && $id !== '')) {
+            return ['id' => is_float($id) ? (int) $id : $id];
         }
+
+        return [];
+    }
+
+    /**
+     * @param  array{id?: int|string}  $remote
+     */
+    public function created(array $remote): JsonResponse
+    {
+        $data = array_key_exists('id', $remote) ? ['id' => $remote['id']] : new \stdClass;
+
+        return response()->json(['data' => $data], 201);
+    }
+
+    public function unavailable(): JsonResponse
+    {
+        return response()->json(['message' => __('messages.portal.unavailable')], 503);
     }
 
     /**
@@ -89,7 +61,7 @@ class ReonixInboxRelay
      */
     private function logFailure(string $path, array $json, int $status): void
     {
-        Log::warning('Public form was kept locally; the portal copy was not stored.', [
+        Log::warning('Public form was not stored.', [
             'path' => $path,
             'status' => $status,
             'email' => PiiMask::email(is_string($json['email'] ?? null) ? $json['email'] : null),

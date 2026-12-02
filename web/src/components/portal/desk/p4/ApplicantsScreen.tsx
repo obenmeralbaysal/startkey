@@ -13,7 +13,8 @@ import { withLang } from "@/lib/portal-ux";
 import type { Locale } from "@/lib/locales";
 
 import { messageOf, p4, recordOf, rowsOf, textOf } from "./api";
-import { APPLICATION_STATUSES, FOLLOW_UPS, SOURCES, labelOf } from "./catalog";
+import { APPLICATION_STATUSES, FOLLOW_UPS, labelOf } from "./catalog";
+import { optionPairs, pairsWithCurrent } from "./options";
 import "./p4.css";
 import { applicantQuery, type ApplicantFilters } from "./query";
 import { stepBarState } from "./steps";
@@ -78,8 +79,37 @@ function AssigneeSelect({ people, name, value, onChange }: { people: Assignee[];
   return <select key={value ? `${value}:${listKey}` : undefined} name={name} defaultValue={value ?? ""}>{options}</select>;
 }
 
+function useP4Options(): { education: [string, string][]; sources: [string, string][]; error: string } {
+  const [education, setEducation] = useState<[string, string][]>([]);
+  const [sources, setSources] = useState<[string, string][]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    void p4("hq/p4/options").then((response) => {
+      if (cancelled) return;
+      const data = recordOf(response.body);
+      const nextEducation = optionPairs(data?.education_levels);
+      const nextSources = optionPairs(data?.sources);
+      if (!response.ok || nextEducation.length === 0 || nextSources.length === 0) {
+        setEducation([]);
+        setSources([]);
+        setError(messageOf(response.body, "Seçenekler alınamadı."));
+        return;
+      }
+      setEducation(nextEducation);
+      setSources(nextSources);
+      setError("");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return { education, sources, error };
+}
+
 function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) {
   const people = useAssignees();
+  const options = useP4Options();
   const filters = usePersistentFilters("p4-adaylar", DEFAULTS);
   const [rows, setRows] = useState<Record<string, unknown>[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -128,10 +158,11 @@ function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) 
         <button className="glass-btn-lite" type="button" onClick={() => setReport((value) => !value)}>{report ? "Aday listesi" : "Müşteri Görüşme Raporu"}</button>
         {canWrite ? <button className="glass-btn-lite" type="button" onClick={() => setStepsOpen((value) => !value)}>Adımları düzenle</button> : null}
       </div>
-      <FilterFields values={filters.values} setValues={filters.setValues} onClear={filters.clear} people={people} />
+      {options.error ? <ErrorNote message={options.error} /> : null}
+      <FilterFields values={filters.values} setValues={filters.setValues} onClear={filters.clear} people={people} sources={options.sources} />
       {total === 0 && rows !== null ? <p className="glass-muted">Dışa aktarılacak kayıt yok.</p> : <ExportButton report={report ? "gorusme-raporu" : "adaylar"} href={exportHref} />}
       {error ? <ErrorNote message={error} onRetry={() => setPage((current) => current)} /> : null}
-      {creating ? <CreateForm lang={lang} onError={setError} people={people} /> : null}
+      {creating ? <CreateForm lang={lang} onError={setError} people={people} education={options.education} sources={options.sources} /> : null}
       {stepsOpen && canWrite ? <StepEditor onError={setError} /> : null}
       {rows === null ? <Skeleton /> : rows.length === 0 ? <EmptyState message="Bu filtrede aday yok." /> : report ? <ReportTable rows={rows} /> : <ListTable rows={rows} lang={lang} />}
       {Math.ceil(total / 25) > 1 ? (
@@ -145,7 +176,7 @@ function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) 
   );
 }
 
-function FilterFields({ values, setValues, onClear, people }: { values: ApplicantFilters; setValues: (next: ApplicantFilters) => void; onClear: () => void; people: Assignee[] }) {
+function FilterFields({ values, setValues, onClear, people, sources }: { values: ApplicantFilters; setValues: (next: ApplicantFilters) => void; onClear: () => void; people: Assignee[]; sources: [string, string][] }) {
   function set(key: keyof ApplicantFilters, value: string) {
     setValues({ ...values, [key]: value });
   }
@@ -160,7 +191,7 @@ function FilterFields({ values, setValues, onClear, people }: { values: Applican
         <label>İlçe<input value={values.district} onChange={(event) => set("district", event.target.value)} /></label>
         <label>Başvuru durumu<select value={values.status} onChange={(event) => set("status", event.target.value)}><option value="">Tümü</option>{APPLICATION_STATUSES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Takip durumu<select value={values.follow_up_status} onChange={(event) => set("follow_up_status", event.target.value)}><option value="">Tümü</option>{FOLLOW_UPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <label>Geliş kaynağı<select value={values.source} onChange={(event) => set("source", event.target.value)}><option value="">Tümü</option>{SOURCES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label>Geliş kaynağı<select value={values.source} onChange={(event) => set("source", event.target.value)}><option value="">Tümü</option>{sources.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Yön. Satış Uzmanı<AssigneeSelect people={people} value={values.assigned_user_id} onChange={(value) => set("assigned_user_id", value)} /></label>
         <label>Sadece görüşme olanlar<select value={values.has_interview} onChange={(event) => set("has_interview", event.target.value)}><option value="">Tümü</option><option value="1">Evet</option><option value="0">Hayır</option></select></label>
         <label>Satış uzmanına yönlendirilenler<select value={values.referred_to_sales} onChange={(event) => set("referred_to_sales", event.target.value)}><option value="">Tümü</option><option value="1">Evet</option><option value="0">Hayır</option></select></label>
@@ -243,7 +274,7 @@ function ReportTable({ rows }: { rows: Record<string, unknown>[] }) {
   );
 }
 
-function CreateForm({ lang, onError, people }: { lang: Locale; onError: (message: string) => void; people: Assignee[] }) {
+function CreateForm({ lang, onError, people, education, sources }: { lang: Locale; onError: (message: string) => void; people: Assignee[]; education: [string, string][]; sources: [string, string][] }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -263,10 +294,10 @@ function CreateForm({ lang, onError, people }: { lang: Locale; onError: (message
       <label>E-posta *<input name="email" type="email" required /></label>
       <label>Telefon *<input name="phone" required /></label>
       <label>Başvuru tarihi *<input name="applied_at" type="date" required /></label>
-      <label>Eğitim durumu *<input name="education_level" required /></label>
+      <label>Eğitim durumu *<select name="education_level" required defaultValue=""><option value="">Seçin</option>{education.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label>İl *<input name="city" required /></label>
       <label>İlçe *<input name="district" required /></label>
-      <label>Geliş kaynağı *<select name="source" required defaultValue=""><option value="">Seçin</option>{SOURCES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Geliş kaynağı *<select name="source" required defaultValue=""><option value="">Seçin</option>{sources.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label>Takip durumu<select name="follow_up_status" defaultValue="basvuru_formu">{FOLLOW_UPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label>Satış uzmanı<AssigneeSelect people={people} name="assigned_user_id" /></label>
       <label>Meslek<input name="occupation" /></label>
@@ -278,6 +309,7 @@ function CreateForm({ lang, onError, people }: { lang: Locale; onError: (message
 
 function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean; lang: Locale }) {
   const people = useAssignees();
+  const options = useP4Options();
   const [row, setRow] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
@@ -321,6 +353,7 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
         {canWrite ? <button className="glass-btn-lite" type="button" onClick={() => setEditing((value) => !value)}>Bilgileri Düzenle</button> : null}
       </div>
       {error ? <ErrorNote message={error} onRetry={() => void load()} /> : null}
+      {options.error ? <ErrorNote message={options.error} /> : null}
       <article className="glass-card">
         <h2>{textOf(row, "applicant_name")}</h2>
         <p>Başvuru No {textOf(row, "id")}</p>
@@ -390,6 +423,7 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
             void send(`hq/applications/${id}/reminder`, "PUT", { next_reminder_at: form.get("next_reminder_at") || null, reminder_note: form.get("reminder_note") || null });
           }}>
             <h3>Hatırlatma</h3>
+            <p className="glass-muted">Zamanı gelince panel bildirimi gönderilir.</p>
             <input name="next_reminder_at" type="datetime-local" />
             <input name="reminder_note" placeholder="Not" />
             <button className="glass-btn-lite" type="submit">Kaydet</button>
@@ -406,7 +440,7 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
           </div>
         </div>
       ) : null}
-      {editing && canWrite ? <EditForm row={row} onSave={(body) => void send(`hq/applications/${id}`, "PUT", body)} /> : null}
+      {editing && canWrite ? <EditForm row={row} education={options.education} sources={options.sources} onSave={(body) => void send(`hq/applications/${id}`, "PUT", body)} /> : null}
       <h3>Olay geçmişi</h3>
       {events.length === 0 ? <EmptyState message="Olay yok." /> : (
         <div className="ux-table-wrap">
@@ -429,7 +463,9 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   );
 }
 
-function EditForm({ row, onSave }: { row: Record<string, unknown>; onSave: (body: Record<string, string>) => void }) {
+function EditForm({ row, education, sources, onSave }: { row: Record<string, unknown>; education: [string, string][]; sources: [string, string][]; onSave: (body: Record<string, string>) => void }) {
+  const educationOptions = pairsWithCurrent(education, textOf(row, "education_level"));
+  const sourceOptions = pairsWithCurrent(sources, textOf(row, "source"));
   return (
     <form className="glass-fields" onSubmit={(event) => {
       event.preventDefault();
@@ -441,8 +477,8 @@ function EditForm({ row, onSave }: { row: Record<string, unknown>; onSave: (body
       <label>Telefon *<input name="phone" required defaultValue={textOf(row, "phone")} /></label>
       <label>İl *<input name="city" required defaultValue={textOf(row, "city")} /></label>
       <label>İlçe *<input name="district" required defaultValue={textOf(row, "district")} /></label>
-      <label>Eğitim *<input name="education_level" required defaultValue={textOf(row, "education_level")} /></label>
-      <label>Geliş kaynağı *<select name="source" required defaultValue={textOf(row, "source")}>{SOURCES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Eğitim *<select key={educationOptions.map(([key]) => key).join(",")} name="education_level" required defaultValue={textOf(row, "education_level")}>{educationOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Geliş kaynağı *<select key={sourceOptions.map(([key]) => key).join(",")} name="source" required defaultValue={textOf(row, "source")}>{sourceOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <button className="glass-btn" type="submit">Kaydet</button>
     </form>
   );

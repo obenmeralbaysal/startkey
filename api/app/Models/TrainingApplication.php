@@ -16,12 +16,10 @@ class TrainingApplication extends Model
         'phone',
         'gender_id',
         'ip_address',
-        'reonix_synced_at',
     ];
 
     protected $casts = [
         'gender_id' => 'integer',
-        'reonix_synced_at' => 'datetime',
     ];
 
     public function training(): BelongsTo

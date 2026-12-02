@@ -163,6 +163,8 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
                   <tr>
                     <th>Ad</th>
                     <th>E-posta</th>
+                    {values.tab === "career" ? <th>Başvuru tipi</th> : null}
+                    {values.tab === "career" ? <th>Cinsiyet</th> : null}
                     <th>Tarih</th>
                     <th>Durum</th>
                   </tr>
@@ -174,6 +176,8 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
                         <button className="glass-btn-lite" type="button" onClick={() => void openRow(row)}>{textOf(row, "full_name") || textOf(row, "subject") || "Kayıt"}</button>
                       </td>
                       <td data-label="E-posta">{textOf(row, "email") || "—"}</td>
+                      {values.tab === "career" ? <td data-label="Başvuru tipi">{textOf(row, "application_type_label") || "—"}</td> : null}
+                      {values.tab === "career" ? <td data-label="Cinsiyet">{textOf(row, "gender_label") || "—"}</td> : null}
                       <td data-label="Tarih">{(textOf(row, "created_at") || textOf(row, "requested_at")).slice(0, 10) || "—"}</td>
                       <td data-label="Durum">{values.tab === "listing_inquiry" ? "Kayıt" : textOf(row, "read_at") ? "Okundu" : "Okunmadı"}</td>
                     </tr>
@@ -189,6 +193,7 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
             <h3>{textOf(selected, "full_name") || "Kayıt"}</h3>
             <p>{textOf(selected, "email")}</p>
             <p>{textOf(selected, "phone") || textOf(selected, "mobile")}</p>
+            {values.tab === "career" ? <p>{textOf(selected, "application_type_label") || "—"} · {textOf(selected, "gender_label") || "—"}</p> : null}
             <p>{textOf(selected, "subject")}</p>
             <p>{textOf(selected, "message") || textOf(selected, "address")}</p>
             {textOf(selected, "ada") ? <p>Ada {textOf(selected, "ada")} / Pafta {textOf(selected, "pafta")} / Parsel {textOf(selected, "parsel")}</p> : null}

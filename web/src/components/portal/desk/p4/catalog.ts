@@ -12,6 +12,7 @@ export const FOLLOW_UPS = [
   ["cop_kutusu", "Çöp Kutusu"],
 ] as const;
 
+/** Backup copy of the Reonix source list. Screens read `hq/p4/options`. */
 export const SOURCES = [
   ["ofis_ziyareti", "Ofis Ziyareti"],
   ["fuar", "Fuar"],

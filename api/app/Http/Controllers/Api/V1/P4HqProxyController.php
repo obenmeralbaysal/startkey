@@ -69,6 +69,9 @@ class P4HqProxyController extends Controller
         if ($path === '' || str_contains($path, '..') || str_contains($path, '\\') || str_contains($path, "\0")) {
             return null;
         }
+        if ($path === 'hq/p4/options') {
+            return $path;
+        }
         if (preg_match('#^hq/(applications|pipeline-steps|career-applications|appraisal-requests|inbox|consultant-applications|consultant-reviews)(/[A-Za-z0-9_./-]*)?$#', $path) !== 1) {
             return null;
         }

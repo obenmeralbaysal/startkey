@@ -40,6 +40,29 @@ class FakePortalContent
         ]);
     }
 
+    /**
+     * Content reads stay faked. $match handles form relay URLs and must not call the network.
+     */
+    public static function withFormRelay(callable $match): void
+    {
+        config([
+            'reonix.base_url' => 'https://reonix.test',
+            'reonix.portal_key' => 'test-portal-key',
+        ]);
+        Http::fake(function (Request $request) use ($match) {
+            $path = parse_url($request->url(), PHP_URL_PATH) ?? '';
+            if (str_contains($path, '/integrations/portal/content/')) {
+                return self::respond($request);
+            }
+            $matched = $match($request);
+            if ($matched !== null) {
+                return $matched;
+            }
+
+            return Http::response(['status' => 'error', 'message' => 'unfaked'], 599);
+        });
+    }
+
     public static function addArticle(string $type, int $externalId, int $position, array $translations): void
     {
         $locales = [];
