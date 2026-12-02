@@ -125,9 +125,9 @@ export function ReviewsScreen() {
                     <td data-label="Kaynak">{textOf(row, "source") || "—"}</td>
                     <td data-label="İşlem">
                       <div className="p4-actions">
-                        <button className="glass-btn-lite" type="button" onClick={() => void decide(row, "approve")}>Onayla</button>
+                        <button className="glass-btn-lite p4-tap" type="button" onClick={() => void decide(row, "approve")}>Onayla</button>
                         <input aria-label="Red gerekçesi" placeholder="Red gerekçesi" value={reasons[id] ?? ""} onChange={(event) => setReasons({ ...reasons, [id]: event.target.value })} />
-                        <button className="glass-btn-lite" type="button" onClick={() => void decide(row, "reject")}>Reddet</button>
+                        <button className="glass-btn-lite p4-tap" type="button" onClick={() => void decide(row, "reject")}>Reddet</button>
                       </div>
                     </td>
                   </tr>

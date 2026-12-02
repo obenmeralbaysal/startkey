@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { DESK_SECTION_DEFS, deskPathWith, parseDeskPartsWith } from "../../../../lib/desk-registry.ts";
 import { applicantQuery, inboxExportPath, inboxListPath, unreadBadge } from "./query.ts";
@@ -79,6 +82,26 @@ test("step bar counts completed steps and the next pending key", () => {
   ]);
   assert.deepEqual(state, { completed: 1, total: 3, nextKey: "satis_uzmanina_yonlendirme" });
   assert.equal(stepBarState([{ key: "ofis_olusumu", status: "completed" }]).nextKey, null);
+});
+
+test("inline row controls use the 44px p4 tap class", () => {
+  const dir = dirname(fileURLToPath(import.meta.url));
+  const css = readFileSync(join(dir, "p4.css"), "utf8");
+  assert.match(css, /\.p4-tap\s*\{[^}]*display:\s*inline-flex;/);
+  assert.match(css, /\.p4-tap\s*\{[^}]*min-width:\s*var\(--tap\);/);
+  assert.match(css, /\.p4-tap\s*\{[^}]*min-height:\s*var\(--tap\);/);
+  const applicants = readFileSync(join(dir, "ApplicantsScreen.tsx"), "utf8");
+  const inbox = readFileSync(join(dir, "InboxScreen.tsx"), "utf8");
+  const reviews = readFileSync(join(dir, "ReviewsScreen.tsx"), "utf8");
+  assert.match(applicants, /className="p4-tap"[^>]*>Detay ve Yönetim/);
+  assert.match(applicants, /className="glass-btn p4-tap"[^>]*>Tamamla/);
+  assert.match(applicants, /className="glass-btn-lite p4-tap"[^>]*>Beklemede/);
+  assert.match(inbox, /className="glass-btn-lite p4-tap"[^>]*>Okunmadı yap/);
+  assert.match(inbox, /className="glass-btn-lite p4-tap"[^>]*>\s*CV indir/);
+  assert.match(reviews, /className="glass-btn-lite p4-tap"[^>]*>Onayla/);
+  assert.match(reviews, /className="glass-btn-lite p4-tap"[^>]*>Reddet/);
+  assert.equal([...applicants.matchAll(/p4-tap/g)].length >= 5, true);
+  assert.equal([...inbox.matchAll(/p4-tap/g)].length >= 4, true);
 });
 
 test("p4 desk sections stay at the end and parse an applicant id", () => {

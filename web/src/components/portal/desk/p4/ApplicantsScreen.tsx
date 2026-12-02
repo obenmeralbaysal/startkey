@@ -136,9 +136,9 @@ function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) 
       {rows === null ? <Skeleton /> : rows.length === 0 ? <EmptyState message="Bu filtrede aday yok." /> : report ? <ReportTable rows={rows} /> : <ListTable rows={rows} lang={lang} />}
       {Math.ceil(total / 25) > 1 ? (
         <div className="p4-actions">
-          <button className="glass-btn-lite" type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Önceki</button>
+          <button className="glass-btn-lite p4-tap" type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Önceki</button>
           <span className="glass-muted">{page}</span>
-          <button className="glass-btn-lite" type="button" onClick={() => setPage(page + 1)}>Sonraki</button>
+          <button className="glass-btn-lite p4-tap" type="button" onClick={() => setPage(page + 1)}>Sonraki</button>
         </div>
       ) : null}
     </section>
@@ -203,7 +203,7 @@ function ListTable({ rows, lang }: { rows: Record<string, unknown>[]; lang: Loca
               <td data-label="Durum">{row.office_formed === true ? "Ofis oluştu" : "Ofis yok"}</td>
               <td data-label="Atanan">{textOf(row, "assigned_user_name") || "—"}</td>
               <td data-label="Tarih">{textOf(row, "applied_at").slice(0, 10)}</td>
-              <td data-label="İşlem"><Link href={withLang(deskPath("adaylar", textOf(row, "id")), lang)}>Detay ve Yönetim</Link></td>
+              <td data-label="İşlem"><Link className="p4-tap" href={withLang(deskPath("adaylar", textOf(row, "id")), lang)}>Detay ve Yönetim</Link></td>
             </tr>
           ))}
         </tbody>
@@ -338,9 +338,9 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
             <span className="glass-muted">{textOf(step, "completed_by_name")} {textOf(step, "completed_at").slice(0, 16).replace("T", " ")}</span>
             {canWrite && textOf(step, "id") ? (
               textOf(step, "status") === "completed" ? (
-                <button className="glass-btn-lite" type="button" onClick={() => void send(`hq/applications/${id}/steps/${textOf(step, "id")}/pending`, "POST", { note: null })}>Beklemede</button>
+                <button className="glass-btn-lite p4-tap" type="button" onClick={() => void send(`hq/applications/${id}/steps/${textOf(step, "id")}/pending`, "POST", { note: null })}>Beklemede</button>
               ) : (
-                <button className="glass-btn" type="button" onClick={() => void send(`hq/applications/${id}/steps/${textOf(step, "id")}/complete`, "POST", { note: null })}>Tamamla</button>
+                <button className="glass-btn p4-tap" type="button" onClick={() => void send(`hq/applications/${id}/steps/${textOf(step, "id")}/complete`, "POST", { note: null })}>Tamamla</button>
               )
             ) : null}
           </li>

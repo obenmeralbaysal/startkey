@@ -193,10 +193,10 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
             <p>{textOf(selected, "message") || textOf(selected, "address")}</p>
             {textOf(selected, "ada") ? <p>Ada {textOf(selected, "ada")} / Pafta {textOf(selected, "pafta")} / Parsel {textOf(selected, "parsel")}</p> : null}
             {inboxRead && textOf(selected, "read_at") ? (
-              <button className="glass-btn-lite" type="button" onClick={() => void markUnread()}>Okunmadı yap</button>
+              <button className="glass-btn-lite p4-tap" type="button" onClick={() => void markUnread()}>Okunmadı yap</button>
             ) : null}
             {values.tab === "career" && selected.cv_available ? (
-              <button className="glass-btn-lite" type="button" onClick={() => void downloadP4(`hq/career-applications/${textOf(selected, "id")}/cv`, textOf(selected, "cv_original_name") || "cv").then((message) => { if (message) setError(message); })}>
+              <button className="glass-btn-lite p4-tap" type="button" onClick={() => void downloadP4(`hq/career-applications/${textOf(selected, "id")}/cv`, textOf(selected, "cv_original_name") || "cv").then((message) => { if (message) setError(message); })}>
                 CV indir
               </button>
             ) : null}
@@ -218,9 +218,9 @@ function Pager({ page, last, onPage }: { page: number; last: number; onPage: (pa
   if (last <= 1) return null;
   return (
     <div className="p4-actions">
-      <button className="glass-btn-lite" type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>Önceki</button>
+      <button className="glass-btn-lite p4-tap" type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>Önceki</button>
       <span className="glass-muted">{page} / {last}</span>
-      <button className="glass-btn-lite" type="button" disabled={page >= last} onClick={() => onPage(page + 1)}>Sonraki</button>
+      <button className="glass-btn-lite p4-tap" type="button" disabled={page >= last} onClick={() => onPage(page + 1)}>Sonraki</button>
     </div>
   );
 }
