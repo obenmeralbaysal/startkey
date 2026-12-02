@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ErrorNote, EmptyState } from "@/components/portal/common";
 import { hqCall, readOffices, type OfficeOption } from "@/components/portal/desk/ekip/api";
 import { actionErrorMessage } from "@/components/portal/desk/ekip/logic";
+import { readRegions, type RegionRow } from "@/components/portal/desk/ekip/model";
 import { Sheet } from "@/components/portal/shell";
 import { Skeleton } from "@/components/portal/office/ui";
 
