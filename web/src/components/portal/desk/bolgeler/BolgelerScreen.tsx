@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { ErrorNote, EmptyState } from "@/components/portal/common";
 import { hqCall, readOffices, type OfficeOption } from "@/components/portal/desk/ekip/api";
-import { readRegions, type RegionRow } from "@/components/portal/desk/ekip/model";
+import { actionErrorMessage } from "@/components/portal/desk/ekip/logic";
 import { Sheet } from "@/components/portal/shell";
 import { Skeleton } from "@/components/portal/office/ui";
 
@@ -29,7 +29,7 @@ export function BolgelerScreen() {
     setLoading(true);
     hqCall<unknown[]>("/api/v1/portal/hq/regions").then((result) => {
       if (!result.ok) {
-        setError(result.message || "Bölgeler alınamadı. Yeniden deneyin.");
+        setError(actionErrorMessage(result.errors, result.message) || "Bölgeler alınamadı. Yeniden deneyin.");
         setRows([]);
       } else {
         setError("");
@@ -66,7 +66,8 @@ export function BolgelerScreen() {
     setBusy(false);
     if (!result.ok) {
       setFieldErrors(result.errors);
-      setError(Object.keys(result.errors).length > 0 ? "" : result.message);
+      const onField = Boolean(result.errors.name || result.errors.province || result.errors.district);
+      setError(onField ? "" : actionErrorMessage(result.errors, result.message));
       return;
     }
     setDraft(null);
@@ -81,7 +82,7 @@ export function BolgelerScreen() {
     const result = await hqCall<unknown>(`/api/v1/portal/hq/regions/${removing.id}`, { method: "DELETE" });
     setBusy(false);
     if (!result.ok) {
-      setError(result.message || "Bölge silinemedi. Yeniden deneyin.");
+      setError(actionErrorMessage(result.errors, result.message) || "Bölge silinemedi. Yeniden deneyin.");
       return;
     }
     setRemoving(null);
@@ -97,7 +98,7 @@ export function BolgelerScreen() {
         <div>
           <h1>Ofis/Bölge Yönetimi</h1>
         </div>
-        <button className="glass-btn" type="button" onClick={() => { setFieldErrors({}); setQuery(""); setDraft(EMPTY); }}>Yeni Ekle</button>
+        <button className={`glass-btn ${styles.tap}`} type="button" onClick={() => { setFieldErrors({}); setQuery(""); setDraft(EMPTY); }}>Yeni Ekle</button>
       </header>
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
       {loading || rows === null ? <Skeleton label="Bölgeler yükleniyor" /> : null}
@@ -124,7 +125,7 @@ export function BolgelerScreen() {
                   </td>
                   <td data-label="İşlem">
                     <button
-                      className="glass-btn-lite"
+                      className={`glass-btn-lite ${styles.tap}`}
                       type="button"
                       onClick={() => {
                         setFieldErrors({});
@@ -134,7 +135,7 @@ export function BolgelerScreen() {
                     >
                       Düzenle
                     </button>
-                    <button className="glass-btn-danger" type="button" onClick={() => setRemoving(row)}>Sil</button>
+                    <button className={`glass-btn-danger ${styles.tap}`} type="button" onClick={() => setRemoving(row)}>Sil</button>
                   </td>
                 </tr>
               ))}
@@ -184,8 +185,8 @@ export function BolgelerScreen() {
               })}
             </div>
             <div className="glass-actions">
-              <button className="glass-btn-lite" type="button" onClick={() => setDraft(null)}>Vazgeç</button>
-              <button className="glass-btn" type="button" disabled={busy} onClick={save}>Kaydet</button>
+              <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => setDraft(null)}>Vazgeç</button>
+              <button className={`glass-btn ${styles.tap}`} type="button" disabled={busy} onClick={save}>Kaydet</button>
             </div>
           </div>
         ) : null}
@@ -193,8 +194,8 @@ export function BolgelerScreen() {
       <Sheet open={removing !== null} title="Sil" onClose={() => setRemoving(null)}>
         <p>Ofisler silinmez, yalnız bölge bağlantısı kalkar.</p>
         <div className="glass-actions">
-          <button className="glass-btn-lite" type="button" onClick={() => setRemoving(null)}>Vazgeç</button>
-          <button className="glass-btn-danger" type="button" disabled={busy} onClick={remove}>Sil</button>
+          <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => setRemoving(null)}>Vazgeç</button>
+          <button className={`glass-btn-danger ${styles.tap}`} type="button" disabled={busy} onClick={remove}>Sil</button>
         </div>
       </Sheet>
     </section>

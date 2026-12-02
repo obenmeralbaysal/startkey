@@ -1,0 +1,10 @@
+.card button,
+.card a {
+  min-height: var(--tap);
+  min-width: var(--tap);
+}
+
+.tap.tap {
+  min-height: var(--tap);
+  min-width: var(--tap);
+}

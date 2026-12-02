@@ -66,6 +66,44 @@ export function mykExpired(validUntil: string | null | undefined, today: string)
   return validUntil < today;
 }
 
+/** Reonix `desk/team` rejects `per_page` above 50. */
+export const TEAM_PAGE_SIZE = 50;
+
+export function teamListParams(input: {
+  office_id: string;
+  status?: string;
+  q?: string;
+  page?: number;
+}): URLSearchParams {
+  const params = new URLSearchParams();
+  if (input.office_id !== "") params.set("office_id", input.office_id);
+  if (input.status) params.set("status", input.status);
+  if (input.q) params.set("q", input.q);
+  if (typeof input.page === "number" && Number.isFinite(input.page) && input.page > 0) {
+    params.set("page", String(Math.floor(input.page)));
+  }
+  params.set("per_page", String(TEAM_PAGE_SIZE));
+  return params;
+}
+
+/** Next page, or null when this page is the last, short, or empty. */
+export function nextTeamPage(meta: PageMeta, loadedOnThisPage: number): number | null {
+  const pageSize = meta.per_page > 0 ? meta.per_page : TEAM_PAGE_SIZE;
+  if (loadedOnThisPage <= 0 || loadedOnThisPage < pageSize) return null;
+  if (meta.total_pages > 0 && meta.current_page >= meta.total_pages) return null;
+  return meta.current_page + 1;
+}
+
+export function actionErrorMessage(errors: Record<string, string>, message: string): string {
+  const owner = errors.user_id?.trim() ?? "";
+  if (owner !== "") return owner;
+  for (const value of Object.values(errors)) {
+    const text = value.trim();
+    if (text !== "") return text;
+  }
+  return message;
+}
+
 export type PageMeta = {
   current_page: number;
   per_page: number;

@@ -490,12 +490,30 @@ class PortalHqController extends Controller
      */
     private function errorBody(string $error, array $errors, int $status): JsonResponse
     {
-        $body = ['error' => $error, 'message' => $this->message($error)];
+        $detail = $this->firstErrorText($errors);
+        $body = ['error' => $error, 'message' => $detail !== '' ? $detail : $this->message($error)];
         if ($errors !== []) {
             $body['errors'] = $errors;
         }
 
         return response()->json($body, $status);
+    }
+
+    private function firstErrorText(mixed $value): string
+    {
+        if (is_string($value)) {
+            return trim($value);
+        }
+        if (is_array($value)) {
+            foreach ($value as $item) {
+                $text = $this->firstErrorText($item);
+                if ($text !== '') {
+                    return $text;
+                }
+            }
+        }
+
+        return '';
     }
 
     /**

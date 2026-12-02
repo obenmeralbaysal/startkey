@@ -111,6 +111,28 @@ class PortalHqTest extends TestCase
         $this->assertStringContainsString('application/pdf', (string) $response->headers->get('Content-Type'));
     }
 
+    public function test_offboard_last_owner_message_is_the_reonix_sentence(): void
+    {
+        $cookie = $this->login();
+        $sentence = 'Bu ofisin son aktif sahibi bu işlemle çıkarılamaz.';
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/desk/offices/3/users/9/offboard' => Http::response([
+                'error' => 'last_owner',
+                'errors' => ['user_id' => [$sentence]],
+            ], 422),
+        ]);
+
+        $response = $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/hq/offices/3/users/9/offboard', []);
+
+        $response->assertStatus(422)
+            ->assertJsonPath('error', 'last_owner')
+            ->assertJsonPath('errors.user_id.0', $sentence)
+            ->assertJsonPath('message', $sentence);
+        $this->assertNotSame(__('messages.portal.unavailable'), $response->json('message'));
+    }
+
     public function test_hq_routes_require_a_session(): void
     {
         $this->getJson('/api/v1/portal/hq/users')->assertUnauthorized();

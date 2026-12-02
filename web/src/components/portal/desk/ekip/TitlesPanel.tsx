@@ -7,7 +7,7 @@ import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 
 import { hqCall } from "./api";
 import styles from "./ekip.module.css";
-import { moveItem, moveItemBy } from "./logic";
+import { actionErrorMessage, moveItem, moveItemBy } from "./logic";
 import { readTitles, type TitleRow } from "./model";
 
 const LANGS = ["tr", "en", "de", "ru"] as const;
@@ -25,7 +25,7 @@ export function TitlesPanel() {
     setLoading(true);
     hqCall<unknown[]>("/api/v1/portal/hq/titles").then((result) => {
       if (!result.ok) {
-        setError(result.message || "Ünvanlar alınamadı. Yeniden deneyin.");
+        setError(actionErrorMessage(result.errors, result.message) || "Ünvanlar alınamadı. Yeniden deneyin.");
         setRows([]);
       } else {
         setError("");
@@ -48,7 +48,7 @@ export function TitlesPanel() {
     });
     if (!result.ok) {
       setRows(previous);
-      setError(result.message || "Sıra kaydedilemedi. Yeniden deneyin.");
+      setError(actionErrorMessage(result.errors, result.message) || "Sıra kaydedilemedi. Yeniden deneyin.");
       return;
     }
     setRows(readTitles(result.data));
@@ -76,7 +76,7 @@ export function TitlesPanel() {
     });
     setBusy(false);
     if (!result.ok) {
-      setError(result.errors.name || result.message);
+      setError(actionErrorMessage(result.errors, result.message));
       return;
     }
     setEditing(null);
@@ -95,7 +95,7 @@ export function TitlesPanel() {
     const created = await hqCall<unknown>("/api/v1/portal/desk/titles", { method: "POST", body: { name: trimmed } });
     setBusy(false);
     if (!created.ok) {
-      setError(created.message || "Ünvan eklenemedi. Yeniden deneyin.");
+      setError(actionErrorMessage(created.errors, created.message) || "Ünvan eklenemedi. Yeniden deneyin.");
       return;
     }
     setName("");
@@ -111,7 +111,7 @@ export function TitlesPanel() {
           Yeni Ünvan
           <input value={name} maxLength={100} onChange={(event) => setName(event.target.value)} />
         </label>
-        <button className="glass-btn" type="submit" disabled={busy}>Yeni Ünvan</button>
+        <button className={`glass-btn ${styles.tap}`} type="submit" disabled={busy}>Yeni Ünvan</button>
       </form>
       {loading || rows === null ? <Skeleton label="Ünvanlar yükleniyor" /> : null}
       {!loading && rows && rows.length === 0 ? <EmptyState message="Henüz ünvan yok." hint="Yeni Ünvan ile ilk ünvanı ekleyin." /> : null}
@@ -160,21 +160,21 @@ export function TitlesPanel() {
                             />
                           </label>
                         ))}
-                        <button className="glass-btn" type="button" disabled={busy} onClick={saveEdit}>Kaydet</button>
-                        <button className="glass-btn-lite" type="button" onClick={() => { setEditing(null); setDraft(null); }}>Vazgeç</button>
+                        <button className={`glass-btn ${styles.tap}`} type="button" disabled={busy} onClick={saveEdit}>Kaydet</button>
+                        <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { setEditing(null); setDraft(null); }}>Vazgeç</button>
                       </div>
                     ) : (
                       <>
                         <strong>{row.name}</strong>
                         <p className="glass-muted">{LANGS.map((lang) => row.translations[lang]).filter(Boolean).join(" · ") || "Çeviri yok"}</p>
-                        <button className="glass-btn-lite" type="button" onClick={() => { setEditing(row.id); setDraft(row); }}>Düzenle</button>
+                        <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { setEditing(row.id); setDraft(row); }}>Düzenle</button>
                       </>
                     )}
                   </td>
                   <td data-label="Kullanıcı">{row.user_count}</td>
                   <td data-label="Sıra">
-                    <button className="glass-btn-lite" type="button" aria-label="Yukarı taşı" disabled={index === 0} onClick={() => rows && void persist(moveItemBy(rows, index, "up"))}>↑</button>
-                    <button className="glass-btn-lite" type="button" aria-label="Aşağı taşı" disabled={index === rows.length - 1} onClick={() => rows && void persist(moveItemBy(rows, index, "down"))}>↓</button>
+                    <button className={`glass-btn-lite ${styles.tap}`} type="button" aria-label="Yukarı taşı" disabled={index === 0} onClick={() => rows && void persist(moveItemBy(rows, index, "up"))}>↑</button>
+                    <button className={`glass-btn-lite ${styles.tap}`} type="button" aria-label="Aşağı taşı" disabled={index === rows.length - 1} onClick={() => rows && void persist(moveItemBy(rows, index, "down"))}>↓</button>
                   </td>
                 </tr>
               ))}

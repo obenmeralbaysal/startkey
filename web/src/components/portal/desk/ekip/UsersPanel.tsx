@@ -9,7 +9,7 @@ import { formatDisplayDate, localToday } from "@/components/portal/desk/office/o
 
 import { hqCall, readOffices, readRoles, roleLabel, type OfficeOption, type RoleOption } from "./api";
 import styles from "./ekip.module.css";
-import { mykExpired, mykFileError, publishChoiceFromApi, publishChoiceToApi, publishPermissionLabel, type PublishChoice } from "./logic";
+import { actionErrorMessage, mykExpired, mykFileError, publishChoiceFromApi, publishChoiceToApi, publishPermissionLabel, type PublishChoice } from "./logic";
 import { personName, readInventory, readUser, readUsers, type Inventory, type TeamUser } from "./model";
 
 const FILTERS = { q: "", office_id: "", role: "", status: "active" };
@@ -57,7 +57,7 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
       if (cancelled) return;
       if (!result.ok) {
         setRows([]);
-        setError(result.message || "Kullanıcılar alınamadı. Yeniden deneyin.");
+        setError(actionErrorMessage(result.errors, result.message) || "Kullanıcılar alınamadı. Yeniden deneyin.");
         setLoading(false);
         return;
       }
@@ -164,7 +164,7 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
                     </td>
                     <td data-label="Portföy Yetkisi">{publishPermissionLabel(row.can_publish_without_approval)}</td>
                     <td data-label="İşlem">
-                      <button className="glass-btn-lite" type="button" aria-haspopup="dialog" onClick={() => setMenu(row)}>İşlemler</button>
+                      <button className={`glass-btn-lite ${styles.tap}`} type="button" aria-haspopup="dialog" onClick={() => setMenu(row)}>İşlemler</button>
                     </td>
                   </tr>
                 );
@@ -174,22 +174,22 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
         </div>
       ) : null}
       <nav className="glass-pager" aria-label="Sayfalama">
-        <button className="glass-btn-lite" type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Önceki</button>
+        <button className={`glass-btn-lite ${styles.tap}`} type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Önceki</button>
         <span>Sayfa {page} / {pages}</span>
-        <button className="glass-btn-lite" type="button" disabled={page >= pages} onClick={() => setPage((current) => current + 1)}>Sonraki</button>
+        <button className={`glass-btn-lite ${styles.tap}`} type="button" disabled={page >= pages} onClick={() => setPage((current) => current + 1)}>Sonraki</button>
       </nav>
       <Sheet open={menu !== null} title={menu ? personName(menu) : ""} onClose={() => setMenu(null)}>
         {menu ? (
           <div className={styles.menu}>
-            <button className="glass-btn-lite" type="button" onClick={() => { setEdit(menu); setMenu(null); }}>Düzenle</button>
-            <button className="glass-btn-lite" type="button" onClick={() => { setMyk(menu); setMenu(null); }}>Mesleki Yeterlilik Belgesi</button>
+            <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { setEdit(menu); setMenu(null); }}>Düzenle</button>
+            <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { setMyk(menu); setMenu(null); }}>Mesleki Yeterlilik Belgesi</button>
             {menu.status === "passive" ? (
-              <button className="glass-btn-lite" type="button" onClick={() => { setSuspend(menu); setMenu(null); }}>Aktifleştir</button>
+              <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { setSuspend(menu); setMenu(null); }}>Aktifleştir</button>
             ) : (
-              <button className="glass-btn-lite" type="button" onClick={() => { setSuspend(menu); setMenu(null); }}>Pasife al</button>
+              <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { setSuspend(menu); setMenu(null); }}>Pasife al</button>
             )}
-            <button className="glass-btn-lite" type="button" onClick={() => { onTransfer(String(menu.office_id), String(menu.user_id)); setMenu(null); }}>Portföyleri devret</button>
-            <button className="glass-btn-danger" type="button" onClick={() => { setOffboard(menu); setMenu(null); }}>Arşive Gönder</button>
+            <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { onTransfer(String(menu.office_id), String(menu.user_id)); setMenu(null); }}>Portföyleri devret</button>
+            <button className={`glass-btn-danger ${styles.tap}`} type="button" onClick={() => { setOffboard(menu); setMenu(null); }}>Arşive Gönder</button>
           </div>
         ) : null}
       </Sheet>
@@ -340,8 +340,8 @@ function EditDialog({
         </label>
       </div>
       <div className="glass-actions">
-        <button className="glass-btn-lite" type="button" onClick={onClose}>Vazgeç</button>
-        <button className="glass-btn" type="button" disabled={busy} onClick={save}>Kaydet</button>
+        <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={onClose}>Vazgeç</button>
+        <button className={`glass-btn ${styles.tap}`} type="button" disabled={busy} onClick={save}>Kaydet</button>
       </div>
     </Sheet>
   );
@@ -389,7 +389,7 @@ function SuspendDialog({ user, onClose, onDone }: { user: TeamUser | null; onClo
     hqCall<Record<string, unknown>>(`/api/v1/portal/hq/offices/${user.office_id}/users/${user.user_id}/inventory`).then((result) => {
       if (cancelled) return;
       if (!result.ok) {
-        setError(result.message || "Portföy sayısı alınamadı. Yeniden deneyin.");
+        setError(actionErrorMessage(result.errors, result.message) || "Portföy sayısı alınamadı. Yeniden deneyin.");
         return;
       }
       const next = readInventory(result.data);
@@ -410,7 +410,7 @@ function SuspendDialog({ user, onClose, onDone }: { user: TeamUser | null; onClo
       const result = await hqCall<Record<string, unknown>>(`/api/v1/portal/hq/offices/${user.office_id}/users/${user.user_id}/reactivate`, { method: "POST", body: {} });
       setBusy(false);
       if (!result.ok) {
-        setError(result.message);
+        setError(actionErrorMessage(result.errors, result.message));
         return;
       }
       onDone(readUser(result.data));
@@ -432,7 +432,7 @@ function SuspendDialog({ user, onClose, onDone }: { user: TeamUser | null; onClo
     });
     setBusy(false);
     if (!result.ok) {
-      setError(result.message);
+      setError(actionErrorMessage(result.errors, result.message));
       return;
     }
     const row = result.data && typeof result.data === "object" && "row" in result.data ? readUser(result.data.row) : readUser(result.data);
@@ -476,8 +476,8 @@ function SuspendDialog({ user, onClose, onDone }: { user: TeamUser | null; onClo
         </>
       ) : null}
       <div className="glass-actions">
-        <button className="glass-btn-lite" type="button" onClick={onClose}>Vazgeç</button>
-        <button className="glass-btn" type="button" disabled={busy || waiting} onClick={confirm}>Onayla</button>
+        <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={onClose}>Vazgeç</button>
+        <button className={`glass-btn ${styles.tap}`} type="button" disabled={busy || waiting} onClick={confirm}>Onayla</button>
       </div>
     </Sheet>
   );
@@ -496,7 +496,7 @@ function OffboardDialog({ user, onClose, onDone }: { user: TeamUser | null; onCl
     let cancelled = false;
     hqCall<Record<string, unknown>>(`/api/v1/portal/hq/offices/${user.office_id}/users/${user.user_id}/inventory`).then((result) => {
       if (cancelled || !result.ok) {
-        if (!cancelled && !result.ok) setError(result.message);
+        if (!cancelled && !result.ok) setError(actionErrorMessage(result.errors, result.message));
         return;
       }
       const next = readInventory(result.data);
@@ -524,7 +524,7 @@ function OffboardDialog({ user, onClose, onDone }: { user: TeamUser | null; onCl
     });
     setBusy(false);
     if (!result.ok) {
-      setError(result.message);
+      setError(actionErrorMessage(result.errors, result.message));
       return;
     }
     onDone();
@@ -548,8 +548,8 @@ function OffboardDialog({ user, onClose, onDone }: { user: TeamUser | null; onCl
         <textarea value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
       </label>
       <div className="glass-actions">
-        <button className="glass-btn-lite" type="button" onClick={onClose}>Vazgeç</button>
-        <button className="glass-btn-danger" type="button" disabled={busy} onClick={confirm}>Onayla</button>
+        <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={onClose}>Vazgeç</button>
+        <button className={`glass-btn-danger ${styles.tap}`} type="button" disabled={busy} onClick={confirm}>Onayla</button>
       </div>
     </Sheet>
   );
@@ -571,7 +571,7 @@ function MykDialog({ user, onClose, onChanged }: { user: TeamUser | null; onClos
     hqCall<Record<string, unknown> | null>(`/api/v1/portal/hq/users/${user.user_id}/myk-document`).then((result) => {
       if (cancelled) return;
       if (!result.ok) {
-        setError(result.message);
+        setError(actionErrorMessage(result.errors, result.message));
         return;
       }
       setDetail(result.data);
@@ -596,7 +596,7 @@ function MykDialog({ user, onClose, onChanged }: { user: TeamUser | null; onClos
     const result = await hqCall<Record<string, unknown>>(`/api/v1/portal/hq/users/${user.user_id}/myk-document`, { method: "POST", form });
     setBusy(false);
     if (!result.ok) {
-      setFileError(result.errors.file || result.errors.valid_until || result.message);
+      setFileError(result.errors.file || result.errors.valid_until || actionErrorMessage(result.errors, result.message));
       return;
     }
     setDetail(result.data);
@@ -610,7 +610,7 @@ function MykDialog({ user, onClose, onChanged }: { user: TeamUser | null; onClos
     const result = await hqCall<unknown>(`/api/v1/portal/hq/users/${user.user_id}/myk-document`, { method: "DELETE" });
     setBusy(false);
     if (!result.ok) {
-      setError(result.message);
+      setError(actionErrorMessage(result.errors, result.message));
       return;
     }
     setDetail(null);
@@ -626,7 +626,7 @@ function MykDialog({ user, onClose, onChanged }: { user: TeamUser | null; onClos
       {validUntil ? <p>Geçerlilik: {formatDisplayDate(validUntil.slice(0, 10))}</p> : null}
       {expired ? <p className="glass-notice" data-tone="error">Belgenin geçerliliği bitmiş.</p> : null}
       {user && detail ? (
-        <a className="glass-btn-lite" href={`/api/v1/portal/hq/users/${user.user_id}/myk-document/download`}>İndir</a>
+        <a className={`glass-btn-lite ${styles.tap}`} href={`/api/v1/portal/hq/users/${user.user_id}/myk-document/download`}>İndir</a>
       ) : null}
       <form
         className="glass-fields"
@@ -654,9 +654,9 @@ function MykDialog({ user, onClose, onChanged }: { user: TeamUser | null; onClos
           <input name="myk_no" defaultValue={user?.myk_no ?? ""} />
         </label>
         {fileError ? <p className="glass-notice" data-tone="error" role="alert">{fileError}</p> : null}
-        <button className="glass-btn" type="submit" disabled={busy}>Yükle/Değiştir</button>
+        <button className={`glass-btn ${styles.tap}`} type="submit" disabled={busy}>Yükle/Değiştir</button>
       </form>
-      {detail ? <button className="glass-btn-danger" type="button" disabled={busy} onClick={remove}>Kaldır</button> : null}
+      {detail ? <button className={`glass-btn-danger ${styles.tap}`} type="button" disabled={busy} onClick={remove}>Kaldır</button> : null}
     </Sheet>
   );
 }

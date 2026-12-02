@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { ErrorNote } from "@/components/portal/common";
 
 import { hqCall, readOffices, type OfficeOption } from "./api";
-import { transferKey, transferReady } from "./logic";
+import styles from "./ekip.module.css";
+import { actionErrorMessage, nextTeamPage, teamListParams, transferKey, transferReady } from "./logic";
 import { personName, readUsers, type TeamUser } from "./model";
 
 type Preview = { count: number; sample: { id: number; title: string }[] };
@@ -43,10 +44,32 @@ export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: 
       return;
     }
     let cancelled = false;
-    const params = new URLSearchParams({ office_id: officeId, status: "active", per_page: "100" });
-    hqCall<unknown[]>(`/api/v1/portal/hq/users?${params.toString()}`).then((result) => {
-      if (!cancelled && result.ok) setPeople(readUsers(result.data));
-    });
+    setPeople([]);
+    setError("");
+    async function loadMembers() {
+      const collected: TeamUser[] = [];
+      let page = 1;
+      while (!cancelled) {
+        const params = teamListParams({ office_id: officeId, status: "active", page });
+        const result = await hqCall<unknown[]>(`/api/v1/portal/hq/users?${params.toString()}`);
+        if (cancelled) return;
+        if (!result.ok) {
+          setPeople([]);
+          setError(actionErrorMessage(result.errors, result.message) || "Kullanıcılar alınamadı. Yeniden deneyin.");
+          return;
+        }
+        const batch = readUsers(result.data);
+        collected.push(...batch);
+        const next = nextTeamPage(result.meta, batch.length);
+        if (next === null || next <= page) {
+          setPeople(collected);
+          setError("");
+          return;
+        }
+        page = next;
+      }
+    }
+    void loadMembers();
     return () => {
       cancelled = true;
     };
@@ -66,7 +89,7 @@ export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: 
     hqCall<Preview>(`/api/v1/portal/hq/offices/${officeId}/portfolio-transfer/preview?${params.toString()}`).then((result) => {
       if (cancelled) return;
       if (!result.ok || !result.data) {
-        setError(result.message || "Aktarım önizlemesi alınamadı. Yeniden deneyin.");
+        setError(actionErrorMessage(result.errors, result.message) || "Aktarım önizlemesi alınamadı. Yeniden deneyin.");
         return;
       }
       setError("");
@@ -98,7 +121,7 @@ export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: 
     });
     setBusy(false);
     if (!result.ok) {
-      setError(result.message);
+      setError(actionErrorMessage(result.errors, result.message));
       setNotice("");
       return;
     }
@@ -148,7 +171,7 @@ export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: 
           ) : null}
         </div>
       ) : null}
-      <button className="glass-btn" type="button" disabled={!ready || busy} onClick={save}>Kaydet</button>
+      <button className={`glass-btn ${styles.tap}`} type="button" disabled={!ready || busy} onClick={save}>Kaydet</button>
     </section>
   );
 }

@@ -4,7 +4,13 @@
 
 .tabs.tabs button {
   min-height: var(--tap);
+  min-width: var(--tap);
   white-space: normal;
+}
+
+.tap.tap {
+  min-height: var(--tap);
+  min-width: var(--tap);
 }
 
 @media (min-width: 641px) {

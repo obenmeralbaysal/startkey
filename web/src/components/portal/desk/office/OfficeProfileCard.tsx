@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { hqCall, readOffices, type OfficeOption } from "@/components/portal/desk/ekip/api";
+import { actionErrorMessage } from "@/components/portal/desk/ekip/logic";
 import { ErrorNote } from "@/components/portal/common";
 import { Skeleton } from "@/components/portal/office/ui";
 import type { DeskOffice } from "@/components/portal/desk/office/types";
@@ -16,6 +17,7 @@ import {
   type ProfileDraft,
   type ProfileField,
 } from "./office-profile-logic";
+import styles from "./office-profile.module.css";
 
 const LABELS: Record<ProfileField, string> = {
   name: "Ofis Adı",
@@ -63,7 +65,7 @@ export function OfficeProfileCard({ office, readOnly }: { office: DeskOffice; re
     hqCall<Record<string, unknown>>(`/api/v1/portal/hq/offices/${office.id}/profile`).then((result) => {
       if (cancelled) return;
       if (!result.ok || !result.data) {
-        setError(result.message || "Ofis profili alınamadı. Yeniden deneyin.");
+        setError(actionErrorMessage(result.errors, result.message) || "Ofis profili alınamadı. Yeniden deneyin.");
         setLoading(false);
         return;
       }
@@ -105,7 +107,7 @@ export function OfficeProfileCard({ office, readOnly }: { office: DeskOffice; re
         if (message) merged[field] = message;
       }
       setErrors(merged);
-      setError(Object.keys(merged).length > 0 ? "" : result.message || "Profil kaydedilemedi. Yeniden deneyin.");
+      setError(Object.keys(merged).length > 0 ? "" : actionErrorMessage(result.errors, result.message) || "Profil kaydedilemedi. Yeniden deneyin.");
       return;
     }
     const next = draftFrom(result.data);
@@ -125,21 +127,21 @@ export function OfficeProfileCard({ office, readOnly }: { office: DeskOffice; re
   const regionOptions = regions.length > 0 ? regions : draft.region_id ? [{ id: Number(draft.region_id), name: regionName || "Bölge" }] : [];
 
   return (
-    <section className="glass-card" aria-label="Ofis profili">
+    <section className={`glass-card ${styles.card}`} aria-label="Ofis profili">
       {error ? <ErrorNote message={error} /> : null}
       {readOnly ? null : (
         <div className="glass-actions">
           {editing === "all" ? (
             <>
-              <button className="glass-btn" type="button" disabled={busy} onClick={() => save(PROFILE_FIELDS)}>
+              <button className={`glass-btn ${styles.tap}`} type="button" disabled={busy} onClick={() => save(PROFILE_FIELDS)}>
                 Kaydet
               </button>
-              <button className="glass-btn-lite" type="button" disabled={busy} onClick={() => { setDraft(saved); setErrors({}); setEditing(null); }}>
+              <button className={`glass-btn-lite ${styles.tap}`} type="button" disabled={busy} onClick={() => { setDraft(saved); setErrors({}); setEditing(null); }}>
                 Vazgeç
               </button>
             </>
           ) : (
-            <button className="glass-btn-lite" type="button" onClick={() => { setErrors({}); setEditing("all"); }}>
+            <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { setErrors({}); setEditing("all"); }}>
               Tümünü düzenle
             </button>
           )}
@@ -163,15 +165,15 @@ export function OfficeProfileCard({ office, readOnly }: { office: DeskOffice; re
           </div>
           {readOnly || editing === "all" ? null : editing === field ? (
             <div className="glass-actions">
-              <button className="glass-btn" type="button" disabled={busy} onClick={() => save([field])}>
+              <button className={`glass-btn ${styles.tap}`} type="button" disabled={busy} onClick={() => save([field])}>
                 Kaydet
               </button>
-              <button className="glass-btn-lite" type="button" disabled={busy} onClick={() => { setDraft(saved); setErrors({}); setEditing(null); }}>
+              <button className={`glass-btn-lite ${styles.tap}`} type="button" disabled={busy} onClick={() => { setDraft(saved); setErrors({}); setEditing(null); }}>
                 Vazgeç
               </button>
             </div>
           ) : (
-            <button className="glass-btn-lite" type="button" aria-label={`Düzenle ${LABELS[field]}`} onClick={() => { setErrors({}); setEditing(field); }}>
+            <button className={`glass-btn-lite ${styles.tap}`} type="button" aria-label={`Düzenle ${LABELS[field]}`} onClick={() => { setErrors({}); setEditing(field); }}>
               Düzenle
             </button>
           )}

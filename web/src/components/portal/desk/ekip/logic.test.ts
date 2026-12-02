@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  actionErrorMessage,
   moveItem,
   moveItemBy,
   mykFileError,
+  nextTeamPage,
   publishChoiceFromApi,
   publishChoiceToApi,
   publishPermissionLabel,
+  teamListParams,
   transferKey,
   transferReady,
 } from "./logic.ts";
@@ -43,6 +46,47 @@ test("transfer save waits for a loaded preview of two different people", () => {
   assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "4", previewLoaded: false, previewKey: "" }), false);
   assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "4", previewLoaded: true, previewKey: "stale" }), false);
   assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "4", previewLoaded: true, previewKey: key }), true);
+});
+
+test("team list pages stay at 50 and a two-page walk stops on the short page", () => {
+  const pages = [
+    { meta: { current_page: 1, per_page: 50, total_items: 53, total_pages: 2 }, rows: 50 },
+    { meta: { current_page: 2, per_page: 50, total_items: 53, total_pages: 2 }, rows: 3 },
+  ];
+  const requested: string[] = [];
+  let page = 1;
+  for (let guard = 0; guard < 5; guard += 1) {
+    const params = teamListParams({ office_id: "7", status: "active", q: guard === 0 ? "" : undefined, page });
+    assert.equal(params.get("per_page"), "50");
+    assert.ok(Number(params.get("per_page")) <= 50);
+    assert.equal(params.has("per_page"), true);
+    requested.push(params.get("page") ?? "");
+    const step = pages[page - 1];
+    const next = nextTeamPage(step.meta, step.rows);
+    if (next === null) break;
+    page = next;
+  }
+  assert.deepEqual(requested, ["1", "2"]);
+
+  const bare = teamListParams({ office_id: "4", q: "ada" });
+  assert.equal(bare.get("office_id"), "4");
+  assert.equal(bare.get("q"), "ada");
+  assert.equal(bare.get("status"), null);
+  assert.equal(bare.get("per_page"), "50");
+  assert.ok(Number(bare.get("per_page")) <= 50);
+
+  assert.equal(nextTeamPage({ current_page: 1, per_page: 50, total_items: 50, total_pages: 1 }, 50), null);
+  assert.equal(nextTeamPage({ current_page: 3, per_page: 50, total_items: 0, total_pages: 3 }, 0), null);
+  assert.equal(nextTeamPage({ current_page: 1, per_page: 50, total_items: 3, total_pages: 5 }, 3), null);
+});
+
+test("action error prefers the owner sentence, then another field, then the message", () => {
+  const generic = "İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.";
+  const sentence = "Bu ofisin son aktif sahibi bu işlemle çıkarılamaz.";
+  assert.equal(actionErrorMessage({ user_id: sentence, name: "Ad hatalı" }, generic), sentence);
+  assert.equal(actionErrorMessage({ region: "Bölge seçin" }, generic), "Bölge seçin");
+  assert.equal(actionErrorMessage({}, generic), generic);
+  assert.equal(actionErrorMessage({ user_id: "  ", note: "" }, generic), generic);
 });
 
 test("MYK file is pdf or image and at most 10 MB", () => {
