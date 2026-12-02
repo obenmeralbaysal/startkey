@@ -59,6 +59,27 @@
   gap: 8px;
 }
 
+.p4-reject {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-width: min(100%, 16rem);
+  max-width: 100%;
+}
+
+.p4-reject textarea {
+  width: 100%;
+  min-height: calc(var(--tap) * 2);
+}
+
+.p4-done > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  cursor: pointer;
+}
+
 @media (max-width: 719px) {
   .p4-split {
     grid-template-columns: minmax(0, 1fr);

@@ -13,7 +13,8 @@ import { withLang } from "@/lib/portal-ux";
 import type { Locale } from "@/lib/locales";
 
 import { messageOf, p4, recordOf, rowsOf, textOf } from "./api";
-import { APPLICATION_STATUSES, FOLLOW_UPS, labelOf } from "./catalog";
+import { APPLICATION_STATUSES, EDUCATION_LEVELS, FOLLOW_UPS, SOURCES, labelOf } from "./catalog";
+import { eventSentence, formatTrDateTime } from "./events";
 import { optionPairs, pairsWithCurrent } from "./options";
 import "./p4.css";
 import { applicantQuery, type ApplicantFilters } from "./query";
@@ -79,10 +80,15 @@ function AssigneeSelect({ people, name, value, onChange }: { people: Assignee[];
   return <select key={value ? `${value}:${listKey}` : undefined} name={name} defaultValue={value ?? ""}>{options}</select>;
 }
 
-function useP4Options(): { education: [string, string][]; sources: [string, string][]; error: string } {
-  const [education, setEducation] = useState<[string, string][]>([]);
-  const [sources, setSources] = useState<[string, string][]>([]);
+function listedPairs(list: readonly (readonly [string, string])[]): [string, string][] {
+  return list.map(([key, label]) => [key, label]);
+}
+
+function useP4Options(): { education: [string, string][]; sources: [string, string][]; error: string; retry: () => void } {
+  const [education, setEducation] = useState<[string, string][]>(() => listedPairs(EDUCATION_LEVELS));
+  const [sources, setSources] = useState<[string, string][]>(() => listedPairs(SOURCES));
   const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     let cancelled = false;
     void p4("hq/p4/options").then((response) => {
@@ -90,21 +96,27 @@ function useP4Options(): { education: [string, string][]; sources: [string, stri
       const data = recordOf(response.body);
       const nextEducation = optionPairs(data?.education_levels);
       const nextSources = optionPairs(data?.sources);
-      if (!response.ok || nextEducation.length === 0 || nextSources.length === 0) {
-        setEducation([]);
-        setSources([]);
+      if (!response.ok) {
+        setEducation(listedPairs(EDUCATION_LEVELS));
+        setSources(listedPairs(SOURCES));
         setError(messageOf(response.body, "Seçenekler alınamadı."));
         return;
       }
-      setEducation(nextEducation);
-      setSources(nextSources);
+      const educationReady = nextEducation.length > 0;
+      const sourcesReady = nextSources.length > 0;
+      setEducation(educationReady ? nextEducation : listedPairs(EDUCATION_LEVELS));
+      setSources(sourcesReady ? nextSources : listedPairs(SOURCES));
+      if (!educationReady || !sourcesReady) {
+        setError(messageOf(response.body, "Seçenekler alınamadı."));
+        return;
+      }
       setError("");
     });
     return () => {
       cancelled = true;
     };
-  }, []);
-  return { education, sources, error };
+  }, [reload]);
+  return { education, sources, error, retry: () => setReload((current) => current + 1) };
 }
 
 function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) {
@@ -118,6 +130,7 @@ function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) 
   const [creating, setCreating] = useState(false);
   const [report, setReport] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
+  const [reload, setReload] = useState(0);
   const signature = JSON.stringify(filters.values);
 
   useEffect(() => {
@@ -143,7 +156,7 @@ function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) 
     return () => {
       cancelled = true;
     };
-  }, [signature, page, report, filters.values]);
+  }, [signature, page, report, filters.values, reload]);
 
   const query = applicantQuery(filters.values, 1);
   const exportHref = report
@@ -158,10 +171,15 @@ function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) 
         <button className="glass-btn-lite" type="button" onClick={() => setReport((value) => !value)}>{report ? "Aday listesi" : "Müşteri Görüşme Raporu"}</button>
         {canWrite ? <button className="glass-btn-lite" type="button" onClick={() => setStepsOpen((value) => !value)}>Adımları düzenle</button> : null}
       </div>
-      {options.error ? <ErrorNote message={options.error} /> : null}
+      {options.error ? (
+        <div className="p4-actions">
+          <ErrorNote message={options.error} onRetry={options.retry} />
+          {creating ? <button className="glass-btn-lite p4-tap" type="button" onClick={() => setCreating(false)}>Kapat</button> : null}
+        </div>
+      ) : null}
       <FilterFields values={filters.values} setValues={filters.setValues} onClear={filters.clear} people={people} sources={options.sources} />
       {total === 0 && rows !== null ? <p className="glass-muted">Dışa aktarılacak kayıt yok.</p> : <ExportButton report={report ? "gorusme-raporu" : "adaylar"} href={exportHref} />}
-      {error ? <ErrorNote message={error} onRetry={() => setPage((current) => current)} /> : null}
+      {error ? <ErrorNote message={error} onRetry={() => setReload((current) => current + 1)} /> : null}
       {creating ? <CreateForm lang={lang} onError={setError} people={people} education={options.education} sources={options.sources} /> : null}
       {stepsOpen && canWrite ? <StepEditor onError={setError} /> : null}
       {rows === null ? <Skeleton /> : rows.length === 0 ? <EmptyState message="Bu filtrede aday yok." /> : report ? <ReportTable rows={rows} /> : <ListTable rows={rows} lang={lang} />}
@@ -353,7 +371,12 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
         {canWrite ? <button className="glass-btn-lite" type="button" onClick={() => setEditing((value) => !value)}>Bilgileri Düzenle</button> : null}
       </div>
       {error ? <ErrorNote message={error} onRetry={() => void load()} /> : null}
-      {options.error ? <ErrorNote message={options.error} /> : null}
+      {options.error ? (
+        <div className="p4-actions">
+          <ErrorNote message={options.error} onRetry={options.retry} />
+          {editing ? <button className="glass-btn-lite p4-tap" type="button" onClick={() => setEditing(false)}>Kapat</button> : null}
+        </div>
+      ) : null}
       <article className="glass-card">
         <h2>{textOf(row, "applicant_name")}</h2>
         <p>Başvuru No {textOf(row, "id")}</p>
@@ -363,22 +386,8 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
         <p>Atanan: {textOf(row, "assigned_user_name") || "—"}</p>
         <p className="glass-muted">Adımlar {bar.completed}/{bar.total}</p>
       </article>
-      <ol className="p4-steps">
-        {steps.map((step) => (
-          <li key={textOf(step, "id") || textOf(step, "key")} className="p4-step">
-            <strong>{textOf(step, "name")}</strong>
-            <span className="glass-pill">{textOf(step, "status") === "completed" ? "Tamamlandı" : "Beklemede"}</span>
-            <span className="glass-muted">{textOf(step, "completed_by_name")} {textOf(step, "completed_at").slice(0, 16).replace("T", " ")}</span>
-            {canWrite && textOf(step, "id") ? (
-              textOf(step, "status") === "completed" ? (
-                <button className="glass-btn-lite p4-tap" type="button" onClick={() => void send(`hq/applications/${id}/steps/${textOf(step, "id")}/pending`, "POST", { note: null })}>Beklemede</button>
-              ) : (
-                <button className="glass-btn p4-tap" type="button" onClick={() => void send(`hq/applications/${id}/steps/${textOf(step, "id")}/complete`, "POST", { note: null })}>Tamamla</button>
-              )
-            ) : null}
-          </li>
-        ))}
-      </ol>
+      <NextStep canWrite={canWrite} nextKey={bar.nextKey} steps={steps} onComplete={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/complete`, "POST", { note: null })} />
+      <StepList canWrite={canWrite} nextKey={bar.nextKey} steps={steps} onComplete={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/complete`, "POST", { note: null })} onPending={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/pending`, "POST", { note: null })} />
       {canWrite ? (
         <div className="glass-fields">
           <form onSubmit={(event) => {
@@ -440,7 +449,27 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
           </div>
         </div>
       ) : null}
-      {editing && canWrite ? <EditForm row={row} education={options.education} sources={options.sources} onSave={(body) => void send(`hq/applications/${id}`, "PUT", body)} /> : null}
+      {editing && canWrite ? (
+        <EditForm
+          row={row}
+          education={options.education}
+          sources={options.sources}
+          onSave={async (body) => {
+            const response = await p4(`hq/applications/${id}`, { method: "PUT", body });
+            if (!response.ok) {
+              const message = messageOf(response.body, "İşlem kaydedilemedi.");
+              if (response.status === 422) {
+                setError("");
+                return message;
+              }
+              setError(message);
+              return null;
+            }
+            await load();
+            return null;
+          }}
+        />
+      ) : null}
       <h3>Olay geçmişi</h3>
       {events.length === 0 ? <EmptyState message="Olay yok." /> : (
         <div className="ux-table-wrap">
@@ -449,10 +478,10 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
             <tbody>
               {events.map((event) => (
                 <tr key={textOf(event, "id")}>
-                  <td data-label="Durum">{textOf(event, "type")} {textOf(event, "from")} {textOf(event, "to")}</td>
-                  <td data-label="İşlemi yapan">{textOf(event, "user_name") || "—"}</td>
+                  <td data-label="Durum">{eventSentence(event, people)}</td>
+                  <td data-label="İşlemi yapan">{textOf(event, "actor_name") || textOf(event, "user_name") || "—"}</td>
                   <td data-label="Açıklama">{textOf(event, "note") || "—"}</td>
-                  <td data-label="Tarih">{textOf(event, "created_at").slice(0, 16).replace("T", " ")}</td>
+                  <td data-label="Tarih">{textOf(event, "created_at") ? formatTrDateTime(textOf(event, "created_at")) : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -463,24 +492,89 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   );
 }
 
-function EditForm({ row, education, sources, onSave }: { row: Record<string, unknown>; education: [string, string][]; sources: [string, string][]; onSave: (body: Record<string, string>) => void }) {
-  const educationOptions = pairsWithCurrent(education, textOf(row, "education_level"));
-  const sourceOptions = pairsWithCurrent(sources, textOf(row, "source"));
+function EditForm({ row, education, sources, onSave }: { row: Record<string, unknown>; education: [string, string][]; sources: [string, string][]; onSave: (body: Record<string, string>) => Promise<string | null> }) {
+  const [formError, setFormError] = useState("");
+  const educationValue = textOf(row, "education_level");
+  const sourceValue = textOf(row, "source");
+  const educationOptions = pairsWithCurrent(education, educationValue);
+  const sourceOptions = pairsWithCurrent(sources, sourceValue);
   return (
     <form className="glass-fields" onSubmit={(event) => {
       event.preventDefault();
       const body = Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string, string>;
-      onSave(body);
+      void onSave(body).then((message) => setFormError(message ?? ""));
     }}>
+      {formError ? <ErrorNote message={formError} /> : null}
       <label>Ad soyad<input name="applicant_name" defaultValue={textOf(row, "applicant_name")} /></label>
       <label>E-posta *<input name="email" type="email" required defaultValue={textOf(row, "email")} /></label>
       <label>Telefon *<input name="phone" required defaultValue={textOf(row, "phone")} /></label>
       <label>İl *<input name="city" required defaultValue={textOf(row, "city")} /></label>
       <label>İlçe *<input name="district" required defaultValue={textOf(row, "district")} /></label>
-      <label>Eğitim *<select key={educationOptions.map(([key]) => key).join(",")} name="education_level" required defaultValue={textOf(row, "education_level")}>{educationOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      <label>Geliş kaynağı *<select key={sourceOptions.map(([key]) => key).join(",")} name="source" required defaultValue={textOf(row, "source")}>{sourceOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Eğitim<select key={educationOptions.map(([key]) => key).join(",")} name="education_level" defaultValue={educationValue}>{educationValue === "" ? <option value="">Seçin</option> : null}{educationOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Geliş kaynağı<select key={sourceOptions.map(([key]) => key).join(",")} name="source" defaultValue={sourceValue}>{sourceValue === "" ? <option value="">Seçin</option> : null}{sourceOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <button className="glass-btn" type="submit">Kaydet</button>
     </form>
+  );
+}
+
+function NextStep({ canWrite, nextKey, steps, onComplete }: { canWrite: boolean; nextKey: string | null; steps: Record<string, unknown>[]; onComplete: (stepId: string) => void }) {
+  if (!nextKey) return <p>Tüm adımlar tamamlandı</p>;
+  const next = steps.find((step) => textOf(step, "key") === nextKey);
+  const name = next ? textOf(next, "name") || nextKey : nextKey;
+  const stepId = next ? textOf(next, "id") : "";
+  if (canWrite && stepId) {
+    return (
+      <button className="glass-btn p4-tap" type="button" onClick={() => onComplete(stepId)}>
+        Sıradaki adım: {name} → <span>Tamamla</span>
+      </button>
+    );
+  }
+  return <p>Sıradaki adım: {name}</p>;
+}
+
+function StepList({ canWrite, nextKey, steps, onComplete, onPending }: {
+  canWrite: boolean;
+  nextKey: string | null;
+  steps: Record<string, unknown>[];
+  onComplete: (stepId: string) => void;
+  onPending: (stepId: string) => void;
+}) {
+  const pending = steps.filter((step) => textOf(step, "status") !== "completed" && textOf(step, "key") !== nextKey);
+  const completed = steps.filter((step) => textOf(step, "status") === "completed");
+  return (
+    <>
+      {pending.length > 0 ? (
+        <ol className="p4-steps">
+          {pending.map((step) => {
+            const stepId = textOf(step, "id");
+            return (
+              <li key={stepId || textOf(step, "key")} className="p4-step">
+                <strong>{textOf(step, "name")}</strong>
+                <span className="glass-pill">Beklemede</span>
+                {canWrite && stepId ? <button className="glass-btn-lite p4-tap" type="button" onClick={() => onComplete(stepId)}>Tamamla</button> : null}
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+      {completed.length > 0 ? (
+        <details className="p4-done">
+          <summary>Tamamlanan adımlar ({completed.length})</summary>
+          <ol className="p4-steps">
+            {completed.map((step) => {
+              const stepId = textOf(step, "id");
+              return (
+                <li key={stepId || textOf(step, "key")} className="p4-step">
+                  <strong>{textOf(step, "name")}</strong>
+                  <span className="glass-muted">{textOf(step, "completed_by_name")} {textOf(step, "completed_at").slice(0, 16).replace("T", " ")}</span>
+                  {canWrite && stepId ? <button className="glass-btn-lite p4-tap" type="button" onClick={() => onPending(stepId)}>Beklemede</button> : null}
+                </li>
+              );
+            })}
+          </ol>
+        </details>
+      ) : null}
+    </>
   );
 }
 

@@ -6,18 +6,24 @@ import { EmptyState } from "@/components/portal/common/EmptyState";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
+import { Sheet } from "@/components/portal/shell";
 
 import { messageOf, p4, rowsOf, textOf } from "./api";
+import { REJECTION_REASONS, canReject } from "./catalog";
 import "./p4.css";
+import { useNarrowDesk } from "./viewport";
 
 const DEFAULTS = { office_id: "", consultant_id: "", date_from: "", date_to: "", status: "pending" };
 
 export function ReviewsScreen() {
   const filters = usePersistentFilters("p4-yorumlar", DEFAULTS);
+  const narrow = useNarrowDesk();
   const [rows, setRows] = useState<Record<string, unknown>[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState("");
-  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [rejectError, setRejectError] = useState("");
   const values = filters.values;
   const load = useCallback(async () => {
     setError("");
@@ -42,17 +48,34 @@ export function ReviewsScreen() {
     void load();
   }, [load]);
 
+  function openReject(id: string) {
+    setRejectingId(id);
+    setReason("");
+    setRejectError("");
+  }
+
+  function closeReject() {
+    setRejectingId(null);
+    setReason("");
+    setRejectError("");
+  }
+
   async function decide(row: Record<string, unknown>, decision: "approve" | "reject") {
     const id = textOf(row, "id");
-    const reason = reasons[id]?.trim() ?? "";
+    if (decision === "reject" && !canReject(reason)) return;
     const response = await p4(`hq/consultant-reviews/${id}/decision`, {
       method: "POST",
-      body: decision === "reject" ? { decision, rejection_reason: reason || null } : { decision },
+      body: decision === "reject" ? { decision, rejection_reason: reason.trim() } : { decision },
     });
     if (!response.ok) {
+      if (decision === "reject") {
+        setRejectError(messageOf(response.body, "Karar kaydedilemedi."));
+        return;
+      }
       setError(messageOf(response.body, "Karar kaydedilemedi."));
       return;
     }
+    if (decision === "reject") closeReject();
     await load();
   }
 
@@ -61,6 +84,7 @@ export function ReviewsScreen() {
     if (value) params.set(key, value);
   }
   const exportHref = `/api/v1/portal/p4/hq/consultant-reviews/export${params.toString() ? `?${params}` : ""}`;
+  const rejecting = rows?.find((row) => textOf(row, "id") === rejectingId) ?? null;
 
   return (
     <section className="glass-card p4-screen" data-screen="desk-reviews">
@@ -109,6 +133,7 @@ export function ReviewsScreen() {
             <tbody>
               {rows.map((row) => {
                 const id = textOf(row, "id");
+                const panelOpen = rejectingId === id;
                 return (
                   <tr key={id}>
                     <td data-label="Danışman">{textOf(row, "consultant") || "—"}</td>
@@ -126,9 +151,11 @@ export function ReviewsScreen() {
                     <td data-label="İşlem">
                       <div className="p4-actions">
                         <button className="glass-btn-lite p4-tap" type="button" onClick={() => void decide(row, "approve")}>Onayla</button>
-                        <input aria-label="Red gerekçesi" placeholder="Red gerekçesi" value={reasons[id] ?? ""} onChange={(event) => setReasons({ ...reasons, [id]: event.target.value })} />
-                        <button className="glass-btn-lite p4-tap" type="button" onClick={() => void decide(row, "reject")}>Reddet</button>
+                        <button className="glass-btn-lite p4-tap" type="button" onClick={() => (panelOpen ? closeReject() : openReject(id))}>Reddet</button>
                       </div>
+                      {panelOpen && !narrow ? (
+                        <RejectPanel reason={reason} error={rejectError} onReason={setReason} onCancel={closeReject} onConfirm={() => void decide(row, "reject")} />
+                      ) : null}
                     </td>
                   </tr>
                 );
@@ -137,7 +164,36 @@ export function ReviewsScreen() {
           </table>
         </div>
       )}
+      <Sheet open={narrow && rejecting !== null} title="Red gerekçesi" onClose={closeReject}>
+        {rejecting ? (
+          <RejectPanel reason={reason} error={rejectError} onReason={setReason} onCancel={closeReject} onConfirm={() => void decide(rejecting, "reject")} />
+        ) : null}
+      </Sheet>
     </section>
+  );
+}
+
+function RejectPanel({ reason, error, onReason, onCancel, onConfirm }: {
+  reason: string;
+  error: string;
+  onReason: (reason: string) => void;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="p4-reject">
+      <div className="p4-actions">
+        {REJECTION_REASONS.map((label) => (
+          <button key={label} className="glass-pill p4-tap" type="button" onClick={() => onReason(label)}>{label}</button>
+        ))}
+      </div>
+      <textarea aria-label="Red gerekçesi" value={reason} onChange={(event) => onReason(event.target.value)} />
+      {error ? <ErrorNote message={error} /> : null}
+      <div className="p4-actions">
+        <button className="glass-btn p4-tap" type="button" disabled={!canReject(reason)} onClick={onConfirm}>Reddet</button>
+        <button className="glass-btn-lite p4-tap" type="button" onClick={onCancel}>Vazgeç</button>
+      </div>
+    </div>
   );
 }
 

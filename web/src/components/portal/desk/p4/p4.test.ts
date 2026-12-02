@@ -5,6 +5,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { DESK_SECTION_DEFS, deskPathWith, parseDeskPartsWith } from "../../../../lib/desk-registry.ts";
+import { EDUCATION_LEVELS, REJECTION_REASONS, canReject } from "./catalog.ts";
+import { eventSentence } from "./events.ts";
 import { optionPairs, pairsWithCurrent } from "./options.ts";
 import { applicantQuery, inboxExportPath, inboxListPath, unreadBadge } from "./query.ts";
 import { stepBarState } from "./steps.ts";
@@ -110,8 +112,48 @@ test("option maps keep the Reonix key order", () => {
   assert.deepEqual(optionPairs(null), []);
   assert.deepEqual(optionPairs([]), []);
   assert.deepEqual(optionPairs({ kadin: "Kadın", count: 2 }), [["kadin", "Kadın"]]);
-  assert.deepEqual(pairsWithCurrent([["lise", "Lise"]], "serbest metin"), [["lise", "Lise"], ["serbest metin", "serbest metin"]]);
+  assert.deepEqual(pairsWithCurrent([["lise", "Lise"]], "serbest metin"), [["lise", "Lise"], ["serbest metin", "Eski değer: serbest metin"]]);
   assert.deepEqual(pairsWithCurrent([["lise", "Lise"]], "lise"), [["lise", "Lise"]]);
+});
+
+test("event sentences use Turkish labels, names and Istanbul dates", () => {
+  const when = "2026-12-15T09:00:00+03:00";
+  const formatted = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(new Date(when));
+  const istanbul = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(new Date("2026-12-15T23:30:00Z"));
+  assert.equal(eventSentence({ type: "follow_up", from: "basvuru_formu", to: "potansiyel" }), "Takip durumu: Başvuru Formu → Potansiyel");
+  assert.equal(eventSentence({ type: "status", from: "new", to: "contacted" }), "Başvuru durumu: Yeni → İletişime geçildi");
+  assert.equal(eventSentence({ type: "step", to: "completed", step_name: "Sözleşme" }), "Adım tamamlandı: Sözleşme");
+  assert.equal(eventSentence({ type: "step", to: "pending", step_name: "Sözleşme" }), "Adım beklemeye alındı: Sözleşme");
+  assert.equal(eventSentence({ type: "assign", from_name: "Ada", to_name: "Ece" }), "Atandı: Ada → Ece");
+  assert.equal(eventSentence({ type: "assign", from: "", to: 4 }, [{ id: "4", name: "Ece" }]), "Atandı: Atanmamış → Ece");
+  assert.equal(eventSentence({ type: "assign", from: "9", to: "4" }), "Atandı: #9 → #4");
+  assert.equal(eventSentence({ type: "note", note: "Arandı" }), "Not: Arandı");
+  assert.equal(eventSentence({ type: "interview", interviewed_at: when, interview_type: "Ofiste" }), `Görüşme: ${formatted} (Ofiste)`);
+  assert.equal(eventSentence({ type: "reminder", next_reminder_at: when }), `Hatırlatma kuruldu: ${formatted}`);
+  assert.equal(eventSentence({ type: "reminder", next_reminder_at: "2026-12-15T23:30:00Z" }), `Hatırlatma kuruldu: ${istanbul}`);
+  assert.match(istanbul, /16/);
+  assert.equal(eventSentence({ type: "reminder", next_reminder_at: "" }), "Hatırlatma kaldırıldı");
+  assert.equal(eventSentence({ type: "custom", note: "ek" }), "Olay: custom. ek");
+  assert.equal(eventSentence({ type: "" }), "Olay: bilinmeyen");
+});
+
+test("reject stays disabled until the reason has text", () => {
+  assert.equal(canReject(""), false);
+  assert.equal(canReject("   "), false);
+  assert.equal(canReject("Spam"), true);
+  assert.deepEqual([...REJECTION_REASONS], ["Uygun değil", "Hakaret / küfür", "Spam", "Diğer"]);
+});
+
+test("education backup uses the Reonix keys", () => {
+  assert.deepEqual([...EDUCATION_LEVELS], [
+    ["ilkokul", "İlkokul"],
+    ["ortaokul", "Ortaokul"],
+    ["lise", "Lise"],
+    ["on_lisans", "Ön Lisans"],
+    ["lisans", "Lisans"],
+    ["yuksek_lisans", "Yüksek Lisans"],
+    ["doktora", "Doktora"],
+  ]);
 });
 
 test("inline row controls use the 44px p4 tap class", () => {

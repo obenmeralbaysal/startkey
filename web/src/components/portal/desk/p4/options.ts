@@ -5,6 +5,6 @@ export function optionPairs(value: unknown): [string, string][] {
 
 export function pairsWithCurrent(pairs: readonly (readonly [string, string])[], current: string): [string, string][] {
   const next = pairs.map(([key, label]) => [key, label] as [string, string]);
-  if (current !== "" && !next.some(([key]) => key === current)) next.push([current, current]);
+  if (current !== "" && !next.some(([key]) => key === current)) next.push([current, `Eski değer: ${current}`]);
   return next;
 }

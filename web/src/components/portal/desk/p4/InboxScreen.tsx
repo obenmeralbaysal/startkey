@@ -1,17 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { EmptyState } from "@/components/portal/common/EmptyState";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
 import { Skeleton } from "@/components/portal/office/ui";
+import { Sheet } from "@/components/portal/shell";
 
 import { downloadP4, messageOf, p4, recordOf, rowsOf, textOf } from "./api";
 import { INBOX_TABS } from "./catalog";
 import "./p4.css";
 import { inboxExportPath, inboxListPath, unreadBadge, type InboxFilters } from "./query";
+import { useNarrowDesk } from "./viewport";
 
 type Filters = InboxFilters & { tab: string };
 
@@ -34,6 +36,10 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
+  const [reload, setReload] = useState(0);
+  const narrow = useNarrowDesk();
+  const listScroll = useRef(0);
+  const restoreScroll = useRef<number | null>(null);
   const signature = JSON.stringify(values);
 
   const loadCounts = useCallback(async () => {
@@ -69,14 +75,27 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
     return () => {
       cancelled = true;
     };
-  }, [signature, page, values]);
+  }, [signature, page, values, reload]);
+
+  useEffect(() => {
+    if (selected !== null || restoreScroll.current == null) return;
+    const y = restoreScroll.current;
+    restoreScroll.current = null;
+    window.scrollTo(0, y);
+  }, [selected]);
 
   useEffect(() => {
     setPage(1);
     setSelected(null);
   }, [signature]);
 
+  function closeDetail() {
+    restoreScroll.current = listScroll.current;
+    setSelected(null);
+  }
+
   async function openRow(row: Record<string, unknown>) {
+    listScroll.current = window.scrollY;
     setSelected(row);
     const id = textOf(row, "id");
     if (!id || values.tab === "listing_inquiry" || textOf(row, "read_at")) return;
@@ -153,8 +172,8 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
         <button className="glass-btn-lite" type="button" onClick={clear}>Temizle</button>
       </section>
       {total === 0 && rows !== null ? <p className="glass-muted">Dışa aktarılacak kayıt yok.</p> : <ExportButton report={exportReport(values.tab)} href={`/api/v1/portal/p4/${exportPath}`} />}
-      {error ? <ErrorNote message={error} onRetry={() => setPage((current) => current)} /> : null}
-      <div className={selected ? "p4-split" : undefined}>
+      {error ? <ErrorNote message={error} onRetry={() => setReload((current) => current + 1)} /> : null}
+      <div className={selected && !narrow ? "p4-split" : undefined}>
         <div>
           {rows === null ? <Skeleton /> : rows.length === 0 ? <EmptyState message="Bu filtrede kayıt yok." /> : (
             <div className="ux-table-wrap">
@@ -171,9 +190,9 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr key={textOf(row, "id")}>
+                    <tr key={textOf(row, "id")} onClick={narrow ? () => void openRow(row) : undefined}>
                       <td data-label="Ad">
-                        <button className="glass-btn-lite" type="button" onClick={() => void openRow(row)}>{textOf(row, "full_name") || textOf(row, "subject") || "Kayıt"}</button>
+                        <button className="glass-btn-lite" type="button" onClick={(event) => { event.stopPropagation(); void openRow(row); }}>{textOf(row, "full_name") || textOf(row, "subject") || "Kayıt"}</button>
                       </td>
                       <td data-label="E-posta">{textOf(row, "email") || "—"}</td>
                       {values.tab === "career" ? <td data-label="Başvuru tipi">{textOf(row, "application_type_label") || "—"}</td> : null}
@@ -188,7 +207,7 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
           )}
           <Pager page={page} last={Math.max(1, Math.ceil(total / 25))} onPage={setPage} />
         </div>
-        {selected ? (
+        {selected && !narrow ? (
           <aside className="glass-card" aria-label="Kayıt ayrıntısı">
             <h3>{textOf(selected, "full_name") || "Kayıt"}</h3>
             <p>{textOf(selected, "email")}</p>
@@ -208,6 +227,30 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
           </aside>
         ) : null}
       </div>
+      <Sheet open={narrow && selected !== null} title="Kayıt ayrıntısı" onClose={closeDetail}>
+        {selected ? (
+          <>
+            <h3>{textOf(selected, "full_name") || "Kayıt"}</h3>
+            <p>{INBOX_TABS.find(([id]) => id === values.tab)?.[1] ?? values.tab}</p>
+            <p>{(textOf(selected, "created_at") || textOf(selected, "requested_at")).slice(0, 10) || "—"}</p>
+            <p>{textOf(selected, "phone") || textOf(selected, "mobile")}</p>
+            <p>{textOf(selected, "email")}</p>
+            {values.tab === "career" ? <p>{textOf(selected, "application_type_label") || "—"} · {textOf(selected, "gender_label") || "—"}</p> : null}
+            <p>{textOf(selected, "subject")}</p>
+            <p>{textOf(selected, "message") || textOf(selected, "address")}</p>
+            {textOf(selected, "ada") ? <p>Ada {textOf(selected, "ada")} / Pafta {textOf(selected, "pafta")} / Parsel {textOf(selected, "parsel")}</p> : null}
+            {inboxRead && textOf(selected, "read_at") ? (
+              <button className="glass-btn-lite p4-tap" type="button" onClick={() => void markUnread()}>Okunmadı yap</button>
+            ) : null}
+            {values.tab === "career" && selected.cv_available ? (
+              <button className="glass-btn-lite p4-tap" type="button" onClick={() => void downloadP4(`hq/career-applications/${textOf(selected, "id")}/cv`, textOf(selected, "cv_original_name") || "cv").then((message) => { if (message) setError(message); })}>
+                CV indir
+              </button>
+            ) : null}
+            <button className="glass-btn-lite p4-tap" type="button" onClick={closeDetail}>Kapat</button>
+          </>
+        ) : null}
+      </Sheet>
     </>
   );
 }
