@@ -19,13 +19,15 @@ class P4HqProxyTest extends TestCase
         $this->getJson('/api/v1/portal/p4/hq/inbox')->assertUnauthorized();
 
         $cookie = $this->login(['is_admin' => false, 'role' => 'owner']);
-        $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
             ->getJson('/api/v1/portal/p4/hq/inbox')
             ->assertForbidden();
         Http::assertNothingSent();
 
         $staff = $this->login(['is_admin' => false, 'role' => 'franchise_staff']);
-        $this->withUnencryptedCookie($staff->getName(), $staff->getValue())
+        $this->withCredentials()
+            ->withUnencryptedCookie($staff->getName(), $staff->getValue())
             ->getJson('/api/v1/portal/p4/hq/applications')
             ->assertForbidden();
         Http::assertNothingSent();
@@ -48,18 +50,21 @@ class P4HqProxyTest extends TestCase
             'http://reonix.test/api/v1/hq/finance/summary' => Http::response(['data' => ['secret' => true]]),
         ]);
 
-        $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
             ->getJson('/api/v1/portal/p4/hq/inbox?type=contact')
             ->assertOk()
             ->assertJsonPath('data.0.id', 4);
 
-        $export = $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+        $export = $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
             ->get('/api/v1/portal/p4/hq/inbox/export?type=contact');
         $export->assertOk();
         $this->assertStringContainsString('spreadsheetml', (string) $export->headers->get('Content-Type'));
         $this->assertSame('PK-xlsx', $export->getContent());
 
-        $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
             ->getJson('/api/v1/portal/p4/hq/finance/summary')
             ->assertNotFound();
 
@@ -77,7 +82,8 @@ class P4HqProxyTest extends TestCase
             ]),
         ]);
 
-        $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
             ->postJson('/api/v1/portal/p4/hq/consultant-reviews/3/decision', ['decision' => 'approve'])
             ->assertOk()
             ->assertJsonPath('data.status', 'approved');

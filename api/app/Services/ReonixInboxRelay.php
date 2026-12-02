@@ -20,7 +20,7 @@ class ReonixInboxRelay
      */
     public function inbox(Model $record, string $type, array $payload): void
     {
-        $this->send($record, 'post', 'public/inbox/'.$type, $payload, []);
+        $this->send($record, 'inbox/'.$type, $payload, []);
     }
 
     /**
@@ -37,7 +37,7 @@ class ReonixInboxRelay
                 'type' => 'application/octet-stream',
             ];
         }
-        $this->send($record, 'post', 'public/career-applications', $fields, $files);
+        $this->send($record, 'career-applications', $fields, $files);
     }
 
     /**
@@ -45,25 +45,31 @@ class ReonixInboxRelay
      */
     public function appraisal(Model $record, array $fields): void
     {
-        $this->send($record, 'post', 'public/appraisal-requests', $fields, []);
+        $this->send($record, 'appraisal-requests', $fields, []);
     }
 
     /**
+     * Portal key posts to integrations/portal. An empty key leaves the local row and does not call out.
+     *
      * @param  array<string, mixed>  $json
      * @param  array<string, array{contents: string, filename: string, type: string}>  $files
      */
-    private function send(Model $record, string $method, string $path, array $json, array $files): void
+    private function send(Model $record, string $path, array $json, array $files): void
     {
-        try {
-            $response = $this->reonix->exchange($method, $path, [], $json, $files);
-        } catch (ReonixException $exception) {
-            $this->logFailure($path, $json, $exception->status);
+        unset($json['network_id'], $json['network_slug']);
+        $ip = $record->getAttribute('ip_address');
+        if (is_string($ip) && $ip !== '') {
+            $json['client_ip'] = $ip;
+        }
 
+        if ((string) config('reonix.base_url') === '' || (string) config('reonix.portal_key') === '') {
             return;
         }
 
-        if (! $response->successful()) {
-            $this->logFailure($path, $json, $response->status());
+        try {
+            $this->reonix->post($path, $json, null, $files);
+        } catch (ReonixException $exception) {
+            $this->logFailure($path, $json, $exception->status);
 
             return;
         }

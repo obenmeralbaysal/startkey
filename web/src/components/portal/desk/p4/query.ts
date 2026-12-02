@@ -24,20 +24,12 @@ export type ApplicantFilters = {
 
 const INBOX_TYPES = new Set(["contact", "newsletter", "training", "listing_inquiry"]);
 
-/** The portal list searches one phrase across name, e-mail and phone. Email wins, then phone, then name. */
-export function applicantSearch(filters: Pick<ApplicantFilters, "name" | "email" | "phone">): string {
-  const email = filters.email.trim();
-  if (email) return email;
-  const phone = filters.phone.trim();
-  if (phone) return phone;
-  return filters.name.trim();
-}
-
 export function applicantQuery(filters: ApplicantFilters, page = 1): string {
   const params = new URLSearchParams();
-  const search = applicantSearch(filters);
-  if (search) params.set("search", search);
   const keys = [
+    "name",
+    "email",
+    "phone",
     "city",
     "district",
     "status",

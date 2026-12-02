@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
@@ -39,7 +39,7 @@ export function DeskApplications({ canWrite, showPackage = false }: { canWrite: 
   const [consultantError, setConsultantError] = useState("");
   const toast = useToast();
 
-  function loadConsultants() {
+  const loadConsultants = useCallback(() => {
     const url = canWrite ? "/api/v1/portal/p4/hq/consultant-applications?per_page=100" : "/api/v1/portal/consultant-applications";
     fetch(url, { credentials: "include", headers: { Accept: "application/json" } })
       .then(async (response) => {
@@ -53,13 +53,13 @@ export function DeskApplications({ canWrite, showPackage = false }: { canWrite: 
         setConsultants(Array.isArray(body.data) ? body.data : []);
       })
       .catch(() => setConsultantError("Danışman başvuruları alınamadı."));
-  }
+  }, [canWrite]);
 
   useEffect(() => {
     portalGet<Application[]>("/api/v1/portal/applications").then(setApplications);
     portalGet<PackageOption[]>("/api/v1/portal/packages").then(setPackages);
     loadConsultants();
-  }, [canWrite]);
+  }, [loadConsultants]);
 
   return (
     <>

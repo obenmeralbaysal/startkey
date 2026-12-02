@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { EmptyState } from "@/components/portal/common/EmptyState";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
@@ -40,7 +40,46 @@ export function ApplicantsScreen({ applicationId, canWrite, lang }: { applicatio
   return <ApplicantList canWrite={canWrite} lang={lang} />;
 }
 
+type Assignee = { id: string; name: string };
+
+function useAssignees(): Assignee[] {
+  const [people, setPeople] = useState<Assignee[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void p4("hq/applications/assignees").then((response) => {
+      if (cancelled || !response.ok) return;
+      const next = rowsOf(response.body).flatMap((row) => {
+        const id = textOf(row, "id");
+        if (!id) return [];
+        return [{ id, name: textOf(row, "name") || id }];
+      });
+      setPeople(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return people;
+}
+
+function AssigneeSelect({ people, name, value, onChange }: { people: Assignee[]; name?: string; value?: string; onChange?: (value: string) => void }) {
+  const options = (
+    <>
+      <option value="">Atanmamış</option>
+      {people.map((person) => (
+        <option key={person.id} value={person.id}>{person.name}</option>
+      ))}
+    </>
+  );
+  if (onChange) {
+    return <select value={value ?? ""} onChange={(event) => onChange(event.target.value)}>{options}</select>;
+  }
+  const listKey = people.map((person) => person.id).join(",");
+  return <select key={value ? `${value}:${listKey}` : undefined} name={name} defaultValue={value ?? ""}>{options}</select>;
+}
+
 function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) {
+  const people = useAssignees();
   const filters = usePersistentFilters("p4-adaylar", DEFAULTS);
   const [rows, setRows] = useState<Record<string, unknown>[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -74,7 +113,7 @@ function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) 
     return () => {
       cancelled = true;
     };
-  }, [signature, page, report]);
+  }, [signature, page, report, filters.values]);
 
   const query = applicantQuery(filters.values, 1);
   const exportHref = report
@@ -89,10 +128,10 @@ function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) 
         <button className="glass-btn-lite" type="button" onClick={() => setReport((value) => !value)}>{report ? "Aday listesi" : "Müşteri Görüşme Raporu"}</button>
         {canWrite ? <button className="glass-btn-lite" type="button" onClick={() => setStepsOpen((value) => !value)}>Adımları düzenle</button> : null}
       </div>
-      <FilterFields values={filters.values} setValues={filters.setValues} onClear={filters.clear} />
+      <FilterFields values={filters.values} setValues={filters.setValues} onClear={filters.clear} people={people} />
       {total === 0 && rows !== null ? <p className="glass-muted">Dışa aktarılacak kayıt yok.</p> : <ExportButton report={report ? "gorusme-raporu" : "adaylar"} href={exportHref} />}
       {error ? <ErrorNote message={error} onRetry={() => setPage((current) => current)} /> : null}
-      {creating ? <CreateForm lang={lang} onError={setError} /> : null}
+      {creating ? <CreateForm lang={lang} onError={setError} people={people} /> : null}
       {stepsOpen && canWrite ? <StepEditor onError={setError} /> : null}
       {rows === null ? <Skeleton /> : rows.length === 0 ? <EmptyState message="Bu filtrede aday yok." /> : report ? <ReportTable rows={rows} /> : <ListTable rows={rows} lang={lang} />}
       {Math.ceil(total / 25) > 1 ? (
@@ -106,7 +145,7 @@ function ApplicantList({ canWrite, lang }: { canWrite: boolean; lang: Locale }) 
   );
 }
 
-function FilterFields({ values, setValues, onClear }: { values: ApplicantFilters; setValues: (next: ApplicantFilters) => void; onClear: () => void }) {
+function FilterFields({ values, setValues, onClear, people }: { values: ApplicantFilters; setValues: (next: ApplicantFilters) => void; onClear: () => void; people: Assignee[] }) {
   function set(key: keyof ApplicantFilters, value: string) {
     setValues({ ...values, [key]: value });
   }
@@ -122,7 +161,7 @@ function FilterFields({ values, setValues, onClear }: { values: ApplicantFilters
         <label>Başvuru durumu<select value={values.status} onChange={(event) => set("status", event.target.value)}><option value="">Tümü</option>{APPLICATION_STATUSES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Takip durumu<select value={values.follow_up_status} onChange={(event) => set("follow_up_status", event.target.value)}><option value="">Tümü</option>{FOLLOW_UPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Geliş kaynağı<select value={values.source} onChange={(event) => set("source", event.target.value)}><option value="">Tümü</option>{SOURCES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        <label>Satış uzmanı<input inputMode="numeric" value={values.assigned_user_id} onChange={(event) => set("assigned_user_id", event.target.value)} /></label>
+        <label>Yön. Satış Uzmanı<AssigneeSelect people={people} value={values.assigned_user_id} onChange={(value) => set("assigned_user_id", value)} /></label>
         <label>Sadece görüşme olanlar<select value={values.has_interview} onChange={(event) => set("has_interview", event.target.value)}><option value="">Tümü</option><option value="1">Evet</option><option value="0">Hayır</option></select></label>
         <label>Satış uzmanına yönlendirilenler<select value={values.referred_to_sales} onChange={(event) => set("referred_to_sales", event.target.value)}><option value="">Tümü</option><option value="1">Evet</option><option value="0">Hayır</option></select></label>
         <label>Ofis oluşum durumu<select value={values.office_formed} onChange={(event) => set("office_formed", event.target.value)}><option value="">Tümü</option><option value="1">Oluştu</option><option value="0">Oluşmadı</option></select></label>
@@ -204,7 +243,7 @@ function ReportTable({ rows }: { rows: Record<string, unknown>[] }) {
   );
 }
 
-function CreateForm({ lang, onError }: { lang: Locale; onError: (message: string) => void }) {
+function CreateForm({ lang, onError, people }: { lang: Locale; onError: (message: string) => void; people: Assignee[] }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -229,7 +268,7 @@ function CreateForm({ lang, onError }: { lang: Locale; onError: (message: string
       <label>İlçe *<input name="district" required /></label>
       <label>Geliş kaynağı *<select name="source" required defaultValue=""><option value="">Seçin</option>{SOURCES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label>Takip durumu<select name="follow_up_status" defaultValue="basvuru_formu">{FOLLOW_UPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      <label>Satış uzmanı no<input name="assigned_user_id" inputMode="numeric" /></label>
+      <label>Satış uzmanı<AssigneeSelect people={people} name="assigned_user_id" /></label>
       <label>Meslek<input name="occupation" /></label>
       <label>Not<textarea name="notes" /></label>
       <button className="glass-btn" type="submit">Kaydet</button>
@@ -238,12 +277,13 @@ function CreateForm({ lang, onError }: { lang: Locale; onError: (message: string
 }
 
 function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean; lang: Locale }) {
+  const people = useAssignees();
   const [row, setRow] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
   const [officeName, setOfficeName] = useState("");
 
-  async function load() {
+  const load = useCallback(async () => {
     const response = await p4(`hq/applications/${id}`);
     if (!response.ok) {
       setError(messageOf(response.body, "Aday bulunamadı."));
@@ -252,11 +292,11 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
     }
     setRow(recordOf(response.body));
     setError("");
-  }
+  }, [id]);
 
   useEffect(() => {
     void load();
-  }, [id]);
+  }, [load]);
 
   async function send(path: string, method: string, body: unknown) {
     const response = await p4(path, { method, body });
@@ -340,7 +380,7 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
             void send(`hq/applications/${id}/assignment`, "PUT", { assigned_user_id: raw === "" ? null : Number(raw), note: form.get("note") || null });
           }}>
             <h3>Satış uzmanı</h3>
-            <input name="assigned_user_id" inputMode="numeric" placeholder="Kullanıcı no" defaultValue={textOf(row, "assigned_user_id")} />
+            <AssigneeSelect people={people} name="assigned_user_id" value={textOf(row, "assigned_user_id")} />
             <input name="note" placeholder="Not" />
             <button className="glass-btn-lite" type="submit">Ata</button>
           </form>
@@ -411,18 +451,18 @@ function EditForm({ row, onSave }: { row: Record<string, unknown>; onSave: (body
 function StepEditor({ onError }: { onError: (message: string) => void }) {
   const [steps, setSteps] = useState<Record<string, unknown>[] | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     const response = await p4("hq/pipeline-steps");
     if (!response.ok) {
       onError(messageOf(response.body, "Adımlar alınamadı."));
       return;
     }
     setSteps(rowsOf(response.body));
-  }
+  }, [onError]);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   async function save(step: Record<string, unknown>, form: FormData) {
     const response = await p4(`hq/pipeline-steps/${textOf(step, "id")}`, {

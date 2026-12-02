@@ -10,7 +10,7 @@ Sayfalama (yeni listeler ve `GET hq/applications?page=`): `meta.current_page`, `
 
 XLSX dosya adı: `<rapor>-<yyyymmdd>.xlsx`. Filtre, liste/rapor ile aynıdır; export sayfa dilimini değil filtrenin tamamını alır. Kayıt yoksa dosya inmez: `422` ve `Dışa aktarılacak kayıt yok.`
 
-Kimlik: `Authorization: Bearer`. Public uçlar, public franchise başvurusu gibi reCAPTCHA grubundadır ve `throttle:10,60` kullanır. Ağ: `network_id` veya `network_slug`; ikisi de yoksa ilk ağ.
+Kimlik: HQ için `Authorization: Bearer`. Kariyer, ekspertiz ve gelen kutusu formları `portal.key` grubundadır: `X-Portal-Key` ve `throttle:10,60`. Ağ, anahtarın ağıdır (`portal_network`). İstek gövdesindeki `network_id` ve `network_slug` yok sayılır. StartKey sunucusu ziyaretçi adresini `client_ip` ile iletir; değer geçerli IPv4 veya IPv6 ise kaydın `ip` alanına yazılır, aksi halde istek IP'si kullanılır.
 
 ## Sabit listeler
 
@@ -74,7 +74,7 @@ Tabloda: `contact`, `newsletter`, `training`, `brand_contact`, `offer`, `consult
 
 Sanal sekme: `listing_inquiry` (mevcut talep kaydı, `demands.source = listing_inquiry`). Okundu alanı yoktur; sayaç kayıt sayısıdır.
 
-Danışman başvuruları ayrı tablodadır (`consultant_applications`); sayaç anahtarı `consultant_application`.
+Danışman başvuruları ayrı tablodadır (`consultant_applications`); sayaç anahtarı `consultant_application`. Kariyer ve ekspertiz sayaç anahtarları `career` ve `appraisal` (okunmamış, ağ kapsamı).
 
 Kayıt kanalı: `public_form`, `hq_manual`.
 
@@ -82,7 +82,11 @@ Kayıt kanalı: `public_form`, `hq_manual`.
 
 `GET /api/v1/hq/applications`
 
-Filtre: `search`, `network_id`, `status`, `follow_up_status`, `source`, `city`, `district`, `assigned_user_id`, `has_interview` (1/0), `referred_to_sales` (1/0), `office_formed` (1/0), `reminder_due=1`, `date_from`, `date_to` (`applied_at`, yoksa `created_at`), `page`, `per_page`.
+Filtre: `search`, `name`, `email`, `phone`, `network_id`, `status`, `follow_up_status`, `source`, `city`, `district`, `assigned_user_id`, `has_interview` (1/0), `referred_to_sales` (1/0), `office_formed` (1/0), `reminder_due=1`, `date_from`, `date_to` (`applied_at`, yoksa `created_at`), `page`, `per_page`.
+
+`name`, `email` ve `phone` birbirine ve `search`'e AND ile eklenir. `name` ad soyadda, `email` e-postada kısmi eşleşir. `phone` karşılaştırması her iki tarafta yalnız rakamdır (boşluk, `+` ve parantez yok sayılır; Postgres `regexp_replace`). Aynı filtreler görüşme raporu ve aday/rapor dışa aktarma uçlarında da geçerlidir.
+
+`GET /api/v1/hq/applications/assignees` — atanabilir satış uzmanları. Kullanıcının ağlarındaki franchise yöneticileri (`franchise_network_admins`) ve franchise personeli (`franchise_network_staff`). Süper yönetici tüm ağları görür. Yanıt `[{ "id": 4, "name": "Ag Yoneticisi" }]`, ada göre (`first_name`, `last_name`) sıralı. E-posta ve telefon yoktur.
 
 `GET /api/v1/hq/applications/{id}`
 
@@ -115,7 +119,7 @@ Detayda sıralı `steps` (durum, kim, ne zaman), `follow_up_status`, `events`, a
 
 `PUT /api/v1/hq/applications/{id}/follow-up` — `{ "follow_up_status": "potansiyel", "note": "Arandı" }`
 
-`PUT /api/v1/hq/applications/{id}/assignment` — `{ "assigned_user_id": 4, "note": null }`. Uzman aynı ağda olmalıdır. `null` atamayı kaldırır.
+`PUT /api/v1/hq/applications/{id}/assignment` — `{ "assigned_user_id": 4, "note": null }`. Kişi `GET .../assignees` listesinde olmalıdır. Listede yoksa `422`. `null` atamayı kaldırır.
 
 `PUT /api/v1/hq/applications/{id}/reminder` — `{ "next_reminder_at": "2026-12-15T09:00:00+03:00", "reminder_note": "Ara" }`. Bildirim gitmez. `reminder_due=1` zamanı gelmiş olanları listeler.
 
@@ -145,7 +149,7 @@ Kolonlar: Ad Soyad, Tarih (`applied_at`), Yönlendirilme Tarihi (ilk atama veya 
 
 ## Kariyer
 
-`POST /api/v1/public/career-applications` — `multipart`: `full_name`, `email`, `mobile`, `application_type`, `cv` (pdf/doc/docx, en fazla 5 MB, private disk). Opsiyonel: `birth_date`, `gender`, `message`, `network_id`, `network_slug`, `office_id`.
+`POST /api/v1/integrations/portal/career-applications` — `X-Portal-Key`. `multipart`: `full_name`, `email`, `mobile`, `application_type`, `cv` (pdf/doc/docx, en fazla 5 MB, private disk). Opsiyonel: `birth_date`, `gender`, `message`, `office_id`, `client_ip`. Anahtar yok veya yanlışsa `401`.
 
 Yanıt: `{ "status": "success", "data": { "id": 1 } }`
 
@@ -159,7 +163,7 @@ Yanıt: `{ "status": "success", "data": { "id": 1 } }`
 
 ## Ekspertiz
 
-`POST /api/v1/public/appraisal-requests` — zorunlu: `full_name`, `phone`, `ada`, `pafta`, `parsel`, `address`. Opsiyonel: `email`, `requested_at`, ağ ve ofis.
+`POST /api/v1/integrations/portal/appraisal-requests` — `X-Portal-Key`. Zorunlu: `full_name`, `phone`, `ada`, `pafta`, `parsel`, `address`. Opsiyonel: `email`, `requested_at`, `office_id`, `client_ip`. Anahtar yok veya yanlışsa `401`.
 
 `GET /api/v1/hq/appraisal-requests`
 
@@ -171,11 +175,11 @@ Yanıt: `{ "status": "success", "data": { "id": 1 } }`
 
 Tek tablo `hq_inbox_messages`: türler aynı kolonları paylaşır (ad, e-posta, telefon, konu, mesaj, JSON `payload`). İlan sorusu zaten talep olarak açıldığı için kopyalanmaz.
 
-`POST /api/v1/public/inbox/{type}` — `type` yukarıdaki altı değer. `email` zorunlu. `contact` için `message` zorunlu. `newsletter` için ad zorunlu değil. Opsiyonel: `phone`, `subject`, `payload` (eğitim adı, dil, iletişim tercihi), `source_site`, `office_id`, `consultant_user_id`, ağ.
+`POST /api/v1/integrations/portal/inbox/{type}` — `X-Portal-Key`. `type` yukarıdaki altı değer. `email` zorunlu. `contact` için `message` zorunlu. `newsletter` için ad zorunlu değil. Opsiyonel: `phone`, `subject`, `payload` (eğitim adı, dil, iletişim tercihi), `source_site`, `office_id`, `consultant_user_id`, `client_ip`. Anahtar yok veya yanlışsa `401`.
 
 `GET /api/v1/hq/inbox` — `type`, `read`, `date_from`, `date_to`, `search`, `office_id`, `consultant_user_id`. `type` boşsa yalnız kutu tablosu. `type=listing_inquiry` talepleri salt okur.
 
-`GET /api/v1/hq/inbox/counts` — tür başına okunmamış adet. `listing_inquiry` okundu tutmaz; değer kayıt sayısıdır. `consultant_application` danışman başvurularının okunmamış sayısıdır.
+`GET /api/v1/hq/inbox/counts` — tür başına okunmamış adet. `listing_inquiry` okundu tutmaz; değer kayıt sayısıdır. `consultant_application` danışman başvurularının okunmamış sayısıdır. `career` ve `appraisal` ilgili tabloların okunmamış, ağ kapsamındaki sayısıdır.
 
 `POST /api/v1/hq/inbox/{id}/read` ve `.../unread`
 

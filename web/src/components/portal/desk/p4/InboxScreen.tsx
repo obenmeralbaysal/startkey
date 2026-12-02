@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/portal/common/EmptyState";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
@@ -36,23 +36,19 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
   const signature = JSON.stringify(values);
 
-  async function loadCounts() {
+  const loadCounts = useCallback(async () => {
     const response = await p4("hq/inbox/counts");
     const data = recordOf(response.body) ?? {};
     const next: Record<string, number> = {};
     for (const [key, value] of Object.entries(data)) {
       if (typeof value === "number") next[key] = value;
     }
-    const career = await p4("hq/career-applications?read=unread&per_page=1");
-    const appraisal = await p4("hq/appraisal-requests?read=unread&per_page=1");
-    next.career = career.body.meta?.total ?? 0;
-    next.appraisal = appraisal.body.meta?.total ?? 0;
     setCounts(next);
-  }
+  }, []);
 
   useEffect(() => {
     void loadCounts();
-  }, []);
+  }, [loadCounts]);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,7 +69,7 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
     return () => {
       cancelled = true;
     };
-  }, [signature, page]);
+  }, [signature, page, values]);
 
   useEffect(() => {
     setPage(1);

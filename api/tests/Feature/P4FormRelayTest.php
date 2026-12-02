@@ -24,17 +24,13 @@ class P4FormRelayTest extends TestCase
         parent::setUp();
         \Illuminate\Support\Facades\Cache::flush();
         $this->seedAcademyFixtures();
-        config([
-            'reonix.base_url' => 'http://reonix.test',
-            'reonix.portal_key' => 'test-key',
-        ]);
         Storage::fake('local');
     }
 
     public function test_contact_is_copied_and_stays_local_when_the_portal_fails(): void
     {
         Http::fake([
-            'http://reonix.test/api/v1/public/inbox/contact' => Http::response(['status' => 'error', 'message' => 'down'], 500),
+            'https://reonix.test/api/v1/integrations/portal/inbox/contact' => Http::response(['status' => 'error', 'message' => 'down'], 500),
         ]);
 
         $this->postJson('/api/v1/contact', [
@@ -49,7 +45,7 @@ class P4FormRelayTest extends TestCase
 
         $this->assertSame(1, ContactMessage::query()->count());
         $this->assertNull(ContactMessage::query()->first()?->reonix_synced_at);
-        Http::assertSent(fn ($request) => $request->url() === 'http://reonix.test/api/v1/public/inbox/contact'
+        Http::assertSent(fn ($request) => $this->isPortalCopy($request, 'https://reonix.test/api/v1/integrations/portal/inbox/contact')
             && $request['email'] === 'ayse@example.com'
             && $request['message'] === 'Merhaba');
     }
@@ -57,7 +53,7 @@ class P4FormRelayTest extends TestCase
     public function test_contact_marks_the_local_row_when_the_portal_accepts_it(): void
     {
         Http::fake([
-            'http://reonix.test/api/v1/public/inbox/contact' => Http::response(['status' => 'success', 'data' => ['id' => 9]], 201),
+            'https://reonix.test/api/v1/integrations/portal/inbox/contact' => Http::response(['status' => 'success', 'data' => ['id' => 9]], 201),
         ]);
 
         $this->postJson('/api/v1/contact', [
@@ -69,13 +65,14 @@ class P4FormRelayTest extends TestCase
         ])->assertCreated();
 
         $this->assertNotNull(ContactMessage::query()->first()?->reonix_synced_at);
+        Http::assertSent(fn ($request) => $this->isPortalCopy($request, 'https://reonix.test/api/v1/integrations/portal/inbox/contact'));
     }
 
     public function test_newsletter_and_training_are_copied(): void
     {
         Http::fake([
-            'http://reonix.test/api/v1/public/inbox/newsletter' => Http::response(['status' => 'success', 'data' => ['id' => 2]], 201),
-            'http://reonix.test/api/v1/public/inbox/training' => Http::response(['status' => 'success', 'data' => ['id' => 3]], 201),
+            'https://reonix.test/api/v1/integrations/portal/inbox/newsletter' => Http::response(['status' => 'success', 'data' => ['id' => 2]], 201),
+            'https://reonix.test/api/v1/integrations/portal/inbox/training' => Http::response(['status' => 'success', 'data' => ['id' => 3]], 201),
         ]);
 
         $this->postJson('/api/v1/newsletter', [
@@ -95,13 +92,15 @@ class P4FormRelayTest extends TestCase
             'locale' => 'tr',
         ])->assertCreated();
         $this->assertNotNull(TrainingApplication::query()->first()?->reonix_synced_at);
+        Http::assertSent(fn ($request) => $this->isPortalCopy($request, 'https://reonix.test/api/v1/integrations/portal/inbox/newsletter'));
+        Http::assertSent(fn ($request) => $this->isPortalCopy($request, 'https://reonix.test/api/v1/integrations/portal/inbox/training'));
     }
 
     public function test_career_and_appraisal_stay_local_when_the_portal_fails(): void
     {
         Http::fake([
-            'http://reonix.test/api/v1/public/career-applications' => Http::response(['status' => 'error'], 422),
-            'http://reonix.test/api/v1/public/appraisal-requests' => Http::response(['status' => 'error'], 500),
+            'https://reonix.test/api/v1/integrations/portal/career-applications' => Http::response(['status' => 'error'], 422),
+            'https://reonix.test/api/v1/integrations/portal/appraisal-requests' => Http::response(['status' => 'error'], 500),
         ]);
 
         $this->post('/api/v1/career/applications', [
@@ -128,5 +127,29 @@ class P4FormRelayTest extends TestCase
         ])->assertCreated();
 
         $this->assertNull(AppraisalRequest::query()->first()?->reonix_synced_at);
+        Http::assertSent(fn ($request) => $this->isPortalCopy($request, 'https://reonix.test/api/v1/integrations/portal/career-applications'));
+        Http::assertSent(fn ($request) => $this->isPortalCopy($request, 'https://reonix.test/api/v1/integrations/portal/appraisal-requests'));
+    }
+
+    private function isPortalCopy(\Illuminate\Http\Client\Request $request, string $url): bool
+    {
+        if ($request->url() !== $url || ! $request->hasHeader('X-Portal-Key', 'test-portal-key')) {
+            return false;
+        }
+
+        if ($request->isMultipart()) {
+            $body = $request->body();
+
+            return str_contains($body, 'name="client_ip"')
+                && str_contains($body, '127.0.0.1')
+                && ! str_contains($body, 'name="network_id"')
+                && ! str_contains($body, 'name="network_slug"');
+        }
+
+        $data = $request->data();
+
+        return ! array_key_exists('network_id', $data)
+            && ! array_key_exists('network_slug', $data)
+            && ($data['client_ip'] ?? null) === '127.0.0.1';
     }
 }

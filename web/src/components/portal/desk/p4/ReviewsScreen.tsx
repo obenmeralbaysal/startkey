@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/portal/common/EmptyState";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
@@ -18,12 +18,11 @@ export function ReviewsScreen() {
   const [total, setTotal] = useState(0);
   const [error, setError] = useState("");
   const [reasons, setReasons] = useState<Record<string, string>>({});
-  const signature = JSON.stringify(filters.values);
-
-  async function load() {
+  const values = filters.values;
+  const load = useCallback(async () => {
     setError("");
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(filters.values)) {
+    for (const [key, value] of Object.entries(values)) {
       if (value) params.set(key, value);
     }
     const query = params.toString();
@@ -37,11 +36,11 @@ export function ReviewsScreen() {
     const list = rowsOf(response.body);
     setRows(list);
     setTotal(response.body.meta?.total ?? list.length);
-  }
+  }, [values]);
 
   useEffect(() => {
     void load();
-  }, [signature]);
+  }, [load]);
 
   async function decide(row: Record<string, unknown>, decision: "approve" | "reject") {
     const id = textOf(row, "id");

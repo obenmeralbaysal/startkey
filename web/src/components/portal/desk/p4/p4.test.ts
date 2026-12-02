@@ -2,13 +2,32 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { DESK_SECTION_DEFS, deskPathWith, parseDeskPartsWith } from "../../../../lib/desk-registry.ts";
-import { applicantQuery, applicantSearch, inboxExportPath, inboxListPath, unreadBadge } from "./query.ts";
+import { applicantQuery, inboxExportPath, inboxListPath, unreadBadge } from "./query.ts";
 import { stepBarState } from "./steps.ts";
 
-test("applicant filters become one search phrase and the other query keys", () => {
-  assert.equal(applicantSearch({ name: "Ada", email: "ada@example.test", phone: "555" }), "ada@example.test");
-  assert.equal(applicantSearch({ name: "Ada", email: "", phone: "555" }), "555");
-  assert.equal(applicantSearch({ name: "Ada", email: " ", phone: "" }), "Ada");
+test("applicant filters keep name, email and phone as separate parameters", () => {
+  const split = applicantQuery({
+    name: "Ada",
+    email: "ada@example.test",
+    phone: "555",
+    city: "",
+    district: "",
+    status: "",
+    follow_up_status: "",
+    source: "",
+    assigned_user_id: "",
+    has_interview: "",
+    referred_to_sales: "",
+    office_formed: "",
+    date_from: "",
+    date_to: "",
+  });
+  const splitParams = new URLSearchParams(split.slice(1));
+  assert.equal(splitParams.get("name"), "Ada");
+  assert.equal(splitParams.get("email"), "ada@example.test");
+  assert.equal(splitParams.get("phone"), "555");
+  assert.equal(splitParams.get("search"), null);
+
   const query = applicantQuery({
     name: "",
     email: "",
