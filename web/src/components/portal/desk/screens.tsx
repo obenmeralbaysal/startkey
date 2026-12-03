@@ -7,6 +7,7 @@ import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { DeskApplications } from "@/components/portal/desk/applications";
 import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
 import { DeskDenied, PanelScreen } from "@/components/portal/desk/panel";
+import { DeskReports } from "@/components/portal/desk/reports/DeskReports";
 import { DuesApp } from "@/components/portal/dues";
 import { useOffice } from "@/components/portal/office/ui";
 import type { DeskSection, OfficeTab } from "@/lib/desk-routes";
@@ -30,6 +31,7 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   danismanlar: ({ canWrite }) => (canWrite ? <DeskConsultants /> : <DeskDenied />),
   portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolios /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
+  raporlar: ({ canWrite }) => (canWrite ? <DeskReports /> : <DeskDenied />),
 };
 
 export function DeskScreen({

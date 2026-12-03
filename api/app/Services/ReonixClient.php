@@ -73,11 +73,19 @@ class ReonixClient
         if ($officeId !== null && $officeId !== '') {
             $headers['X-Office-Id'] = $officeId;
         }
+        $cleanPath = ltrim($path, '/');
+        if (str_starts_with($cleanPath, 'integrations/portal')) {
+            $key = (string) config('reonix.portal_key');
+            if ($key === '') {
+                throw new ReonixException('unavailable');
+            }
+            $headers['X-Portal-Key'] = $key;
+        }
         if ($headers !== []) {
             $pending = $pending->withHeaders($headers);
         }
 
-        $url = $base.'/api/v1/'.ltrim($path, '/');
+        $url = $base.'/api/v1/'.$cleanPath;
         if ($query !== []) {
             $url .= '?'.http_build_query($query);
         }
