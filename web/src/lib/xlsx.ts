@@ -44,6 +44,68 @@ export function excelSerial(year: number, month: number, day: number): number {
   return Math.round((utc - epoch) / 86400000);
 }
 
+export type XlsxSheet = {
+  name: string;
+  columns: readonly XlsxColumn[];
+  rows: readonly Record<string, unknown>[];
+};
+
+/** Several worksheets. `buildXlsx` stays a single sheet named Sayfa1. */
+export function buildXlsxSheets(sheets: readonly XlsxSheet[]): Uint8Array {
+  const list = sheets.length > 0 ? sheets : [{ name: "Sayfa1", columns: [], rows: [] }];
+  const parts: Array<[string, string]> = [
+    ["[Content_Types].xml", contentTypesMany(list.length)],
+    ["_rels/.rels", rootRels()],
+    ["xl/workbook.xml", workbookMany(list)],
+    ["xl/_rels/workbook.xml.rels", workbookRelsMany(list.length)],
+    ["xl/styles.xml", styles()],
+  ];
+  list.forEach((item, index) => {
+    parts.push([`xl/worksheets/sheet${index + 1}.xml`, sheet(item.columns, item.rows)]);
+  });
+  return zipStore(parts.map(([name, xml]) => ({ name, data: encoder.encode(xml) })));
+}
+
+function contentTypesMany(count: number): string {
+  const sheets = Array.from({ length: count }, (_, index) => (
+    `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+  )).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+${sheets}
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+}
+
+function workbookMany(sheets: readonly XlsxSheet[]): string {
+  const rows = sheets.map((item, index) => (
+    `<sheet name="${sheetName(item.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`
+  )).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets>${rows}</sheets>
+</workbook>`;
+}
+
+function workbookRelsMany(count: number): string {
+  const sheets = Array.from({ length: count }, (_, index) => (
+    `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`
+  )).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+${sheets}
+<Relationship Id="rId${count + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+}
+
+function sheetName(name: string): string {
+  const cleaned = name.replace(/[\\/?*[\]:]/g, " ").trim().slice(0, 31);
+  return xmlText(cleaned || "Sayfa");
+}
+
 export function buildXlsx(columns: readonly XlsxColumn[], rows: readonly Record<string, unknown>[]): Uint8Array {
   const parts: Array<[string, string]> = [
     ["[Content_Types].xml", contentTypes()],
