@@ -133,6 +133,146 @@ class PortalHqTest extends TestCase
         $this->assertNotSame(__('messages.portal.unavailable'), $response->json('message'));
     }
 
+    public function test_portfolio_list_relays_query_and_meta(): void
+    {
+        $cookie = $this->login();
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/desk/offices/3/portfolio-transfer/portfolios*' => Http::response([
+                'data' => [
+                    ['id' => 11, 'title' => 'Ada'],
+                ],
+                'meta' => [
+                    'current_page' => 2,
+                    'per_page' => 50,
+                    'total_items' => 51,
+                    'total_pages' => 2,
+                ],
+            ]),
+        ]);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/v1/portal/hq/offices/3/portfolio-transfer/portfolios?from_user_id=9&page=2&per_page=50&q=ada')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', 11)
+            ->assertJsonPath('data.0.title', 'Ada')
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.per_page', 50)
+            ->assertJsonPath('meta.total_items', 51)
+            ->assertJsonPath('meta.total_pages', 2);
+
+        Http::assertSent(function ($request) {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return $request->method() === 'GET'
+                && str_contains($request->url(), '/desk/offices/3/portfolio-transfer/portfolios')
+                && ($query['from_user_id'] ?? null) == 9
+                && ($query['page'] ?? null) == 2
+                && ($query['per_page'] ?? null) == 50
+                && ($query['q'] ?? null) === 'ada';
+        });
+    }
+
+    public function test_portfolio_list_requires_from_user_id(): void
+    {
+        $cookie = $this->login();
+        Http::fake();
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/v1/portal/hq/offices/3/portfolio-transfer/portfolios')
+            ->assertStatus(422)
+            ->assertJsonPath('errors.from_user_id.0', 'Eski portföy sahibini seçin.');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_portfolio_list_rejects_per_page_above_50(): void
+    {
+        $cookie = $this->login();
+        Http::fake();
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->getJson('/api/v1/portal/hq/offices/3/portfolio-transfer/portfolios?from_user_id=9&per_page=51')
+            ->assertStatus(422)
+            ->assertJsonPath('errors.per_page.0', 'En fazla 50.');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_transfer_rejects_empty_portfolio_ids_before_reonix(): void
+    {
+        $cookie = $this->login();
+        Http::fake();
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/hq/offices/3/portfolio-transfer', [
+                'from_user_id' => 9,
+                'to_user_id' => 4,
+                'portfolio_ids' => [],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.portfolio_ids.0', 'En az bir portföy seçin.');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_transfer_forwards_the_selected_portfolio_ids(): void
+    {
+        $cookie = $this->login();
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/desk/offices/3/portfolio-transfer' => Http::response([
+                'data' => ['moved' => 2],
+            ]),
+        ]);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/hq/offices/3/portfolio-transfer', [
+                'from_user_id' => 9,
+                'to_user_id' => 4,
+                'portfolio_ids' => [11, 12],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.moved', 2);
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/offices/3/portfolio-transfer'
+                && $request['from_user_id'] === 9
+                && $request['to_user_id'] === 4
+                && $request['portfolio_ids'] === [11, 12];
+        });
+    }
+
+    public function test_transfer_without_portfolio_ids_moves_all(): void
+    {
+        $cookie = $this->login();
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/desk/offices/3/portfolio-transfer' => Http::response([
+                'data' => ['moved' => 5],
+            ]),
+        ]);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->postJson('/api/v1/portal/hq/offices/3/portfolio-transfer', [
+                'from_user_id' => 9,
+                'to_user_id' => 4,
+            ])
+            ->assertOk();
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && $request->url() === 'http://reonix.test/api/v1/integrations/portal/desk/offices/3/portfolio-transfer'
+                && $request['from_user_id'] === 9
+                && $request['to_user_id'] === 4
+                && ! array_key_exists('portfolio_ids', $request->data());
+        });
+    }
+
     public function test_hq_routes_require_a_session(): void
     {
         $this->getJson('/api/v1/portal/hq/users')->assertUnauthorized();

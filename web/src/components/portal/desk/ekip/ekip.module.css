@@ -28,3 +28,28 @@
 .drag {
   cursor: grab;
 }
+
+.portfolioList {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.portfolioRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--tap);
+  box-sizing: border-box;
+}
+
+@media (max-width: 390px) {
+  .portfolioList {
+    max-height: none;
+    width: 100%;
+  }
+}

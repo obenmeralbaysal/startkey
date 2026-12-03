@@ -3,7 +3,9 @@ import test from "node:test";
 
 import {
   actionErrorMessage,
+  allSelected,
   confirmDialogErrors,
+  isPortfolioChecked,
   membershipDialogErrors,
   moveItem,
   moveItemBy,
@@ -12,8 +14,13 @@ import {
   publishChoiceFromApi,
   publishChoiceToApi,
   publishPermissionLabel,
+  selectionCount,
+  selectionIsFull,
   teamListParams,
+  toggleAll,
+  togglePortfolio,
   transferKey,
+  transferPortfolioIds,
   transferReady,
 } from "./logic.ts";
 
@@ -43,11 +50,75 @@ test("title order moves up, down, and by drag", () => {
 
 test("transfer save waits for a loaded preview of two different people", () => {
   const key = transferKey("7", "3", "4");
-  assert.equal(transferReady({ officeId: "", fromUserId: "3", toUserId: "4", previewLoaded: true, previewKey: key }), false);
-  assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "3", previewLoaded: true, previewKey: transferKey("7", "3", "3") }), false);
-  assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "4", previewLoaded: false, previewKey: "" }), false);
-  assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "4", previewLoaded: true, previewKey: "stale" }), false);
-  assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "4", previewLoaded: true, previewKey: key }), true);
+  assert.equal(transferReady({ officeId: "", fromUserId: "3", toUserId: "4", previewLoaded: true, previewKey: key, selectedCount: 1 }), false);
+  assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "3", previewLoaded: true, previewKey: transferKey("7", "3", "3"), selectedCount: 1 }), false);
+  assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "4", previewLoaded: false, previewKey: "", selectedCount: 1 }), false);
+  assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "4", previewLoaded: true, previewKey: "stale", selectedCount: 1 }), false);
+  assert.equal(transferReady({ officeId: "7", fromUserId: "3", toUserId: "4", previewLoaded: true, previewKey: key, selectedCount: 1 }), true);
+});
+
+test("A5 varsayılan tümü seçili, portfolio_ids gönderilmez", () => {
+  const sel = allSelected();
+  assert.equal(selectionIsFull(sel), true);
+  assert.equal(isPortfolioChecked(sel, 11), true);
+  assert.equal(selectionCount(sel, 4), 4);
+  assert.equal(transferPortfolioIds(sel), null);
+  assert.equal(transferPortfolioIds(sel, [11, 12]), null);
+});
+
+test("A5 tek portföy seçimi yalnız o id", () => {
+  const one = togglePortfolio(toggleAll(allSelected()), 11);
+  assert.equal(one.all, false);
+  assert.equal(isPortfolioChecked(one, 11), true);
+  assert.equal(isPortfolioChecked(one, 12), false);
+  assert.equal(selectionCount(one, 4), 1);
+  assert.deepEqual(transferPortfolioIds(one), [11]);
+  assert.deepEqual(transferPortfolioIds(one, [11, 12, 13]), [11]);
+});
+
+test("A5 tümünden biri çıkarılınca kalanlar gönderilir", () => {
+  const sel = togglePortfolio(allSelected(), 12);
+  assert.equal(selectionIsFull(sel), false);
+  assert.equal(isPortfolioChecked(sel, 12), false);
+  assert.equal(isPortfolioChecked(sel, 11), true);
+  assert.equal(selectionCount(sel, 3), 2);
+  assert.deepEqual(transferPortfolioIds(sel), []);
+  assert.deepEqual(transferPortfolioIds(sel, [11, 12, 13]), [11, 13]);
+});
+
+test("A5 hiç seçim yoksa sayı 0 ve Kaydet kapalı", () => {
+  const none = toggleAll(allSelected());
+  assert.deepEqual(none, { all: false, included: [] });
+  assert.equal(selectionCount(none, 5), 0);
+  assert.equal(selectionIsFull(none), false);
+  const key = transferKey("7", "3", "4");
+  assert.equal(transferReady({
+    officeId: "7",
+    fromUserId: "3",
+    toUserId: "4",
+    previewLoaded: true,
+    previewKey: key,
+    selectedCount: selectionCount(none, 5),
+  }), false);
+  assert.equal(transferReady({
+    officeId: "7",
+    fromUserId: "3",
+    toUserId: "4",
+    previewLoaded: true,
+    previewKey: key,
+    selectedCount: 0,
+  }), false);
+});
+
+test("A5 Tümünü seç geri açınca tümü", () => {
+  const restored = toggleAll(toggleAll(allSelected()));
+  assert.equal(selectionIsFull(restored), true);
+  assert.deepEqual(restored, allSelected());
+  assert.equal(transferPortfolioIds(restored, [1, 2]), null);
+  const again = toggleAll(togglePortfolio(allSelected(), 2));
+  assert.equal(selectionIsFull(again), true);
+  assert.equal(isPortfolioChecked(again, 2), true);
+  assert.equal(transferPortfolioIds(again), null);
 });
 
 test("team list pages stay at 50 and a two-page walk stops on the short page", () => {

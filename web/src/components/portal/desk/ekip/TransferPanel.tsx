@@ -1,15 +1,54 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ErrorNote } from "@/components/portal/common";
 
 import { hqCall, readOffices, type OfficeOption } from "./api";
 import styles from "./ekip.module.css";
-import { actionErrorMessage, nextTeamPage, teamListParams, transferKey, transferReady } from "./logic";
+import {
+  actionErrorMessage,
+  allSelected,
+  isPortfolioChecked,
+  nextTeamPage,
+  selectionCount,
+  selectionIsFull,
+  teamListParams,
+  toggleAll,
+  togglePortfolio,
+  transferKey,
+  transferPortfolioIds,
+  transferReady,
+  type PageMeta,
+  type PortfolioSelection,
+} from "./logic";
 import { personName, readUsers, type TeamUser } from "./model";
 
-type Preview = { count: number; sample: { id: number; title: string }[] };
+type PortfolioRow = { id: number; title: string };
+
+const EMPTY_META: PageMeta = { current_page: 1, per_page: 50, total_items: 0, total_pages: 0 };
+
+function portfolioUrl(officeId: string, fromUserId: string, page: number): string {
+  const params = new URLSearchParams({
+    from_user_id: fromUserId,
+    page: String(page),
+    per_page: "50",
+  });
+  return `/api/v1/portal/hq/offices/${officeId}/portfolio-transfer/portfolios?${params.toString()}`;
+}
+
+function readPortfolios(value: unknown): PortfolioRow[] {
+  if (!Array.isArray(value)) return [];
+  const rows: PortfolioRow[] = [];
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    const id = typeof record.id === "number" ? record.id : typeof record.id === "string" ? Number(record.id) : Number.NaN;
+    if (!Number.isFinite(id) || id < 1) continue;
+    rows.push({ id: Math.floor(id), title: typeof record.title === "string" ? record.title : "" });
+  }
+  return rows;
+}
 
 export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: string } | null }) {
   const [offices, setOffices] = useState<OfficeOption[]>([]);
@@ -17,11 +56,20 @@ export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: 
   const [fromUserId, setFromUserId] = useState(seed?.fromUserId ?? "");
   const [toUserId, setToUserId] = useState("");
   const [people, setPeople] = useState<TeamUser[]>([]);
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const [previewKey, setPreviewKey] = useState("");
+  const [portfolios, setPortfolios] = useState<PortfolioRow[]>([]);
+  const [meta, setMeta] = useState<PageMeta>(EMPTY_META);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [listLoaded, setListLoaded] = useState(false);
+  const [loadedFor, setLoadedFor] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [selection, setSelection] = useState<PortfolioSelection>(allSelected());
+  const [q, setQ] = useState("");
+  const [appliedQ, setAppliedQ] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const allRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     hqCall<unknown[]>("/api/v1/portal/desk/offices").then((result) => {
@@ -34,9 +82,14 @@ export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: 
     setOfficeId(seed.officeId);
     setFromUserId(seed.fromUserId);
     setToUserId("");
-    setPreview(null);
     setNotice("");
   }, [seed]);
+
+  useEffect(() => {
+    setSelection(allSelected());
+    setQ("");
+    setAppliedQ("");
+  }, [officeId, fromUserId]);
 
   useEffect(() => {
     if (!officeId) {
@@ -76,48 +129,125 @@ export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: 
   }, [officeId]);
 
   useEffect(() => {
-    if (!officeId || !fromUserId || !toUserId || fromUserId === toUserId) {
-      setPreview(null);
-      setPreviewKey("");
+    if (!officeId || !fromUserId) {
+      setPortfolios([]);
+      setMeta(EMPTY_META);
+      setNextPage(null);
+      setListLoaded(false);
+      setLoadedFor("");
       return;
     }
-    const key = transferKey(officeId, fromUserId, toUserId);
+    const scope = `${officeId}|${fromUserId}`;
     let cancelled = false;
-    setPreview(null);
-    setPreviewKey("");
-    const params = new URLSearchParams({ from_user_id: fromUserId, to_user_id: toUserId });
-    hqCall<Preview>(`/api/v1/portal/hq/offices/${officeId}/portfolio-transfer/preview?${params.toString()}`).then((result) => {
+    setListLoaded(false);
+    setLoadedFor("");
+    setPortfolios([]);
+    setMeta(EMPTY_META);
+    setNextPage(null);
+    async function loadFirst() {
+      const result = await hqCall<unknown[]>(portfolioUrl(officeId, fromUserId, 1));
       if (cancelled) return;
-      if (!result.ok || !result.data) {
-        setError(actionErrorMessage(result.errors, result.message) || "Aktarım önizlemesi alınamadı. Yeniden deneyin.");
+      if (!result.ok) {
+        setError(actionErrorMessage(result.errors, result.message) || "Portföyler alınamadı. Yeniden deneyin.");
         return;
       }
+      const batch = readPortfolios(result.data);
+      setPortfolios(batch);
+      setMeta(result.meta);
+      setNextPage(nextTeamPage(result.meta, batch.length));
+      setLoadedFor(scope);
+      setListLoaded(true);
       setError("");
-      setPreview({
-        count: Number(result.data.count) || 0,
-        sample: Array.isArray(result.data.sample) ? result.data.sample.slice(0, 5) : [],
-      });
-      setPreviewKey(key);
-    });
+    }
+    void loadFirst();
     return () => {
       cancelled = true;
     };
-  }, [officeId, fromUserId, toUserId]);
+  }, [officeId, fromUserId, reloadKey]);
+
+  const listScope = officeId && fromUserId ? `${officeId}|${fromUserId}` : "";
+  const listReady = listLoaded && loadedFor === listScope;
+  const total = meta.total_items > 0 ? meta.total_items : portfolios.length;
+  const count = listReady ? selectionCount(selection, total) : 0;
+  const full = selectionIsFull(selection);
+  const partial = listReady && !full && count > 0;
+  const needle = appliedQ.trim().toLocaleLowerCase("tr");
+  const visible = needle === "" ? portfolios : portfolios.filter((row) => row.title.toLocaleLowerCase("tr").includes(needle));
+
+  useEffect(() => {
+    if (allRef.current) allRef.current.indeterminate = partial;
+  }, [partial, full, portfolios.length]);
 
   const ready = transferReady({
     officeId,
     fromUserId,
     toUserId,
-    previewLoaded: preview !== null,
-    previewKey,
+    previewLoaded: listReady,
+    previewKey: listReady ? transferKey(officeId, fromUserId, toUserId) : "",
+    selectedCount: count,
   });
+
+  async function loadMore() {
+    if (nextPage === null || loadingMore || busy || !officeId || !fromUserId) return;
+    const page = nextPage;
+    setLoadingMore(true);
+    const result = await hqCall<unknown[]>(portfolioUrl(officeId, fromUserId, page));
+    setLoadingMore(false);
+    if (!result.ok) {
+      setError(actionErrorMessage(result.errors, result.message) || "Portföyler alınamadı. Yeniden deneyin.");
+      return;
+    }
+    const batch = readPortfolios(result.data);
+    setPortfolios((current) => [...current, ...batch]);
+    setMeta(result.meta);
+    const following = nextTeamPage(result.meta, batch.length);
+    setNextPage(following !== null && following > page ? following : null);
+    setError("");
+  }
+
+  async function remainingIds(): Promise<number[] | null> {
+    const ids = portfolios.map((row) => row.id);
+    let page = nextPage;
+    let guard = 0;
+    while (page !== null && guard < 100) {
+      guard += 1;
+      const result = await hqCall<unknown[]>(portfolioUrl(officeId, fromUserId, page));
+      if (!result.ok) {
+        setError(actionErrorMessage(result.errors, result.message) || "Portföyler alınamadı. Yeniden deneyin.");
+        return null;
+      }
+      const batch = readPortfolios(result.data);
+      for (const row of batch) ids.push(row.id);
+      const following = nextTeamPage(result.meta, batch.length);
+      page = following !== null && following > page ? following : null;
+    }
+    return ids;
+  }
 
   async function save() {
     if (!ready || busy) return;
     setBusy(true);
+    const allIds = selection.all && selection.excluded.length > 0 ? await remainingIds() : undefined;
+    if (selection.all && selection.excluded.length > 0 && allIds == null) {
+      setBusy(false);
+      setNotice("");
+      return;
+    }
+    const ids = transferPortfolioIds(selection, allIds);
+    if (ids !== null && ids.length === 0) {
+      setBusy(false);
+      setError("En az bir portföy seçin.");
+      setNotice("");
+      return;
+    }
+    const body: { from_user_id: number; to_user_id: number; portfolio_ids?: number[] } = {
+      from_user_id: Number(fromUserId),
+      to_user_id: Number(toUserId),
+    };
+    if (ids !== null) body.portfolio_ids = ids;
     const result = await hqCall<{ moved?: number }>(`/api/v1/portal/hq/offices/${officeId}/portfolio-transfer`, {
       method: "POST",
-      body: { from_user_id: Number(fromUserId), to_user_id: Number(toUserId) },
+      body,
     });
     setBusy(false);
     if (!result.ok) {
@@ -125,11 +255,14 @@ export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: 
       setNotice("");
       return;
     }
-    const moved = Number(result.data?.moved ?? preview?.count ?? 0);
+    const reported = Number(result.data?.moved);
+    const moved = Number.isFinite(reported) ? reported : count;
     setNotice(`${moved} portföy aktarıldı`);
     setError("");
-    setPreview(null);
-    setPreviewKey("");
+    setSelection(allSelected());
+    setQ("");
+    setAppliedQ("");
+    setReloadKey((current) => current + 1);
   }
 
   const targets = people.filter((person) => String(person.user_id) !== fromUserId);
@@ -161,17 +294,58 @@ export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: 
           </select>
         </label>
       </div>
-      {preview ? (
+      {listReady ? (
         <div>
-          <p>{preview.count} portföy aktarılacak</p>
-          {preview.sample.length > 0 ? (
-            <ul className="ux-plain">
-              {preview.sample.map((item) => <li key={item.id}>{item.title}</li>)}
-            </ul>
+          <div className="glass-fields">
+            <label>
+              Ara
+              <input
+                value={q}
+                aria-label="Portföy ara"
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setQ(value);
+                  if (value.trim() === "") setAppliedQ("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    setAppliedQ(q.trim());
+                  }
+                }}
+              />
+            </label>
+          </div>
+          <label className={`${styles.portfolioRow} ${styles.tap}`}>
+            <input
+              ref={allRef}
+              type="checkbox"
+              checked={full}
+              onChange={() => setSelection((current) => toggleAll(current))}
+            />
+            Tümünü seç
+          </label>
+          <div className={styles.portfolioList}>
+            {visible.map((row) => (
+              <label key={row.id} className={`${styles.portfolioRow} ${styles.tap}`}>
+                <input
+                  type="checkbox"
+                  checked={isPortfolioChecked(selection, row.id)}
+                  onChange={() => setSelection((current) => togglePortfolio(current, row.id))}
+                />
+                {row.title}
+              </label>
+            ))}
+          </div>
+          {nextPage !== null ? (
+            <button className={`glass-btn ${styles.tap}`} type="button" disabled={loadingMore || busy} onClick={() => void loadMore()}>
+              Daha fazla göster
+            </button>
           ) : null}
+          <p>{count} portföy aktarılacak</p>
         </div>
       ) : null}
-      <button className={`glass-btn ${styles.tap}`} type="button" disabled={!ready || busy} onClick={save}>Kaydet</button>
+      <button className={`glass-btn ${styles.tap}`} type="button" disabled={!ready || busy} onClick={() => void save()}>Kaydet</button>
     </section>
   );
 }

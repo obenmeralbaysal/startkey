@@ -26,4 +26,5 @@ Route::post('portal/hq/offices/{officeId}/users/{userId}/suspend', [PortalHqCont
 Route::post('portal/hq/offices/{officeId}/users/{userId}/reactivate', [PortalHqController::class, 'reactivate'])->whereNumber('officeId')->whereNumber('userId');
 Route::post('portal/hq/offices/{officeId}/users/{userId}/offboard', [PortalHqController::class, 'offboard'])->whereNumber('officeId')->whereNumber('userId');
 Route::get('portal/hq/offices/{officeId}/portfolio-transfer/preview', [PortalHqController::class, 'transferPreview'])->whereNumber('officeId');
+Route::get('portal/hq/offices/{officeId}/portfolio-transfer/portfolios', [PortalHqController::class, 'transferPortfolios'])->whereNumber('officeId');
 Route::post('portal/hq/offices/{officeId}/portfolio-transfer', [PortalHqController::class, 'transfer'])->whereNumber('officeId');

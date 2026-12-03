@@ -37,18 +37,69 @@ export type TransferDraft = {
   toUserId: string;
   previewLoaded: boolean;
   previewKey: string;
+  selectedCount: number;
 };
 
 export function transferKey(officeId: string, fromUserId: string, toUserId: string): string {
   return `${officeId}|${fromUserId}|${toUserId}`;
 }
 
-/** Kaydet stays off until both owners differ and the preview matches this pair. */
+/** Kaydet stays off until both owners differ, this pair's list is loaded, and at least one portfolio is selected. */
 export function transferReady(draft: TransferDraft): boolean {
   if (draft.officeId === "" || draft.fromUserId === "" || draft.toUserId === "") return false;
   if (draft.fromUserId === draft.toUserId) return false;
   if (!draft.previewLoaded) return false;
+  if (!(draft.selectedCount > 0)) return false;
   return draft.previewKey === transferKey(draft.officeId, draft.fromUserId, draft.toUserId);
+}
+
+export type PortfolioSelection = { all: true; excluded: number[] } | { all: false; included: number[] };
+
+export function allSelected(): PortfolioSelection {
+  return { all: true, excluded: [] };
+}
+
+export function togglePortfolio(sel: PortfolioSelection, id: number): PortfolioSelection {
+  if (sel.all) {
+    return sel.excluded.includes(id)
+      ? { all: true, excluded: sel.excluded.filter((item) => item !== id) }
+      : { all: true, excluded: [...sel.excluded, id] };
+  }
+  return sel.included.includes(id)
+    ? { all: false, included: sel.included.filter((item) => item !== id) }
+    : { all: false, included: [...sel.included, id] };
+}
+
+export function toggleAll(sel: PortfolioSelection): PortfolioSelection {
+  if (selectionIsFull(sel)) return { all: false, included: [] };
+  return allSelected();
+}
+
+export function isPortfolioChecked(sel: PortfolioSelection, id: number): boolean {
+  if (sel.all) return !sel.excluded.includes(id);
+  return sel.included.includes(id);
+}
+
+export function selectionCount(sel: PortfolioSelection, total: number): number {
+  if (sel.all) return Math.max(0, total - sel.excluded.length);
+  return sel.included.length;
+}
+
+export function selectionIsFull(sel: PortfolioSelection): boolean {
+  return sel.all && sel.excluded.length === 0;
+}
+
+/** Full selection sends nothing (move all). Explicit sends included ids. All-with-excluded needs every id. */
+export function transferPortfolioIds(sel: PortfolioSelection, allIds?: number[]): number[] | null {
+  if (selectionIsFull(sel)) return null;
+  if (!sel.all) return uniqueSorted(sel.included);
+  if (allIds === undefined) return [];
+  const excluded = new Set(sel.excluded);
+  return uniqueSorted(allIds.filter((id) => !excluded.has(id)));
+}
+
+function uniqueSorted(ids: number[]): number[] {
+  return [...new Set(ids)].sort((left, right) => left - right);
 }
 
 const MYK_EXTENSIONS = new Set(["pdf", "jpg", "jpeg", "png"]);

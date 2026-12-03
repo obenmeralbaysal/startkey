@@ -171,6 +171,48 @@ class PortalHqController extends Controller
         return $this->relay('get', "desk/offices/{$officeId}/portfolio-transfer/preview", $payload, $session['token']);
     }
 
+    public function transferPortfolios(Request $request, int $officeId): JsonResponse
+    {
+        $session = $this->session($request);
+        if ($session === null) {
+            return $this->unauthenticated();
+        }
+        $from = $this->positiveInt($request->query('from_user_id'));
+        if ($from === null) {
+            return $this->invalid(['from_user_id' => ['Eski portföy sahibini seçin.']]);
+        }
+        $query = ['from_user_id' => $from];
+        foreach (['page', 'per_page'] as $key) {
+            $value = $request->query($key);
+            if ($value === null || $value === '') {
+                continue;
+            }
+            if (! is_string($value) || preg_match('/^\d+$/', $value) !== 1) {
+                return $this->invalid([$key => [$key === 'per_page' ? 'En fazla 50.' : 'Sayı olmalı.']]);
+            }
+            $number = (int) $value;
+            if ($number < 1 || ($key === 'per_page' && $number > 50)) {
+                return $this->invalid([$key => [$key === 'per_page' ? 'En fazla 50.' : 'Sayı olmalı.']]);
+            }
+            $query[$key] = $number;
+        }
+        $term = $request->query('q');
+        if ($term !== null && $term !== '') {
+            if (! is_string($term)) {
+                return $this->invalid(['q' => ['Arama en fazla 100 karakter olabilir.']]);
+            }
+            $term = trim($term);
+            if (mb_strlen($term) > 100) {
+                return $this->invalid(['q' => ['Arama en fazla 100 karakter olabilir.']]);
+            }
+            if ($term !== '') {
+                $query['q'] = $term;
+            }
+        }
+
+        return $this->relay('get', "desk/offices/{$officeId}/portfolio-transfer/portfolios", $query, $session['token']);
+    }
+
     public function transfer(Request $request, int $officeId): JsonResponse
     {
         $session = $this->session($request);
@@ -724,9 +766,14 @@ class PortalHqController extends Controller
         }
         $ids = null;
         if ($request->exists('portfolio_ids')) {
-            $ids = $this->idList($request->input('portfolio_ids'), 'portfolio_ids');
-            if ($ids instanceof JsonResponse) {
-                return $ids;
+            $raw = $request->input('portfolio_ids');
+            if (is_array($raw) && $raw === []) {
+                $errors['portfolio_ids'] = ['En az bir portföy seçin.'];
+            } else {
+                $ids = $this->idList($raw, 'portfolio_ids');
+                if ($ids instanceof JsonResponse) {
+                    return $ids;
+                }
             }
         }
         if ($errors !== []) {
