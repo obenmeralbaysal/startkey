@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { officeCall } from "@/components/portal/office/api";
 import { useOffice } from "@/components/portal/office/ui";
 
 import { ReosError, reosCall } from "./client";
@@ -16,8 +15,6 @@ import {
   eidsAccessMessage,
   eidsPutBody,
   emptyEidsDraft,
-  expiresBody,
-  expiresChanged,
   refusalMessage,
   sectionMissing,
   showRestart,
@@ -102,11 +99,8 @@ export function EidsOptions({ id, onSaved }: { id: string; onSaved: () => void }
         path: `portfolios/${id}/eids`,
         body: eidsPutBody(draft),
       });
-      if (expiresChanged(draft, loaded)) {
-        await officeCall(`portfolios/${id}`, officeId, { method: "PUT", body: expiresBody(draft.eids_expires_at) });
-      }
-      const row = blockRecord(payload) ?? { ...draft };
-      const next = draftFromBlock({ ...row, eids_expires_at: draft.eids_expires_at, tapu_tipi: draft.tapu_tipi });
+      const row = blockRecord(payload) ?? {};
+      const next = draftFromBlock({ ...row, tapu_tipi: draft.tapu_tipi });
       setBlock(row);
       setDraft(next);
       setLoaded(next);

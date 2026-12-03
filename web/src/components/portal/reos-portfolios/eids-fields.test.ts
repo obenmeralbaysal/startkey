@@ -13,8 +13,6 @@ import {
   eidsRowView,
   eidsWarningCount,
   emptyEidsDraft,
-  expiresBody,
-  expiresChanged,
   formatEidsDate,
   inExpiryWarning,
   missingSummary,
@@ -30,6 +28,7 @@ test("section payload keeps false answers and drops blanks", () => {
   draft.eids_brand_site_publish = "hayir";
   draft.eids_authority_contract_upload = "";
   draft.eids_code = " TKN-1 ";
+  draft.eids_expires_at = "2027-01-02";
   draft.uavt_code = " 55 ";
   const body = eidsPutBody(draft);
   assert.equal(body.eids_tapu_durumu, "var");
@@ -37,13 +36,14 @@ test("section payload keeps false answers and drops blanks", () => {
   assert.equal(body.eids_brand_site_publish, false);
   assert.equal(body.eids_authority_contract_upload, null);
   assert.equal(body.eids_code, "TKN-1");
+  assert.equal(body.eids_expires_at, "2027-01-02");
   assert.equal(body.uavt_code, "55");
   assert.equal(body.zemin_sistem_no, null);
-  assert.equal("eids_expires_at" in body, false);
+  assert.equal(eidsPutBody(emptyEidsDraft()).eids_expires_at, null);
   assert.equal("eids_status" in body, false);
 });
 
-test("end date is a separate portfolio field and missing text follows the API", () => {
+test("end date is on the dedicated body and missing text follows the API", () => {
   const loaded = draftFromBlock(blockRecord({
     data: {
       eids_tapu_durumu: "var",
@@ -64,10 +64,9 @@ test("end date is a separate portfolio field and missing text follows the API", 
   const edited = { ...loaded, eids_code: "" };
   assert.equal(sectionMissing(edited, loaded, apiMissing).includes("Taşınmaz Kimlik No girilmelidir."), true);
   assert.equal(missingSummary(draftMissing(emptyEidsDraft())).includes("Tapu Durumu (EİDS) seçilmelidir."), true);
-  assert.equal(expiresChanged(edited, loaded), false);
-  assert.deepEqual(expiresBody(""), { eids_expires_at: null });
-  assert.deepEqual(expiresBody("2027-01-02"), { eids_expires_at: "2027-01-02" });
-  assert.equal(expiresChanged({ ...loaded, eids_expires_at: "2027-01-02" }, loaded), true);
+  assert.equal(eidsPutBody(loaded).eids_expires_at, "2026-12-31");
+  assert.equal(eidsPutBody({ ...loaded, eids_expires_at: "" }).eids_expires_at, null);
+  assert.equal(eidsPutBody({ ...loaded, eids_expires_at: " 2027-01-02 " }).eids_expires_at, "2027-01-02");
 });
 
 test("dates, warning window, row badges and restart visibility", () => {

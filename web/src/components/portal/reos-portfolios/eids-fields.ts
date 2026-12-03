@@ -128,7 +128,12 @@ function nullableYes(value: YesNo): boolean | null {
   return null;
 }
 
-/** Dedicated `PUT .../eids` body. The end date is saved on the portfolio update. */
+function nullableDate(value: string): string | null {
+  const iso = dateInput(value);
+  return iso === "" ? null : iso;
+}
+
+/** Dedicated `PUT .../eids` body. The entered end date goes in the same request as Y-m-d or null. */
 export function eidsPutBody(draft: EidsDraft): Record<string, unknown> {
   return {
     eids_tapu_durumu: draft.eids_tapu_durumu || null,
@@ -136,20 +141,12 @@ export function eidsPutBody(draft: EidsDraft): Record<string, unknown> {
     eids_brand_site_publish: nullableYes(draft.eids_brand_site_publish),
     eids_authority_contract_upload: nullableYes(draft.eids_authority_contract_upload),
     eids_code: nullableText(draft.eids_code),
+    eids_expires_at: nullableDate(draft.eids_expires_at),
     zemin_sistem_no: nullableText(draft.zemin_sistem_no),
     yevmiye_no: nullableText(draft.yevmiye_no),
     yapi_kayit_belge_no: nullableText(draft.yapi_kayit_belge_no),
     uavt_code: nullableText(draft.uavt_code),
   };
-}
-
-export function expiresBody(date: string): { eids_expires_at: string | null } {
-  const trimmed = date.trim();
-  return { eids_expires_at: trimmed === "" ? null : trimmed };
-}
-
-export function expiresChanged(draft: EidsDraft, loaded: EidsDraft): boolean {
-  return draft.eids_expires_at.trim() !== loaded.eids_expires_at.trim();
 }
 
 export function draftMissing(draft: EidsDraft): MissingField[] {
