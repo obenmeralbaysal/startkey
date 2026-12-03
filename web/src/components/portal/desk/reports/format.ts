@@ -1,3 +1,5 @@
+import { calendarDay } from "../../../../lib/calendar-day.ts";
+
 export type ReportValueType = "text" | "money" | "number" | "date" | "percent";
 
 export function formatColumn(value: unknown, type: ReportValueType = "text"): string {
@@ -13,9 +15,12 @@ export function formatColumn(value: unknown, type: ReportValueType = "text"): st
     }
   }
   if (type === "date") {
-    const text = typeof value === "string" ? value : value instanceof Date ? value.toISOString() : "";
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-    if (match) return `${match[3]}.${match[2]}.${match[1]}`;
+    const day = calendarDay(value);
+    if (day) {
+      const month = String(day.month).padStart(2, "0");
+      const date = String(day.day).padStart(2, "0");
+      return `${date}.${month}.${day.year}`;
+    }
   }
   return String(value);
 }

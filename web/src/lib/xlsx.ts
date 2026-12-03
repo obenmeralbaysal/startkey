@@ -1,3 +1,5 @@
+import { calendarDay } from "./calendar-day.ts";
+
 export type XlsxColumn = {
   key: string;
   label: string;
@@ -170,14 +172,9 @@ function stringifyCell(value: unknown): string {
 }
 
 function dateSerial(value: unknown): number | null {
-  if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return excelSerial(value.getFullYear(), value.getMonth() + 1, value.getDate());
-  }
-  if (typeof value !== "string" && typeof value !== "number") return null;
-  const text = String(value).trim();
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-  if (!match) return null;
-  return excelSerial(Number(match[1]), Number(match[2]), Number(match[3]));
+  const day = calendarDay(value);
+  if (!day) return null;
+  return excelSerial(day.year, day.month, day.day);
 }
 
 function colName(index: number): string {
