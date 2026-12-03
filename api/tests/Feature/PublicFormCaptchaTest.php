@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\FakePortalContent;
 use Tests\Support\SeedsAcademyFixtures;
 use Tests\Support\SeedsPortfolioFixtures;
 use Tests\TestCase;
@@ -20,6 +22,10 @@ class PublicFormCaptchaTest extends TestCase
     use SeedsPortfolioFixtures;
 
     private const VERIFY_URL = 'https://www.google.com/recaptcha/api/siteverify';
+
+    private const CONTACT_RELAY = 'https://reonix.test/api/v1/integrations/portal/inbox/contact';
+
+    private const NEWSLETTER_RELAY = 'https://reonix.test/api/v1/integrations/portal/inbox/newsletter';
 
     protected function setUp(): void
     {
@@ -96,10 +102,11 @@ class PublicFormCaptchaTest extends TestCase
         config(['site.recaptcha_v3_secret' => 'test-secret', 'site.recaptcha_v3_allow_empty' => false]);
         [$url, $payload] = self::forms()['contact'];
 
-        Http::fake([self::VERIFY_URL => Http::sequence()
-            ->push(['success' => true, 'action' => 'newsletter', 'score' => 0.9], 200)
-            ->push(['success' => true, 'action' => 'contact', 'score' => 0.1], 200)
-            ->push(['success' => true, 'action' => 'contact', 'score' => 0.9], 200)]);
+        $this->fakeVerdictsAndInbox([
+            ['success' => true, 'action' => 'newsletter', 'score' => 0.9],
+            ['success' => true, 'action' => 'contact', 'score' => 0.1],
+            ['success' => true, 'action' => 'contact', 'score' => 0.9],
+        ]);
 
         $this->postJson($url, $payload + ['captcha_token' => 't'])->assertStatus(422);
         $this->postJson($url, $payload + ['captcha_token' => 't'])->assertStatus(422);
@@ -109,9 +116,42 @@ class PublicFormCaptchaTest extends TestCase
     public function test_the_newsletter_accepts_a_valid_verdict(): void
     {
         config(['site.recaptcha_v3_secret' => 'test-secret', 'site.recaptcha_v3_allow_empty' => false]);
-        Http::fake([self::VERIFY_URL => Http::response(['success' => true, 'action' => 'newsletter', 'score' => 0.9], 200)]);
+        $this->fakeVerdictsAndInbox([
+            ['success' => true, 'action' => 'newsletter', 'score' => 0.9],
+        ]);
         [$url, $payload] = self::forms()['newsletter'];
 
         $this->postJson($url, $payload + ['captcha_token' => 'good-token'])->assertCreated();
+    }
+
+    /**
+     * Siteverify answers in order. The inbox relay answers only when that URL is requested.
+     *
+     * @param  list<array<string, mixed>>  $verdicts
+     */
+    private function fakeVerdictsAndInbox(array $verdicts): void
+    {
+        $step = 0;
+
+        FakePortalContent::withFormRelay(function (Request $request) use (&$step, $verdicts) {
+            if ($request->url() === self::VERIFY_URL) {
+                $body = $verdicts[$step] ?? ['success' => false];
+                $step++;
+
+                return Http::response($body, 200);
+            }
+
+            $id = match ($request->url()) {
+                self::CONTACT_RELAY => 9,
+                self::NEWSLETTER_RELAY => 2,
+                default => null,
+            };
+
+            if ($id === null) {
+                return null;
+            }
+
+            return Http::response(['status' => 'success', 'data' => ['id' => $id]], 201);
+        });
     }
 }
