@@ -3,10 +3,12 @@
 import { useState, type FormEvent } from "react";
 
 import { EmptyState, ErrorNote, FilterBar } from "@/components/portal/common";
+import { useDeskOffices } from "@/components/portal/desk/hq-pages";
 import { educationCall, failureText, useEducationList, type EducationRow } from "@/components/portal/desk/education/api";
 import { DeleteConfirm, FormSheet, Notice, Pager } from "@/components/portal/desk/education/ui";
+import { AdvisorSelect, useOfficeAdvisors } from "@/components/portal/office/advisors";
 import styles from "@/components/portal/desk/education/education.module.css";
-import { flattenFields, listQuery, localeText } from "@/lib/education";
+import { flattenFields, listQuery, localeText, memberParty } from "@/lib/education";
 
 const FILTERS = { q: "", show_on_web: "" };
 
@@ -216,8 +218,10 @@ function Members({
   onBack: () => void;
 }) {
   const list = useEducationList(`clubs/${club.id}/members?per_page=100`);
+  const { offices } = useDeskOffices();
   const [officeId, setOfficeId] = useState("");
   const [userId, setUserId] = useState("");
+  const advisors = useOfficeAdvisors(Number(officeId) || 0);
   const [remove, setRemove] = useState<EducationRow | null>(null);
   const [banner, setBanner] = useState({ message: "", error: false });
   const [busy, setBusy] = useState(false);
@@ -234,20 +238,23 @@ function Members({
       <Notice message={banner.message} error={banner.error} />
       {list.error ? <ErrorNote message={list.error} onRetry={list.reload} /> : null}
       {!list.loading && !list.error && list.rows.length === 0 ? <EmptyState message="Üye yok." /> : null}
-      {list.rows.map((item) => (
+      {list.rows.map((item) => {
+        const party = memberParty(item);
+        return (
         <article key={String(item.id)} className="glass-item">
-          <p>Ofis {text(item.office_id) || "—"} · Danışman {text(item.user_id) || "—"} · {text(item.joined_at) || ""}</p>
+          <p>{party.office} · {party.user} · {text(item.joined_at) || ""}</p>
           {item.left_at ? <p className="glass-muted">Ayrıldı: {text(item.left_at)}</p> : null}
           {canWrite && !item.left_at ? <button className="glass-btn-danger" type="button" onClick={() => setRemove(item)}>Üyeliği kapat</button> : null}
         </article>
-      ))}
+        );
+      })}
       {canWrite ? (
         <form
           className="glass-form"
           onSubmit={(event) => {
             event.preventDefault();
             if (!officeId.trim() && !userId.trim()) {
-              tell("Ofis veya danışman no gerekli.", true);
+              tell("Ofis veya danışman seçin.", true);
               return;
             }
             setBusy(true);
@@ -263,8 +270,29 @@ function Members({
           }}
         >
           <div className={styles.fields}>
-            <label className={styles.stack}>Ofis no<input value={officeId} inputMode="numeric" onChange={(event) => setOfficeId(event.target.value)} /></label>
-            <label className={styles.stack}>Danışman no<input value={userId} inputMode="numeric" onChange={(event) => setUserId(event.target.value)} /></label>
+            <label className={styles.stack}>Ofis
+              <select
+                value={officeId}
+                onChange={(event) => {
+                  setOfficeId(event.target.value);
+                  setUserId("");
+                }}
+              >
+                <option value="">Ofis seçin</option>
+                {offices.map((office) => (
+                  <option key={office.id} value={String(office.id)}>{office.name}</option>
+                ))}
+              </select>
+            </label>
+            <AdvisorSelect
+              className={styles.stack}
+              label="Danışman"
+              value={userId}
+              placeholder="Danışman seçin"
+              advisors={advisors.advisors}
+              empty={advisors.empty}
+              onChange={setUserId}
+            />
           </div>
           <button className="glass-btn" type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Üye ekle"}</button>
         </form>

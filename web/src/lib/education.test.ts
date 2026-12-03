@@ -3,21 +3,28 @@ import test from "node:test";
 
 import {
   applicationOpenLabel,
+  awardGrants,
+  canUnlockPeriod,
   canWriteEducation,
   currentYearPeriod,
   errorMessage,
+  exportFailureMessage,
   flattenFields,
   isManualAward,
+  isManualPeriodLock,
+  isPeriodEnded,
   isPeriodLocked,
   kindLabel,
   listQuery,
   localeText,
   locationText,
+  memberParty,
   ownAwards,
   ownClubs,
   ownTrainings,
   pageMeta,
   participantExportPath,
+  periodClosedMessage,
   rowsOf,
   scheduleText,
   statusLabel,
@@ -71,6 +78,17 @@ test("period lock, video url, manual awards, and form parts", () => {
   assert.equal(isPeriodLocked({ period_locked: true }, today), true);
   assert.equal(isPeriodLocked({ period_end: "2026-12-02" }, today), true);
   assert.equal(isPeriodLocked({ period_end: "2026-12-03" }, today), false);
+  assert.equal(isManualPeriodLock({ period_locked: 1 }), true);
+  assert.equal(isManualPeriodLock({ period_end: "2026-12-02" }), false);
+  assert.equal(isPeriodEnded({ period_end: "2026-12-02" }, today), true);
+  assert.equal(isPeriodEnded({ period_end: "2026-12-03" }, today), false);
+  assert.equal(canUnlockPeriod({ period_locked: true, period_end: "2026-12-31" }, today), true);
+  assert.equal(canUnlockPeriod({ period_locked: true, period_end: "2026-12-03" }, today), true);
+  assert.equal(canUnlockPeriod({ period_locked: true, period_end: "2026-12-02" }, today), false);
+  assert.equal(canUnlockPeriod({ period_end: "2026-12-02" }, today), false);
+  assert.equal(canUnlockPeriod({ period_locked: "1" }, today), true);
+  assert.equal(periodClosedMessage({ period_end: "2026-12-02", period_locked: true }, today), "Dönem bitti (02.12.2026), değişiklik kapalı.");
+  assert.equal(periodClosedMessage({ period_locked: true, period_end: "2026-12-31" }, today), "");
   assert.deepEqual(currentYearPeriod(today), { period_start: "2026-01-01", period_end: "2026-12-31" });
   assert.equal(videoUrlError("http://example.com/v"), "Video adresi https ile başlamalı.");
   assert.equal(videoUrlError("https://example.com/<script>"), "Video adresi geçersiz.");
@@ -84,6 +102,24 @@ test("period lock, video url, manual awards, and form parts", () => {
   ]);
   assert.equal(errorMessage({ message: "Geçmiş dönem kilitli." }), "Geçmiş dönem kilitli.");
   assert.equal(errorMessage({ errors: { title: ["Başlık gerekli."] } }), "Başlık gerekli.");
+});
+
+test("export errors and named grant or member rows", () => {
+  assert.equal(exportFailureMessage(422, "{\"message\":\"Kontenjan doldu.\"}"), "Kontenjan doldu.");
+  assert.equal(exportFailureMessage(422, "{\"message\":\"  \"}"), "Bu eğitimde indirilecek katılımcı yok.");
+  assert.equal(exportFailureMessage(422, "not-json"), "Bu eğitimde indirilecek katılımcı yok.");
+  assert.equal(exportFailureMessage(500, "not-json"), "Excel dosyası hazırlanamadı. Tekrar deneyin.");
+  assert.equal(exportFailureMessage(403, "{\"message\":[]}"), "Excel dosyası hazırlanamadı. Tekrar deneyin.");
+  assert.deepEqual(memberParty({ office_name: "Kadıköy", user_id: 34 }), { office: "Kadıköy", user: "34" });
+  assert.deepEqual(memberParty({ office_id: 12, user_name: "Ayşe Yılmaz" }), { office: "12", user: "Ayşe Yılmaz" });
+  assert.deepEqual(awardGrants({
+    data: { grants: [{ id: 5, office_name: "Kadıköy", user_id: 9, notes: "Not", period_start: "2026-01-01", period_end: "2026-12-31" }] },
+  }), {
+    present: true,
+    grants: [{ id: "5", office: "Kadıköy", advisor: "9", period: "2026-01-01 – 2026-12-31", note: "Not" }],
+  });
+  assert.deepEqual(awardGrants({ title: "Yok" }), { present: false, grants: [] });
+  assert.equal(awardGrants({ grants: [] }).present, true);
 });
 
 test("office cards keep only the caller's rows", () => {

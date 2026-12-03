@@ -44,7 +44,7 @@ export function AwardsDesk({
   isAdmin: boolean;
   notice: (message: string) => void;
 }) {
-  const [tab, setTab] = useState("kategoriler");
+  const [tab, setTab] = useState("donem");
   return (
     <div className={styles.screen}>
       <h1>Ödüller</h1>
@@ -59,7 +59,7 @@ export function AwardsDesk({
         ]}
       />
       {tab === "kategoriler" ? <AwardCategories canWrite={canWrite} notice={notice} /> : null}
-      {tab === "donem" ? <PeriodicAwards canWrite={canWrite} isAdmin={isAdmin} notice={notice} /> : null}
+      {tab === "donem" ? <PeriodicAwards canWrite={canWrite} isAdmin={isAdmin} notice={notice} onOpenCategories={() => setTab("kategoriler")} /> : null}
       {tab === "ciro" ? <RankingsPanel metric="ciro" canWrite={canWrite} isAdmin={isAdmin} notice={notice} /> : null}
       {tab === "islem" ? <RankingsPanel metric="islem" canWrite={canWrite} isAdmin={isAdmin} notice={notice} /> : null}
     </div>

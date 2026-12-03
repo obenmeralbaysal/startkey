@@ -138,7 +138,10 @@ export function TrainingForm({
           <label className={styles.stack}>Başvuru bitişi
             <input name="application_ends_at" type="date" defaultValue={fromIsoLocal(row?.application_ends_at)} />
           </label>
-          <label className={styles.stack}>Kontenjan<input name="capacity" type="number" min={1} defaultValue={text(row?.capacity)} /></label>
+          <label className={styles.stack}>Kontenjan
+            <input name="capacity" type="number" min={1} defaultValue={text(row?.capacity)} />
+            <span className="glass-muted">Şimdilik sınır koymaz</span>
+          </label>
           <label className={styles.stack}>Kapak yolu<input name="cover_path" defaultValue={text(row?.cover_path)} /></label>
           <label className={styles.stack}>Çevrimiçi
             <select name="is_online" defaultValue={row?.is_online === true || row?.is_online === 1 ? "1" : "0"}>

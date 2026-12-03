@@ -1,22 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { EmptyState, ErrorNote } from "@/components/portal/common";
+import { useDeskOffices } from "@/components/portal/desk/hq-pages";
 import { educationCall, failureText, useEducationList, type EducationRow } from "@/components/portal/desk/education/api";
 import { AwardWizard } from "@/components/portal/desk/education/AwardWizard";
 import { DeleteConfirm, Notice, Pager, TabBar } from "@/components/portal/desk/education/ui";
+import { AdvisorSelect, useOfficeAdvisors } from "@/components/portal/office/advisors";
 import styles from "@/components/portal/desk/education/education.module.css";
-import { AWARD_TABS, isManualAward, isPeriodLocked, listQuery, localeText } from "@/lib/education";
+import { AWARD_TABS, awardGrants, canUnlockPeriod, isManualAward, isPeriodLocked, listQuery, localeText, periodClosedMessage, type AwardGrantView } from "@/lib/education";
 
 export function PeriodicAwards({
   canWrite,
   isAdmin,
   notice,
+  onOpenCategories,
 }: {
   canWrite: boolean;
   isAdmin: boolean;
   notice: (message: string) => void;
+  onOpenCategories: () => void;
 }) {
   const [tab, setTab] = useState<string>(AWARD_TABS[0].id);
   const [page, setPage] = useState(1);
@@ -26,6 +30,7 @@ export function PeriodicAwards({
   const [remove, setRemove] = useState<EducationRow | null>(null);
   const [grantFor, setGrantFor] = useState<EducationRow | null>(null);
   const [grantRemove, setGrantRemove] = useState("");
+  const [grantTick, setGrantTick] = useState(0);
   const [banner, setBanner] = useState({ message: "", error: false });
   const [busy, setBusy] = useState(false);
 
@@ -53,13 +58,14 @@ export function PeriodicAwards({
             <tbody>
               {list.rows.map((row) => {
                 const locked = isPeriodLocked(row);
+                const closed = periodClosedMessage(row);
                 return (
                   <tr key={String(row.id)}>
                     <td data-label="Başlık">{localeText(row.title_i18n) || localeText(row.title)}</td>
                     <td data-label="Dönem">{text(row.period_start)} – {text(row.period_end)}</td>
                     <td data-label="Web">{row.show_on_web === true || row.show_on_web === 1 ? "Evet" : "Hayır"}</td>
                     <td data-label="İşlem">
-                      {locked ? <p className={styles.lock}>Geçmiş dönem kilitli</p> : null}
+                      {closed ? <p className={styles.lock}>{closed}</p> : locked ? <p className={styles.lock}>Geçmiş dönem kilitli</p> : null}
                       <div className={styles.actions}>
                         {canWrite && !locked ? (
                           <WebToggle row={row} onDone={(message, error) => { tell(message, error); if (!error) list.reload(); }} />
@@ -68,7 +74,7 @@ export function PeriodicAwards({
                           <button className="glass-btn-lite" type="button" onClick={() => setGrantFor(row)}>Hakediş</button>
                         ) : null}
                         {canWrite && !locked ? <button className="glass-btn-danger" type="button" onClick={() => setRemove(row)}>Sil</button> : null}
-                        {locked && isAdmin ? (
+                        {canUnlockPeriod(row) && isAdmin ? (
                           <button className="glass-btn-lite" type="button" onClick={() => void unlock(row)}>Kilidi aç</button>
                         ) : null}
                       </div>
@@ -82,12 +88,23 @@ export function PeriodicAwards({
       ) : null}
       <Pager page={page} total={list.meta.total} perPage={list.meta.perPage} onPage={setPage} />
       {canWrite ? (
-        <AwardWizard open={wizard} categories={categories.rows} notice={notice} onClose={() => setWizard(false)} onSaved={() => { setBanner({ message: "Ödül kaydedildi.", error: false }); list.reload(); }} />
+        <AwardWizard
+          open={wizard}
+          categories={categories.rows}
+          categoriesLoading={categories.loading}
+          notice={notice}
+          onClose={() => setWizard(false)}
+          onOpenCategories={onOpenCategories}
+          onSaved={() => { setBanner({ message: "Ödül kaydedildi.", error: false }); list.reload(); }}
+        />
       ) : null}
       {grantFor ? (
         <GrantForm
+          key={String(grantFor.id)}
           row={grantFor}
+          categories={categories.rows}
           busy={busy}
+          tick={grantTick}
           onClose={() => setGrantFor(null)}
           onSubmit={(body) => {
             setBusy(true);
@@ -95,6 +112,7 @@ export function PeriodicAwards({
               .then(() => {
                 tell("Hakediş eklendi.");
                 setGrantFor(null);
+                setGrantTick((value) => value + 1);
               })
               .catch((reason) => tell(failureText(reason), true))
               .finally(() => setBusy(false));
@@ -114,6 +132,7 @@ export function PeriodicAwards({
             .then(() => {
               tell("Hakediş silindi.");
               setGrantRemove("");
+              setGrantTick((value) => value + 1);
             })
             .catch((reason) => tell(failureText(reason), true))
             .finally(() => setBusy(false));
@@ -173,37 +192,118 @@ function WebToggle({ row, onDone }: { row: EducationRow; onDone: (message: strin
 
 function GrantForm({
   row,
+  categories,
   busy,
+  tick,
   onClose,
   onSubmit,
   onDelete,
 }: {
   row: EducationRow;
+  categories: EducationRow[];
   busy: boolean;
+  tick: number;
   onClose: () => void;
   onSubmit: (body: { office_id?: string; user_id?: string }) => void;
   onDelete: (grantId: string) => void;
 }) {
+  const { offices } = useDeskOffices();
   const [officeId, setOfficeId] = useState("");
   const [userId, setUserId] = useState("");
-  const [grantId, setGrantId] = useState("");
+  const advisors = useOfficeAdvisors(Number(officeId) || 0);
+  const listed = awardGrants(row);
+  const [grants, setGrants] = useState<AwardGrantView[]>(listed.present ? listed.grants : []);
+  const [phase, setPhase] = useState<"load" | "list" | "missing">(listed.present ? "list" : "load");
+  const awardType = awardKind(row, categories);
+
+  useEffect(() => {
+    let cancelled = false;
+    const onRow = awardGrants(row);
+    if (onRow.present) {
+      setGrants(onRow.grants);
+      setPhase("list");
+    }
+    educationCall(`awards/${row.id}`)
+      .then((payload) => {
+        if (cancelled) return;
+        const next = awardGrants(payload);
+        if (next.present) {
+          setGrants(next.grants);
+          setPhase("list");
+          return;
+        }
+        if (!onRow.present) setPhase("missing");
+      })
+      .catch(() => {
+        if (cancelled || onRow.present) return;
+        setPhase("missing");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [row, tick]);
+
+  function add() {
+    if (awardType === "office" && !officeId.trim()) return;
+    if (awardType === "agent" && !userId.trim()) return;
+    onSubmit({ office_id: officeId.trim(), user_id: userId.trim() });
+  }
+
   return (
     <section className="glass-card">
       <h3>Manuel hakediş · {localeText(row.title_i18n) || localeText(row.title)}</h3>
+      {phase === "load" ? <p>Yükleniyor…</p> : null}
+      {phase === "missing" ? <p className="glass-muted">Hakediş listesi ödül yanıtında yok.</p> : null}
+      {phase === "list" && grants.length === 0 ? <p className="glass-muted">Hakediş yok.</p> : null}
+      {grants.map((grant) => (
+        <article key={grant.id} className="glass-item">
+          <p>{grant.office} · {grant.advisor}</p>
+          <p className="glass-muted">{grant.period || "—"} · {grant.note || "—"}</p>
+          <button className="glass-btn-danger" type="button" onClick={() => onDelete(grant.id)}>Sil</button>
+        </article>
+      ))}
       <div className={styles.fields}>
-        <label className={styles.stack}>Ofis no<input value={officeId} inputMode="numeric" onChange={(event) => setOfficeId(event.target.value)} /></label>
-        <label className={styles.stack}>Danışman no<input value={userId} inputMode="numeric" onChange={(event) => setUserId(event.target.value)} /></label>
-        <label className={styles.stack}>Silinecek hakediş no<input value={grantId} inputMode="numeric" onChange={(event) => setGrantId(event.target.value)} /></label>
+        <label className={styles.stack}>Ofis
+          <select
+            value={officeId}
+            onChange={(event) => {
+              setOfficeId(event.target.value);
+              setUserId("");
+            }}
+          >
+            <option value="">Ofis seçin</option>
+            {offices.map((office) => (
+              <option key={office.id} value={String(office.id)}>{office.name}</option>
+            ))}
+          </select>
+        </label>
+        <AdvisorSelect
+          className={styles.stack}
+          label="Danışman"
+          value={userId}
+          placeholder="Danışman seçin"
+          advisors={advisors.advisors}
+          empty={advisors.empty}
+          onChange={setUserId}
+        />
       </div>
+      {awardType === "office" && !officeId.trim() ? <p className="glass-muted">Ofis seçin.</p> : null}
+      {awardType === "agent" && !userId.trim() ? <p className="glass-muted">Danışman seçin.</p> : null}
       <div className={styles.actions}>
         <button className="glass-btn-lite" type="button" onClick={onClose}>Vazgeç</button>
-        <button className="glass-btn" type="button" disabled={busy} onClick={() => onSubmit({ office_id: officeId.trim(), user_id: userId.trim() })}>
+        <button className="glass-btn" type="button" disabled={busy || (awardType === "office" && !officeId.trim()) || (awardType === "agent" && !userId.trim())} onClick={add}>
           {busy ? "Kaydediliyor…" : "Ekle"}
         </button>
-        <button className="glass-btn-danger" type="button" disabled={grantId.trim() === ""} onClick={() => onDelete(grantId.trim())}>Hakedişi sil</button>
       </div>
     </section>
   );
+}
+
+function awardKind(row: EducationRow, categories: readonly EducationRow[]): string {
+  if (row.award_type === "office" || row.award_type === "agent") return row.award_type;
+  const category = categories.find((item) => String(item.id) === String(row.category_id));
+  if (category?.award_type === "office" || category?.award_type === "agent") return String(category.award_type);
+  return "";
 }
 
 function text(value: unknown): string {

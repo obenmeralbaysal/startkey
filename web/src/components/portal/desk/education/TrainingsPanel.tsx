@@ -14,6 +14,7 @@ import {
   listQuery,
   localeText,
   locationText,
+  exportFailureMessage,
   participantExportPath,
   scheduleText,
   statusLabel,
@@ -220,21 +221,24 @@ function Detail({ row, onClose }: { row: EducationRow; onClose: () => void }) {
 
 function ParticipantReportButton({ href }: { href: string }) {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState("");
 
   async function run() {
     setBusy(true);
-    setFailed(false);
+    setFailure("");
     try {
       const response = await fetch(href, {
         credentials: "include",
         headers: { Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
       });
-      if (!response.ok) throw new Error("export");
+      if (!response.ok) {
+        setFailure(exportFailureMessage(response.status, await response.text()));
+        return;
+      }
       const blob = await response.blob();
       downloadBlob(blob, fileNameFromDisposition(response.headers.get("Content-Disposition"), exportFileName("katilimcilar")));
     } catch {
-      setFailed(true);
+      setFailure("Excel dosyası hazırlanamadı. Tekrar deneyin.");
     } finally {
       setBusy(false);
     }
@@ -245,7 +249,7 @@ function ParticipantReportButton({ href }: { href: string }) {
       <button className="glass-btn sk-export-btn" type="button" disabled={busy} aria-busy={busy} onClick={() => void run()}>
         {busy ? "Hazırlanıyor…" : "Katılımcı Excel Raporu"}
       </button>
-      {failed ? <ErrorNote message="Excel dosyası hazırlanamadı. Tekrar deneyin." onRetry={() => void run()} /> : null}
+      {failure ? <ErrorNote message={failure} onRetry={() => void run()} /> : null}
     </div>
   );
 }

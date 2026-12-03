@@ -10,33 +10,74 @@ import { CALC_RULES, currentYearPeriod, localeText } from "@/lib/education";
 export function AwardWizard({
   open,
   categories,
+  categoriesLoading,
   onClose,
   onSaved,
+  onOpenCategories,
   notice,
 }: {
   open: boolean;
   categories: EducationRow[];
+  categoriesLoading: boolean;
   onClose: () => void;
   onSaved: () => void;
+  onOpenCategories: () => void;
   notice: (message: string) => void;
 }) {
-  const [step, setStep] = useState(1);
   const [awardType, setAwardType] = useState("office");
   const [calcType, setCalcType] = useState("top_gci");
   const [categoryId, setCategoryId] = useState("");
   const [title, setTitle] = useState("");
+  const [titleEdited, setTitleEdited] = useState(false);
   const [showOnWeb, setShowOnWeb] = useState("0");
+  const [periodStart, setPeriodStart] = useState("");
+  const [periodEnd, setPeriodEnd] = useState("");
   const [banner, setBanner] = useState("");
   const [busy, setBusy] = useState(false);
-  const period = useMemo(() => currentYearPeriod(), []);
+  const active = useMemo(() => categories.filter((item) => item.is_active !== false), [categories]);
+  const matches = useMemo(
+    () => active.filter((item) => item.award_type === awardType && item.calc_type === calcType),
+    [active, awardType, calcType],
+  );
 
   useEffect(() => {
     if (!open) return;
-    setStep(1);
+    const period = currentYearPeriod();
+    setAwardType("office");
+    setCalcType("top_gci");
+    setCategoryId("");
+    setTitle("");
+    setTitleEdited(false);
+    setShowOnWeb("0");
+    setPeriodStart(period.period_start);
+    setPeriodEnd(period.period_end);
     setBanner("");
     setBusy(false);
   }, [open]);
-  const matches = categories.filter((item) => item.award_type === awardType && item.calc_type === calcType && item.is_active !== false);
+
+  useEffect(() => {
+    if (!open) return;
+    const pool = categories.filter((item) => item.is_active !== false);
+    const sole = pool.length === 1 ? pool[0] : null;
+    const matched = pool.filter((item) => item.award_type === awardType && item.calc_type === calcType);
+    const chosen = sole ?? (matched.length === 1 ? matched[0] : null);
+    if (!chosen) {
+      const stillThere = categoryId !== "" && matched.some((item) => String(item.id) === categoryId);
+      if (!stillThere && categoryId) setCategoryId("");
+      if (!stillThere && !titleEdited && title) setTitle("");
+      return;
+    }
+    const id = String(chosen.id);
+    if (sole) {
+      if (typeof sole.award_type === "string" && sole.award_type !== awardType) setAwardType(sole.award_type);
+      if (typeof sole.calc_type === "string" && sole.calc_type !== calcType) setCalcType(sole.calc_type);
+    }
+    if (categoryId !== id) setCategoryId(id);
+    if (!titleEdited) {
+      const name = localeText(chosen.name);
+      if (title !== name) setTitle(name);
+    }
+  }, [open, categories, awardType, calcType, categoryId, title, titleEdited]);
 
   function fail(message: string) {
     setBanner(message);
@@ -44,14 +85,20 @@ export function AwardWizard({
   }
 
   async function save() {
+    if (periodStart && periodEnd && periodEnd < periodStart) {
+      fail("Dönem bitişi, başlangıçtan önce olamaz.");
+      return;
+    }
+    if (!periodStart || !periodEnd) {
+      fail("Dönem başlangıcı ve bitişi gerekli.");
+      return;
+    }
     if (!title.trim()) {
       fail("Başlık gerekli.");
-      setStep(2);
       return;
     }
     if (!categoryId) {
       fail(matches.length === 0 ? "Bu kural için önce bir ödül kategorisi açın." : "Kategori seçin.");
-      setStep(2);
       return;
     }
     setBusy(true);
@@ -63,13 +110,12 @@ export function AwardWizard({
           title_i18n: { tr: title.trim() },
           category_id: categoryId,
           show_on_web: showOnWeb === "1",
-          period_start: period.period_start,
-          period_end: period.period_end,
+          period_start: periodStart,
+          period_end: periodEnd,
           position: 0,
         },
       });
       notice("Ödül kaydedildi.");
-      setStep(1);
       onSaved();
       onClose();
     } catch (reason) {
@@ -79,11 +125,19 @@ export function AwardWizard({
     }
   }
 
+  const noCategory = !categoriesLoading && active.length === 0;
+
   return (
     <FormSheet open={open} title="Yeni ödül" onClose={onClose}>
-      <p className={styles.steps}>Adım {step} / 3</p>
       <Notice message={banner} error />
-      {step === 1 ? (
+      {categoriesLoading ? <p>Yükleniyor…</p> : null}
+      {noCategory ? (
+        <div className={styles.stack}>
+          <p className={styles.lock}>Ödül kategorisi yok. Önce bir kategori açın.</p>
+          <button className="glass-btn-lite" type="button" onClick={() => { onClose(); onOpenCategories(); }}>Ödül Kategorileri</button>
+        </div>
+      ) : null}
+      {!categoriesLoading && !noCategory ? (
         <div className={styles.fields}>
           <label className={styles.stack}>Tür
             <select value={awardType} onChange={(event) => { setAwardType(event.target.value); setCategoryId(""); }}>
@@ -96,40 +150,45 @@ export function AwardWizard({
               {CALC_RULES.map((rule) => <option key={rule.id} value={rule.id}>{rule.label}</option>)}
             </select>
           </label>
-          <button className="glass-btn" type="button" onClick={() => setStep(2)}>Devam</button>
-        </div>
-      ) : null}
-      {step === 2 ? (
-        <div className={styles.fields}>
           {matches.length === 0 ? <p className={styles.lock}>Bu kural için kategori yok.</p> : null}
           <label className={styles.stack}>Kategori
-            <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
+            <select
+              value={categoryId}
+              onChange={(event) => {
+                const id = event.target.value;
+                setCategoryId(id);
+                if (!titleEdited) {
+                  const item = matches.find((row) => String(row.id) === id);
+                  setTitle(item ? localeText(item.name) : "");
+                }
+              }}
+            >
               <option value="">Seçin</option>
               {matches.map((item) => <option key={String(item.id)} value={String(item.id)}>{localeText(item.name)}</option>)}
             </select>
           </label>
-          <label className={styles.stack}>Başlık<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+          <label className={styles.stack}>Başlık
+            <input
+              value={title}
+              onChange={(event) => {
+                setTitleEdited(true);
+                setTitle(event.target.value);
+              }}
+            />
+          </label>
+          <label className={styles.stack}>Dönem başlangıcı
+            <input type="date" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} />
+          </label>
+          <label className={styles.stack}>Dönem bitişi
+            <input type="date" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} />
+          </label>
           <label className={styles.stack}>{"Web'de göster"}
             <select value={showOnWeb} onChange={(event) => setShowOnWeb(event.target.value)}>
               <option value="0">Hayır</option>
               <option value="1">Evet</option>
             </select>
           </label>
-          <div className={styles.actions}>
-            <button className="glass-btn-lite" type="button" onClick={() => setStep(1)}>Geri</button>
-            <button className="glass-btn" type="button" onClick={() => setStep(3)}>Devam</button>
-          </div>
-        </div>
-      ) : null}
-      {step === 3 ? (
-        <div className={styles.stack}>
-          <p>{awardType === "agent" ? "Danışman" : "Ofis"} · {CALC_RULES.find((rule) => rule.id === calcType)?.label}</p>
-          <p>{title || "Başlık yok"} · {showOnWeb === "1" ? "Web'de göster" : "Web'de gizli"}</p>
-          <p className="glass-muted">Dönem {period.period_start} – {period.period_end}</p>
-          <div className={styles.actions}>
-            <button className="glass-btn-lite" type="button" onClick={() => setStep(2)}>Geri</button>
-            <button className="glass-btn" type="button" disabled={busy} onClick={() => void save()}>{busy ? "Kaydediliyor…" : "Kaydet"}</button>
-          </div>
+          <button className="glass-btn" type="button" disabled={busy} onClick={() => void save()}>{busy ? "Kaydediliyor…" : "Kaydet"}</button>
         </div>
       ) : null}
     </FormSheet>

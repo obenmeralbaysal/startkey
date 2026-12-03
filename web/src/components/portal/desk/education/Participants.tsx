@@ -3,8 +3,10 @@
 import { useState, type FormEvent } from "react";
 
 import { EmptyState, ErrorNote, ExportButton, FilterBar } from "@/components/portal/common";
+import { useDeskOffices } from "@/components/portal/desk/hq-pages";
 import { educationCall, failureText, useEducationList, type EducationRow } from "@/components/portal/desk/education/api";
 import { DeleteConfirm, Notice, Pager } from "@/components/portal/desk/education/ui";
+import { AdvisorSelect, useOfficeAdvisors } from "@/components/portal/office/advisors";
 import styles from "@/components/portal/desk/education/education.module.css";
 import { listQuery, localeText, participantExportPath, participantStatusLabel, sourceLabel } from "@/lib/education";
 
@@ -50,6 +52,10 @@ function ParticipantList({
 }) {
   const [page, setPage] = useState(1);
   const list = useEducationList(`trainings/${id}/participants?${listQuery(filters, page)}`);
+  const { offices } = useDeskOffices();
+  const [officeId, setOfficeId] = useState("");
+  const [userId, setUserId] = useState("");
+  const advisors = useOfficeAdvisors(Number(officeId) || 0);
   const [banner, setBanner] = useState({ message: "", error: false });
   const [remove, setRemove] = useState<EducationRow | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,9 +67,10 @@ function ParticipantList({
 
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const first = String(form.get("first_name") ?? "").trim();
-    const last = String(form.get("last_name") ?? "").trim();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const first = String(data.get("first_name") ?? "").trim();
+    const last = String(data.get("last_name") ?? "").trim();
     if (!first || !last) {
       tell("Ad ve soyad gerekli.", true);
       return;
@@ -75,15 +82,17 @@ function ParticipantList({
         body: {
           first_name: first,
           last_name: last,
-          email: String(form.get("email") ?? "").trim(),
-          phone: String(form.get("phone") ?? "").trim(),
-          office_id: String(form.get("office_id") ?? "").trim(),
-          user_id: String(form.get("user_id") ?? "").trim(),
-          notes: String(form.get("notes") ?? "").trim(),
+          email: String(data.get("email") ?? "").trim(),
+          phone: String(data.get("phone") ?? "").trim(),
+          office_id: officeId.trim(),
+          user_id: userId.trim(),
+          notes: String(data.get("notes") ?? "").trim(),
           source: "hq",
         },
       });
-      event.currentTarget.reset();
+      setOfficeId("");
+      setUserId("");
+      form.reset();
       tell("Katılımcı eklendi.");
       list.reload();
     } catch (reason) {
@@ -124,7 +133,7 @@ function ParticipantList({
       <Notice message={banner.message} error={banner.error} />
       {list.loading ? <p>Yükleniyor…</p> : null}
       {list.error ? <ErrorNote message={list.error} onRetry={list.reload} /> : null}
-      {!list.loading && !list.error && list.rows.length === 0 ? <EmptyState message="Katılımcı yok." /> : null}
+      {!list.loading && !list.error && list.rows.length === 0 ? <EmptyState message="Web başvuruları bu listeye henüz otomatik düşmeyebilir" /> : null}
       {list.rows.length > 0 ? (
         <div className="ux-table-wrap">
           <table className="ux-table">
@@ -174,8 +183,30 @@ function ParticipantList({
             <label className={styles.stack}>Soyad<input name="last_name" /></label>
             <label className={styles.stack}>E-posta<input name="email" type="email" /></label>
             <label className={styles.stack}>Telefon<input name="phone" /></label>
-            <label className={styles.stack}>Ofis no<input name="office_id" inputMode="numeric" /></label>
-            <label className={styles.stack}>Danışman no<input name="user_id" inputMode="numeric" /></label>
+            <label className={styles.stack}>Ofis
+              <select
+                name="office_id"
+                value={officeId}
+                onChange={(event) => {
+                  setOfficeId(event.target.value);
+                  setUserId("");
+                }}
+              >
+                <option value="">Ofis seçin</option>
+                {offices.map((office) => (
+                  <option key={office.id} value={String(office.id)}>{office.name}</option>
+                ))}
+              </select>
+            </label>
+            <AdvisorSelect
+              className={styles.stack}
+              label="Danışman"
+              value={userId}
+              placeholder="Danışman seçin"
+              advisors={advisors.advisors}
+              empty={advisors.empty}
+              onChange={setUserId}
+            />
             <label className={styles.stack}>Not<input name="notes" /></label>
           </div>
           <button className="glass-btn" type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Ekle"}</button>

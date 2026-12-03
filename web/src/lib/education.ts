@@ -174,10 +174,87 @@ export function formatIsoDate(today: Date): string {
   return `${today.getFullYear()}-${month}-${day}`;
 }
 
-export function isPeriodLocked(row: EducationRow, today = new Date()): boolean {
-  if (row.period_locked === true || row.period_locked === 1 || row.period_locked === "1") return true;
+export function isManualPeriodLock(row: EducationRow): boolean {
+  return row.period_locked === true || row.period_locked === 1 || row.period_locked === "1";
+}
+
+export function periodEndIso(row: EducationRow): string {
   const end = typeof row.period_end === "string" ? row.period_end.slice(0, 10) : "";
-  return /^\d{4}-\d{2}-\d{2}$/.test(end) && end < formatIsoDate(today);
+  return /^\d{4}-\d{2}-\d{2}$/.test(end) ? end : "";
+}
+
+export function isPeriodEnded(row: EducationRow, today = new Date()): boolean {
+  const end = periodEndIso(row);
+  return end !== "" && end < formatIsoDate(today);
+}
+
+export function isPeriodLocked(row: EducationRow, today = new Date()): boolean {
+  return isManualPeriodLock(row) || isPeriodEnded(row, today);
+}
+
+/** Super admin may unlock only a manual lock whose end date has not passed. */
+export function canUnlockPeriod(row: EducationRow, today = new Date()): boolean {
+  return isManualPeriodLock(row) && !isPeriodEnded(row, today);
+}
+
+export function formatTrDate(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return "";
+  return `${match[3]}.${match[2]}.${match[1]}`;
+}
+
+export function periodClosedMessage(row: EducationRow, today = new Date()): string {
+  if (!isPeriodEnded(row, today)) return "";
+  const label = formatTrDate(periodEndIso(row));
+  return label ? `Dönem bitti (${label}), değişiklik kapalı.` : "";
+}
+
+export function partyName(name: unknown, id: unknown): string {
+  if (typeof name === "string" && name.trim()) return name.trim();
+  if (typeof id === "number" && Number.isFinite(id)) return String(id);
+  if (typeof id === "string" && id.trim()) return id.trim();
+  return "—";
+}
+
+export function memberParty(row: EducationRow): { office: string; user: string } {
+  return {
+    office: partyName(row.office_name, row.office_id),
+    user: partyName(row.user_name, row.user_id),
+  };
+}
+
+export type AwardGrantView = {
+  id: string;
+  office: string;
+  advisor: string;
+  period: string;
+  note: string;
+};
+
+export function awardGrants(payload: unknown): { present: boolean; grants: AwardGrantView[] } {
+  const list = grantList(payload);
+  if (!list) return { present: false, grants: [] };
+  return { present: true, grants: list.filter(isRow).map(grantView).filter((grant) => grant.id !== "") };
+}
+
+export function exportFailureMessage(
+  status: number,
+  body: string,
+  generic = "Excel dosyası hazırlanamadı. Tekrar deneyin.",
+): string {
+  let message = "";
+  try {
+    const parsed = JSON.parse(body) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const value = (parsed as Record<string, unknown>).message;
+      if (typeof value === "string") message = value.trim();
+    }
+  } catch {
+    message = "";
+  }
+  if (message) return message;
+  if (status === 422) return "Bu eğitimde indirilecek katılımcı yok.";
+  return generic;
 }
 
 export function videoUrlError(url: string): string | null {
@@ -308,4 +385,33 @@ function positive(value: unknown, fallback: number): number {
 
 function stamp(value: unknown): string {
   return typeof value === "string" ? value.slice(0, 16).replace("T", " ") : "";
+}
+
+function grantList(payload: unknown): unknown[] | null {
+  const root = record(payload);
+  if (Array.isArray(root.grants)) return root.grants;
+  const data = record(root.data);
+  if (Array.isArray(data.grants)) return data.grants;
+  const award = record(data.award ?? root.award);
+  if (Array.isArray(award.grants)) return award.grants;
+  return null;
+}
+
+function grantView(row: EducationRow): AwardGrantView {
+  const id = row.id ?? row.grant_id;
+  const start = typeof row.period_start === "string" ? row.period_start.slice(0, 10) : "";
+  const end = typeof row.period_end === "string" ? row.period_end.slice(0, 10) : "";
+  const period = typeof row.period === "string" && row.period.trim()
+    ? row.period.trim()
+    : [start, end].filter(Boolean).join(" – ") || (typeof row.granted_at === "string" ? row.granted_at.slice(0, 10) : "");
+  const note = typeof row.notes === "string" && row.notes.trim()
+    ? row.notes.trim()
+    : typeof row.note === "string" ? row.note.trim() : "";
+  return {
+    id: typeof id === "string" || typeof id === "number" ? String(id) : "",
+    office: partyName(row.office_name, row.office_id),
+    advisor: partyName(row.user_name, row.user_id),
+    period,
+    note,
+  };
 }

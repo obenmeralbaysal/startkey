@@ -6,7 +6,7 @@ import { EmptyState, ErrorNote } from "@/components/portal/common";
 import { educationCall, failureText, useEducationList, type EducationRow } from "@/components/portal/desk/education/api";
 import { DeleteConfirm, FormSheet, Notice, Pager } from "@/components/portal/desk/education/ui";
 import styles from "@/components/portal/desk/education/education.module.css";
-import { isPeriodLocked, listQuery, localeText } from "@/lib/education";
+import { isManualPeriodLock, listQuery, localeText } from "@/lib/education";
 
 export function RankingsPanel({
   metric,
@@ -21,7 +21,10 @@ export function RankingsPanel({
 }) {
   const [page, setPage] = useState(1);
   const [scope, setScope] = useState("");
+  const [formScope, setFormScope] = useState("brand");
+  const [formClub, setFormClub] = useState("");
   const list = useEducationList(`ranking-titles?${listQuery({ scope, q: "" }, page, { metric })}`);
+  const clubs = useEducationList("clubs?per_page=100");
   const [open, setOpen] = useState(false);
   const [row, setRow] = useState<EducationRow | null>(null);
   const [remove, setRemove] = useState<EducationRow | null>(null);
@@ -44,7 +47,7 @@ export function RankingsPanel({
       return;
     }
     if (nextScope === "club" && !clubId) {
-      tell("Kulüp no gerekli.", true);
+      tell("Kulüp seçin.", true);
       return;
     }
     setBusy(true);
@@ -88,24 +91,25 @@ export function RankingsPanel({
           </select>
         </label>
       </div>
-      {canWrite ? <button className="glass-btn" type="button" onClick={() => { setRow(null); setOpen(true); }}>Yeni sıralama</button> : null}
+      {canWrite ? <button className="glass-btn" type="button" onClick={() => { setRow(null); setFormScope("brand"); setFormClub(""); setOpen(true); }}>Yeni sıralama</button> : null}
       <Notice message={banner.message} error={banner.error} />
       {list.loading ? <p>Yükleniyor…</p> : null}
       {list.error ? <ErrorNote message={list.error} onRetry={list.reload} /> : null}
       {!list.loading && !list.error && list.rows.length === 0 ? <EmptyState message="Sıralama başlığı yok." /> : null}
+      <p className="glass-muted">Bu sürümde yalnız başlık ayarı yapılır; dereceler henüz hesaplanmaz.</p>
       {list.rows.length > 0 ? (
         <div className="ux-table-wrap">
           <table className="ux-table">
             <thead><tr><th>Başlık</th><th>Kapsam</th><th>Adet</th><th>Web</th><th>İşlem</th></tr></thead>
             <tbody>
               {list.rows.map((item) => {
-                const locked = isPeriodLocked(item);
+                const locked = isManualPeriodLock(item);
                 const ranks = Array.isArray(item.ranks) ? item.ranks : null;
                 return (
                   <tr key={String(item.id)}>
                     <td data-label="Başlık">
                       {localeText(item.name)}
-                      {ranks ? <p className="glass-muted">{ranks.length === 0 ? "Derece listesi boş." : `${ranks.length} derece`}</p> : null}
+                      {ranks && ranks.length > 0 ? <p className="glass-muted">{`${ranks.length} derece`}</p> : null}
                     </td>
                     <td data-label="Kapsam">{item.scope === "club" ? "Kulüp" : "Marka"}</td>
                     <td data-label="Adet">{text(item.rank_count) || "25"}</td>
@@ -115,7 +119,7 @@ export function RankingsPanel({
                       <div className={styles.actions}>
                         {canWrite && !locked ? (
                           <>
-                            <button className="glass-btn-lite" type="button" onClick={() => { setRow(item); setOpen(true); }}>Düzenle</button>
+                            <button className="glass-btn-lite" type="button" onClick={() => { setRow(item); setFormScope(text(item.scope) || "brand"); setFormClub(text(item.club_id)); setOpen(true); }}>Düzenle</button>
                             <button className="glass-btn-lite" type="button" onClick={() => void toggleWeb(item)}>{"Web'de göster"}</button>
                             <button className="glass-btn-danger" type="button" onClick={() => setRemove(item)}>Sil</button>
                           </>
@@ -136,12 +140,19 @@ export function RankingsPanel({
           <div className={styles.fields}>
             <label className={styles.stack}>Başlık (TR)<input name="name" defaultValue={localeText(row?.name)} /></label>
             <label className={styles.stack}>Kapsam
-              <select name="scope" defaultValue={text(row?.scope) || "brand"}>
+              <select name="scope" value={formScope} onChange={(event) => setFormScope(event.target.value)}>
                 <option value="brand">Marka</option>
                 <option value="club">Kulüp</option>
               </select>
             </label>
-            <label className={styles.stack}>Kulüp no<input name="club_id" inputMode="numeric" defaultValue={text(row?.club_id)} /></label>
+            <label className={styles.stack}>Kulüp
+              <select name="club_id" value={formClub} onChange={(event) => setFormClub(event.target.value)}>
+                <option value="">Kulüp seçin</option>
+                {clubs.rows.map((club) => (
+                  <option key={String(club.id)} value={String(club.id)}>{localeText(club.name) || text(club.id)}</option>
+                ))}
+              </select>
+            </label>
             <label className={styles.stack}>İlan türü<input name="listing_type" defaultValue={text(row?.listing_type)} /></label>
             <label className={styles.stack}>İşlem türü<input name="transaction_type" defaultValue={text(row?.transaction_type)} /></label>
             <label className={styles.stack}>Sıra adedi<input name="rank_count" type="number" min={1} max={100} defaultValue={text(row?.rank_count) || "25"} /></label>
@@ -159,7 +170,7 @@ export function RankingsPanel({
             </label>
           </div>
           <p className="glass-muted">Dönem yıllık. Derece hesabı bu ekranda yapılmaz.</p>
-          <button className="glass-btn" type="submit" disabled={busy || (row ? isPeriodLocked(row) : false)}>{busy ? "Kaydediliyor…" : "Kaydet"}</button>
+          <button className="glass-btn" type="submit" disabled={busy || (row ? isManualPeriodLock(row) : false)}>{busy ? "Kaydediliyor…" : "Kaydet"}</button>
         </form>
       </FormSheet>
       <DeleteConfirm
