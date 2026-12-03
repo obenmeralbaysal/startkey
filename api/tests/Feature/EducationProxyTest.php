@@ -217,6 +217,123 @@ class EducationProxyTest extends TestCase
         $this->getJson('/api/v1/portal/desk/education/trainings')->assertUnauthorized();
     }
 
+    public function test_award_titles_are_locale_arrays_on_the_way_to_reonix(): void
+    {
+        $cookie = $this->login('is_admin');
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/desk/*' => Http::response([
+                'status' => 'success',
+                'data' => ['id' => 9],
+            ]),
+        ]);
+
+        $this->callWith($cookie)->postJson('/api/v1/portal/desk/education/awards', [
+            'title' => 'Ödül',
+            'title_i18n' => ['tr' => 'Ödül'],
+            'period_start' => '2026-01-01',
+            'period_end' => '2026-12-31',
+        ])->assertOk();
+
+        $this->callWith($cookie)->postJson('/api/v1/portal/desk/education/awards', [
+            'title' => ['tr' => 'X', 'en' => 'Y'],
+            'period_start' => '2026-01-01',
+            'period_end' => '2026-12-31',
+        ])->assertOk();
+
+        $this->callWith($cookie)->putJson('/api/v1/portal/desk/education/awards/4', [
+            'period_locked' => false,
+            'title' => 'Ödül',
+        ])->assertOk();
+
+        $this->callWith($cookie)->putJson('/api/v1/portal/desk/education/awards/5', [
+            'show_on_web' => true,
+        ])->assertOk();
+
+        $this->callWith($cookie)->postJson('/api/v1/portal/desk/education/trainings', $this->training())->assertOk();
+
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+            return $request->method() === 'POST'
+                && $path === '/api/v1/integrations/portal/desk/awards'
+                && is_array($data['title'] ?? null)
+                && $data['title'] === ['tr' => 'Ödül']
+                && ! array_key_exists('title_i18n', $data);
+        });
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+            return $request->method() === 'POST'
+                && $path === '/api/v1/integrations/portal/desk/awards'
+                && ($data['title'] ?? null) === ['tr' => 'X', 'en' => 'Y']
+                && ! array_key_exists('title_i18n', $data);
+        });
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+            return $request->method() === 'PUT'
+                && $path === '/api/v1/integrations/portal/desk/awards/4'
+                && ($data['title'] ?? null) === ['tr' => 'Ödül']
+                && ($data['period_locked'] ?? null) === false;
+        });
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+            return $request->method() === 'PUT'
+                && $path === '/api/v1/integrations/portal/desk/awards/5'
+                && ($data['show_on_web'] ?? null) === true
+                && ! array_key_exists('title', $data)
+                && ! array_key_exists('title_i18n', $data);
+        });
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+            return $request->method() === 'POST'
+                && $path === '/api/v1/integrations/portal/desk/trainings'
+                && ($data['title'] ?? null) === ['tr' => 'Açılış'];
+        });
+    }
+
+    public function test_reonix_validation_sentences_are_relayed_in_turkish(): void
+    {
+        $cookie = $this->login('is_admin');
+        Http::fake(function ($request) {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+            if (str_ends_with($path, '/desk/awards/2')) {
+                return Http::response(['message' => 'Ödül başlığı dizi olmalıdır.'], 422);
+            }
+            if (str_ends_with($path, '/desk/awards/3')) {
+                return Http::response(['message' => 'The name field must be a string.'], 422);
+            }
+
+            return Http::response(['message' => 'The title field must be an array.'], 422);
+        });
+
+        $english = $this->callWith($cookie)->postJson('/api/v1/portal/desk/education/awards', [
+            'title' => 'Ödül',
+            'title_i18n' => ['tr' => 'Ödül'],
+            'period_start' => '2026-01-01',
+            'period_end' => '2026-12-31',
+        ]);
+        $english->assertStatus(422);
+        $english->assertJsonPath('message', 'Başlık alanı geçersiz.');
+        $this->assertStringNotContainsString('must be an array', (string) $english->getContent());
+        $this->assertStringNotContainsString('The title', (string) $english->getContent());
+
+        $this->callWith($cookie)->putJson('/api/v1/portal/desk/education/awards/3', [
+            'title' => ['tr' => 'Ad'],
+        ])->assertStatus(422)->assertJsonPath('message', 'Ad alanı geçersiz.');
+
+        $this->callWith($cookie)->putJson('/api/v1/portal/desk/education/awards/2', [
+            'show_on_web' => true,
+        ])->assertStatus(422)->assertJsonPath('message', 'Ödül başlığı dizi olmalıdır.');
+    }
+
     /**
      * @return array<string, array{0: string}>
      */

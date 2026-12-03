@@ -4,9 +4,10 @@ import { useState, type FormEvent } from "react";
 
 import { EmptyState, ErrorNote, ExportButton, FilterBar } from "@/components/portal/common";
 import { useDeskOffices } from "@/components/portal/desk/hq-pages";
+import { deskAdvisorField, useDeskAdvisors } from "@/components/portal/desk/education/advisors";
 import { educationCall, failureText, useEducationList, type EducationRow } from "@/components/portal/desk/education/api";
 import { DeleteConfirm, Notice, Pager } from "@/components/portal/desk/education/ui";
-import { AdvisorSelect, useOfficeAdvisors } from "@/components/portal/office/advisors";
+import { AdvisorSelect } from "@/components/portal/office/advisors";
 import styles from "@/components/portal/desk/education/education.module.css";
 import { listQuery, localeText, participantExportPath, participantStatusLabel, sourceLabel } from "@/lib/education";
 
@@ -55,7 +56,8 @@ function ParticipantList({
   const { offices } = useDeskOffices();
   const [officeId, setOfficeId] = useState("");
   const [userId, setUserId] = useState("");
-  const advisors = useOfficeAdvisors(Number(officeId) || 0);
+  const advisors = useDeskAdvisors(Number(officeId) || 0);
+  const advisorField = deskAdvisorField(officeId, advisors);
   const [banner, setBanner] = useState({ message: "", error: false });
   const [remove, setRemove] = useState<EducationRow | null>(null);
   const [busy, setBusy] = useState(false);
@@ -202,9 +204,9 @@ function ParticipantList({
               className={styles.stack}
               label="Danışman"
               value={userId}
-              placeholder="Danışman seçin"
-              advisors={advisors.advisors}
-              empty={advisors.empty}
+              placeholder={advisorField.placeholder}
+              advisors={advisorField.advisors}
+              empty={advisorField.empty}
               onChange={setUserId}
             />
             <label className={styles.stack}>Not<input name="notes" /></label>

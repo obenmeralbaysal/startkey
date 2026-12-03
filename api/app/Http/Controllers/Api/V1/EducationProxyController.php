@@ -217,7 +217,7 @@ class EducationProxyController extends Controller
 
     public function storeAward(Request $request): Response
     {
-        return $this->write($request, 'post', 'desk/awards', $this->awardRules(true));
+        return $this->write($request, 'post', 'desk/awards', $this->awardRules(true), false, [], $this->awardTitleMessages(), $this->normalizeAwardTitle(...));
     }
 
     public function showAward(Request $request, int $id): Response
@@ -227,7 +227,7 @@ class EducationProxyController extends Controller
 
     public function updateAward(Request $request, int $id): Response
     {
-        return $this->write($request, 'put', "desk/awards/{$id}", $this->awardRules(false));
+        return $this->write($request, 'put', "desk/awards/{$id}", $this->awardRules(false), false, [], $this->awardTitleMessages(), $this->normalizeAwardTitle(...));
     }
 
     public function destroyAward(Request $request, int $id): Response
@@ -300,17 +300,21 @@ class EducationProxyController extends Controller
     /**
      * @param  array<string, mixed>  $rules
      * @param  array<string, mixed>  $defaults
+     * @param  array<string, string>  $messages
      */
-    private function write(Request $request, string $method, string $path, array $rules, bool $logo = false, array $defaults = []): Response
+    private function write(Request $request, string $method, string $path, array $rules, bool $logo = false, array $defaults = [], array $messages = [], ?callable $prepare = null): Response
     {
         $session = $this->gate($request, true);
         $this->blanks($request);
+        if ($prepare !== null) {
+            $prepare($request);
+        }
         if ($logo && $request->hasFile('logo')) {
             $request->validate([
                 'logo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             ]);
         }
-        $json = $request->validate($rules) + $defaults;
+        $json = $request->validate($rules, $messages) + $defaults;
         $locked = $this->lockRefusal($session, $json);
         if ($locked !== null) {
             return $locked;
@@ -538,9 +542,14 @@ class EducationProxyController extends Controller
     private function awardRules(bool $create): array
     {
         $need = $create ? 'required' : 'sometimes';
-        $rules = [
-            'title' => [$need, 'string', 'max:200'],
-            'title_i18n' => ['nullable', 'array'],
+
+        return [
+            'title' => [$need, 'array'],
+            'title.tr' => [$create ? 'required' : 'required_with:title', 'string', 'max:200'],
+            'title.en' => ['nullable', 'string', 'max:200'],
+            'title.de' => ['nullable', 'string', 'max:200'],
+            'title.ru' => ['nullable', 'string', 'max:200'],
+            'title.ar' => ['nullable', 'string', 'max:200'],
             'category_id' => ['nullable', 'integer', 'min:1'],
             'show_on_web' => ['sometimes', 'boolean'],
             'position' => ['sometimes', 'integer', 'min:0', 'max:10000'],
@@ -548,11 +557,117 @@ class EducationProxyController extends Controller
             'period_end' => ['nullable', 'date_format:Y-m-d'],
             'period_locked' => ['sometimes', 'boolean'],
         ];
-        foreach (self::LOCALES as $locale) {
-            $rules['title_i18n.'.$locale] = ['nullable', 'string', 'max:200'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function awardTitleMessages(): array
+    {
+        $messages = [
+            'title.required' => 'Ödül başlığı (Türkçe) gerekli.',
+            'title.array' => 'Ödül başlığı geçersiz.',
+            'title.tr.required' => 'Ödül başlığı (Türkçe) gerekli.',
+            'title.tr.required_with' => 'Ödül başlığı (Türkçe) gerekli.',
+            'title.tr.string' => 'Ödül başlığı geçersiz.',
+            'title.tr.max' => 'Ödül başlığı en fazla 200 karakter olabilir.',
+        ];
+        foreach (['en', 'de', 'ru', 'ar'] as $locale) {
+            $messages['title.'.$locale.'.string'] = 'Ödül başlığı geçersiz.';
+            $messages['title.'.$locale.'.max'] = 'Ödül başlığı en fazla 200 karakter olabilir.';
         }
 
-        return $rules;
+        return $messages;
+    }
+
+    private function normalizeAwardTitle(Request $request): void
+    {
+        if (! $request->exists('title') && ! $request->exists('title_i18n')) {
+            return;
+        }
+
+        $bag = [];
+        $parsed = false;
+        if ($request->exists('title_i18n')) {
+            $fromI18n = $this->localeStrings($request->input('title_i18n'));
+            if ($fromI18n['parsed']) {
+                $bag = $fromI18n['bag'];
+                $parsed = true;
+            }
+        }
+        if (! $parsed) {
+            $fromTitle = $this->localeStrings($request->input('title'));
+            if ($fromTitle['parsed']) {
+                $bag = $fromTitle['bag'];
+                $parsed = true;
+            }
+        }
+
+        $rawTitle = $request->input('title');
+        $filledFromString = false;
+        if (is_string($rawTitle)) {
+            $text = trim($rawTitle);
+            $tr = trim((string) ($bag['tr'] ?? ''));
+            if ($text !== '' && $tr === '' && ! $this->jsonArray($rawTitle)) {
+                $bag['tr'] = $text;
+                $filledFromString = true;
+            }
+        }
+
+        if (! $parsed && ! $filledFromString) {
+            return;
+        }
+
+        $request->merge(['title' => $bag]);
+        $this->forgetInput($request, 'title_i18n');
+    }
+
+    /**
+     * @return array{parsed: bool, bag: array<string, string>}
+     */
+    private function localeStrings(mixed $value): array
+    {
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+            if (! is_array($decoded)) {
+                return ['parsed' => false, 'bag' => []];
+            }
+            $value = $decoded;
+        }
+        if (! is_array($value)) {
+            return ['parsed' => false, 'bag' => []];
+        }
+
+        $bag = [];
+        foreach (self::LOCALES as $locale) {
+            $item = $value[$locale] ?? null;
+            if (! is_string($item)) {
+                continue;
+            }
+            $item = trim($item);
+            if ($item !== '') {
+                $bag[$locale] = $item;
+            }
+        }
+
+        return ['parsed' => true, 'bag' => $bag];
+    }
+
+    private function jsonArray(string $value): bool
+    {
+        $decoded = json_decode($value, true);
+
+        return is_array($decoded);
+    }
+
+    private function forgetInput(Request $request, string $key): void
+    {
+        $request->request->remove($key);
+        $request->query->remove($key);
+        $json = $request->json();
+        if (is_object($json) && method_exists($json, 'remove')) {
+            $json->remove($key);
+        }
     }
 
     /**
@@ -709,8 +824,46 @@ class EducationProxyController extends Controller
         if (! is_array($json)) {
             return $this->unavailable($upstream->status() >= 400 ? $upstream->status() : 422);
         }
+        if ($upstream->status() >= 400 && is_string($json['message'] ?? null)) {
+            $json['message'] = $this->plainValidationMessage($json['message']);
+        }
 
         return response()->json($json, $upstream->status());
+    }
+
+    private function plainValidationMessage(string $message): string
+    {
+        $matched = preg_match('/^The (.+?) field must be an array\.$/', $message, $match) === 1
+            || preg_match('/^The (.+?) field must be a string\.$/', $message, $match) === 1
+            || preg_match('/^The (.+?) must be a string\.$/', $message, $match) === 1
+            || preg_match('/^The (.+?) field is required\.$/', $message, $match) === 1
+            || preg_match('/^The (.+?) is required\.$/', $message, $match) === 1;
+        if (! $matched) {
+            return $message;
+        }
+
+        return $this->fieldLabel($match[1]).' alanı geçersiz.';
+    }
+
+    private function fieldLabel(string $attribute): string
+    {
+        $labels = [
+            'title' => 'Başlık',
+            'name' => 'Ad',
+            'period_start' => 'Dönem başlangıcı',
+            'period_end' => 'Dönem bitişi',
+            'category_id' => 'Kategori',
+        ];
+        $key = str_replace(' ', '_', strtolower(trim($attribute)));
+        if (isset($labels[$key])) {
+            return $labels[$key];
+        }
+        $head = explode('.', $key)[0];
+        if (isset($labels[$head])) {
+            return $labels[$head];
+        }
+
+        return trim($attribute);
     }
 
     private function unavailable(int $status = 422): Response

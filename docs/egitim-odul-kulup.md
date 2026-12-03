@@ -31,3 +31,7 @@ Ofis ve danışman seçicileri P10 PR #35'ten değişmeden kopyalandı: `web/src
 ## Excel hata metni
 
 `ExportButton` (`href`) başarısız yanıtta gövdeyi `exportFailureMessage` ile gösterir: `message` varsa o, boş/okunamaz ve 422 ise «Bu eğitimde indirilecek katılımcı yok.», aksi halde «Excel dosyası hazırlanamadı. Tekrar deneyin.» P10 PR #35 (birleşmemiş, `feat/3030-reos-p10-musteri-talep`) aynı dosyaya `headers` ve `label` ekler; bu paket o alanları almaz. Birleştirmede çakışma bu dosyadadır.
+
+## Ödül başlığı ve merkez danışman listesi
+
+Ödül yazmalarında vekil, `title` alanını Reonix `desk/awards` çağrısından önce yerelleştirilmiş diziye çevirir (`title.tr` ve diğer diller). `title_i18n` Reonix'e gitmez. Merkez danışman seçicisi `GET portal/desk/consultants` listesini tüm sayfalar ve `per_page=50` ile okur. Ofis vekilindeki üyelik kontrolü aynıdır; P10 dosyalarına dokunulmadı.

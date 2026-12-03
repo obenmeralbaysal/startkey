@@ -4,9 +4,10 @@ import { useState, type FormEvent } from "react";
 
 import { EmptyState, ErrorNote, FilterBar } from "@/components/portal/common";
 import { useDeskOffices } from "@/components/portal/desk/hq-pages";
+import { deskAdvisorField, useDeskAdvisors } from "@/components/portal/desk/education/advisors";
 import { educationCall, failureText, useEducationList, type EducationRow } from "@/components/portal/desk/education/api";
 import { DeleteConfirm, FormSheet, Notice, Pager } from "@/components/portal/desk/education/ui";
-import { AdvisorSelect, useOfficeAdvisors } from "@/components/portal/office/advisors";
+import { AdvisorSelect } from "@/components/portal/office/advisors";
 import styles from "@/components/portal/desk/education/education.module.css";
 import { flattenFields, listQuery, localeText, memberParty } from "@/lib/education";
 
@@ -221,7 +222,8 @@ function Members({
   const { offices } = useDeskOffices();
   const [officeId, setOfficeId] = useState("");
   const [userId, setUserId] = useState("");
-  const advisors = useOfficeAdvisors(Number(officeId) || 0);
+  const advisors = useDeskAdvisors(Number(officeId) || 0);
+  const advisorField = deskAdvisorField(officeId, advisors);
   const [remove, setRemove] = useState<EducationRow | null>(null);
   const [banner, setBanner] = useState({ message: "", error: false });
   const [busy, setBusy] = useState(false);
@@ -288,9 +290,9 @@ function Members({
               className={styles.stack}
               label="Danışman"
               value={userId}
-              placeholder="Danışman seçin"
-              advisors={advisors.advisors}
-              empty={advisors.empty}
+              placeholder={advisorField.placeholder}
+              advisors={advisorField.advisors}
+              empty={advisorField.empty}
               onChange={setUserId}
             />
           </div>

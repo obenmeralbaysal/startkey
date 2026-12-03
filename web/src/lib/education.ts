@@ -267,6 +267,38 @@ export async function collectAwardGrants(
   return grants;
 }
 
+const DESK_ADVISOR_PAGE_CAP = 50;
+
+/** Same shape as the office AdvisorOption. Kept local so this module stays free of the office client. */
+export type DeskAdvisor = { id: number; name: string };
+
+export async function collectDeskAdvisors(
+  fetchPage: (page: number, perPage: number) => Promise<unknown>,
+  perPage = 50,
+): Promise<DeskAdvisor[]> {
+  const size = Math.min(50, Math.max(1, Math.floor(perPage) || 50));
+  const advisors: DeskAdvisor[] = [];
+  const seen = new Set<number>();
+
+  for (let page = 1; page <= DESK_ADVISOR_PAGE_CAP; page += 1) {
+    const payload = await fetchPage(page, size);
+    let added = 0;
+    for (const row of advisorRows(payload)) {
+      const option = deskAdvisor(row);
+      if (!option || seen.has(option.id)) continue;
+      seen.add(option.id);
+      advisors.push(option);
+      added += 1;
+    }
+    const total = advisorTotal(payload);
+    if (added === 0) break;
+    if (total === null) continue;
+    if (total <= 0 || advisors.length >= total) break;
+  }
+
+  return advisors;
+}
+
 export function exportFailureMessage(
   status: number,
   body: string,
@@ -415,6 +447,50 @@ function positive(value: unknown, fallback: number): number {
 
 function stamp(value: unknown): string {
   return typeof value === "string" ? value.slice(0, 16).replace("T", " ") : "";
+}
+
+function advisorRows(payload: unknown): EducationRow[] {
+  const root = record(payload);
+  if (Array.isArray(root.data)) return root.data.filter(isRow);
+  const data = record(root.data);
+  if (Array.isArray(data.data)) return data.data.filter(isRow);
+  if (Array.isArray(data.rows)) return data.rows.filter(isRow);
+  if (Array.isArray(root.rows)) return root.rows.filter(isRow);
+  return [];
+}
+
+function advisorTotal(payload: unknown): number | null {
+  const root = record(payload);
+  const data = record(root.data);
+  const bags = [record(root.pagination), record(data.pagination), record(root.meta), record(data.meta)];
+  for (const key of ["total_items", "total"] as const) {
+    for (const bag of bags) {
+      if (Object.prototype.hasOwnProperty.call(bag, key)) return finiteTotal(bag[key]);
+    }
+  }
+  return null;
+}
+
+function finiteTotal(value: unknown): number | null {
+  const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return Math.floor(parsed);
+}
+
+function deskAdvisor(row: EducationRow): DeskAdvisor | null {
+  const id = advisorId(row.id ?? row.user_id);
+  if (id === null) return null;
+  const first = typeof row.first_name === "string" ? row.first_name.trim() : "";
+  const last = typeof row.last_name === "string" ? row.last_name.trim() : "";
+  const person = `${first} ${last}`.trim();
+  const email = typeof row.email === "string" ? row.email.trim() : "";
+  return { id, name: person || email || String(id) };
+}
+
+function advisorId(value: unknown): number | null {
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) return value;
+  if (typeof value === "string" && /^[1-9]\d*$/.test(value)) return Number(value);
+  return null;
 }
 
 function grantList(payload: unknown): unknown[] | null {

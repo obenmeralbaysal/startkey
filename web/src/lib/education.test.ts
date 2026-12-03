@@ -5,6 +5,7 @@ import {
   applicationOpenLabel,
   awardGrants,
   collectAwardGrants,
+  collectDeskAdvisors,
   canUnlockPeriod,
   canWriteEducation,
   currentYearPeriod,
@@ -210,4 +211,59 @@ test("office cards keep only the caller's rows", () => {
   }]);
   assert.equal(ownAwards({ data: [{ id: 1, title: "Yılın Ofisi", period: "2026", granted_at: "2026-12-01", badge_icon: "/badge.svg" }] })[0]?.title, "Yılın Ofisi");
   assert.equal(ownClubs({ data: [{ id: 8, name: { tr: "Liderler" }, kind: "unlimited" }] })[0]?.kind, "Süresiz");
+});
+
+function consultantPage(ids: number[], total: number, perPage = 20) {
+  return {
+    data: ids.map((id) => ({ id, first_name: "Ada", last_name: String(id), email: `ada${id}@example.com` })),
+    pagination: { current_page: 1, per_page: perPage, total_items: total, total_pages: Math.ceil(total / perPage) },
+  };
+}
+
+test("desk advisors follow total_items across short pages", async () => {
+  const calls: Array<[number, number]> = [];
+  const list = await collectDeskAdvisors(async (page, perPage) => {
+    calls.push([page, perPage]);
+    if (page === 1) return consultantPage(Array.from({ length: 20 }, (_, index) => index + 1), 55, 20);
+    if (page === 2) return consultantPage(Array.from({ length: 20 }, (_, index) => index + 21), 55, 20);
+    return consultantPage(Array.from({ length: 15 }, (_, index) => index + 41), 55, 20);
+  });
+  assert.deepEqual(calls, [[1, 50], [2, 50], [3, 50]]);
+  assert.equal(list.length, 55);
+  assert.equal(list[0]?.name, "Ada 1");
+  assert.equal(list[54]?.id, 55);
+
+  let duplicatePages = 0;
+  const deduped = await collectDeskAdvisors(async (page) => {
+    duplicatePages += 1;
+    if (page === 1) {
+      return {
+        data: [
+          { id: 7, first_name: "  Ece ", last_name: " Demir " },
+          { user_id: 8, email: "ece@example.com" },
+          { email: "skip@example.com" },
+          { id: 7, first_name: "Ece", last_name: "Demir" },
+        ],
+        pagination: { total_items: 9, per_page: 20, current_page: 1, total_pages: 1 },
+      };
+    }
+    return {
+      data: [{ id: 7, first_name: "Ece", last_name: "Demir" }],
+      pagination: { total_items: 9 },
+    };
+  });
+  assert.equal(duplicatePages, 2);
+  assert.deepEqual(deduped, [
+    { id: 7, name: "Ece Demir" },
+    { id: 8, name: "ece@example.com" },
+  ]);
+
+  const empty = await collectDeskAdvisors(async () => ({ data: [], pagination: { total_items: 0 } }));
+  assert.deepEqual(empty, []);
+
+  const named = await collectDeskAdvisors(async () => ({
+    data: [{ id: 3, first_name: "Ada", last_name: "" }],
+    meta: { total: 1 },
+  }));
+  assert.deepEqual(named, [{ id: 3, name: "Ada" }]);
 });

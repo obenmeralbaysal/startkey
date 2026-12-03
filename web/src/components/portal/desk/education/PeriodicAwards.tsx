@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 
 import { EmptyState, ErrorNote } from "@/components/portal/common";
 import { useDeskOffices } from "@/components/portal/desk/hq-pages";
+import { deskAdvisorField, useDeskAdvisors } from "@/components/portal/desk/education/advisors";
 import { educationCall, failureText, useEducationList, type EducationRow } from "@/components/portal/desk/education/api";
 import { AwardWizard } from "@/components/portal/desk/education/AwardWizard";
 import { DeleteConfirm, Notice, Pager, TabBar } from "@/components/portal/desk/education/ui";
-import { AdvisorSelect, useOfficeAdvisors } from "@/components/portal/office/advisors";
+import { AdvisorSelect } from "@/components/portal/office/advisors";
 import styles from "@/components/portal/desk/education/education.module.css";
 import { AWARD_TABS, canUnlockPeriod, collectAwardGrants, isManualAward, isPeriodLocked, listQuery, localeText, periodClosedMessage, type AwardGrantView } from "@/lib/education";
 
@@ -209,7 +210,8 @@ function GrantForm({
   const { offices } = useDeskOffices();
   const [officeId, setOfficeId] = useState("");
   const [userId, setUserId] = useState("");
-  const advisors = useOfficeAdvisors(Number(officeId) || 0);
+  const advisors = useDeskAdvisors(Number(officeId) || 0);
+  const advisorField = deskAdvisorField(officeId, advisors);
   const [grants, setGrants] = useState<AwardGrantView[]>([]);
   const [phase, setPhase] = useState<"load" | "list" | "error">("load");
   const [error, setError] = useState("");
@@ -273,9 +275,9 @@ function GrantForm({
           className={styles.stack}
           label="Danışman"
           value={userId}
-          placeholder="Danışman seçin"
-          advisors={advisors.advisors}
-          empty={advisors.empty}
+          placeholder={advisorField.placeholder}
+          advisors={advisorField.advisors}
+          empty={advisorField.empty}
           onChange={setUserId}
         />
       </div>

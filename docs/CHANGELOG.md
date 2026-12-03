@@ -1,5 +1,6 @@
 ## [2026-12-03]
 
+- **[Bugfix]**: Ödül başlığı vekilde dil dizisi olarak Reonix'e gider. Merkez danışman seçicisi ofis ekibi yerine masa danışman listesini okur. #3034
 - **[Bugfix]**: Hakediş paneli `per_page=100` ister ve `meta.total` tükenene kadar sayfaları okur; ilk sayfadan sonraki kayıtlar da listelenir ve silinebilir. #3034
 - **[Portal]**: Masa hakediş listesi `GET desk/awards/{id}/grants` ile okunur. Excel aktarımı başarısız yanıtta gövde mesajını gösterir. #3034
 - **[Portal]**: Eğitim başvurusu oluşunca Reonix `content/trainings/{external_id}/applications` ucuna iletilir. Reonix hatası yerel kaydı bozmaz. `franchise_staff` Eğitim/Seminer, Ödüller ve Kulüpler bölümlerini okur; yazma düğmeleri gizlenir. #3034
