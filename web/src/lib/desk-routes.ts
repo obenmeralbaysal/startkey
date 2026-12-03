@@ -55,7 +55,7 @@ export function deskPathFromHash(hash: string): string {
 export function deskPathFromNetworkParts(parts: string[] | undefined): string {
   const first = (parts?.[0] ?? "summary").toLowerCase();
   if (first === "offices") return deskPath("ofisler");
-  if (first === "consultants") return deskPath("danismanlar");
+  if (first === "consultants") return deskPath("ekip");
   return deskPath("panel");
 }
 

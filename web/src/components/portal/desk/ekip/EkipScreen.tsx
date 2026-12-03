@@ -1,23 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import styles from "./ekip.module.css";
+import { NewUserSheet } from "./NewUserSheet";
+import { RolesPanel } from "./RolesPanel";
+import { ekipHref, ekipNeedsDefaultTab, ekipTabFromPath, type EkipTab } from "./routes";
 import { TitlesPanel } from "./TitlesPanel";
 import { TransferPanel } from "./TransferPanel";
 import { UsersPanel } from "./UsersPanel";
 
-type Tab = "users" | "transfer" | "titles";
-
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: "users", label: "Kullanıcılar" },
-  { id: "transfer", label: "Toplu Portföy Aktarımı" },
-  { id: "titles", label: "Ünvan Yönetimi" },
+const TABS: Array<{ id: EkipTab; label: string; short: string }> = [
+  { id: "kullanicilar", label: "Kullanıcılar", short: "Kullanıcılar" },
+  { id: "portfoy-aktarimi", label: "Toplu Portföy Aktarımı", short: "Aktarım" },
+  { id: "unvanlar", label: "Ünvan Yönetimi", short: "Ünvanlar" },
+  { id: "roller", label: "Roller", short: "Roller" },
 ];
 
 export function EkipScreen() {
-  const [tab, setTab] = useState<Tab>("users");
-  const [seed, setSeed] = useState<{ officeId: string; fromUserId: string } | null>(null);
+  const pathname = usePathname();
+  const router = useRouter();
+  const search = useSearchParams();
+  const tab = ekipTabFromPath(pathname);
+  const activeRef = useRef<HTMLAnchorElement>(null);
+  const [listVersion, setListVersion] = useState(0);
+
+  useEffect(() => {
+    if (!ekipNeedsDefaultTab(pathname)) return;
+    router.replace(ekipHref("kullanicilar", search), { scroll: false });
+  }, [pathname, router, search]);
+
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [tab]);
 
   return (
     <section className="ux-screen">
@@ -26,24 +43,27 @@ export function EkipScreen() {
           <h1>Ekip Yönetimi</h1>
           <p>Kullanıcı, portföy devri ve ünvan.</p>
         </div>
+        {tab === "kullanicilar" ? <NewUserSheet onCreated={() => setListVersion((current) => current + 1)} /> : null}
       </header>
-      <div className={`glass-segment ${styles.tabs}`} role="tablist" aria-label="Ekip bölümleri">
+      <nav className={`glass-segment ${styles.tabs}`} aria-label="Ekip bölümleri">
         {TABS.map((item) => (
-          <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)}>
-            {item.label}
-          </button>
+          <Link
+            key={item.id}
+            ref={tab === item.id ? activeRef : undefined}
+            href={ekipHref(item.id, search)}
+            aria-current={tab === item.id ? "page" : undefined}
+            title={item.label}
+            aria-label={item.label}
+          >
+            <span className={styles.tabFull}>{item.label}</span>
+            <span className={styles.tabShort}>{item.short}</span>
+          </Link>
         ))}
-      </div>
-      {tab === "users" ? (
-        <UsersPanel
-          onTransfer={(officeId, fromUserId) => {
-            setSeed({ officeId, fromUserId });
-            setTab("transfer");
-          }}
-        />
-      ) : null}
-      {tab === "transfer" ? <TransferPanel seed={seed} /> : null}
-      {tab === "titles" ? <TitlesPanel /> : null}
+      </nav>
+      {tab === "kullanicilar" ? <UsersPanel listVersion={listVersion} /> : null}
+      {tab === "portfoy-aktarimi" ? <TransferPanel /> : null}
+      {tab === "unvanlar" ? <TitlesPanel /> : null}
+      {tab === "roller" ? <RolesPanel /> : null}
     </section>
   );
 }

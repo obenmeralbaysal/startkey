@@ -9,11 +9,12 @@
  * `sub`:
  * - "none" — `/portal/desk/<section>`; extra segments parse as null.
  *   `panel` and `basvurular` keep their historical behaviour and ignore extra segments.
+ *   Optional `tabs` accepts one known segment and the menu path uses the first tab.
  * - "office-id" — optional numeric id (`/portal/desk/<section>/:id`).
  * - "office-id-tab" — optional numeric id and office tab.
  *
- * `aliases` feed the legacy hash map (`#danisman` → basvurular, `#paket` → ofisler).
- * `danisman` and `paket` are hash-only: they are not URL path aliases.
+ * `aliases` feed the legacy hash map (`#danisman` → basvurular, `#paket` → ofisler, `#danismanlar` → ekip).
+ * `danisman`, `paket`, `danismanlar` and `consultants` are hash-only: they are not URL path aliases.
  */
 
 export type DeskMenuIcon = "chart" | "inbox" | "grid" | "people" | "tag" | "wallet";
@@ -25,16 +26,16 @@ export type DeskSectionDef = {
   readonly adminOnly: boolean;
   readonly aliases: readonly string[];
   readonly sub: "none" | "office-id" | "office-id-tab";
+  readonly tabs?: readonly string[];
 };
 
 export const DESK_SECTION_DEFS = [
   { section: "panel", label: "Panel", icon: "chart", adminOnly: false, aliases: ["panel"], sub: "none" },
   { section: "basvurular", label: "Başvurular", icon: "inbox", adminOnly: false, aliases: ["basvurular", "basvuru", "danisman"], sub: "none" },
   { section: "ofisler", label: "Ofisler", icon: "grid", adminOnly: false, aliases: ["ofisler", "ofis", "paket"], sub: "office-id-tab" },
-  { section: "danismanlar", label: "Danışmanlar", icon: "people", adminOnly: true, aliases: [], sub: "none" },
   { section: "portfoyler", label: "Portföyler", icon: "tag", adminOnly: true, aliases: [], sub: "none" },
   { section: "aidat", label: "Aidat", icon: "wallet", adminOnly: true, aliases: [], sub: "office-id" },
-  { section: "ekip", label: "Ekip Yönetimi", icon: "people", adminOnly: true, aliases: [], sub: "none" },
+  { section: "ekip", label: "Ekip Yönetimi", icon: "people", adminOnly: true, aliases: ["danismanlar", "consultants"], sub: "none", tabs: ["kullanicilar", "portfoy-aktarimi", "unvanlar", "roller"] },
   { section: "bolgeler", label: "Ofis/Bölge Yönetimi", icon: "grid", adminOnly: true, aliases: [], sub: "none" },
 ] as const satisfies readonly DeskSectionDef[];
 
@@ -55,7 +56,7 @@ export type OfficeTab = (typeof OFFICE_TAB_DEFS)[number]["id"];
 export const OFFICE_TABS: readonly OfficeTab[] = OFFICE_TAB_DEFS.map((tab) => tab.id);
 
 /** Hash-only aliases. They redirect old anchors and do not parse as path segments. */
-const HASH_ONLY_ALIASES = new Set(["danisman", "paket"]);
+const HASH_ONLY_ALIASES = new Set(["danisman", "paket", "danismanlar", "consultants"]);
 
 /**
  * Sections that historically ignore extra path segments.
@@ -97,6 +98,9 @@ export function deskPathWith(
   if (def?.sub === "office-id" && id) {
     return `/portal/desk/${section}/${encodeURIComponent(id)}`;
   }
+  if (def?.tabs && def.tabs.length > 0) {
+    return `/portal/desk/${section}/${def.tabs[0]}`;
+  }
   return `/portal/desk/${section}`;
 }
 
@@ -110,7 +114,14 @@ export function parseDeskPartsWith(
   const def = defs.find((item) => item.section === first || item.aliases.some((alias) => alias === first && !HASH_ONLY_ALIASES.has(alias)));
   if (!def) return null;
   if (def.sub === "none") {
-    if ((list[1] ?? "") !== "" && !IGNORE_EXTRA_SECTIONS.has(def.section)) return null;
+    const extra = (list[1] ?? "").toLowerCase();
+    if (extra !== "") {
+      const tabs = def.tabs ?? [];
+      if (tabs.includes(extra) && (list[2] ?? "") === "") {
+        return { section: def.section, officeId: null, officeTab: null };
+      }
+      if (!IGNORE_EXTRA_SECTIONS.has(def.section)) return null;
+    }
     return { section: def.section, officeId: null, officeTab: null };
   }
   if (def.sub === "office-id") {

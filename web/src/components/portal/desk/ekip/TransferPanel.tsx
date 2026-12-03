@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { ErrorNote } from "@/components/portal/common";
@@ -50,10 +51,13 @@ function readPortfolios(value: unknown): PortfolioRow[] {
   return rows;
 }
 
-export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: string } | null }) {
+export function TransferPanel() {
+  const search = useSearchParams();
+  const seedOffice = search.get("office_id") ?? "";
+  const seedFrom = search.get("from_user_id") ?? "";
   const [offices, setOffices] = useState<OfficeOption[]>([]);
-  const [officeId, setOfficeId] = useState(seed?.officeId ?? "");
-  const [fromUserId, setFromUserId] = useState(seed?.fromUserId ?? "");
+  const [officeId, setOfficeId] = useState(seedOffice);
+  const [fromUserId, setFromUserId] = useState(seedFrom);
   const [toUserId, setToUserId] = useState("");
   const [people, setPeople] = useState<TeamUser[]>([]);
   const [portfolios, setPortfolios] = useState<PortfolioRow[]>([]);
@@ -78,12 +82,11 @@ export function TransferPanel({ seed }: { seed: { officeId: string; fromUserId: 
   }, []);
 
   useEffect(() => {
-    if (!seed) return;
-    setOfficeId(seed.officeId);
-    setFromUserId(seed.fromUserId);
+    setOfficeId(seedOffice);
+    setFromUserId(seedFrom);
     setToUserId("");
     setNotice("");
-  }, [seed]);
+  }, [seedOffice, seedFrom]);
 
   useEffect(() => {
     setSelection(allSelected());

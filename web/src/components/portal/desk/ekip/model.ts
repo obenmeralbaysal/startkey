@@ -24,6 +24,7 @@ export type TeamUser = {
   can_publish_without_approval: boolean | null;
   portfolio_count: number;
   myk_document: MykDocument | null;
+  has_photo: boolean;
 };
 
 export type Inventory = {
@@ -89,6 +90,7 @@ export function readUser(value: unknown): TeamUser | null {
     myk_document: hasDocument
       ? { valid_until: text(document.valid_until) || null, original_name: text(document.original_name) || null }
       : null,
+    has_photo: record.has_photo === true,
   };
 }
 

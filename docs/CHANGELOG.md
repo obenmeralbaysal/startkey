@@ -1,3 +1,7 @@
+## [2026-12-03]
+
+- **[Portal]**: Danışmanlar ekranı Ekip Yönetimi ile birleşti. Menüde tek madde kalır; Kullanıcılar, Toplu Portföy Aktarımı, Ünvan Yönetimi ve Roller kendi adreslerine gider. Eski `/portal/desk/danismanlar` kalıcı olarak Kullanıcılar sekmesine döner. #3024
+
 ## [2026-12-02]
 
 - **[Portal]**: Genel Merkez masasına Ekip Yönetimi ve Ofis/Bölge Yönetimi eklendi. Ofis kartında telefon dahil profil alanları yerinde düzenlenir. Kullanıcı pasife alma, portföy devri, MYK belgesi ve bölge bağlantısı StartKey üzerinden Reonix’e gider. #3024

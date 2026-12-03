@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ErrorNote, FilterBar } from "@/components/portal/common";
+import { SiteImageField } from "@/components/portal/desk/SiteImageField";
 import { Sheet } from "@/components/portal/shell";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { formatDisplayDate, localToday } from "@/components/portal/desk/office/office-profile-logic";
@@ -11,11 +13,17 @@ import { hqCall, readOffices, readRoles, roleLabel, type OfficeOption, type Role
 import styles from "./ekip.module.css";
 import { actionErrorMessage, confirmDialogErrors, membershipDialogErrors, mykExpired, mykFileError, publishChoiceFromApi, publishChoiceToApi, publishPermissionLabel, type PublishChoice } from "./logic";
 import { personName, readInventory, readUser, readUsers, type Inventory, type TeamUser } from "./model";
+import { ekipHref } from "./routes";
 
 const FILTERS = { q: "", office_id: "", role: "", status: "active" };
 
-export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, fromUserId: string) => void }) {
-  const [page, setPage] = useState(1);
+export function UsersPanel({ listVersion = 0 }: { listVersion?: number }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const initialPage = Number(search.get("page"));
+  const [page, setPage] = useState(Number.isFinite(initialPage) && initialPage > 1 ? Math.floor(initialPage) : 1);
+  const seenFilters = useRef<string | null>(null);
   const [rows, setRows] = useState<TeamUser[] | null>(null);
   const [pages, setPages] = useState(1);
   const [error, setError] = useState("");
@@ -24,8 +32,16 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
   const [roles, setRoles] = useState<RoleOption[]>(readRoles([]));
   const [filters, setFilters] = useState(FILTERS);
   const applyFilters = useCallback((next: typeof FILTERS) => {
+    const key = JSON.stringify(next);
     setFilters(next);
-    setPage(1);
+    if (seenFilters.current === null) {
+      seenFilters.current = key;
+      return;
+    }
+    if (seenFilters.current !== key) {
+      seenFilters.current = key;
+      setPage(1);
+    }
   }, []);
   const [revision, setRevision] = useState(0);
   const [menu, setMenu] = useState<TeamUser | null>(null);
@@ -33,6 +49,21 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
   const [suspend, setSuspend] = useState<TeamUser | null>(null);
   const [offboard, setOffboard] = useState<TeamUser | null>(null);
   const [myk, setMyk] = useState<TeamUser | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    if (listVersion === 0) return;
+    setRevision((current) => current + 1);
+  }, [listVersion]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(search.toString());
+    if (page <= 1) params.delete("page");
+    else params.set("page", String(page));
+    const query = params.toString();
+    if (query === search.toString()) return;
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [page, pathname, router, search]);
 
   useEffect(() => {
     hqCall<unknown[]>("/api/v1/portal/desk/offices").then((result) => {
@@ -75,6 +106,13 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
     setRevision((current) => current + 1);
   }
 
+  function openTransfer(officeId: string, fromUserId: string) {
+    const params = new URLSearchParams(search.toString());
+    params.set("office_id", officeId);
+    params.set("from_user_id", fromUserId);
+    router.push(ekipHref("portfoy-aktarimi", params));
+  }
+
   return (
     <>
       <FilterBar filterKey="hq-ekip" defaults={FILTERS}>
@@ -88,6 +126,15 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
                 onChange={(event) => setValues({ ...values, q: event.target.value })}
               />
             </label>
+            <button
+              className={`glass-btn-lite ${styles.tap} ${styles.filterToggle}`}
+              type="button"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((current) => !current)}
+            >
+              {filtersOpen ? "Filtreleri gizle" : "Diğer filtreler"}
+            </button>
+            <div className={styles.filterExtra} data-open={filtersOpen ? "true" : "false"}>
             <label>
               Ofis
               <select
@@ -123,6 +170,7 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
                 <option value="all">Hepsi</option>
               </select>
             </label>
+            </div>
           </>
         )}
       </FilterBar>
@@ -151,7 +199,15 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
                 const expired = mykExpired(row.myk_document?.valid_until, localToday());
                 return (
                   <tr key={`${row.office_id}-${row.user_id}`}>
-                    <td data-label="Ad Soyad"><strong>{personName(row)}</strong><p className="glass-muted">{row.email}</p></td>
+                    <td data-label="Ad Soyad">
+                      <div className={styles.person}>
+                        <UserAvatar user={row} />
+                        <div>
+                          <strong>{personName(row)}</strong>
+                          <p className="glass-muted">{row.email}</p>
+                        </div>
+                      </div>
+                    </td>
                     <td data-label="Ofis">{row.office_name || "—"}</td>
                     <td data-label="Rol">{roleLabel(row.role)}</td>
                     <td data-label="Ünvan">{row.title_name || "—"}</td>
@@ -188,12 +244,12 @@ export function UsersPanel({ onTransfer }: { onTransfer: (officeId: string, from
             ) : (
               <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { setSuspend(menu); setMenu(null); }}>Pasife al</button>
             )}
-            <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { onTransfer(String(menu.office_id), String(menu.user_id)); setMenu(null); }}>Portföyleri devret</button>
+            <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => { openTransfer(String(menu.office_id), String(menu.user_id)); setMenu(null); }}>Portföyleri devret</button>
             <button className={`glass-btn-danger ${styles.tap}`} type="button" onClick={() => { setOffboard(menu); setMenu(null); }}>Arşive Gönder</button>
           </div>
         ) : null}
       </Sheet>
-      <EditDialog user={edit} peers={rows ?? []} onClose={() => setEdit(null)} onSaved={(next) => { setEdit(null); replaceRow(setRows, next); }} />
+      <EditDialog user={edit} peers={rows ?? []} onClose={() => setEdit(null)} onSaved={(next) => { setEdit(null); replaceRow(setRows, next); }} onChanged={reload} />
       <SuspendDialog user={suspend} onClose={() => setSuspend(null)} onDone={(next) => { setSuspend(null); if (next) replaceRow(setRows, next); else reload(); }} />
       <OffboardDialog user={offboard} onClose={() => setOffboard(null)} onDone={() => { setOffboard(null); reload(); }} />
       <MykDialog user={myk} onClose={() => setMyk(null)} onChanged={reload} />
@@ -210,7 +266,28 @@ function FilterSync({ values, onChange }: { values: typeof FILTERS; onChange: (v
 }
 
 function replaceRow(setRows: (value: TeamUser[] | null | ((current: TeamUser[] | null) => TeamUser[] | null)) => void, next: TeamUser) {
-  setRows((current) => current ? current.map((row) => row.user_id === next.user_id && row.office_id === next.office_id ? next : row) : current);
+  setRows((current) => current ? current.map((row) => {
+    if (row.user_id !== next.user_id || row.office_id !== next.office_id) return row;
+    return { ...next, has_photo: next.has_photo || row.has_photo };
+  }) : current);
+}
+
+function UserAvatar({ user }: { user: TeamUser }) {
+  const name = personName(user);
+  if (user.has_photo) {
+    return (
+      <span className={styles.avatar}>
+        <img src={`/api/v1/catalogue/media/consultants/${user.user_id}`} alt="" width={32} height={32} />
+      </span>
+    );
+  }
+  return <span className={styles.avatar} aria-hidden="true">{initials(name)}</span>;
+}
+
+function initials(name: string): string {
+  const parts = name.split(/\s+/).filter((part) => part !== "" && part !== "—");
+  const letters = parts.slice(0, 2).map((part) => part.charAt(0).toLocaleUpperCase("tr"));
+  return letters.join("") || "—";
 }
 
 function EditDialog({
@@ -218,11 +295,13 @@ function EditDialog({
   peers,
   onClose,
   onSaved,
+  onChanged,
 }: {
   user: TeamUser | null;
   peers: TeamUser[];
   onClose: () => void;
   onSaved: (user: TeamUser) => void;
+  onChanged: () => void;
 }) {
   const [roleId, setRoleId] = useState("");
   const [titleId, setTitleId] = useState("");
@@ -294,6 +373,16 @@ function EditDialog({
 
   return (
     <Sheet open={user !== null} title="Düzenle" onClose={onClose}>
+      {user ? (
+        <SiteImageField
+          label="Kullanıcı görseli"
+          uploadUrl={`/api/v1/portal/offices/${user.office_id}/users/${user.user_id}/photo`}
+          fieldName="photo"
+          previewUrl={user.has_photo ? `/api/v1/catalogue/media/consultants/${user.user_id}` : null}
+          hasImage={user.has_photo}
+          onChanged={onChanged}
+        />
+      ) : null}
       {message ? <ErrorNote message={message} /> : null}
       <div className="glass-fields">
         <label>
