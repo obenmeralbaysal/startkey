@@ -140,7 +140,7 @@ export function Meetings() {
             }}
           />
         </label>
-        <button className="glass-btn" type="button" style={tap} onClick={() => void upload(true)}>Excel'den Al</button>
+        <button className="glass-btn" type="button" style={tap} onClick={() => void upload(true)}>{"Excel'den Al"}</button>
         {preview ? <button className="glass-btn" type="button" style={tap} onClick={() => void upload(false)}>İçe aktar</button> : null}
       </div>
       {preview ? (
