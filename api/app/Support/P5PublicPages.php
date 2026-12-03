@@ -6,6 +6,13 @@ class P5PublicPages
 {
     public function payload(string $locale, string $path): ?array
     {
+        foreach (['privacy', 'cookies'] as $key) {
+            $paths = config('site.corporate.'.$key.'.lists.'.$locale, []);
+            if (in_array($path, $paths, true)) {
+                return $this->legalPage($key, $locale, $path);
+            }
+        }
+
         foreach (['documents' => 'documents', 'career' => 'career', 'appraisal' => 'appraisal'] as $key => $kind) {
             $paths = config('site.corporate.'.$key.'.lists.'.$locale, []);
             if (in_array($path, $paths, true)) {
@@ -14,6 +21,35 @@ class P5PublicPages
         }
 
         return null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function legalPage(string $key, string $locale, string $path): array
+    {
+        $copy = $this->copy($locale);
+        $heading = $copy[$key] ?? $copy['privacy'];
+        $alternates = $key === 'cookies'
+            ? ['tr' => '/cerez-politikasi', 'en' => '/en/cookie-policy', 'de' => '/de/cookie-richtlinie']
+            : ['tr' => '/gizlilik-politikasi', 'en' => '/en/privacy-policy', 'de' => '/de/datenschutz'];
+
+        return [
+            'kind' => 'cms-page',
+            'key' => $key,
+            'heading' => $heading,
+            'bodyHtml' => 'Bu sayfa yakında yayınlanacak.',
+            'breadcrumb' => [
+                'heading' => $heading,
+                'trail' => [
+                    ['href' => '/'.$locale, 'label' => $copy['home']],
+                    ['href' => null, 'label' => $heading],
+                ],
+            ],
+            'meta' => ['title' => $heading],
+            'alternates' => $alternates,
+            'urlPath' => $path,
+        ];
     }
 
     /**
@@ -63,6 +99,8 @@ class P5PublicPages
                 'submit' => 'Gönder',
                 'captchaError' => 'Doğrulama zorunludur.',
                 'kvkk' => 'KVKK metnini okudum ve kabul ediyorum.',
+                'privacy' => 'Gizlilik',
+                'cookies' => 'Çerez',
             ],
             'en' => [
                 'home' => 'Home',
@@ -72,6 +110,8 @@ class P5PublicPages
                 'submit' => 'Send',
                 'captchaError' => 'Verification is required.',
                 'kvkk' => 'KVKK metnini okudum ve kabul ediyorum.',
+                'privacy' => 'Privacy',
+                'cookies' => 'Cookies',
             ],
             'de' => [
                 'home' => 'Startseite',
@@ -81,6 +121,8 @@ class P5PublicPages
                 'submit' => 'Senden',
                 'captchaError' => 'Verifizierung ist erforderlich.',
                 'kvkk' => 'KVKK metnini okudum ve kabul ediyorum.',
+                'privacy' => 'Datenschutz',
+                'cookies' => 'Cookies',
             ],
         ];
 

@@ -78,7 +78,7 @@ export function DocumentsPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               <td data-label="Kategori">{textOf(row, "category_name")}</td>
               <td data-label="Tarih">{textOf(row, "document_date")}</td>
               <td data-label="Dil">{textOf(row, "locale")}</td>
-              <td data-label="İndir"><button className="glass-btn-lite" type="button" onClick={() => void downloadP5(`hq/site/documents/${textOf(row, "id")}/download`, "dosya")}>İndir</button></td>
+              <td data-label="İndir"><button className="glass-btn-lite" type="button" onClick={() => void downloadP5(`hq/site/documents/${textOf(row, "id")}/download`, "dosya").then((message) => { if (message) setError(message); })}>İndir</button></td>
               <td data-label="Düzenle"><button className="glass-btn-lite" type="button" onClick={() => setEditing(row)}>Düzenle</button></td>
               <td data-label="Sil"><button className="glass-btn-lite" type="button" onClick={() => void remove(textOf(row, "id"))}>Sil</button></td>
             </tr>

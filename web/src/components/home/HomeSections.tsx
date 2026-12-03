@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+
 import { AboutBrand } from "@/components/home/AboutBrand";
 import { AboutOwnOffice, AboutWhyFranchise } from "@/components/home/AboutFranchise";
 import { AddListing } from "@/components/home/AddListing";
@@ -37,6 +39,16 @@ export function HomeSections({
     <>
       {plan.map((section) => {
         if (!section.visible) return null;
+        if (section.key === "heroSearch") {
+          if (heroShown) return null;
+          heroShown = true;
+          return (
+            <div key="hero-search">
+              {content.cmsSlides && content.cmsSlides.length > 0 ? <CmsSlider slides={content.cmsSlides} /> : null}
+              <HeroSearch content={content.heroSearch} locale={locale} />
+            </div>
+          );
+        }
         if (section.key === "hero" || section.key === "search") {
           const showHero = visible.has("hero");
           const showSearch = visible.has("search");
@@ -55,6 +67,15 @@ export function HomeSections({
         if (section.key === "offices") return <OfficeMapSection key={section.key} offices={data.offices} locale={locale} />;
         if (section.key === "featured") {
           return <FeaturedProperties key={section.key} titleHtml={content.featured.titleHtml} properties={data.featuredProperties} />;
+        }
+        if (section.key === "about") {
+          return (
+            <Fragment key={section.key}>
+              <AboutBrand content={content.about1} />
+              <AboutOwnOffice content={content.about2} />
+              <AboutWhyFranchise content={content.about3} />
+            </Fragment>
+          );
         }
         if (section.key === "about1") return <AboutBrand key={section.key} content={content.about1} />;
         if (section.key === "about2") return <AboutOwnOffice key={section.key} content={content.about2} />;

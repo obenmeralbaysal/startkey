@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
 import { Skeleton } from "@/components/portal/office/ui";
-import { LOCALE_FALLBACK_NOTE, filterNews, type NewsLocaleDraft, type NewsRow } from "@/lib/desk-website";
+import { LOCALE_FALLBACK_NOTE, commitChips, filterNews, type NewsLocaleDraft, type NewsRow } from "@/lib/desk-website";
 
 import { failureText, isRecord, itemsOf, p5, textOf } from "./api";
 
@@ -125,18 +125,43 @@ function NewsForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
           Anahtar kelimeler
           <input
             value={chip}
-            onChange={(event) => setChip(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (!value.includes(",")) {
+                setChip(value);
+                return;
+              }
+              setLocales({ ...locales, [locale]: { ...current, keywords: commitChips(current.keywords, value) } });
+              setChip("");
+            }}
+            onBlur={() => {
+              if (!chip.trim()) return;
+              setLocales({ ...locales, [locale]: { ...current, keywords: commitChips(current.keywords, chip) } });
+              setChip("");
+            }}
             onKeyDown={(event) => {
               if (event.key !== "Enter") return;
               event.preventDefault();
-              const next = chip.trim();
-              if (!next) return;
-              setLocales({ ...locales, [locale]: { ...current, keywords: [...current.keywords, next] } });
+              if (!chip.trim()) return;
+              setLocales({ ...locales, [locale]: { ...current, keywords: commitChips(current.keywords, chip) } });
               setChip("");
             }}
           />
         </label>
-        <div className="web-row">{current.keywords.map((word) => <span key={word}>{word}</span>)}</div>
+        <div className="web-row">
+          {current.keywords.map((word, index) => (
+            <span className="web-chip" key={`${word}-${index}`}>
+              {word}
+              <button
+                type="button"
+                aria-label="Kaldır"
+                onClick={() => setLocales({ ...locales, [locale]: { ...current, keywords: current.keywords.filter((_, item) => item !== index) } })}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
       </div>
       <div className="web-row">
         <button className="glass-btn" type="submit">Kaydet</button>

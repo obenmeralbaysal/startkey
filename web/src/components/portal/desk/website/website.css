@@ -6,19 +6,71 @@
 
 .web-tabs {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 12px;
   max-width: 100%;
   margin: 0 0 12px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
+}
+
+.web-tab-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.web-tab-label {
+  flex: 1 0 100%;
+  margin: 0;
+  font-weight: 600;
 }
 
 .web-tabs a {
   display: inline-flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   align-items: center;
   min-height: var(--tap);
+  max-width: 100%;
+  text-align: center;
   text-decoration: none;
+  white-space: normal;
+}
+
+.web-popup-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.web-popup-layout > * {
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.web-preview {
+  min-width: 0;
+  max-width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line, #e3e6ec);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.web-preview img,
+.web-slide img {
+  max-width: 100%;
+  height: auto;
+}
+
+.web-chip button {
+  min-width: var(--tap);
+  min-height: var(--tap);
 }
 
 .web-screen button,

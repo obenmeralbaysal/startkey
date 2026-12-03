@@ -2,20 +2,38 @@
 
 import { useEffect, useState } from "react";
 
-import { Skeleton } from "@/components/portal/office/ui";
+import { getHomepageContent } from "@/content/homepage";
+import { ConfirmDialog, Skeleton } from "@/components/portal/office/ui";
 import {
   ANALYTICS_HINT,
   HOMEPAGE_SECTION_KEYS,
+  HOMEPAGE_SECTION_LABELS,
   LOCALIZED_BLOCKS,
   analyticsFieldError,
   analyticsPayload,
+  canonicalizeSections,
+  commitChips,
+  defaultBlockData,
+  menuUrlError,
   moveItem,
   type AnalyticsDraft,
+  type BuiltinHomepage,
 } from "@/lib/desk-website";
+import type { Locale } from "@/lib/locales";
+import { applySectionOrder } from "@/lib/site-cms";
 
 import { failureText, isRecord, p5, p5Form, textOf } from "./api";
 
 type Row = { locale: string | null; data: Record<string, unknown> };
+
+function contentLocale(code: string): Locale {
+  return code === "en" || code === "de" ? code : "tr";
+}
+
+function homeSections(data: Record<string, unknown>): Record<string, unknown> {
+  const sections = canonicalizeSections(arrayOf(data.sections).map((item) => ({ key: textOf(item, "key"), visible: item.visible !== false })));
+  return { ...data, sections: applySectionOrder([...HOMEPAGE_SECTION_KEYS], sections) };
+}
 
 export function BlockPanel({ block, showBanners = false }: { block: string; showBanners?: boolean }) {
   const localized = LOCALIZED_BLOCKS.has(block);
@@ -23,32 +41,50 @@ export function BlockPanel({ block, showBanners = false }: { block: string; show
   const [rows, setRows] = useState<Row[]>([]);
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const [banners, setBanners] = useState<Record<string, unknown>>({ slides: [] });
+  const [baseline, setBaseline] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [pendingLocale, setPendingLocale] = useState<string | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+  const dirty = JSON.stringify({ draft, banners }) !== baseline;
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError("");
+    const homepage = getHomepageContent(contentLocale(locale)) as BuiltinHomepage;
     void p5("hq/site/blocks").then((response) => {
       if (cancelled) return;
       setLoading(false);
       if (!response.ok) {
         setError(failureText(response.status, response.body));
+        setBaseline(JSON.stringify({ draft: {}, banners: { slides: [] } }));
         return;
       }
       const blocks = isRecord(response.body.data) ? response.body.data.blocks : null;
       const bag = isRecord(blocks) ? blocks : {};
-      const next = readRows(bag[block]);
-      setRows(next);
-      setDraft(pick(next, localized ? locale : null, block));
-      if (showBanners) setBanners(pick(readRows(bag.banners), locale, "banners"));
+      const nextRows = readRows(bag[block]);
+      const nextDraft = shape(pick(nextRows, localized ? locale : null, block, homepage), block);
+      const nextBanners = showBanners ? pick(readRows(bag.banners), locale, "banners", {}) : { slides: [] };
+      setRows(nextRows);
+      setDraft(nextDraft);
+      setBanners(nextBanners);
+      setBaseline(JSON.stringify({ draft: nextDraft, banners: nextBanners }));
     });
     return () => {
       cancelled = true;
     };
   }, [block, locale, localized, showBanners]);
+
+  function requestLocale(code: string) {
+    if (code === locale) return;
+    if (dirty) {
+      setPendingLocale(code);
+      return;
+    }
+    setLocale(code);
+  }
 
   function copyFromTurkish() {
     const source = rows.find((row) => row.locale === "tr");
@@ -82,18 +118,22 @@ export function BlockPanel({ block, showBanners = false }: { block: string; show
         return;
       }
     }
+    setBaseline(JSON.stringify({ draft, banners }));
     setNotice("Kaydedildi.");
   }
 
   async function resetBlock() {
-    if (!window.confirm("Varsayılana dönülsün mü?")) return;
     const query = localized ? `?locale=${locale}` : "";
     const response = await p5(`hq/site/blocks/${block}${query}`, { method: "DELETE" });
     if (!response.ok) {
       setError(failureText(response.status, response.body));
       return;
     }
-    setDraft(emptyBlock(block));
+    const homepage = getHomepageContent(contentLocale(locale)) as BuiltinHomepage;
+    const next = shape(defaultBlockData(block, homepage) ?? emptyBlock(block), block);
+    setDraft(next);
+    setRows((current) => current.filter((row) => row.locale !== (localized ? locale : null)));
+    setBaseline(JSON.stringify({ draft: next, banners }));
     setNotice("Varsayılan içeriğe dönüldü.");
   }
 
@@ -107,7 +147,7 @@ export function BlockPanel({ block, showBanners = false }: { block: string; show
       {localized ? (
         <div className="web-row">
           {["tr", "en", "de"].map((code) => (
-            <button key={code} className={locale === code ? "glass-btn" : "glass-btn-lite"} type="button" onClick={() => setLocale(code)}>
+            <button key={code} className={locale === code ? "glass-btn" : "glass-btn-lite"} type="button" onClick={() => requestLocale(code)}>
               {code.toUpperCase()}
             </button>
           ))}
@@ -120,15 +160,39 @@ export function BlockPanel({ block, showBanners = false }: { block: string; show
       ) : null}
       <Editor block={block} draft={draft} setDraft={setDraft} errors={analyticsErrors} />
       {showBanners ? (
-        <div>
-          <h3>Banner</h3>
-          <SlidesEditor draft={banners} setDraft={setBanners} />
-        </div>
+        <SlidesEditor
+          draft={banners}
+          setDraft={setBanners}
+          heading="Banner (slider boşsa gösterilir)"
+          note="Slider boşsa sitede bu banner gösterilir."
+        />
       ) : null}
       <div className="web-row">
-        <button className="glass-btn" type="button" onClick={() => void save()}>Kaydet</button>
-        <button className="glass-btn-lite" type="button" onClick={() => void resetBlock()}>Varsayılana dön</button>
+        <button className="glass-btn" type="button" onClick={() => void save()}>{block === "slider" ? "Yayına al" : "Kaydet"}</button>
+        <button className="glass-btn-lite" type="button" onClick={() => setResetOpen(true)}>Varsayılana dön</button>
       </div>
+      <ConfirmDialog
+        open={pendingLocale !== null}
+        title="Dil değiştir"
+        message="Kaydedilmemiş değişiklik var. Yine de dil değiştirilsin mi?"
+        confirmLabel="Değiştir"
+        onConfirm={() => {
+          if (pendingLocale) setLocale(pendingLocale);
+          setPendingLocale(null);
+        }}
+        onCancel={() => setPendingLocale(null)}
+      />
+      <ConfirmDialog
+        open={resetOpen}
+        title="Varsayılana dön"
+        message="Varsayılana dönülsün mü?"
+        confirmLabel="Varsayılana dön"
+        onConfirm={() => {
+          setResetOpen(false);
+          void resetBlock();
+        }}
+        onCancel={() => setResetOpen(false)}
+      />
     </div>
   );
 }
@@ -146,7 +210,7 @@ function Editor({
 }) {
   if (block === "menus") return <MenusEditor draft={draft} setDraft={setDraft} />;
   if (block === "homepage") return <HomepageEditor draft={draft} setDraft={setDraft} />;
-  if (block === "slider" || block === "banners") return <SlidesEditor draft={draft} setDraft={setDraft} />;
+  if (block === "slider" || block === "banners") return <SlidesEditor draft={draft} setDraft={setDraft} heading="Slider Ayarları" />;
   if (block === "seo") return <SeoEditor draft={draft} setDraft={setDraft} />;
   if (block === "faq") return <FaqEditor draft={draft} setDraft={setDraft} />;
   if (block === "contact") return <ContactEditor draft={draft} setDraft={setDraft} />;
@@ -163,21 +227,59 @@ function MenusEditor({ draft, setDraft }: { draft: Record<string, unknown>; setD
   return (
     <div className="web-stack">
       <h3>Menüler</h3>
-      {header.map((item, index) => (
-        <div className="web-row" key={`h-${index}`}>
-          <input aria-label="Etiket" value={textOf(item, "label")} onChange={(event) => setDraft({ ...draft, header: updateAt(header, index, { ...item, label: event.target.value }) })} />
-          <input aria-label="Adres" value={textOf(item, "url")} onChange={(event) => setDraft({ ...draft, header: updateAt(header, index, { ...item, url: event.target.value }) })} />
-          <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, header: moveItem(header, index, -1) })}>Yukarı</button>
-          <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, header: moveItem(header, index, 1) })}>Aşağı</button>
-        </div>
-      ))}
-      <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, header: [...header, { label: "", url: "" }] })}>Satır ekle</button>
+      {header.map((item, index) => {
+        const children = arrayOf(item.children);
+        const urlError = menuUrlError(textOf(item, "url"));
+        return (
+          <div className="web-stack" key={`h-${index}`}>
+            <div className="web-row">
+              <input aria-label="Etiket" value={textOf(item, "label")} onChange={(event) => setDraft({ ...draft, header: updateAt(header, index, { ...item, label: event.target.value }) })} />
+              <input aria-label="Adres" value={textOf(item, "url")} onChange={(event) => setDraft({ ...draft, header: updateAt(header, index, { ...item, url: event.target.value }) })} />
+              <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, header: moveItem(header, index, -1) })}>Yukarı</button>
+              <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, header: moveItem(header, index, 1) })}>Aşağı</button>
+              <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, header: header.filter((_, itemIndex) => itemIndex !== index) })}>Sil</button>
+              <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, header: updateAt(header, index, { ...item, children: [...children, { label: "", url: "" }] }) })}>Alt menü ekle</button>
+            </div>
+            {urlError ? <span role="alert">{urlError}</span> : null}
+            {children.map((child, childIndex) => {
+              const childError = menuUrlError(textOf(child, "url"));
+              return (
+                <div className="web-row" key={`c-${index}-${childIndex}`}>
+                  <input aria-label="Alt etiket" value={textOf(child, "label")} onChange={(event) => setDraft({ ...draft, header: updateAt(header, index, { ...item, children: updateAt(children, childIndex, { ...child, label: event.target.value }) }) })} />
+                  <input aria-label="Alt adres" value={textOf(child, "url")} onChange={(event) => setDraft({ ...draft, header: updateAt(header, index, { ...item, children: updateAt(children, childIndex, { ...child, url: event.target.value }) }) })} />
+                  <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, header: updateAt(header, index, { ...item, children: children.filter((_, itemIndex) => itemIndex !== childIndex) }) })}>Sil</button>
+                  {childError ? <span role="alert">{childError}</span> : null}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+      <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, header: [...header, { label: "", url: "", children: [] }] })}>Satır ekle</button>
       <h3>Footer</h3>
-      {footer.map((item, index) => (
-        <div className="web-row" key={`f-${index}`}>
-          <input aria-label="Başlık" value={textOf(item, "title")} onChange={(event) => setDraft({ ...draft, footer: updateAt(footer, index, { ...item, title: event.target.value }) })} />
-        </div>
-      ))}
+      {footer.map((item, index) => {
+        const links = arrayOf(item.links);
+        return (
+          <div className="web-stack" key={`f-${index}`}>
+            <div className="web-row">
+              <input aria-label="Başlık" value={textOf(item, "title")} onChange={(event) => setDraft({ ...draft, footer: updateAt(footer, index, { ...item, title: event.target.value }) })} />
+              <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, footer: footer.filter((_, itemIndex) => itemIndex !== index) })}>Sil</button>
+            </div>
+            {links.map((link, linkIndex) => {
+              const linkError = menuUrlError(textOf(link, "url"));
+              return (
+                <div className="web-row" key={`fl-${index}-${linkIndex}`}>
+                  <input aria-label="Bağlantı etiketi" value={textOf(link, "label")} onChange={(event) => setDraft({ ...draft, footer: updateAt(footer, index, { ...item, links: updateAt(links, linkIndex, { ...link, label: event.target.value }) }) })} />
+                  <input aria-label="Bağlantı adresi" value={textOf(link, "url")} onChange={(event) => setDraft({ ...draft, footer: updateAt(footer, index, { ...item, links: updateAt(links, linkIndex, { ...link, url: event.target.value }) }) })} />
+                  <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, footer: updateAt(footer, index, { ...item, links: links.filter((_, itemIndex) => itemIndex !== linkIndex) }) })}>Sil</button>
+                  {linkError ? <span role="alert">{linkError}</span> : null}
+                </div>
+              );
+            })}
+            <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, footer: updateAt(footer, index, { ...item, links: [...links, { label: "", url: "" }] }) })}>Bağlantı ekle</button>
+          </div>
+        );
+      })}
       <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, footer: [...footer, { title: "", links: [] }] })}>Sütun ekle</button>
     </div>
   );
@@ -189,105 +291,171 @@ function HomepageEditor({ draft, setDraft }: { draft: Record<string, unknown>; s
   return (
     <div className="web-stack">
       <h3>Anasayfa Düzeni</h3>
-      {keys.map((item, index) => (
-        <div className="web-row" key={textOf(item, "key") || index}>
-          <span>{textOf(item, "key")}</span>
-          <label>
-            Görünür
-            <input
-              type="checkbox"
-              checked={item.visible !== false}
-              onChange={(event) => setDraft({ ...draft, sections: updateAt(keys, index, { ...item, visible: event.target.checked }) })}
-            />
-          </label>
-          <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, sections: moveItem(keys, index, -1) })}>Yukarı</button>
-          <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, sections: moveItem(keys, index, 1) })}>Aşağı</button>
-        </div>
-      ))}
+      {keys.map((item, index) => {
+        const key = textOf(item, "key");
+        if (key === "news") return null;
+        const label = HOMEPAGE_SECTION_LABELS[key as keyof typeof HOMEPAGE_SECTION_LABELS] ?? key;
+        return (
+          <div className="web-row" key={key || index}>
+            <span>{label}</span>
+            <label>
+              Görünür
+              <input
+                type="checkbox"
+                checked={item.visible !== false}
+                onChange={(event) => setDraft({ ...draft, sections: updateAt(keys, index, { ...item, visible: event.target.checked }) })}
+              />
+            </label>
+            <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, sections: moveItem(keys, index, -1) })}>Yukarı</button>
+            <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, sections: moveItem(keys, index, 1) })}>Aşağı</button>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-function SlidesEditor({ draft, setDraft }: { draft: Record<string, unknown>; setDraft: (next: Record<string, unknown>) => void }) {
+function SlidesEditor({
+  draft,
+  setDraft,
+  heading,
+  note,
+}: {
+  draft: Record<string, unknown>;
+  setDraft: (next: Record<string, unknown>) => void;
+  heading: string;
+  note?: string;
+}) {
   const slides = arrayOf(draft.slides);
-  const [open, setOpen] = useState(false);
-  const [image, setImage] = useState("");
-  const [title, setTitle] = useState("");
-  const [subtitle, setSubtitle] = useState("");
+  const [error, setError] = useState("");
 
-  async function onFile(file: File | null) {
-    if (!file) return;
+  async function upload(file: File): Promise<string | null> {
     const form = new FormData();
     form.append("file", file);
     const response = await p5Form("hq/site/media", form);
     const data = isRecord(response.body.data) ? response.body.data : null;
-    if (response.ok && data) setImage(textOf(data, "url"));
+    if (!response.ok || !data) {
+      setError(failureText(response.status, response.body));
+      return null;
+    }
+    const url = textOf(data, "url") || textOf(data, "path");
+    if (!url) {
+      setError("Kaydedilemedi, tekrar deneyin.");
+      return null;
+    }
+    setError("");
+    return url;
+  }
+
+  async function addFiles(list: FileList | null) {
+    if (!list || list.length === 0) return;
+    const added: Record<string, unknown>[] = [];
+    for (const file of Array.from(list)) {
+      const url = await upload(file);
+      if (!url) break;
+      added.push({ title: "", subtitle: "", image_url: url, button_url: "", button_label: "", visible: true });
+    }
+    if (added.length > 0) setDraft({ ...draft, slides: [...slides, ...added] });
+  }
+
+  async function replace(index: number, file: File | null) {
+    if (!file) return;
+    const url = await upload(file);
+    const current = slides[index];
+    if (!url || !current) return;
+    setDraft({ ...draft, slides: updateAt(slides, index, { ...current, image_url: url }) });
   }
 
   return (
-    <div className="web-stack">
-      <h3>Slider Ayarları</h3>
+    <div
+      className="web-stack"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        void addFiles(event.dataTransfer.files);
+      }}
+    >
+      <h3>{heading}</h3>
+      {note ? <p>{note}</p> : null}
+      {error ? <p role="alert">{error}</p> : null}
       {slides.length === 0 ? <p>Henüz kayıt yok.</p> : null}
       {slides.map((slide, index) => (
-        <div className="web-row" key={`s-${index}`}>
-          <span>{textOf(slide, "title") || "Slayt"}</span>
-          <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, slides: moveItem(slides, index, -1) })}>Yukarı</button>
-          <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, slides: moveItem(slides, index, 1) })}>Aşağı</button>
-          <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, slides: slides.filter((_, item) => item !== index) })}>Sil</button>
+        <div className="web-slide web-stack" key={`s-${index}`}>
+          {textOf(slide, "image_url") ? <img src={textOf(slide, "image_url")} alt="" width={96} height={64} /> : null}
+          <label>Başlık<input aria-label="Başlık" value={textOf(slide, "title")} onChange={(event) => setDraft({ ...draft, slides: updateAt(slides, index, { ...slide, title: event.target.value }) })} /></label>
+          <label>Alt metin<input aria-label="Alt metin" value={textOf(slide, "subtitle")} onChange={(event) => setDraft({ ...draft, slides: updateAt(slides, index, { ...slide, subtitle: event.target.value }) })} /></label>
+          <label>Bağlantı<input aria-label="Bağlantı" value={textOf(slide, "button_url")} onChange={(event) => setDraft({ ...draft, slides: updateAt(slides, index, { ...slide, button_url: event.target.value }) })} /></label>
+          <label>Düğme metni<input aria-label="Düğme metni" value={textOf(slide, "button_label")} onChange={(event) => setDraft({ ...draft, slides: updateAt(slides, index, { ...slide, button_label: event.target.value }) })} /></label>
+          <label>
+            Görünür
+            <input type="checkbox" checked={slide.visible !== false} onChange={(event) => setDraft({ ...draft, slides: updateAt(slides, index, { ...slide, visible: event.target.checked }) })} />
+          </label>
+          <label>
+            Görseli değiştir
+            <input aria-label="Görseli değiştir" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void replace(index, event.target.files?.[0] ?? null)} />
+          </label>
+          <div className="web-row">
+            <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, slides: moveItem(slides, index, -1) })}>Yukarı</button>
+            <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, slides: moveItem(slides, index, 1) })}>Aşağı</button>
+            <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, slides: slides.filter((_, item) => item !== index) })}>Sil</button>
+          </div>
         </div>
       ))}
-      {open ? (
-        <div className="web-stack">
-          <input aria-label="Başlık" value={title} onChange={(event) => setTitle(event.target.value)} />
-          <input aria-label="Alt metin" value={subtitle} onChange={(event) => setSubtitle(event.target.value)} />
-          <input aria-label="Görsel" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void onFile(event.target.files?.[0] ?? null)} />
-          {image ? <img src={image} alt="" width={120} /> : null}
-          <button
-            className="glass-btn"
-            type="button"
-            onClick={() => {
-              setDraft({ ...draft, slides: [...slides, { title, subtitle, image_url: image, visible: true }] });
-              setOpen(false);
-              setTitle("");
-              setSubtitle("");
-              setImage("");
-            }}
-          >
-            Kaydet
-          </button>
-        </div>
-      ) : (
-        <button className="glass-btn" type="button" onClick={() => setOpen(true)}>Slayt Ekle</button>
-      )}
+      <label>
+        Slayt ekle
+        <input aria-label="Slayt ekle" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void addFiles(event.target.files)} />
+      </label>
     </div>
   );
 }
 
 function SeoEditor({ draft, setDraft }: { draft: Record<string, unknown>; setDraft: (next: Record<string, unknown>) => void }) {
   const keywords = Array.isArray(draft.keywords) ? draft.keywords.filter((item): item is string => typeof item === "string") : [];
-  const [chip, setChip] = useState("");
   return (
     <div className="web-grid">
       <label>Başlık<input value={textOf(draft, "title")} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
       <label>Açıklama<textarea value={textOf(draft, "description")} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
-      <label>
-        Anahtar kelimeler
-        <input
-          value={chip}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            const next = chip.trim();
-            if (!next) return;
-            setDraft({ ...draft, keywords: [...keywords, next] });
-            setChip("");
-          }}
-          onChange={(event) => setChip(event.target.value)}
-        />
-      </label>
-      <div className="web-row">{keywords.map((word) => <span key={word}>{word}</span>)}</div>
+      <KeywordField keywords={keywords} onChange={(next) => setDraft({ ...draft, keywords: next })} />
       <label>OG görsel<input value={textOf(draft, "og_image_url")} onChange={(event) => setDraft({ ...draft, og_image_url: event.target.value })} /></label>
     </div>
+  );
+}
+
+function KeywordField({ keywords, onChange }: { keywords: string[]; onChange: (next: string[]) => void }) {
+  const [chip, setChip] = useState("");
+  function commit(raw: string) {
+    const next = commitChips(keywords, raw);
+    if (next.length !== keywords.length) onChange(next);
+    setChip("");
+  }
+  return (
+    <label>
+      Anahtar kelimeler
+      <input
+        value={chip}
+        onChange={(event) => {
+          const value = event.target.value;
+          if (value.includes(",")) commit(value);
+          else setChip(value);
+        }}
+        onBlur={() => {
+          if (chip.trim()) commit(chip);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          commit(chip);
+        }}
+      />
+      <span className="web-row">
+        {keywords.map((word, index) => (
+          <span className="web-chip" key={`${word}-${index}`}>
+            {word}
+            <button type="button" aria-label="Kaldır" onClick={() => onChange(keywords.filter((_, item) => item !== index))}>×</button>
+          </span>
+        ))}
+      </span>
+    </label>
   );
 }
 
@@ -330,12 +498,19 @@ function ContactEditor({ draft, setDraft }: { draft: Record<string, unknown>; se
 }
 
 function SocialEditor({ draft, setDraft }: { draft: Record<string, unknown>; setDraft: (next: Record<string, unknown>) => void }) {
-  const fields = ["facebook", "instagram", "x", "linkedin", "youtube", "tiktok"] as const;
+  const fields = [
+    ["facebook", "Facebook"],
+    ["instagram", "Instagram"],
+    ["x", "X (Twitter)"],
+    ["linkedin", "LinkedIn"],
+    ["youtube", "YouTube"],
+    ["tiktok", "TikTok"],
+  ] as const;
   return (
     <div className="web-grid">
-      {fields.map((field) => (
+      {fields.map(([field, label]) => (
         <label key={field}>
-          {field}
+          {label}
           <input value={textOf(draft, field)} onChange={(event) => setDraft({ ...draft, [field]: event.target.value })} />
         </label>
       ))}
@@ -408,9 +583,15 @@ function readRows(value: unknown): Row[] {
   }));
 }
 
-function pick(rows: Row[], locale: string | null, block: string): Record<string, unknown> {
+function pick(rows: Row[], locale: string | null, block: string, homepage: BuiltinHomepage): Record<string, unknown> {
   const row = rows.find((item) => (locale === null ? item.locale === null : item.locale === locale));
-  return row ? { ...row.data } : emptyBlock(block);
+  if (row) return { ...row.data };
+  return defaultBlockData(block, homepage) ?? emptyBlock(block);
+}
+
+function shape(data: Record<string, unknown>, block: string): Record<string, unknown> {
+  if (block === "homepage") return homeSections(data);
+  return data;
 }
 
 function emptyBlock(block: string): Record<string, unknown> {

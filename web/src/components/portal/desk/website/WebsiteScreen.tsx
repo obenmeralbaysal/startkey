@@ -6,7 +6,8 @@ import { ContentApp } from "@/components/portal/content/ContentApp";
 import { deskNamedTabPath } from "@/lib/desk-routes";
 import {
   BLOCK_FOR_TAB,
-  WEBSITE_TABS,
+  WEBSITE_TAB_GROUPS,
+  WEBSITE_TAB_LABELS,
   websiteTab,
   type WebsiteTab,
 } from "@/lib/desk-website";
@@ -34,19 +35,23 @@ export function WebsiteScreen({
   return (
     <section className="glass-card web-screen" data-screen="desk-website">
       <h2>Website Yönetimi</h2>
-      <div className="web-tabs" role="tablist" aria-label="Website Yönetimi">
-        {WEBSITE_TABS.map(([slug, label]) => (
-          <Link
-            key={slug}
-            className={current === slug ? "glass-btn" : "glass-btn-lite"}
-            href={withLang(deskNamedTabPath("website", slug), lang)}
-            role="tab"
-            aria-selected={current === slug}
-          >
-            {label}
-          </Link>
+      <nav className="web-tabs" aria-label="Website Yönetimi">
+        {WEBSITE_TAB_GROUPS.map((group) => (
+          <div className="web-tab-group" key={group.label}>
+            <p className="web-tab-label">{group.label}</p>
+            {group.tabs.map((slug) => (
+              <Link
+                key={slug}
+                className={current === slug ? "glass-btn" : "glass-btn-lite"}
+                href={withLang(deskNamedTabPath("website", slug), lang)}
+                aria-current={current === slug ? "page" : undefined}
+              >
+                {WEBSITE_TAB_LABELS[slug]}
+              </Link>
+            ))}
+          </div>
         ))}
-      </div>
+      </nav>
       <Panel tab={current} isSuperAdmin={isSuperAdmin} />
     </section>
   );

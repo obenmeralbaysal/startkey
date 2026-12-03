@@ -52,14 +52,19 @@ export function textOf(row: Record<string, unknown>, key: string): string {
 }
 
 export function failureText(status: number, body: P5Body): string {
+  if (typeof body.message === "string" && body.message.trim() !== "") return body.message.trim();
   if (status === 403) return "Bu işlem için yetkiniz yok.";
-  void body;
+  if (status === 413) return "Dosya çok büyük.";
+  if (status === 422) return "Alanları kontrol edin.";
   return "Kaydedilemedi, tekrar deneyin.";
 }
 
 export async function downloadP5(path: string, fallback: string): Promise<string | null> {
   const response = await fetch(`/api/v1/portal/p5/${path.replace(/^\//, "")}`, { credentials: "include" });
-  if (!response.ok) return "Dosya indirilemedi.";
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as P5Body;
+    return failureText(response.status, body);
+  }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

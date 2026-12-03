@@ -22,6 +22,16 @@ export const WEBSITE_TABS = [
 
 export type WebsiteTab = (typeof WEBSITE_TABS)[number][0];
 
+export const WEBSITE_TAB_GROUPS: readonly { readonly label: string; readonly tabs: readonly WebsiteTab[] }[] = [
+  {
+    label: "Site içeriği",
+    tabs: ["menuler", "icerik-sayfalari", "haberler", "anasayfa-duzeni", "slider", "seo", "sss", "iletisim", "sosyal-medya", "analitik", "yasal-metinler", "footer"],
+  },
+  { label: "Popup Yönetimi", tabs: ["popup"] },
+  { label: "GM Paylaşılmış Dosyalar", tabs: ["gm-dosyalar"] },
+  { label: "Ekip ve Referanslar", tabs: ["gm-ekibimiz", "website-yorumlari", "basari-listeleri"] },
+];
+
 export const WEBSITE_TAB_LABELS: Record<string, string> = Object.fromEntries(WEBSITE_TABS);
 
 export const LOCALIZED_BLOCKS = new Set(["menus", "slider", "banners", "seo", "faq", "contact", "legal", "footer"]);
@@ -40,17 +50,36 @@ export const BLOCK_FOR_TAB: Partial<Record<WebsiteTab, string>> = {
 };
 
 export const HOMEPAGE_SECTION_KEYS = [
-  "hero",
-  "search",
+  "heroSearch",
+  "counters",
+  "offices",
   "featured",
+  "about",
   "howItWorks",
+  "addListing",
+  "video",
   "cities",
   "testimonials",
   "successLists",
   "faq",
-  "addListing",
-  "news",
+  "newsletter",
 ] as const;
+
+export const HOMEPAGE_SECTION_LABELS: Record<(typeof HOMEPAGE_SECTION_KEYS)[number], string> = {
+  heroSearch: "Arama alanı",
+  counters: "Sayaçlar",
+  offices: "Ofis haritası",
+  featured: "Öne çıkan ilanlar",
+  about: "Hakkımızda bölümleri",
+  howItWorks: "Nasıl çalışır",
+  addListing: "İlan ekle",
+  video: "Tanıtım videosu",
+  cities: "Popüler şehirler",
+  testimonials: "Referanslar",
+  successLists: "Başarı listeleri",
+  faq: "SSS",
+  newsletter: "Bülten",
+};
 
 export const ANALYTICS_HINT = "reCAPTCHA anahtarları burada tutulmaz; sunucu ayarındadır.";
 export const LOCALE_FALLBACK_NOTE = "Bu dil boşsa sitede Türkçe gösterilir.";
@@ -219,4 +248,86 @@ export function copyLocale<T>(rows: { locale: string | null; data: T }[], locale
   const tr = rows.find((row) => row.locale === "tr");
   if (!tr || locale === "tr") return null;
   return tr.data;
+}
+
+export function canonicalHomeKey(key: string): string {
+  if (key === "hero" || key === "search") return "heroSearch";
+  if (key === "about1" || key === "about2" || key === "about3") return "about";
+  if (key === "news") return "";
+  return key;
+}
+
+export function canonicalizeSections(sections: readonly { key: string; visible: boolean }[]): { key: string; visible: boolean }[] {
+  const seen = new Set<string>();
+  const next: { key: string; visible: boolean }[] = [];
+  for (const section of sections) {
+    const key = canonicalHomeKey(section.key);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    next.push({ key, visible: section.visible });
+  }
+  return next;
+}
+
+export function menuUrlError(url: string): string {
+  const value = url.trim();
+  if (value === "" || value === "#") return "";
+  if (value.startsWith("/") && !value.startsWith("//")) return "";
+  if (/^https:\/\/[^\s]+$/i.test(value)) return "";
+  return "Bağlantı geçersiz.";
+}
+
+export function commitChips(current: readonly string[], raw: string): string[] {
+  const keywords = [...current];
+  for (const part of raw.split(",")) {
+    const token = part.trim();
+    if (token) keywords.push(token);
+  }
+  return keywords;
+}
+
+export type BuiltinHomepage = {
+  nav?: { label: string; href: string; children?: { label: string; href: string }[] }[];
+  faq?: { items?: { question: string; answerHtml: string }[] };
+  hero?: { slides?: { image_url?: string; title?: string; subtitle?: string; button_label?: string; button_url?: string; visible?: boolean }[] };
+  footer?: { widgets?: { title: string; links?: { label: string; href: string }[] }[] };
+};
+
+export function defaultBlockData(block: string, homepage: BuiltinHomepage | null): Record<string, unknown> | null {
+  if (!homepage) return null;
+  if (block === "menus") {
+    return {
+      header: (homepage.nav ?? []).map((item) => ({
+        label: item.label,
+        url: item.href,
+        children: (item.children ?? []).map((child) => ({ label: child.label, url: child.href })),
+      })),
+      footer: (homepage.footer?.widgets ?? []).map((widget) => ({
+        title: widget.title,
+        links: (widget.links ?? [])
+          .filter((link) => link.label.trim() !== "" || link.href.trim() !== "")
+          .map((link) => ({ label: link.label, url: link.href })),
+      })),
+    };
+  }
+  if (block === "faq") {
+    return {
+      items: (homepage.faq?.items ?? [])
+        .filter((item) => item.question.trim() !== "")
+        .map((item) => ({ question: item.question, answer: item.answerHtml })),
+    };
+  }
+  if (block === "slider" || block === "banners") {
+    return {
+      slides: (homepage.hero?.slides ?? []).map((slide) => ({
+        title: slide.title ?? "",
+        subtitle: slide.subtitle ?? "",
+        image_url: slide.image_url ?? "",
+        button_label: slide.button_label ?? "",
+        button_url: slide.button_url ?? "",
+        visible: slide.visible !== false,
+      })),
+    };
+  }
+  return null;
 }

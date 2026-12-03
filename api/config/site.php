@@ -205,6 +205,20 @@ return [
                 'de' => ['/de/page/hizmet-sozlesmesi', '/de/sayfa/hizmet-sozlesmesi'],
             ],
         ],
+        'privacy' => [
+            'lists' => [
+                'tr' => ['/gizlilik-politikasi', '/tr/gizlilik-politikasi'],
+                'en' => ['/en/privacy-policy'],
+                'de' => ['/de/datenschutz'],
+            ],
+        ],
+        'cookies' => [
+            'lists' => [
+                'tr' => ['/cerez-politikasi', '/tr/cerez-politikasi'],
+                'en' => ['/en/cookie-policy'],
+                'de' => ['/de/cookie-richtlinie'],
+            ],
+        ],
         'people' => [
             'lists' => [
                 'tr' => ['/tr/yonetim-kadrosu'],

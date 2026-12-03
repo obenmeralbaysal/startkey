@@ -79,6 +79,7 @@ export function TeamPanel() {
               void reorder(groups, [...rest, ...moved]);
             }}
             onReload={() => void load()}
+            onError={setError}
           />
         </section>
       ))}
@@ -97,11 +98,13 @@ function MemberList({
   members,
   onMove,
   onReload,
+  onError,
 }: {
   groupId: number;
   members: Member[];
   onMove: (index: number, direction: -1 | 1) => void;
   onReload: () => void;
+  onError: (message: string) => void;
 }) {
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
@@ -112,7 +115,11 @@ function MemberList({
       method: "POST",
       body: { group_id: groupId, full_name: name, title, linkedin_url: linkedin, position: members.length },
     });
-    if (!response.ok) return;
+    if (!response.ok) {
+      onError(failureText(response.status, response.body));
+      return;
+    }
+    onError("");
     setName("");
     setTitle("");
     setLinkedin("");
@@ -123,7 +130,12 @@ function MemberList({
     if (!file) return;
     const form = new FormData();
     form.append("file", file);
-    await p5Form(`hq/site/team-members/${id}/photo`, form);
+    const response = await p5Form(`hq/site/team-members/${id}/photo`, form);
+    if (!response.ok) {
+      onError(failureText(response.status, response.body));
+      return;
+    }
+    onError("");
     onReload();
   }
 

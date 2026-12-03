@@ -1,5 +1,9 @@
 ## [2026-12-03]
 
+- **[Portal]**: Website Yönetimi popup önizlemesi, gruplu sekmeler, slider yayını, hata metinleri, site iletişim/footer/yasal bağlantısı, ofis dosya listesi ve boş blokların yerleşik içerikle doldurulması güncellendi. #3026
+
+## [2026-12-03]
+
 - **[Portal]**: Website Yönetimi masası, public site CMS yedeği, panel popup, GM dosyaları ve kariyer/ekspertiz formları eklendi. Reonix okunamazsa site yerleşik içeriğini gösterir. #3026
 
 ## [2026-12-03]

@@ -2,11 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { DESK_SECTION_DEFS } from "./desk-registry.ts";
+import { failureText } from "../components/portal/desk/website/api.ts";
 import {
+  HOMEPAGE_SECTION_KEYS,
+  WEBSITE_TAB_GROUPS,
   analyticsPayload,
+  canonicalHomeKey,
+  commitChips,
   copyLocale,
+  defaultBlockData,
   filterNews,
   localeFallback,
+  menuUrlError,
   moveItem,
   nextPopupStep,
   nextSlideStep,
@@ -45,6 +52,44 @@ test("tab slugs keep the REOS labels", () => {
   assert.equal(labels["basari-listeleri"], "Başarı Listeleri");
   assert.equal(websiteTab(null), "menuler");
   assert.equal(websiteTab("popup"), "popup");
+});
+
+test("tab groups cover every slug once", () => {
+  const slugs = WEBSITE_TAB_GROUPS.flatMap((group) => [...group.tabs]);
+  assert.equal(slugs.length, 17);
+  assert.equal(new Set(slugs).size, 17);
+  assert.deepEqual([...slugs].sort(), WEBSITE_TABS.map((tab) => tab[0]).sort());
+});
+
+test("home section keys follow the page and drop news", () => {
+  assert.equal((HOMEPAGE_SECTION_KEYS as readonly string[]).includes("news"), false);
+  assert.equal(canonicalHomeKey("news"), "");
+  assert.equal(canonicalHomeKey("about2"), "about");
+  assert.deepEqual(HOMEPAGE_SECTION_KEYS.slice(0, 4), ["heroSearch", "counters", "offices", "featured"]);
+});
+
+test("default block data copies the built-in menu, faq and slides", () => {
+  const menus = defaultBlockData("menus", {
+    nav: [{ label: "Kurumsal", href: "#", children: [{ label: "Hakkımızda", href: "/tr/sayfa/hakkimizda" }] }],
+    footer: { widgets: [{ title: "Startkey", links: [{ label: "KVKK", href: "/tr/sayfa/kvkk" }, { label: "", href: "" }] }] },
+  });
+  assert.equal((menus?.header as { label: string }[])[0]?.label, "Kurumsal");
+  assert.equal((menus?.footer as { links: { label: string }[] }[])[0]?.links.length, 1);
+  const faq = defaultBlockData("faq", { faq: { items: [{ question: "Soru", answerHtml: "<p>Cevap</p>" }] } });
+  assert.equal((faq?.items as { answer: string }[])[0]?.answer, "<p>Cevap</p>");
+  const slides = defaultBlockData("slider", { hero: { slides: [{ image_url: "/a.jpg", title: "A" }] } });
+  assert.equal((slides?.slides as { title: string }[])[0]?.title, "A");
+  assert.equal(menuUrlError("javascript:alert(1)"), "Bağlantı geçersiz.");
+  assert.equal(menuUrlError("/tr/portfoy"), "");
+  assert.deepEqual(commitChips(["a"], "b, c"), ["a", "b", "c"]);
+});
+
+test("failure text prefers the server message", () => {
+  assert.equal(failureText(500, { message: "Dosya türü uygun değil." }), "Dosya türü uygun değil.");
+  assert.equal(failureText(403, { message: "  " }), "Bu işlem için yetkiniz yok.");
+  assert.equal(failureText(413, {}), "Dosya çok büyük.");
+  assert.equal(failureText(422, {}), "Alanları kontrol edin.");
+  assert.equal(failureText(500, {}), "Kaydedilemedi, tekrar deneyin.");
 });
 
 test("filter query omits empty defaults", () => {

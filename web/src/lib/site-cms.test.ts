@@ -4,12 +4,17 @@ import test from "node:test";
 import type { HomepageContent, NavItem } from "../content/types.ts";
 import {
   analyticsTags,
+  applyContactContent,
   applySectionOrder,
+  DEFAULT_HOME_ORDER,
   EMPTY_SITE_CMS,
+  legalPageHtml,
   livePopups,
   mergeHomepage,
   mergeMeta,
   menuOrDefault,
+  phoneHref,
+  whatsappHref,
   type SiteCmsBundle,
 } from "./site-cms.ts";
 
@@ -69,7 +74,7 @@ test("partial cms changes only the provided parts", () => {
   assert.deepEqual(merged.nav, content.nav);
   assert.equal(merged.faq.items[0]?.question, "Yeni");
   assert.equal(merged.faq.titleHtml, content.faq.titleHtml);
-  assert.deepEqual(merged.homeSections?.map((section) => section.key).filter((key) => key === "faq" || key === "hero"), ["hero", "faq"]);
+  assert.deepEqual(merged.homeSections?.map((section) => section.key).filter((key) => key === "faq" || key === "heroSearch"), ["heroSearch", "faq"]);
   assert.equal(merged.homeSections?.some((section) => section.key === "unknown"), false);
 });
 
@@ -112,6 +117,45 @@ test("popup date range keeps live items", () => {
     now,
   );
   assert.deepEqual(live.map((item) => item.id), [3, 4]);
+});
+
+test("stored news key is ignored and real sections stay in order", () => {
+  assert.equal((DEFAULT_HOME_ORDER as readonly string[]).includes("news"), false);
+  assert.equal((DEFAULT_HOME_ORDER as readonly string[]).includes("heroSearch"), true);
+  const cms: SiteCmsBundle = {
+    ...EMPTY_SITE_CMS,
+    settings: { blocks: { homepage: { sections: [{ key: "news", visible: false }, { key: "hero", visible: false }] } } },
+  };
+  const merged = mergeHomepage(content, cms);
+  assert.equal(merged.homeSections?.some((section) => section.key === "news"), false);
+  assert.equal(merged.homeSections?.find((section) => section.key === "heroSearch")?.visible, false);
+  assert.equal(merged.homeSections?.[0]?.key, "heroSearch");
+});
+
+test("contact keeps built-in fields that the cms leaves blank", () => {
+  const page = {
+    items: [
+      { icon: "flaticon-map", heading: "Adres", html: "<p>Eski</p>", itemStyle: "", infoStyle: "" },
+      { icon: "flaticon-call-2", heading: "Telefon", html: "<a href=\"tel:1\">1</a>", itemStyle: "", infoStyle: "" },
+    ],
+    hours: [{ labelHtml: "<b>Pazar</b>", value: "Kapalı" }],
+  };
+  const phoneOnly = applyContactContent(page, { phone: "+90 232 000 11 22", address: "  ", email: "" });
+  assert.equal(phoneOnly.items[0]?.html, "<p>Eski</p>");
+  assert.match(phoneOnly.items[1]?.html ?? "", /tel:\+902320001122/);
+  assert.deepEqual(phoneOnly.hours, page.hours);
+  const withWhatsapp = applyContactContent(page, { whatsapp: "+90 555 111 22 33" });
+  assert.match(withWhatsapp.items.find((item) => item.heading === "WhatsApp")?.html ?? "", /https:\/\/wa\.me\/905551112233/);
+  assert.equal(phoneHref("+90 232"), "tel:+90232");
+  assert.equal(whatsappHref("0555 111"), "https://wa.me/0555111");
+});
+
+test("legal plain text becomes paragraphs and html is kept", () => {
+  assert.equal(legalPageHtml("privacy", { privacy: "Birinci\n\nIkinci satir" }), "<p>Birinci</p><p>Ikinci satir</p>");
+  assert.equal(legalPageHtml("cookies", { cookies: "A & B <not" }), "<p>A &amp; B &lt;not</p>");
+  assert.equal(legalPageHtml("cookies", { cookies: "<p>Hazır</p>" }), "<p>Hazır</p>");
+  assert.equal(legalPageHtml("privacy", { privacy: "  " }), "");
+  assert.equal(legalPageHtml("kvkk", null), "");
 });
 
 test("menu and meta fall back when cms values are empty", () => {

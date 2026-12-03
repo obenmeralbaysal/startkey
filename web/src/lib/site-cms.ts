@@ -1,5 +1,6 @@
 import type { HomepageContent, NavItem } from "../content/types.ts";
 import { config } from "./config.ts";
+import { HOMEPAGE_SECTION_KEYS, canonicalizeSections } from "./desk-website.ts";
 
 export type CmsSlide = {
   image_media_id?: number;
@@ -104,25 +105,7 @@ export type AnalyticsIds = {
 
 export type HomeSectionPlan = { key: string; visible: boolean };
 
-export const DEFAULT_HOME_ORDER = [
-  "hero",
-  "search",
-  "counters",
-  "offices",
-  "featured",
-  "about1",
-  "about2",
-  "about3",
-  "howItWorks",
-  "addListing",
-  "video",
-  "cities",
-  "testimonials",
-  "successLists",
-  "faq",
-  "news",
-  "newsletter",
-] as const;
+export const DEFAULT_HOME_ORDER = HOMEPAGE_SECTION_KEYS;
 
 export type MergedHomepage = HomepageContent & {
   cmsSlides?: CmsSlide[];
@@ -173,13 +156,30 @@ export function mergeHomepage(content: HomepageContent, cms: SiteCmsBundle | nul
 
 export function applySectionOrder(defaults: readonly string[], sections: HomeSectionPlan[]): HomeSectionPlan[] {
   const known = new Set(defaults);
-  const specified = sections.filter((section) => known.has(section.key));
-  const named = new Set(specified.map((section) => section.key));
-  const queue = [...specified];
-  return defaults.map((key) => {
-    if (!named.has(key)) return { key, visible: true };
-    return queue.shift() ?? { key, visible: true };
+  const seen = new Set<string>();
+  const specified: HomeSectionPlan[] = [];
+  for (const section of sections) {
+    if (!known.has(section.key) || seen.has(section.key)) continue;
+    seen.add(section.key);
+    specified.push(section);
+  }
+  if (specified.length === 0) return defaults.map((key) => ({ key, visible: true }));
+  const result = specified.map((section) => ({ key: section.key, visible: section.visible }));
+  defaults.forEach((key, keyIndex) => {
+    if (seen.has(key)) return;
+    let insertAt = result.length;
+    for (let index = 0; index < result.length; index += 1) {
+      const current = result[index];
+      if (!current) continue;
+      const currentIndex = defaults.indexOf(current.key);
+      if (currentIndex > keyIndex) {
+        insertAt = index;
+        break;
+      }
+    }
+    result.splice(insertAt, 0, { key, visible: true });
   });
+  return result;
 }
 
 export function mergeMeta(meta: HomepageContent["meta"], seo: SeoInput | null | undefined): HomepageContent["meta"] {
@@ -213,26 +213,56 @@ export function footerContactOrDefault(
   contact: ContactInput | null | undefined,
   social: SocialInput | null | undefined,
   about: FooterInput | null | undefined,
+  menuFooter?: unknown,
+  legal?: LegalInput | null,
+  locale?: string,
 ): HomepageContent["footer"] {
   const description = text(about?.about);
   const copyright = text(about?.copyright);
   const map = safeUrl(contact?.map_url);
   const nextSocial = socialLinks(social);
-  if (!description && !copyright && !map && nextSocial.length === 0) return footer;
+  const columns = footerWidgets(menuFooter);
+  const widgets = withLegalLinks(columns ?? footer.widgets, locale ?? "tr", legal);
+  const widgetsChanged = widgets !== footer.widgets;
+  if (!description && !copyright && !map && nextSocial.length === 0 && !widgetsChanged) return footer;
   return {
     ...footer,
     descriptionHtml: description || footer.descriptionHtml,
     copyrightHtml: copyright || footer.copyrightHtml,
     mapLink: map || footer.mapLink,
     social: nextSocial.length > 0 ? nextSocial : footer.social,
+    widgets,
   };
 }
 
+export const LEGAL_PATHS: Record<"privacy" | "cookies", Record<"tr" | "en" | "de", string>> = {
+  privacy: { tr: "/gizlilik-politikasi", en: "/en/privacy-policy", de: "/de/datenschutz" },
+  cookies: { tr: "/cerez-politikasi", en: "/en/cookie-policy", de: "/de/cookie-richtlinie" },
+};
+
+const LEGAL_LINK_LABELS: Record<"privacy" | "cookies", Record<"tr" | "en" | "de", string>> = {
+  privacy: { tr: "Gizlilik", en: "Privacy", de: "Datenschutz" },
+  cookies: { tr: "Çerez", en: "Cookies", de: "Cookies" },
+};
+
 export function legalPageHtml(key: string, legal: LegalInput | null | undefined): string {
   if (!legal) return "";
-  if (key === "kvkk") return text(legal.kvkk);
-  if (key === "terms") return text(legal.terms);
+  if (key === "kvkk") return legalTextToHtml(text(legal.kvkk));
+  if (key === "terms") return legalTextToHtml(text(legal.terms));
+  if (key === "privacy") return legalTextToHtml(text(legal.privacy));
+  if (key === "cookies") return legalTextToHtml(text(legal.cookies));
   return "";
+}
+
+export function legalTextToHtml(raw: string): string {
+  if (!raw) return "";
+  if (/<[a-z!/][^>]*>/i.test(raw)) return raw;
+  return raw
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => `<p>${escapeHtml(part).replace(/\n/g, "<br />")}</p>`)
+    .join("");
 }
 
 export function analyticsTags(analytics: unknown): AnalyticsIds {
@@ -284,6 +314,11 @@ export function menuHeaderOf(cms: SiteCmsBundle | null): unknown {
   return menus?.header ?? null;
 }
 
+export function menuFooterOf(cms: SiteCmsBundle | null): unknown {
+  const menus = record(block(cms, "menus"));
+  return menus?.footer ?? null;
+}
+
 export function contactOf(cms: SiteCmsBundle | null): ContactInput | null {
   return record(block(cms, "contact")) as ContactInput | null;
 }
@@ -316,10 +351,102 @@ export function teamGroups(cms: SiteCmsBundle | null): CmsTeamGroup[] {
 }
 
 type SeoInput = { title?: unknown; description?: unknown; keywords?: unknown; og_image_url?: unknown };
-type ContactInput = { map_url?: unknown; address?: unknown; phone?: unknown; email?: unknown };
+type ContactInput = {
+  map_url?: unknown;
+  address?: unknown;
+  phone?: unknown;
+  email?: unknown;
+  whatsapp?: unknown;
+  working_hours?: unknown;
+};
 type SocialInput = Record<string, unknown>;
 type FooterInput = { about?: unknown; copyright?: unknown };
 type LegalInput = { kvkk?: unknown; terms?: unknown; privacy?: unknown; cookies?: unknown };
+
+export type ContactLine = { label: string; text: string; href?: string };
+
+export type ContactCard = {
+  icon: string;
+  heading: string;
+  html: string;
+  itemStyle: string;
+  infoStyle: string;
+};
+
+const CONTACT_LABELS: Record<"tr" | "en" | "de", { address: string; phone: string; email: string; whatsapp: string; hours: string }> = {
+  tr: { address: "Adres", phone: "Telefon", email: "Email", whatsapp: "WhatsApp", hours: "Çalışma Saatleri" },
+  en: { address: "Address", phone: "Phone", email: "Email", whatsapp: "WhatsApp", hours: "Working Hours" },
+  de: { address: "Adresse", phone: "Telefon", email: "Email", whatsapp: "WhatsApp", hours: "Arbeitszeit" },
+};
+
+export function phoneHref(value: string): string {
+  const compact = value.trim().replace(/[^\d+]/g, "");
+  const normalized = compact.startsWith("+") ? `+${compact.slice(1).replace(/\+/g, "")}` : compact.replace(/\+/g, "");
+  return normalized ? `tel:${normalized}` : "";
+}
+
+export function whatsappHref(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  return digits ? `https://wa.me/${digits}` : "";
+}
+
+export function publicContactLines(contact: ContactInput | null | undefined, locale: string): ContactLine[] {
+  const labels = contactLabels(locale);
+  const lines: ContactLine[] = [];
+  const address = text(contact?.address);
+  const phone = text(contact?.phone);
+  const email = text(contact?.email);
+  const whatsapp = text(contact?.whatsapp);
+  const hours = text(contact?.working_hours);
+  if (address) lines.push({ label: labels.address, text: address });
+  if (phone) {
+    const href = phoneHref(phone);
+    lines.push({ label: labels.phone, text: phone, ...(href ? { href } : {}) });
+  }
+  if (email) {
+    const href = emailHref(email);
+    lines.push({ label: labels.email, text: email, ...(href ? { href } : {}) });
+  }
+  if (whatsapp) {
+    const href = whatsappHref(whatsapp);
+    lines.push({ label: labels.whatsapp, text: whatsapp, ...(href ? { href } : {}) });
+  }
+  if (hours) lines.push({ label: labels.hours, text: hours });
+  return lines;
+}
+
+export function applyContactContent<T extends { items: ContactCard[]; hours: { labelHtml: string; value: string }[] }>(
+  page: T,
+  contact: ContactInput | null | undefined,
+  locale = "tr",
+): T {
+  const labels = contactLabels(locale);
+  let items = page.items.map((item) => ({ ...item }));
+  const address = text(contact?.address);
+  const phone = text(contact?.phone);
+  const email = text(contact?.email);
+  const whatsapp = text(contact?.whatsapp);
+  const hours = text(contact?.working_hours);
+  if (address) items = upsertContact(items, "address", labels.address, `<p>${escapeHtml(address)}</p>`);
+  if (email) {
+    const href = emailHref(email);
+    items = upsertContact(items, "email", labels.email, href ? `<a href="${escapeHtml(href)}">${escapeHtml(email)}</a>` : `<p>${escapeHtml(email)}</p>`);
+  }
+  if (phone) {
+    const href = phoneHref(phone);
+    items = upsertContact(items, "phone", labels.phone, href ? `<a href="${escapeHtml(href)}">${escapeHtml(phone)}</a>` : `<p>${escapeHtml(phone)}</p>`);
+  }
+  if (whatsapp) {
+    const href = whatsappHref(whatsapp);
+    items = upsertContact(items, "whatsapp", labels.whatsapp, href ? `<a href="${escapeHtml(href)}">${escapeHtml(whatsapp)}</a>` : `<p>${escapeHtml(whatsapp)}</p>`);
+  }
+  if (!address && !phone && !email && !whatsapp && !hours) return page;
+  return {
+    ...page,
+    items,
+    hours: hours ? [{ labelHtml: "", value: hours }] : page.hours,
+  };
+}
 
 function normalizeCms(body: unknown): SiteCmsBundle {
   const row = record(body);
@@ -380,7 +507,7 @@ function readSections(cms: SiteCmsBundle | null): HomeSectionPlan[] {
     if (!key) continue;
     rows.push({ key, visible: row?.visible !== false });
   }
-  return rows;
+  return canonicalizeSections(rows);
 }
 
 function menuItems(value: unknown): NavItem[] {
@@ -390,11 +517,90 @@ function menuItems(value: unknown): NavItem[] {
     const row = record(entry);
     const label = text(row?.label);
     const href = safeUrl(row?.url) || safeUrl(row?.href);
-    if (!label || !href) continue;
     const children = menuItems(row?.children);
-    items.push({ label, href, target: null, children });
+    if (!label || (!href && children.length === 0)) continue;
+    items.push({ label, href: href || "#", target: null, children });
   }
   return items;
+}
+
+function footerWidgets(value: unknown): HomepageContent["footer"]["widgets"] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const widgets: HomepageContent["footer"]["widgets"] = [];
+  for (const entry of value) {
+    const row = record(entry);
+    const title = text(row?.title);
+    const links: { label: string; href: string }[] = [];
+    if (Array.isArray(row?.links)) {
+      for (const link of row.links) {
+        const item = record(link);
+        const label = text(item?.label);
+        const href = safeUrl(item?.url) || safeUrl(item?.href);
+        if (!label || !href) continue;
+        links.push({ label, href });
+      }
+    }
+    if (!title && links.length === 0) continue;
+    widgets.push({ title, links });
+  }
+  return widgets.length > 0 ? widgets : null;
+}
+
+function withLegalLinks(
+  widgets: HomepageContent["footer"]["widgets"],
+  locale: string,
+  legal: LegalInput | null | undefined,
+): HomepageContent["footer"]["widgets"] {
+  const extra = legalLinks(locale, legal);
+  if (extra.length === 0 || widgets.length === 0) return widgets;
+  const index = widgets.findIndex((widget) => widget.links.some((link) => /kvkk|sozles|terms|privacy|cookie|gizlilik|cerez|datenschutz/i.test(link.href)));
+  const target = index >= 0 ? index : widgets.length - 1;
+  const widget = widgets[target];
+  if (!widget) return widgets;
+  const seen = new Set(widget.links.map((link) => link.href));
+  const links = [...widget.links, ...extra.filter((link) => !seen.has(link.href))];
+  if (links.length === widget.links.length) return widgets;
+  return widgets.map((item, itemIndex) => (itemIndex === target ? { ...item, links } : item));
+}
+
+function legalLinks(locale: string, legal: LegalInput | null | undefined): { label: string; href: string }[] {
+  const code = locale === "en" || locale === "de" ? locale : "tr";
+  const links: { label: string; href: string }[] = [];
+  if (text(legal?.privacy)) links.push({ label: LEGAL_LINK_LABELS.privacy[code], href: LEGAL_PATHS.privacy[code] });
+  if (text(legal?.cookies)) links.push({ label: LEGAL_LINK_LABELS.cookies[code], href: LEGAL_PATHS.cookies[code] });
+  return links;
+}
+
+function contactLabels(locale: string) {
+  if (locale === "en" || locale === "de") return CONTACT_LABELS[locale];
+  return CONTACT_LABELS.tr;
+}
+
+function emailHref(value: string): string {
+  const email = value.trim();
+  if (!/^[^\s@]+@[^\s@]+$/.test(email)) return "";
+  return `mailto:${email}`;
+}
+
+function contactKind(item: ContactCard): "address" | "email" | "phone" | "whatsapp" | "" {
+  const icon = item.icon.toLowerCase();
+  const heading = item.heading.toLocaleLowerCase("tr");
+  if (icon.includes("whatsapp") || heading.includes("whatsapp")) return "whatsapp";
+  if (icon.includes("email") || heading.includes("email") || heading.includes("e-posta") || heading.includes("e-mail")) return "email";
+  if (icon.includes("call") || heading.includes("telefon") || heading === "phone") return "phone";
+  if (icon.includes("map") || heading.includes("adres") || heading === "address" || heading === "adresse") return "address";
+  return "";
+}
+
+function upsertContact(items: ContactCard[], kind: "address" | "email" | "phone" | "whatsapp", heading: string, html: string): ContactCard[] {
+  const index = items.findIndex((item) => contactKind(item) === kind);
+  if (index >= 0) return items.map((item, itemIndex) => (itemIndex === index ? { ...item, html } : item));
+  const icon = kind === "address" ? "flaticon-map" : kind === "email" ? "flaticon-email-2" : kind === "phone" ? "flaticon-call-2" : "ri-whatsapp-line";
+  return [...items, { icon, heading, html, itemStyle: "", infoStyle: "" }];
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 const SOCIAL_ICONS: Record<string, string> = {

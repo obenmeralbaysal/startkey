@@ -20,7 +20,7 @@ import type { CorporatePayload } from "@/lib/corporate";
 import { isClassicConsultantLayout } from "@/lib/consultant-layout";
 import { CONTENT_OFFSET } from "@/lib/content-offset";
 import type { Locale } from "@/lib/locales";
-import { fetchSiteCms, legalOf, legalPageHtml, teamGroups, type CmsDocument } from "@/lib/site-cms";
+import { applyContactContent, contactOf, fetchSiteCms, legalOf, legalPageHtml, teamGroups, type CmsDocument } from "@/lib/site-cms";
 
 export async function CorporateView({
   data,
@@ -33,7 +33,7 @@ export async function CorporateView({
   locale: Locale;
   layout?: string | string[];
 }) {
-  const needsCms = data.kind === "cms-page" || data.kind === "people-list" || data.kind === "documents";
+  const needsCms = data.kind === "cms-page" || data.kind === "people-list" || data.kind === "documents" || data.kind === "contact";
   const cms = needsCms ? await fetchSiteCms(locale) : null;
   if (data.kind === "cms-page" && cms) {
     const html = legalPageHtml(data.key, legalOf(cms));
@@ -62,7 +62,7 @@ export async function CorporateView({
     );
   }
   if (data.kind === "contact") {
-    return <ContactPage data={data} locale={locale} />;
+    return <ContactPage data={applyContactContent(data, contactOf(cms), locale)} locale={locale} />;
   }
 
   let inner = null;

@@ -40,6 +40,7 @@ export function PopupPanel() {
 
   return (
     <div>
+      {step === "form" ? <PopupForm onClose={() => setStep("list")} onSaved={() => { setStep(nextPopupStep("form")); setReload((value) => value + 1); }} /> : null}
       <section className="sk-filter" aria-label="Filtrele">
         <h2 className="sk-filter-title">Filtrele</h2>
         <div className="sk-filter-fields">
@@ -76,10 +77,15 @@ export function PopupPanel() {
           })}
         </tbody>
       </table>
-      {step === "form" ? <PopupForm onClose={() => setStep("list")} onSaved={() => { setStep(nextPopupStep("form")); setReload((value) => value + 1); }} /> : null}
     </div>
   );
 }
+
+const PREVIEW_LABELS = {
+  tr: { close: "Kapat", forget: "Bir daha gösterme" },
+  en: { close: "Close", forget: "Don't show again" },
+  de: { close: "Schließen", forget: "Nicht mehr anzeigen" },
+} as const;
 
 function PopupForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [title, setTitle] = useState("");
@@ -92,7 +98,8 @@ function PopupForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
   const [deTitle, setDeTitle] = useState("");
   const [starts, setStarts] = useState("");
   const [ends, setEnds] = useState("");
-  const [audience, setAudience] = useState("site");
+  const [audience, setAudience] = useState("both");
+  const [previewLocale, setPreviewLocale] = useState<"tr" | "en" | "de">("tr");
   const [error, setError] = useState("");
 
   async function upload(file: File | null) {
@@ -101,11 +108,11 @@ function PopupForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
     form.append("file", file);
     const response = await p5Form("hq/site/media", form);
     const data = isRecord(response.body.data) ? response.body.data : null;
-    if (response.ok && data) setImage(textOf(data, "path"));
+    if (response.ok && data) setImage(textOf(data, "url") || textOf(data, "path"));
     else setError(failureText(response.status, response.body));
   }
 
-  async function save() {
+  async function save(status: "active" | "passive") {
     const response = await p5("hq/site/popups", {
       method: "POST",
       body: {
@@ -119,7 +126,7 @@ function PopupForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
         starts_at: starts || null,
         ends_at: ends || null,
         audience,
-        status: "passive",
+        status,
       },
     });
     if (!response.ok) {
@@ -129,9 +136,14 @@ function PopupForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
     onSaved();
   }
 
+  const titles = { tr: title, en: enTitle, de: deTitle };
+  const previewTitle = titles[previewLocale].trim() || title;
+  const labels = PREVIEW_LABELS[previewLocale];
+
   return (
-    <form className="web-sheet" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    <form className="web-sheet" onSubmit={(event) => { event.preventDefault(); void save("active"); }}>
       {error ? <p role="alert">{error}</p> : null}
+      <div className="web-popup-layout">
       <div className="web-grid">
         <label>Başlık<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label>
         <label>Hedef<select value={target} onChange={(event) => setTarget(event.target.value)}><option value="none">Yok</option><option value="franchise">Franchise</option><option value="consulting">Danışmanlık</option><option value="seminar">Seminer</option><option value="custom">Özel bağlantı</option></select></label>
@@ -142,10 +154,26 @@ function PopupForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
         <label>DE başlık<input value={deTitle} onChange={(event) => setDeTitle(event.target.value)} /></label>
         <label>Başlangıç<input type="datetime-local" value={starts} onChange={(event) => setStarts(event.target.value)} /></label>
         <label>Bitiş<input type="datetime-local" value={ends} onChange={(event) => setEnds(event.target.value)} /></label>
-        <label>Gösterim yeri<select value={audience} onChange={(event) => setAudience(event.target.value)}><option value="site">Site</option><option value="panel">Panel</option><option value="both">Her ikisi</option></select></label>
+        <label>Gösterim yeri<select value={audience} onChange={(event) => setAudience(event.target.value)}><option value="both">Her ikisi</option><option value="site">Site</option><option value="panel">Panel</option></select></label>
+      </div>
+      <aside className="web-preview" aria-label="Önizleme">
+        <div className="web-row">
+          {(["tr", "en", "de"] as const).map((code) => (
+            <button key={code} className={previewLocale === code ? "glass-btn" : "glass-btn-lite"} type="button" onClick={() => setPreviewLocale(code)}>{code.toUpperCase()}</button>
+          ))}
+        </div>
+        <h3>{previewTitle || "Başlık"}</h3>
+        {contentType === "image" && image ? <img src={image} alt="" /> : null}
+        {contentType === "text" && body ? <p>{body}</p> : null}
+        <div className="web-row">
+          <button className="glass-btn-lite" type="button">{labels.close}</button>
+          <button className="glass-btn-lite" type="button">{labels.forget}</button>
+        </div>
+      </aside>
       </div>
       <div className="web-row">
-        <button className="glass-btn" type="submit">Kaydet</button>
+        <button className="glass-btn" type="submit">Kaydet ve yayınla</button>
+        <button className="glass-btn-lite" type="button" onClick={() => void save("passive")}>Taslak olarak kaydet</button>
         <button className="glass-btn-lite" type="button" onClick={onClose}>Kapat</button>
       </div>
     </form>
