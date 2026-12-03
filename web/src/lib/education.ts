@@ -237,6 +237,36 @@ export function awardGrants(payload: unknown): { present: boolean; grants: Award
   return { present: true, grants: list.filter(isRow).map(grantView).filter((grant) => grant.id !== "") };
 }
 
+const AWARD_GRANT_PAGE_CAP = 100;
+
+export async function collectAwardGrants(
+  fetchPage: (page: number, perPage: number) => Promise<unknown>,
+  perPage = 100,
+): Promise<AwardGrantView[]> {
+  const size = Math.min(100, Math.max(1, Math.floor(perPage) || 100));
+  const grants: AwardGrantView[] = [];
+  const seen = new Set<string>();
+
+  for (let page = 1; page <= AWARD_GRANT_PAGE_CAP; page += 1) {
+    const payload = await fetchPage(page, size);
+    const parsed = awardGrants(payload);
+    if (page === 1 && !parsed.present) {
+      throw new Error("Hakediş listesi alınamadı.");
+    }
+    let added = 0;
+    for (const grant of parsed.grants) {
+      if (seen.has(grant.id)) continue;
+      seen.add(grant.id);
+      grants.push(grant);
+      added += 1;
+    }
+    const total = pageMeta(payload).total;
+    if (added === 0 || total <= 0 || grants.length >= total) break;
+  }
+
+  return grants;
+}
+
 export function exportFailureMessage(
   status: number,
   body: string,

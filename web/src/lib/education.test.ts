@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   applicationOpenLabel,
   awardGrants,
+  collectAwardGrants,
   canUnlockPeriod,
   canWriteEducation,
   currentYearPeriod,
@@ -133,6 +134,65 @@ test("export errors and named grant or member rows", () => {
     present: true,
     grants: [{ id: "2", office: "4", advisor: "8", period: "", note: "" }],
   });
+});
+
+function grantPage(ids: number[], total: number, page: number, perPage = 100) {
+  return {
+    status: "success",
+    data: {
+      rows: ids.map((id) => ({ id, office_name: `Ofis ${id}`, user_name: `Danisman ${id}`, period: "2026", note: "" })),
+      meta: { page, per_page: perPage, total },
+    },
+  };
+}
+
+test("award grants follow meta.total across pages", async () => {
+  const calls: Array<[number, number]> = [];
+  const wide = await collectAwardGrants(async (page, perPage) => {
+    calls.push([page, perPage]);
+    if (page === 1) return grantPage(Array.from({ length: 100 }, (_, index) => index + 1), 120, 1);
+    return grantPage(Array.from({ length: 20 }, (_, index) => index + 101), 120, 2);
+  });
+  assert.deepEqual(calls, [[1, 100], [2, 100]]);
+  assert.equal(wide.length, 120);
+  assert.equal(wide[0]?.id, "1");
+  assert.equal(wide[99]?.id, "100");
+  assert.equal(wide[100]?.id, "101");
+  assert.equal(wide[119]?.id, "120");
+  assert.equal(wide[0]?.office, "Ofis 1");
+
+  const shortCalls: Array<[number, number]> = [];
+  const short = await collectAwardGrants(async (page, perPage) => {
+    shortCalls.push([page, perPage]);
+    const start = (page - 1) * 20 + 1;
+    const end = Math.min(start + 19, 45);
+    return grantPage(Array.from({ length: end - start + 1 }, (_, index) => start + index), 45, page, 20);
+  });
+  assert.deepEqual(shortCalls, [[1, 100], [2, 100], [3, 100]]);
+  assert.deepEqual(short.map((grant) => grant.id), Array.from({ length: 45 }, (_, index) => String(index + 1)));
+
+  let emptyCalls = 0;
+  const empty = await collectAwardGrants(async () => {
+    emptyCalls += 1;
+    return grantPage([], 0, 1);
+  });
+  assert.equal(emptyCalls, 1);
+  assert.deepEqual(empty, []);
+
+  let repeated = 0;
+  const stalled = await collectAwardGrants(async () => {
+    repeated += 1;
+    return grantPage(Array.from({ length: 20 }, (_, index) => index + 1), 45, 1, 20);
+  });
+  assert.equal(repeated, 2);
+  assert.equal(stalled.length, 20);
+  assert.equal(stalled[0]?.id, "1");
+  assert.equal(stalled[19]?.id, "20");
+
+  await assert.rejects(
+    () => collectAwardGrants(async () => ({ title: "Yok" })),
+    (error: unknown) => error instanceof Error && error.message === "Hakediş listesi alınamadı.",
+  );
 });
 
 test("office cards keep only the caller's rows", () => {

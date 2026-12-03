@@ -9,7 +9,7 @@ import { AwardWizard } from "@/components/portal/desk/education/AwardWizard";
 import { DeleteConfirm, Notice, Pager, TabBar } from "@/components/portal/desk/education/ui";
 import { AdvisorSelect, useOfficeAdvisors } from "@/components/portal/office/advisors";
 import styles from "@/components/portal/desk/education/education.module.css";
-import { AWARD_TABS, awardGrants, canUnlockPeriod, isManualAward, isPeriodLocked, listQuery, localeText, periodClosedMessage, type AwardGrantView } from "@/lib/education";
+import { AWARD_TABS, canUnlockPeriod, collectAwardGrants, isManualAward, isPeriodLocked, listQuery, localeText, periodClosedMessage, type AwardGrantView } from "@/lib/education";
 
 export function PeriodicAwards({
   canWrite,
@@ -217,17 +217,10 @@ function GrantForm({
 
   useEffect(() => {
     let cancelled = false;
-    educationCall(`awards/${row.id}/grants`)
-      .then((payload) => {
+    collectAwardGrants((page, perPage) => educationCall(`awards/${row.id}/grants?page=${page}&per_page=${perPage}`))
+      .then((next) => {
         if (cancelled) return;
-        const next = awardGrants(payload);
-        if (!next.present) {
-          setGrants([]);
-          setPhase("error");
-          setError("Hakediş listesi alınamadı.");
-          return;
-        }
-        setGrants(next.grants);
+        setGrants(next);
         setError("");
         setPhase("list");
       })

@@ -26,7 +26,7 @@ Ofis ve danışman seçicileri P10 PR #35'ten değişmeden kopyalandı: `web/src
 
 ## Hakediş listesi
 
-`GET portal/desk/education/awards/{id}/grants` Reonix `GET desk/awards/{id}/grants` listesini iletir (`{status, data:{rows, meta}}`). Satır alanları: `id`, `award_id`, `office_id`, `office_name`, `user_id`, `user_name`, `period`, `note`, `granted_at`. Silme numara kutusu yoktur; onay «Hakediş silinecek.» POST ve `DELETE portal/desk/education/awards/{id}/grants/{grant}` durur. P13, P2 #33 birleşmeden önce birleşmemelidir.
+`GET portal/desk/education/awards/{id}/grants` Reonix `GET desk/awards/{id}/grants` listesini iletir (`{status, data:{rows, meta}}`). Satır alanları: `id`, `award_id`, `office_id`, `office_name`, `user_id`, `user_name`, `period`, `note`, `granted_at`. Silme numara kutusu yoktur; onay «Hakediş silinecek.» POST ve `DELETE portal/desk/education/awards/{id}/grants/{grant}` durur. Hakediş paneli `per_page=100` ister ve sayfaları `meta.total` tükenene kadar izler. P13, P2 #33 birleşmeden önce birleşmemelidir.
 
 ## Excel hata metni
 
