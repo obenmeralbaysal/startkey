@@ -124,6 +124,7 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   }
   work.push(item("collaborations", "/portal/office/collaborations", copy.collaborations, "work", "swap"));
   work.push(item("lease", "/portal/office/lease", copy.lease, "work", "key"));
+  work.push(item("egitim-odul", "/portal/office/egitim-odul", "Eğitim ve Ödüllerim", "work", "people"));
 
   const manage: OfficeMenuItem[] = [];
   if (settingsAllowed("office", role, office)) {

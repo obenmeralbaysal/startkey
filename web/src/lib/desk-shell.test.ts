@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { hqDeskAccount, portalDeskHref } from "./desk-shell.ts";
+import { hqDeskAccount, hqDeskLinks, portalDeskHref } from "./desk-shell.ts";
 
 test("hq desk admits admins and franchise readers, and bounces office context", () => {
   const admin = hqDeskAccount(
@@ -38,6 +38,19 @@ test("hq desk admits admins and franchise readers, and bounces office context", 
   assert.equal(hqDeskAccount({ role: "franchise_staff", context: "office" }, { role: "franchise_staff", context: "office" }), null);
   assert.equal(hqDeskAccount({ role: "owner", context: "office" }, { role: "owner" }), null);
   assert.equal(hqDeskAccount(null, null), null);
+});
+
+test("franchise staff menu keeps education, awards, and clubs", () => {
+  const labels = hqDeskLinks({
+    lang: "tr",
+    canSeeHq: false,
+    contentLabel: "İçerik",
+    current: "egitim",
+  }).map((link) => link.label);
+  assert.equal(labels.includes("Eğitim/Seminer"), true);
+  assert.equal(labels.includes("Ödüller"), true);
+  assert.equal(labels.includes("Kulüpler"), true);
+  assert.equal(labels.includes("Danışmanlar"), false);
 });
 
 test("portal desk gate falls back to the HQ panel when landing is missing", () => {
