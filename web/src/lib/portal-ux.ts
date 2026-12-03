@@ -116,6 +116,9 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
     item("demands", "/portal/office/demands", copy.demands, "work", "search", copy.demands),
     item("matches", "/portal/office/matches", copy.matches, "work", "link"),
     item("calendar", "/portal/office/calendar", copy.calendar, "work", "calendar"),
+    item("tasks", "/portal/office/tasks", copy.tasks, "work", "tag"),
+    item("meetings", "/portal/office/meetings", copy.meetings, "work", "people"),
+    item("activities", "/portal/office/activities", copy.activities, "work", "chart"),
   ];
   if (role === "agent") {
     work.push(item("reports", "/portal/office/reports", copy.performance, "work", "chart"));
@@ -227,6 +230,9 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
     demands: copy.demands,
     matches: copy.matches,
     calendar: copy.calendar,
+    tasks: copy.tasks,
+    meetings: copy.meetings,
+    activities: copy.activities,
     reports: copy.reports,
     earnings: copy.earnings,
     collaborations: copy.collaborations,
