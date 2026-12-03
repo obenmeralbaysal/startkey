@@ -1,4 +1,5 @@
-import { exportFileName, type XlsxSheet } from "../../../lib/xlsx.ts";
+import { exportFileName, type XlsxColumn, type XlsxSheet } from "../../../lib/xlsx.ts";
+import { eidsExportFields } from "./eids-fields.ts";
 
 export const PORTFOLIO_QUERY_KEYS = [
   "q",
@@ -30,6 +31,9 @@ export const PORTFOLIO_QUERY_KEYS = [
   "office_id",
   "user_id",
   "eids_authorized",
+  "eids_expiring",
+  "eids_expires_before",
+  "eids_expires_after",
   "contract_type",
   "wet_signed",
   "stale",
@@ -442,6 +446,9 @@ export const LIST_FILTER_DEFAULTS: Record<string, string> = {
   office_id: "",
   user_id: "",
   eids_authorized: "",
+  eids_expiring: "",
+  eids_expires_before: "",
+  eids_expires_after: "",
   contract_type: "",
   wet_signed: "",
   sort: "",
@@ -653,6 +660,32 @@ export function portfolioStatusLabel(status: string, label = ""): string {
 }
 
 export const PREVIEW_ROW_LIMIT = 200;
+
+export const PORTFOLIO_EXPORT_COLUMNS: XlsxColumn[] = [
+  { key: "id", label: "Portföy Id" },
+  { key: "title", label: "Başlık" },
+  { key: "status_label", label: "Durumu" },
+  { key: "category_name", label: "Alt tip" },
+  { key: "transaction_type", label: "İşlem Tipi" },
+  { key: "price", label: "Fiyat", type: "number" },
+  { key: "currency", label: "Para Birimi" },
+  { key: "city", label: "İl" },
+  { key: "district", label: "İlçe" },
+  { key: "neighborhood", label: "Mahalle" },
+  { key: "office_name", label: "Ofis" },
+  { key: "consultant_name", label: "Danışman" },
+  { key: "contract_type", label: "Sözleşme Türü" },
+  { key: "days_listed", label: "Yayında gün", type: "number" },
+  { key: "days_since_update", label: "Güncellenmedi", type: "number" },
+  { key: "updated_at", label: "Güncelleme", type: "date" },
+  { key: "eids_authorized_label", label: "EİDS Yetkilendirilmesi" },
+  { key: "eids_expires_label", label: "Yetkinin Biteceği Tarih" },
+  { key: "eids_expiry_state", label: "EİDS Uyarı" },
+];
+
+export function portfolioExportRow(row: Record<string, unknown>): Record<string, unknown> {
+  return { ...row, ...eidsExportFields(row) };
+}
 
 export const YES_NO = [
   { value: "", label: "Hepsi" },
