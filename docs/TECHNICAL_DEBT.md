@@ -154,7 +154,7 @@ Seed verisi Reonix'ten gelen canlı portföy, ofis, şehir ve lookup verileri il
 
 **Mevcut Durum:**
 
-Public formlar görünür reCAPTCHA kutusu göstermez. `NEXT_PUBLIC_RECAPTCHA_V3_SITE_KEY` ve `RECAPTCHA_V3_SECRET_KEY` doluysa gönderimde görünmez reCAPTCHA v3 token’ı alınır ve API Google skorunu ile action adını doğrular. Bu anahtarlar boşken captcha yoktur; API doğrulamayı atlar ve hız sınırına dayanır. Eski v2 site key ve secret okunmaz.
+Public formlar görünür reCAPTCHA kutusu göstermez. `NEXT_PUBLIC_RECAPTCHA_V3_SITE_KEY` ve `RECAPTCHA_V3_SECRET_KEY` doluysa gönderimde görünmez reCAPTCHA v3 token’ı alınır ve API Google skorunu ile action adını doğrular. `RECAPTCHA_V3_SECRET_KEY` boşken API gönderimi reddeder (fail closed, 422); atlama yalnızca `RECAPTCHA_V3_ALLOW_EMPTY=true` ile açıkça (otomatik testlerde varsayılan) mümkündür. Site anahtarı boşsa tarayıcı token göndermez ve gönderim reddedilir. Eski v2 site key ve secret okunmaz.
 
 **Geçici Olmasının Nedeni:**
 
@@ -162,9 +162,9 @@ Referans sitenin gizli anahtarı projeye kopyalanamaz. Projenin kendi v3 anahtar
 
 **Gelecekteki Implementasyon:**
 
-Projenin kendi reCAPTCHA v3 site ve secret anahtarları `.env` / `.env.example` içine yazılacak; API Google doğrulamasını zorunlu kılacaktır.
+Projenin kendi reCAPTCHA v3 site ve secret anahtarları `.env` / `.env.example` içine yazılacak; API Google doğrulamasını zorunlu kılar (sunucu tarafı fail closed uygulandı, #1785). Kalan iş: anahtar çiftinin kurulumda tanımlanması.
 
-**Durum:** Açık
+**Durum:** Açık (anahtar kurulumu bekliyor)
 
 ### TD-004 — Bülten gönderim sonucu mesajları referanstan alınamadı
 

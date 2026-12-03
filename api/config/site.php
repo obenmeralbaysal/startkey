@@ -71,7 +71,9 @@ return [
     |--------------------------------------------------------------------------
     |
     | Invisible reCAPTCHA v3 for every public form. When the secret is empty the
-    | verification step is skipped, which is the local development default.
+    | submission is rejected (fail closed). `recaptcha_v3_allow_empty` skips the
+    | check only when explicitly on; it defaults to on in the `testing`
+    | environment alone, never in local, staging or production.
     | `recaptcha_v3_min_score` is the lowest Google score (0–1) that is accepted.
     |
     | `recaptcha_secret` remains so an existing v2 secret in the environment does
@@ -82,6 +84,11 @@ return [
     'recaptcha_secret' => env('RECAPTCHA_SECRET_KEY', ''),
 
     'recaptcha_v3_secret' => env('RECAPTCHA_V3_SECRET_KEY', ''),
+
+    'recaptcha_v3_allow_empty' => filter_var(
+        env('RECAPTCHA_V3_ALLOW_EMPTY', env('APP_ENV') === 'testing'),
+        FILTER_VALIDATE_BOOLEAN
+    ),
 
     'recaptcha_v3_min_score' => env('RECAPTCHA_V3_MIN_SCORE', 0.5),
 
