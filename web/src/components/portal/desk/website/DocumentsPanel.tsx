@@ -3,18 +3,12 @@
 import { useEffect, useState } from "react";
 
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
-import { Skeleton } from "@/components/portal/office/ui";
+import { ConfirmDialog, Skeleton } from "@/components/portal/office/ui";
+import { DOCUMENT_ROLES } from "@/lib/desk-website";
 
 import { downloadP5, failureText, itemsOf, p5, p5Form, textOf } from "./api";
 
 const DEFAULTS = { category: "", locale: "", web: "", q: "" };
-const ROLES = [
-  ["franchise_admin", "Franchise yöneticisi"],
-  ["office_owner", "Ofis sahibi"],
-  ["broker", "Broker"],
-  ["agent", "Danışman"],
-  ["assistant", "Asistan"],
-] as const;
 
 export function DocumentsPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   const filters = usePersistentFilters("p5-gm-dosyalar", DEFAULTS);
@@ -24,6 +18,7 @@ export function DocumentsPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -80,7 +75,7 @@ export function DocumentsPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               <td data-label="Dil">{textOf(row, "locale")}</td>
               <td data-label="İndir"><button className="glass-btn-lite" type="button" onClick={() => void downloadP5(`hq/site/documents/${textOf(row, "id")}/download`, "dosya").then((message) => { if (message) setError(message); })}>İndir</button></td>
               <td data-label="Düzenle"><button className="glass-btn-lite" type="button" onClick={() => setEditing(row)}>Düzenle</button></td>
-              <td data-label="Sil"><button className="glass-btn-lite" type="button" onClick={() => void remove(textOf(row, "id"))}>Sil</button></td>
+              <td data-label="Sil"><button className="glass-btn-lite" type="button" onClick={() => setPendingId(textOf(row, "id"))}>Sil</button></td>
             </tr>
           ))}
         </tbody>
@@ -95,11 +90,22 @@ export function DocumentsPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           onChanged={() => setReload((value) => value + 1)}
         />
       ) : null}
+      <ConfirmDialog
+        open={pendingId !== null}
+        title="Dosya silinsin mi?"
+        message="Dosya silinsin mi?"
+        confirmLabel="Sil"
+        onCancel={() => setPendingId(null)}
+        onConfirm={() => {
+          const id = pendingId;
+          setPendingId(null);
+          if (id) void remove(id);
+        }}
+      />
     </div>
   );
 
   async function remove(id: string) {
-    if (!window.confirm("Dosya silinsin mi?")) return;
     const response = await p5(`hq/site/documents/${id}`, { method: "DELETE" });
     if (!response.ok) setError(failureText(response.status, response.body));
     else setReload((value) => value + 1);
@@ -132,19 +138,7 @@ function FileForm({ categories, onClose, onSaved }: { categories: Record<string,
         <label>Kategori<select name="category_id" defaultValue=""><option value="">Seçiniz</option>{categories.map((category) => <option key={textOf(category, "id")} value={textOf(category, "id")}>{textOf(category, "name")}</option>)}</select></label>
         <label>Tarih<input name="document_date" type="date" /></label>
         <label>Dil<select name="locale" defaultValue="tr"><option value="tr">TR</option><option value="en">EN</option><option value="de">DE</option></select></label>
-        <fieldset>
-          <legend>Roller</legend>
-          {ROLES.map(([value, label]) => (
-            <label key={value}>
-              <input
-                type="checkbox"
-                checked={roles.includes(value)}
-                onChange={(event) => setRoles(event.target.checked ? [...roles, value] : roles.filter((role) => role !== value))}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        <RoleFields roles={roles} setRoles={setRoles} />
         <label>Web&apos;de göster<input name="show_on_website" type="checkbox" /></label>
       </div>
       <div className="web-row">
@@ -199,19 +193,7 @@ function MetaForm({
         <label>Kategori<select name="category_id" defaultValue={textOf(row, "category_id")}><option value="">Seçiniz</option>{categories.map((category) => <option key={textOf(category, "id")} value={textOf(category, "id")}>{textOf(category, "name")}</option>)}</select></label>
         <label>Tarih<input name="document_date" type="date" defaultValue={textOf(row, "document_date")} /></label>
         <label>Dil<select name="locale" defaultValue={textOf(row, "locale") || "tr"}><option value="tr">TR</option><option value="en">EN</option><option value="de">DE</option></select></label>
-        <fieldset>
-          <legend>Roller</legend>
-          {ROLES.map(([value, label]) => (
-            <label key={value}>
-              <input
-                type="checkbox"
-                checked={roles.includes(value)}
-                onChange={(event) => setRoles(event.target.checked ? [...roles, value] : roles.filter((role) => role !== value))}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        <RoleFields roles={roles} setRoles={setRoles} />
         <label>Web&apos;de göster<input name="show_on_website" type="checkbox" defaultChecked={row.show_on_website === true || row.show_on_website === 1} /></label>
       </div>
       <div className="web-row">
@@ -219,6 +201,26 @@ function MetaForm({
         <button className="glass-btn-lite" type="button" onClick={onClose}>Kapat</button>
       </div>
     </form>
+  );
+}
+
+function RoleFields({ roles, setRoles }: { roles: string[]; setRoles: (roles: string[]) => void }) {
+  return (
+    <fieldset>
+      <legend>Roller</legend>
+      {DOCUMENT_ROLES.map(([value, label]) => (
+        <label key={value}>
+          <input
+            type="checkbox"
+            checked={roles.includes(value)}
+            onChange={(event) => setRoles(event.target.checked ? [...roles, value] : roles.filter((role) => role !== value))}
+          />
+          {label}
+        </label>
+      ))}
+      <p>Hiçbiri seçilmezse tüm kullanıcılar görür.</p>
+      <button className="glass-btn-lite" type="button" onClick={() => setRoles(DOCUMENT_ROLES.map(([value]) => value))}>Tümünü seç</button>
+    </fieldset>
   );
 }
 

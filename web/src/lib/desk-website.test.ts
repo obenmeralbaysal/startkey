@@ -18,7 +18,11 @@ import {
   nextPopupStep,
   nextSlideStep,
   newsStatus,
+  documentRoleLabel,
+  panelUiLocale,
   popupBadge,
+  popupTargetUrl,
+  popupTranslationsPayload,
   websiteFilterQuery,
   websiteTab,
   WEBSITE_TABS,
@@ -141,4 +145,30 @@ test("news status and locale fallback", () => {
   const filtered = filterNews([row], { kind: "news", status: "scheduled", locale: "tr", q: "türk" }, Date.parse("2026-01-01T00:00:00Z"));
   assert.equal(filtered.length, 1);
   assert.equal(popupBadge({ status: "active", ends_at: "2000-01-01T00:00:00Z" }, Date.parse("2026-01-01T00:00:00Z")), "expired");
+});
+
+test("popup targets and translations follow the site paths", () => {
+  assert.equal(popupTargetUrl("franchise", "tr"), "/tr/franchise-basvuru");
+  assert.equal(popupTargetUrl("franchise", "en"), "/en/franchise-form");
+  assert.equal(popupTargetUrl("franchise", "de"), "/de/franchise-form");
+  assert.equal(popupTargetUrl("franchise", "fr"), "/tr/franchise-basvuru");
+  assert.equal(popupTargetUrl("consulting", "en"), "/en/consultant-form");
+  assert.equal(popupTargetUrl("consulting", "tr"), "/tr/danisman-basvuru");
+  assert.equal(popupTargetUrl("seminar", "de"), "/de/our-educations");
+  assert.equal(popupTargetUrl("none", "tr"), null);
+  assert.equal(popupTargetUrl("custom", "en"), null);
+  const payload = popupTranslationsPayload("text", {
+    en: { title: "Hello", body: "Body", image_media_path: "skip.jpg" },
+    de: { title: "", body: "", image_media_path: "" },
+  });
+  assert.deepEqual(payload.en, { title: "Hello", body: "Body", image_media_path: null });
+  assert.deepEqual(payload.de, { title: "", body: "", image_media_path: null });
+  assert.deepEqual(popupTranslationsPayload("image", {
+    en: { title: "Hello", body: "Body", image_media_path: "a.jpg" },
+    de: { title: "Hallo", body: "Text", image_media_path: "b.jpg" },
+  }).de, { title: "Hallo", body: null, image_media_path: "b.jpg" });
+  assert.equal(documentRoleLabel("broker"), "Broker / Ofis Müdürü");
+  assert.equal(panelUiLocale("?lang=en", "tr"), "en");
+  assert.equal(panelUiLocale("", "de-DE"), "de");
+  assert.equal(panelUiLocale("", ""), "tr");
 });

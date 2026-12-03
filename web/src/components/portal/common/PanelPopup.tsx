@@ -3,14 +3,19 @@
 import { useEffect, useState } from "react";
 
 import { PopupDialog } from "@/components/layout/PopupDialog";
+import { panelUiLocale } from "@/lib/desk-website";
+import type { Locale } from "@/lib/locales";
 import { livePopups, type CmsPopup } from "@/lib/site-cms";
 
 export function PanelPopup() {
   const [popups, setPopups] = useState<CmsPopup[]>([]);
+  const [locale, setLocale] = useState<Locale>("tr");
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/v1/portal/p5/site-popups/active?audience=panel&locale=tr", {
+    const lang = panelUiLocale(window.location.search, document.documentElement.lang);
+    setLocale(lang);
+    void fetch(`/api/v1/portal/p5/site-popups/active?audience=panel&locale=${lang}`, {
       credentials: "include",
       headers: { Accept: "application/json" },
     })
@@ -27,5 +32,5 @@ export function PanelPopup() {
   }, []);
 
   if (popups.length === 0) return null;
-  return <PopupDialog popups={livePopups(popups, new Date())} locale="tr" />;
+  return <PopupDialog popups={livePopups(popups, new Date())} locale={locale} />;
 }

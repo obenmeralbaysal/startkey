@@ -1,5 +1,9 @@
 ## [2026-12-03]
 
+- **[Portal]**: Popup dilleri ve hazır hedefler, yorum/başarı/ekip/haber düzenleme, GM dosya rol notu, kariyer ve ekspertiz form iletileri ve ofis menüsünde GM dosyalarının Çalışma grubuna alınması. #3026
+
+## [2026-12-03]
+
 - **[Portal]**: Website Yönetimi popup önizlemesi, gruplu sekmeler, slider yayını, hata metinleri, site iletişim/footer/yasal bağlantısı, ofis dosya listesi ve boş blokların yerleşik içerikle doldurulması güncellendi. #3026
 
 ## [2026-12-03]

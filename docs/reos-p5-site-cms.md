@@ -2,7 +2,7 @@
 
 HQ masa: `/portal/desk/website/{sekme}`. Varsayılan sekme `menuler`. Sekmeler: Menüler, İçerik Sayfaları, Haber / Blog / Duyuru, Anasayfa Düzeni, Slider Ayarları, SEO, SSS, İletişim&Adres, Sosyal Medya, Analitik kodları, Yasal Metinler, Footer, Popup Yönetimi, GM Paylaşılmış Dosyalar, Genel Müdürlük Ekibimiz, Website Yorumları, Başarı Listeleri.
 
-İçerik Sayfaları mevcut İçerik ekranını olduğu gibi gösterir. Ofis menüsü `GM Paylaşılmış Dosyalar` → `/portal/office/gm-dosyalar` (salt okuma, İndir). Panel popup oturum varsa `site-popups/active?audience=panel&locale=tr` okur; 401/403 sessizdir.
+İçerik Sayfaları mevcut İçerik ekranını olduğu gibi gösterir. Haber / Blog / Duyuru sekmesi Reonix `admin/network-content` editörüdür; `/portal/desk/icerik` davranışı değişmez. Ofis menüsü `GM Paylaşılmış Dosyalar` → `/portal/office/gm-dosyalar` (Çalışma grubu, salt okuma, İndir, alt çubukta yok). Panel popup oturum varsa `site-popups/active?audience=panel&locale=` arayüz dilini (`lang` veya `documentElement.lang`, yoksa `tr`) okur; 401/403 sessizdir.
 
 ## Adım sayıları
 

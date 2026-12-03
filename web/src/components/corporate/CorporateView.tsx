@@ -43,7 +43,7 @@ export async function CorporateView({
     const documents = (cms?.documents?.items ?? []).filter((item): item is CmsDocument => !!item && typeof item.id === "number");
     return (
       <div className={CONTENT_OFFSET}>
-        <DocumentsPage data={data} documents={documents} />
+        <DocumentsPage data={data} documents={documents} locale={locale} />
       </div>
     );
   }

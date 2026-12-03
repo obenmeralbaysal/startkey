@@ -68,7 +68,7 @@ class P5PublicPages
             'captchaError' => $copy['captchaError'],
             'submitLabel' => $copy['submit'],
             'kvkkLabel' => $copy['kvkk'],
-            'kvkkHref' => '/tr/sayfa/kvkk',
+            'kvkkHref' => $this->kvkkHref($locale),
             'breadcrumb' => [
                 'heading' => $heading,
                 'trail' => [
@@ -127,5 +127,14 @@ class P5PublicPages
         ];
 
         return $pages[$locale] ?? $pages['tr'];
+    }
+
+    private function kvkkHref(string $locale): string
+    {
+        return match ($locale) {
+            'en' => '/en/page/kvkk',
+            'de' => '/de/page/kvkk',
+            default => '/tr/sayfa/kvkk',
+        };
     }
 }

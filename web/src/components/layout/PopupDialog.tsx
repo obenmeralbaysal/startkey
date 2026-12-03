@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { popupTargetUrl } from "@/lib/desk-website";
 import type { Locale } from "@/lib/locales";
 import { popupForgetKey, popupSessionKey, type CmsPopup } from "@/lib/site-cms";
 
@@ -84,7 +85,8 @@ export function PopupDialog({ popups, locale }: { popups: CmsPopup[]; locale: Lo
   }, [current, dismiss]);
 
   if (!ready || !current) return null;
-  const href = current.target && current.target !== "none" ? safeHref(current.target_url) : "";
+  const readyUrl = current.target ? popupTargetUrl(current.target, locale) : null;
+  const href = readyUrl || (current.target && current.target !== "none" ? safeHref(current.target_url) : "");
 
   return (
     <div className="sk-popup-back" role="presentation">

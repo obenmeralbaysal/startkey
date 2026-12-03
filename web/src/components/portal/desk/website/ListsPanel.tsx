@@ -3,24 +3,45 @@
 import { useEffect, useState } from "react";
 
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
-import { Skeleton } from "@/components/portal/office/ui";
+import { ConfirmDialog, Skeleton } from "@/components/portal/office/ui";
 
-import { failureText, itemsOf, p5, textOf } from "./api";
+import { failureText, isRecord, itemsOf, p5, textOf } from "./api";
+
+const PERIOD: Record<string, string> = { month: "Ay", quarter: "Çeyrek", year: "Yıl" };
 
 export function TestimonialsPanel() {
-  return <CrudList kind="testimonials" filterKey="p5-yorumlar" />;
+  return (
+    <CrudList
+      kind="testimonials"
+      filterKey="p5-yorumlar"
+      heading="Website Yorumları"
+      note="Sitede gösterilen referanslar. Danışman müşteri yorumları için «Danışman Müşteri Yorumları» menüsüne bakın."
+    />
+  );
 }
 
 export function SuccessPanel() {
   return <CrudList kind="success" filterKey="p5-basari" />;
 }
 
-function CrudList({ kind, filterKey }: { kind: "testimonials" | "success"; filterKey: string }) {
-  const defaults = kind === "testimonials" ? { status: "", locale: "", period: "" } : { status: "", locale: "", period: "" };
+function CrudList({
+  kind,
+  filterKey,
+  heading,
+  note,
+}: {
+  kind: "testimonials" | "success";
+  filterKey: string;
+  heading?: string;
+  note?: string;
+}) {
+  const defaults = { status: "", locale: "", period: "" };
   const filters = usePersistentFilters(filterKey, defaults);
   const [rows, setRows] = useState<Record<string, unknown>[] | null>(null);
   const [error, setError] = useState("");
-  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [pendingId, setPendingId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -48,8 +69,60 @@ function CrudList({ kind, filterKey }: { kind: "testimonials" | "success"; filte
     return true;
   });
 
+  async function remove(id: string) {
+    const path = kind === "testimonials" ? `hq/site/testimonials/${id}` : `hq/site/success-lists/${id}`;
+    const response = await p5(path, { method: "DELETE" });
+    if (!response.ok) setError(failureText(response.status, response.body));
+    else setReload((value) => value + 1);
+  }
+
+  async function toggle(row: Record<string, unknown>) {
+    const id = textOf(row, "id");
+    const status = textOf(row, "status") === "published" ? "draft" : "published";
+    const path = kind === "testimonials" ? `hq/site/testimonials/${id}` : `hq/site/success-lists/${id}`;
+    const body = kind === "testimonials"
+      ? {
+          full_name: textOf(row, "full_name"),
+          role_title: textOf(row, "role_title"),
+          body: textOf(row, "body"),
+          locale: textOf(row, "locale") || "tr",
+          status,
+        }
+      : {
+          title: textOf(row, "title"),
+          period_type: textOf(row, "period_type") || "month",
+          period_year: Number(textOf(row, "period_year")) || new Date().getFullYear(),
+          period_index: Number(textOf(row, "period_index")) || 1,
+          status,
+          entries: Array.isArray(row.entries) ? row.entries : [],
+        };
+    const response = await p5(path, { method: "PUT", body });
+    if (!response.ok) setError(failureText(response.status, response.body));
+    else setReload((value) => value + 1);
+  }
+
+  const form = creating || editing ? (
+    kind === "testimonials" ? (
+      <TestimonialForm
+        key={editing ? textOf(editing, "id") : "new"}
+        row={editing}
+        onClose={() => { setCreating(false); setEditing(null); }}
+        onSaved={() => { setCreating(false); setEditing(null); setReload((value) => value + 1); }}
+      />
+    ) : (
+      <SuccessForm
+        key={editing ? textOf(editing, "id") : "new"}
+        row={editing}
+        onClose={() => { setCreating(false); setEditing(null); }}
+        onSaved={() => { setCreating(false); setEditing(null); setReload((value) => value + 1); }}
+      />
+    )
+  ) : null;
+
   return (
     <div>
+      {heading ? <h3>{heading}</h3> : null}
+      {note ? <p>{note}</p> : null}
       <section className="sk-filter" aria-label="Filtrele">
         <h2 className="sk-filter-title">Filtrele</h2>
         <div className="sk-filter-fields">
@@ -61,49 +134,62 @@ function CrudList({ kind, filterKey }: { kind: "testimonials" | "success"; filte
           )}
         </div>
       </section>
-      <button className="glass-btn" type="button" onClick={() => setOpen(true)}>Yeni İçerik</button>
+      <button className="glass-btn" type="button" onClick={() => { setEditing(null); setCreating(true); }}>Yeni İçerik</button>
       {rows === null ? <Skeleton label="Yükleniyor" /> : null}
       {error ? <p role="alert">{error}</p> : null}
       {rows && visible.length === 0 ? <p>Henüz kayıt yok.</p> : null}
       <table className="ux-table">
         <tbody>
-          {visible.map((row) => (
-            <tr key={textOf(row, "id")}>
-              <td data-label="Başlık">{textOf(row, kind === "testimonials" ? "full_name" : "title")}</td>
-              <td data-label="Durum">{textOf(row, "status") === "published" ? "Yayında" : "Taslak"}</td>
-              <td data-label="Sil">
-                <button className="glass-btn-lite" type="button" onClick={() => void remove(textOf(row, "id"))}>Sil</button>
-              </td>
-            </tr>
-          ))}
+          {visible.map((row) => {
+            const published = textOf(row, "status") === "published";
+            return (
+              <tr key={textOf(row, "id")}>
+                <td data-label="Başlık">{textOf(row, kind === "testimonials" ? "full_name" : "title")}</td>
+                {kind === "success" ? <td data-label="Dönem">{PERIOD[textOf(row, "period_type")] || textOf(row, "period_type")} {textOf(row, "period_year")}</td> : null}
+                <td data-label="Durum">{published ? "Yayında" : "Taslak"}</td>
+                <td data-label="Yayın">
+                  <button className="glass-btn-lite" type="button" onClick={() => void toggle(row)}>{published ? "Taslak" : "Yayında"}</button>
+                </td>
+                <td data-label="Düzenle"><button className="glass-btn-lite" type="button" onClick={() => { setCreating(false); setEditing(row); }}>Düzenle</button></td>
+                <td data-label="Sil"><button className="glass-btn-lite" type="button" onClick={() => setPendingId(textOf(row, "id"))}>Sil</button></td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
-      {open ? (
-        kind === "testimonials" ? (
-          <TestimonialForm onClose={() => setOpen(false)} onSaved={() => { setOpen(false); setReload((value) => value + 1); }} />
-        ) : (
-          <SuccessForm onClose={() => setOpen(false)} onSaved={() => { setOpen(false); setReload((value) => value + 1); }} />
-        )
-      ) : null}
+      {form}
+      <ConfirmDialog
+        open={pendingId !== null}
+        title="Kayıt silinsin mi?"
+        message="Kayıt silinsin mi?"
+        confirmLabel="Sil"
+        onCancel={() => setPendingId(null)}
+        onConfirm={() => {
+          const id = pendingId;
+          setPendingId(null);
+          if (id) void remove(id);
+        }}
+      />
     </div>
   );
-
-  async function remove(id: string) {
-    if (!window.confirm("Kayıt silinsin mi?")) return;
-    const path = kind === "testimonials" ? `hq/site/testimonials/${id}` : `hq/site/success-lists/${id}`;
-    const response = await p5(path, { method: "DELETE" });
-    if (!response.ok) setError(failureText(response.status, response.body));
-    else setReload((value) => value + 1);
-  }
 }
 
-function TestimonialForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+function TestimonialForm({
+  row,
+  onClose,
+  onSaved,
+}: {
+  row: Record<string, unknown> | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [error, setError] = useState("");
+  const id = row ? textOf(row, "id") : "";
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const response = await p5("hq/site/testimonials", {
-      method: "POST",
+    const response = await p5(id ? `hq/site/testimonials/${id}` : "hq/site/testimonials", {
+      method: id ? "PUT" : "POST",
       body: {
         full_name: String(form.get("full_name") ?? ""),
         role_title: String(form.get("role_title") ?? ""),
@@ -121,25 +207,45 @@ function TestimonialForm({ onClose, onSaved }: { onClose: () => void; onSaved: (
   return (
     <form className="web-grid" onSubmit={(event) => void save(event)}>
       {error ? <p role="alert">{error}</p> : null}
-      <label>Ad soyad<input name="full_name" required /></label>
-      <label>Unvan<input name="role_title" /></label>
-      <label>Yorum<textarea name="body" required /></label>
-      <label>Dil<select name="locale" defaultValue="tr"><option value="tr">TR</option><option value="en">EN</option><option value="de">DE</option></select></label>
-      <label>Durum<select name="status" defaultValue="draft"><option value="draft">Taslak</option><option value="published">Yayında</option></select></label>
+      <label>Ad soyad<input name="full_name" defaultValue={textOf(row ?? {}, "full_name")} required /></label>
+      <label>Unvan<input name="role_title" defaultValue={textOf(row ?? {}, "role_title")} /></label>
+      <label>Yorum<textarea name="body" defaultValue={textOf(row ?? {}, "body")} required /></label>
+      <label>Dil<select name="locale" defaultValue={textOf(row ?? {}, "locale") || "tr"}><option value="tr">TR</option><option value="en">EN</option><option value="de">DE</option></select></label>
+      <label>Durum<select name="status" defaultValue={textOf(row ?? {}, "status") || "draft"}><option value="draft">Taslak</option><option value="published">Yayında</option></select></label>
       <button className="glass-btn" type="submit">Kaydet</button>
       <button className="glass-btn-lite" type="button" onClick={onClose}>Kapat</button>
     </form>
   );
 }
 
-function SuccessForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [entries, setEntries] = useState([{ rank: "1", name: "", office: "", metric: "" }]);
+function entriesOf(row: Record<string, unknown> | null): { rank: string; name: string; office: string; metric: string }[] {
+  if (!row || !Array.isArray(row.entries)) return [{ rank: "1", name: "", office: "", metric: "" }];
+  const entries = row.entries.filter(isRecord).map((entry) => ({
+    rank: textOf(entry, "rank") || "",
+    name: textOf(entry, "name"),
+    office: textOf(entry, "office"),
+    metric: textOf(entry, "metric"),
+  }));
+  return entries.length > 0 ? entries : [{ rank: "1", name: "", office: "", metric: "" }];
+}
+
+function SuccessForm({
+  row,
+  onClose,
+  onSaved,
+}: {
+  row: Record<string, unknown> | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [entries, setEntries] = useState(() => entriesOf(row));
   const [error, setError] = useState("");
+  const id = row ? textOf(row, "id") : "";
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const response = await p5("hq/site/success-lists", {
-      method: "POST",
+    const response = await p5(id ? `hq/site/success-lists/${id}` : "hq/site/success-lists", {
+      method: id ? "PUT" : "POST",
       body: {
         title: String(form.get("title") ?? ""),
         period_type: String(form.get("period_type") ?? "month"),
@@ -164,11 +270,11 @@ function SuccessForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     <form className="web-stack" onSubmit={(event) => void save(event)}>
       {error ? <p role="alert">{error}</p> : null}
       <div className="web-grid">
-        <label>Başlık<input name="title" required /></label>
-        <label>Dönem<select name="period_type" defaultValue="month"><option value="month">Ay</option><option value="quarter">Çeyrek</option><option value="year">Yıl</option></select></label>
-        <label>Yıl<input name="period_year" type="number" defaultValue={new Date().getFullYear()} /></label>
-        <label>Dönem no<input name="period_index" type="number" defaultValue={1} /></label>
-        <label>Durum<select name="status" defaultValue="draft"><option value="draft">Taslak</option><option value="published">Yayında</option></select></label>
+        <label>Başlık<input name="title" defaultValue={textOf(row ?? {}, "title")} required /></label>
+        <label>Dönem<select name="period_type" defaultValue={textOf(row ?? {}, "period_type") || "month"}><option value="month">Ay</option><option value="quarter">Çeyrek</option><option value="year">Yıl</option></select></label>
+        <label>Yıl<input name="period_year" type="number" defaultValue={textOf(row ?? {}, "period_year") || new Date().getFullYear()} /></label>
+        <label>Dönem no<input name="period_index" type="number" defaultValue={textOf(row ?? {}, "period_index") || 1} /></label>
+        <label>Durum<select name="status" defaultValue={textOf(row ?? {}, "status") || "draft"}><option value="draft">Taslak</option><option value="published">Yayında</option></select></label>
       </div>
       {entries.map((entry, index) => (
         <div className="web-row" key={index}>

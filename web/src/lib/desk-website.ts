@@ -83,6 +83,58 @@ export const HOMEPAGE_SECTION_LABELS: Record<(typeof HOMEPAGE_SECTION_KEYS)[numb
 
 export const ANALYTICS_HINT = "reCAPTCHA anahtarları burada tutulmaz; sunucu ayarındadır.";
 export const LOCALE_FALLBACK_NOTE = "Bu dil boşsa sitede Türkçe gösterilir.";
+
+/** Ready popup targets. Paths are the first corporate list entry in `api/config/site.php`. */
+export const POPUP_TARGET_URLS = {
+  franchise: { tr: "/tr/franchise-basvuru", en: "/en/franchise-form", de: "/de/franchise-form" },
+  consulting: { tr: "/tr/danisman-basvuru", en: "/en/consultant-form", de: "/de/consultant-form" },
+  seminar: { tr: "/tr/egitimlerimiz", en: "/en/our-educations", de: "/de/our-educations" },
+} as const;
+
+export type PopupLocaleDraft = { title: string; body: string; image_media_path: string };
+
+export function popupTargetUrl(target: string, locale: string): string | null {
+  const row = POPUP_TARGET_URLS[target as keyof typeof POPUP_TARGET_URLS];
+  if (!row) return null;
+  const code = locale === "en" || locale === "de" ? locale : "tr";
+  return row[code];
+}
+
+export function popupTranslationsPayload(
+  contentType: string,
+  drafts: { en: PopupLocaleDraft; de: PopupLocaleDraft },
+): {
+  en: { title: string; body: string | null; image_media_path: string | null };
+  de: { title: string; body: string | null; image_media_path: string | null };
+} {
+  const one = (row: PopupLocaleDraft) => ({
+    title: row.title,
+    body: contentType === "text" ? row.body : null,
+    image_media_path: contentType === "image" ? row.image_media_path : null,
+  });
+  return { en: one(drafts.en), de: one(drafts.de) };
+}
+
+export function panelUiLocale(search: string, htmlLang: string): "tr" | "en" | "de" {
+  const query = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("lang") ?? "";
+  const raw = (query || htmlLang || "tr").trim().toLowerCase();
+  if (raw === "en" || raw.startsWith("en-")) return "en";
+  if (raw === "de" || raw.startsWith("de-")) return "de";
+  return "tr";
+}
+
+export const DOCUMENT_ROLES = [
+  ["franchise_admin", "Franchise yöneticisi"],
+  ["office_owner", "Ofis sahibi"],
+  ["broker", "Broker / Ofis Müdürü"],
+  ["agent", "Danışman"],
+  ["assistant", "Asistan"],
+] as const;
+
+export function documentRoleLabel(key: string): string {
+  return DOCUMENT_ROLES.find(([value]) => value === key)?.[1] ?? key;
+}
+
 export const EMPTY_TEXT = "Henüz kayıt yok.";
 export const SAVE_ERROR = "Kaydedilemedi, tekrar deneyin.";
 export const DENIED_TEXT = "Bu işlem için yetkiniz yok.";

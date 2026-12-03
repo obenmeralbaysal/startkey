@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
-import { Skeleton } from "@/components/portal/office/ui";
-import { LOCALE_FALLBACK_NOTE, commitChips, filterNews, type NewsLocaleDraft, type NewsRow } from "@/lib/desk-website";
+import { ConfirmDialog, Skeleton } from "@/components/portal/office/ui";
+import { LOCALE_FALLBACK_NOTE, commitChips, filterNews, newsStatus, type NewsLocaleDraft, type NewsRow } from "@/lib/desk-website";
 
 import { failureText, isRecord, itemsOf, p5, textOf } from "./api";
 
-const DEFAULTS = { kind: "news", status: "", locale: "", q: "" };
+const DEFAULTS = { kind: "", status: "", locale: "", q: "" };
+
+const STATUS_LABEL = { draft: "Taslak", published: "Yayında", scheduled: "Zamanlanmış" };
 
 const emptyLocale = (): NewsLocaleDraft => ({ title: "", summary: "", body: "", keywords: [] });
 
@@ -17,6 +19,8 @@ export function NewsPanel() {
   const [rows, setRows] = useState<NewsRow[] | null>(null);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<NewsRow | null>(null);
+  const [pendingId, setPendingId] = useState<number | null>(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -41,6 +45,12 @@ export function NewsPanel() {
 
   const visible = filterNews(rows ?? [], filters.values);
 
+  async function remove(id: number) {
+    const response = await p5(`admin/network-content/${id}`, { method: "DELETE" });
+    if (!response.ok) setError(failureText(response.status, response.body));
+    else setReload((value) => value + 1);
+  }
+
   return (
     <div>
       <section className="sk-filter" aria-label="Filtrele">
@@ -52,7 +62,7 @@ export function NewsPanel() {
           <label>Ara<input value={filters.values.q} onChange={(event) => filters.setValues({ ...filters.values, q: event.target.value })} /></label>
         </div>
       </section>
-      <button className="glass-btn" type="button" onClick={() => setCreating(true)}>Yeni İçerik</button>
+      <button className="glass-btn" type="button" onClick={() => { setEditing(null); setCreating(true); }}>Yeni İçerik</button>
       {rows === null ? <Skeleton label="Yükleniyor" /> : null}
       {error ? <p role="alert">{error}</p> : null}
       {rows && visible.length === 0 ? <p>Henüz kayıt yok.</p> : null}
@@ -62,22 +72,52 @@ export function NewsPanel() {
             <tr key={row.id}>
               <td data-label="Başlık">{row.locales.find((locale) => locale.locale === "tr")?.title || row.locales[0]?.title}</td>
               <td data-label="Tür">{row.kind}</td>
-              <td data-label="Durum">{row.scheduled || row.published_at && Date.parse(row.published_at) > Date.now() ? "Zamanlanmış" : row.status === "published" ? "Yayında" : "Taslak"}</td>
+              <td data-label="Durum">{STATUS_LABEL[newsStatus(row)]}</td>
+              <td data-label="Tarih">{row.published_at || "—"}</td>
+              <td data-label="Düzenle"><button className="glass-btn-lite" type="button" onClick={() => { setCreating(false); setEditing(row); }}>Düzenle</button></td>
+              <td data-label="Sil"><button className="glass-btn-lite" type="button" onClick={() => setPendingId(row.id)}>Sil</button></td>
             </tr>
           ))}
         </tbody>
       </table>
-      {creating ? <NewsForm onClose={() => setCreating(false)} onSaved={() => { setCreating(false); setReload((value) => value + 1); }} /> : null}
+      {creating || editing ? (
+        <NewsForm
+          key={editing?.id ?? "new"}
+          row={editing}
+          onClose={() => { setCreating(false); setEditing(null); }}
+          onSaved={() => { setCreating(false); setEditing(null); setReload((value) => value + 1); }}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={pendingId !== null}
+        title="Kayıt silinsin mi?"
+        message="Kayıt silinsin mi?"
+        confirmLabel="Sil"
+        onCancel={() => setPendingId(null)}
+        onConfirm={() => {
+          const id = pendingId;
+          setPendingId(null);
+          if (id !== null) void remove(id);
+        }}
+      />
     </div>
   );
 }
 
-function NewsForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const [kind, setKind] = useState("news");
-  const [status, setStatus] = useState("draft");
-  const [publishedAt, setPublishedAt] = useState("");
+function NewsForm({ row, onClose, onSaved }: { row: NewsRow | null; onClose: () => void; onSaved: () => void }) {
+  const [kind, setKind] = useState(row?.kind || "news");
+  const [status, setStatus] = useState(row?.status === "published" || row?.scheduled ? "published" : "draft");
+  const [publishedAt, setPublishedAt] = useState(row?.published_at ? row.published_at.slice(0, 16) : "");
   const [locale, setLocale] = useState("tr");
-  const [locales, setLocales] = useState<Record<string, NewsLocaleDraft>>({ tr: emptyLocale(), en: emptyLocale(), de: emptyLocale() });
+  const [locales, setLocales] = useState<Record<string, NewsLocaleDraft>>(() => {
+    const next = { tr: emptyLocale(), en: emptyLocale(), de: emptyLocale() };
+    for (const item of row?.locales ?? []) {
+      if (item.locale === "tr" || item.locale === "en" || item.locale === "de") {
+        next[item.locale] = { title: item.title, summary: item.summary, body: item.body, keywords: [...item.keywords] };
+      }
+    }
+    return next;
+  });
   const [chip, setChip] = useState("");
   const [error, setError] = useState("");
   const current = locales[locale] ?? emptyLocale();
@@ -91,8 +131,8 @@ function NewsForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => vo
       setError("Kaydedilemedi, tekrar deneyin.");
       return;
     }
-    const response = await p5("admin/network-content", {
-      method: "POST",
+    const response = await p5(row ? `admin/network-content/${row.id}` : "admin/network-content", {
+      method: row ? "PUT" : "POST",
       body: { kind, status, published_at: publishedAt || null, locales: payload },
     });
     if (!response.ok) {
