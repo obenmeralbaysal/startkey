@@ -1,5 +1,9 @@
 ## [2026-12-03]
 
+- **[Bugfix]**: Popup görseli kayıtta depolama yolunu, önizlemede görsel adresini kullanır. İçerik Sayfaları, Website Yönetimi içinde ikinci masa kabuğu açmaz. Haber türü Türkçe görünür ve yayın saati İstanbul saatine göre yazılır. #3026
+
+## [2026-12-03]
+
 - **[Portal]**: Popup dilleri ve hazır hedefler, yorum/başarı/ekip/haber düzenleme, GM dosya rol notu, kariyer ve ekspertiz form iletileri ve ofis menüsünde GM dosyalarının Çalışma grubuna alınması. #3026
 
 ## [2026-12-03]

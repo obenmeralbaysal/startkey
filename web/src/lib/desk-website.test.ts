@@ -17,12 +17,17 @@ import {
   moveItem,
   nextPopupStep,
   nextSlideStep,
+  newsKindLabel,
   newsStatus,
   documentRoleLabel,
+  fromIstanbulDatetimeLocal,
   panelUiLocale,
   popupBadge,
+  popupDraftFromRow,
+  popupMediaFromUpload,
   popupTargetUrl,
   popupTranslationsPayload,
+  toIstanbulDatetimeLocal,
   websiteFilterQuery,
   websiteTab,
   WEBSITE_TABS,
@@ -140,6 +145,17 @@ test("news status and locale fallback", () => {
     ],
   };
   assert.equal(newsStatus(row, Date.parse("2026-01-01T00:00:00Z")), "scheduled");
+  assert.equal(newsKindLabel("news"), "Haber");
+  assert.equal(newsKindLabel("blog"), "Blog");
+  assert.equal(newsKindLabel("announcement"), "Duyuru");
+  assert.equal(newsKindLabel("other"), "other");
+  assert.equal(toIstanbulDatetimeLocal("2026-12-03T10:00:00.000Z"), "2026-12-03T13:00");
+  assert.equal(toIstanbulDatetimeLocal(""), "");
+  assert.equal(toIstanbulDatetimeLocal("not-a-date"), "");
+  const istanbul = fromIstanbulDatetimeLocal("2026-12-03T13:00");
+  assert.equal(istanbul, "2026-12-03T13:00:00+03:00");
+  assert.equal(Date.parse(istanbul ?? ""), Date.parse("2026-12-03T10:00:00.000Z"));
+  assert.equal(fromIstanbulDatetimeLocal(""), null);
   assert.equal(localeFallback("en", ""), true);
   assert.equal(localeFallback("tr", ""), false);
   const filtered = filterNews([row], { kind: "news", status: "scheduled", locale: "tr", q: "türk" }, Date.parse("2026-01-01T00:00:00Z"));
@@ -158,15 +174,44 @@ test("popup targets and translations follow the site paths", () => {
   assert.equal(popupTargetUrl("none", "tr"), null);
   assert.equal(popupTargetUrl("custom", "en"), null);
   const payload = popupTranslationsPayload("text", {
-    en: { title: "Hello", body: "Body", image_media_path: "skip.jpg" },
-    de: { title: "", body: "", image_media_path: "" },
+    en: { title: "Hello", body: "Body", image_media_path: "skip.jpg", image_url: "/storage/skip.jpg" },
+    de: { title: "", body: "", image_media_path: "", image_url: "" },
   });
   assert.deepEqual(payload.en, { title: "Hello", body: "Body", image_media_path: null });
   assert.deepEqual(payload.de, { title: "", body: "", image_media_path: null });
   assert.deepEqual(popupTranslationsPayload("image", {
-    en: { title: "Hello", body: "Body", image_media_path: "a.jpg" },
-    de: { title: "Hallo", body: "Text", image_media_path: "b.jpg" },
+    en: { title: "Hello", body: "Body", image_media_path: "a.jpg", image_url: "/storage/a.jpg" },
+    de: { title: "Hallo", body: "Text", image_media_path: "b.jpg", image_url: "/storage/b.jpg" },
   }).de, { title: "Hallo", body: null, image_media_path: "b.jpg" });
+  const uploaded = popupMediaFromUpload({ path: "network-site/1/a.jpg", url: "/storage/network-site/1/a.jpg" });
+  assert.equal(uploaded.image_media_path, "network-site/1/a.jpg");
+  assert.equal(uploaded.image_url, "/storage/network-site/1/a.jpg");
+  const saveBody = {
+    image_media_path: uploaded.image_media_path,
+    translations: popupTranslationsPayload("image", {
+      en: { title: "EN", body: "", ...uploaded },
+      de: { title: "", body: "", image_media_path: "", image_url: "" },
+    }),
+  };
+  assert.equal(saveBody.image_media_path.startsWith("network-site/"), true);
+  assert.equal(String(saveBody.translations.en.image_media_path).startsWith("network-site/"), true);
+  const urlOnly = popupMediaFromUpload({ url: "/storage/network-site/1/a.jpg" });
+  assert.equal(urlOnly.image_media_path, "");
+  assert.equal(urlOnly.image_url, "/storage/network-site/1/a.jpg");
+  assert.equal(popupMediaFromUpload({ path: "https://cdn.example/a.jpg", url: "https://cdn.example/a.jpg" }).image_media_path, "");
+  const fromPathUrl = popupDraftFromRow({ title: "A", body: "", image_media_path: "/storage/network-site/1/a.jpg" }, "tr");
+  assert.equal(fromPathUrl.image_media_path, "");
+  assert.equal(fromPathUrl.image_url, "/storage/network-site/1/a.jpg");
+  const fromBoth = popupDraftFromRow({
+    title: "A",
+    body: "B",
+    image_media_path: "network-site/1/a.jpg",
+    image_url: "/storage/network-site/1/a.jpg",
+    translations: { en: { title: "EN", image_media_path: "network-site/1/b.jpg" } },
+  }, "en");
+  assert.equal(fromBoth.image_media_path, "network-site/1/b.jpg");
+  assert.equal(fromBoth.image_url, "");
+  assert.equal(fromBoth.title, "EN");
   assert.equal(documentRoleLabel("broker"), "Broker / Ofis Müdürü");
   assert.equal(panelUiLocale("?lang=en", "tr"), "en");
   assert.equal(panelUiLocale("", "de-DE"), "de");

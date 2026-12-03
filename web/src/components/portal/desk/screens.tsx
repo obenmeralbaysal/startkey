@@ -38,7 +38,7 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
   "gelen-kutusu": ({ canWrite }) => (canWrite ? <InboxScreen /> : <DeskDenied />),
   yorumlar: ({ canWrite }) => (canWrite ? <ReviewsScreen /> : <DeskDenied />),
-  website: ({ canWrite, namedTab, lang, user }) => (canWrite ? <WebsiteScreen tab={namedTab} lang={lang} isSuperAdmin={user.is_admin} /> : <DeskDenied />),
+  website: ({ canWrite, namedTab, lang, user }) => (canWrite ? <WebsiteScreen tab={namedTab} lang={lang} isSuperAdmin={user.is_admin} user={user} /> : <DeskDenied />),
 };
 
 export function DeskScreen({

@@ -91,7 +91,57 @@ export const POPUP_TARGET_URLS = {
   seminar: { tr: "/tr/egitimlerimiz", en: "/en/our-educations", de: "/de/our-educations" },
 } as const;
 
-export type PopupLocaleDraft = { title: string; body: string; image_media_path: string };
+export type PopupLocaleDraft = { title: string; body: string; image_media_path: string; image_url: string };
+
+const EMPTY_POPUP_DRAFT: PopupLocaleDraft = { title: "", body: "", image_media_path: "", image_url: "" };
+
+function plainRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function fieldText(row: Record<string, unknown>, key: string): string {
+  const value = row[key];
+  if (value == null || value === "") return "";
+  return String(value);
+}
+
+function isRemoteMedia(value: string): boolean {
+  return value.startsWith("http://") || value.startsWith("https://") || value.startsWith("/storage/");
+}
+
+/** Storage path only. URLs and `/storage/` addresses are not owned paths. */
+function mediaStoragePath(value: string): string {
+  if (value === "" || isRemoteMedia(value)) return "";
+  return value;
+}
+
+export function popupMediaFromUpload(data: unknown): { image_media_path: string; image_url: string } {
+  const row = plainRecord(data);
+  const path = row && typeof row.path === "string" ? row.path : "";
+  const url = row && typeof row.url === "string" ? row.url : "";
+  return { image_media_path: mediaStoragePath(path), image_url: url };
+}
+
+export function popupDraftFromRow(row: Record<string, unknown> | null, locale: string): PopupLocaleDraft {
+  if (!row) return { ...EMPTY_POPUP_DRAFT };
+  let source = row;
+  if (locale !== "tr") {
+    const translations = plainRecord(row.translations);
+    const block = translations ? plainRecord(translations[locale]) : null;
+    if (!block) return { ...EMPTY_POPUP_DRAFT };
+    source = block;
+  }
+  const rawPath = typeof source.image_media_path === "string" ? source.image_media_path : "";
+  const rawUrl = typeof source.image_url === "string" ? source.image_url : "";
+  const image_media_path = mediaStoragePath(rawPath);
+  return {
+    title: fieldText(source, "title"),
+    body: fieldText(source, "body"),
+    image_media_path,
+    image_url: rawUrl || (image_media_path === "" && isRemoteMedia(rawPath) ? rawPath : ""),
+  };
+}
 
 export function popupTargetUrl(target: string, locale: string): string | null {
   const row = POPUP_TARGET_URLS[target as keyof typeof POPUP_TARGET_URLS];
@@ -217,6 +267,50 @@ export function analyticsPayload(draft: AnalyticsDraft): Record<string, string> 
     data.chat_provider = "none";
   }
   return data;
+}
+
+const NEWS_KIND_LABELS: Record<string, string> = { news: "Haber", blog: "Blog", announcement: "Duyuru" };
+
+export function newsKindLabel(kind: string): string {
+  return NEWS_KIND_LABELS[kind] ?? kind;
+}
+
+const ISTANBUL_CLOCK = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Europe/Istanbul",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export function toIstanbulDatetimeLocal(iso: string): string {
+  if (!iso.trim()) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const parts = ISTANBUL_CLOCK.formatToParts(date);
+  const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  let hour = pick("hour");
+  if (hour === "24") hour = "00";
+  const year = pick("year");
+  const month = pick("month").padStart(2, "0");
+  const day = pick("day").padStart(2, "0");
+  hour = hour.padStart(2, "0");
+  const minute = pick("minute").padStart(2, "0");
+  if (!/^\d{4}$/.test(year) || !/^\d{2}$/.test(month) || !/^\d{2}$/.test(day) || !/^\d{2}$/.test(hour) || !/^\d{2}$/.test(minute)) return "";
+  return `${year}-${month}-${day}T${hour}:${minute}`;
+}
+
+export function fromIstanbulDatetimeLocal(local: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local);
+  if (!match) return null;
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null;
+  return `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:00+03:00`;
 }
 
 export type NewsStatus = "draft" | "published" | "scheduled";

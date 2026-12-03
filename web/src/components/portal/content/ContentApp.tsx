@@ -65,7 +65,7 @@ function ContentDenied({ lang, bare = false }: { lang: Locale; bare?: boolean })
   return <main className="glass-view">{card}</main>;
 }
 
-function ContentScreen({ parts, user }: { parts: string[]; user: HqDeskAccount }) {
+export function ContentScreen({ parts, user, hideTabs = false }: { parts: string[]; user: HqDeskAccount; hideTabs?: boolean }) {
   const params = useSearchParams();
   const lang = networkLang(params.get("lang"));
   const copy = PORTAL_CONTENT_COPY[lang];
@@ -105,18 +105,20 @@ function ContentScreen({ parts, user }: { parts: string[]; user: HqDeskAccount }
 
   return (
     <>
-      <nav className="glass-lang-row" aria-label={copy.menu}>
-        {([
-          ["pages", copy.pages],
-          ["news", copy.news],
-          ["announcement", copy.announcement],
-          ["blog", copy.blog],
-        ] as const).map(([id, label]) => (
-          <Link key={id} className="glass-btn-lite" href={contentHref(id, lang)} aria-current={tab === id ? "page" : undefined}>
-            {label}
-          </Link>
-        ))}
-      </nav>
+      {hideTabs ? null : (
+        <nav className="glass-lang-row" aria-label={copy.menu}>
+          {([
+            ["pages", copy.pages],
+            ["news", copy.news],
+            ["announcement", copy.announcement],
+            ["blog", copy.blog],
+          ] as const).map(([id, label]) => (
+            <Link key={id} className="glass-btn-lite" href={contentHref(id, lang)} aria-current={tab === id ? "page" : undefined}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
       {error ? <p className="glass-card">{error}</p> : null}
       {editing ? (
         <ContentForm

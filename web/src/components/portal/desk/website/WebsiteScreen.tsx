@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 
-import { ContentApp } from "@/components/portal/content/ContentApp";
+import { ContentScreen } from "@/components/portal/content/ContentApp";
 import { deskNamedTabPath } from "@/lib/desk-routes";
+import type { HqDeskAccount } from "@/lib/desk-shell";
 import {
   BLOCK_FOR_TAB,
   WEBSITE_TAB_GROUPS,
@@ -26,10 +27,12 @@ export function WebsiteScreen({
   tab,
   lang,
   isSuperAdmin,
+  user,
 }: {
   tab: string | null;
   lang: Locale;
   isSuperAdmin: boolean;
+  user: HqDeskAccount;
 }) {
   const current = websiteTab(tab);
   return (
@@ -52,13 +55,13 @@ export function WebsiteScreen({
           </div>
         ))}
       </nav>
-      <Panel tab={current} isSuperAdmin={isSuperAdmin} />
+      <Panel tab={current} isSuperAdmin={isSuperAdmin} user={user} />
     </section>
   );
 }
 
-function Panel({ tab, isSuperAdmin }: { tab: WebsiteTab; isSuperAdmin: boolean }) {
-  if (tab === "icerik-sayfalari") return <ContentApp parts={["pages"]} />;
+function Panel({ tab, isSuperAdmin, user }: { tab: WebsiteTab; isSuperAdmin: boolean; user: HqDeskAccount }) {
+  if (tab === "icerik-sayfalari") return <ContentScreen parts={["pages"]} user={user} hideTabs />;
   if (tab === "haberler") return <NewsPanel />;
   if (tab === "popup") return <PopupPanel />;
   if (tab === "gm-dosyalar") return <DocumentsPanel isSuperAdmin={isSuperAdmin} />;

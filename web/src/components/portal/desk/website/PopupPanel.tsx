@@ -9,6 +9,8 @@ import {
   filterPopups,
   nextPopupStep,
   popupBadge,
+  popupDraftFromRow,
+  popupMediaFromUpload,
   popupTargetUrl,
   popupTranslationsPayload,
   type PopupLocaleDraft,
@@ -29,7 +31,7 @@ const PREVIEW_LABELS = {
 
 type Lang = "tr" | "en" | "de";
 
-const emptyDraft = (): PopupLocaleDraft => ({ title: "", body: "", image_media_path: "" });
+const emptyDraft = (): PopupLocaleDraft => ({ title: "", body: "", image_media_path: "", image_url: "" });
 
 export function PopupPanel() {
   const filters = usePersistentFilters("p5-popup", DEFAULTS);
@@ -130,29 +132,11 @@ export function PopupPanel() {
   );
 }
 
-function draftOf(row: Record<string, unknown> | null, locale: Lang): PopupLocaleDraft {
-  if (!row) return emptyDraft();
-  if (locale === "tr") {
-    return {
-      title: textOf(row, "title"),
-      body: textOf(row, "body"),
-      image_media_path: textOf(row, "image_media_path") || textOf(row, "image_url"),
-    };
-  }
-  const translations = isRecord(row.translations) ? row.translations : {};
-  const block = isRecord(translations[locale]) ? translations[locale] : {};
-  return {
-    title: textOf(block, "title"),
-    body: textOf(block, "body"),
-    image_media_path: textOf(block, "image_media_path") || textOf(block, "image_url"),
-  };
-}
-
 function PopupForm({ row, onClose, onSaved }: { row: Record<string, unknown> | null; onClose: () => void; onSaved: () => void }) {
   const [drafts, setDrafts] = useState<Record<Lang, PopupLocaleDraft>>({
-    tr: draftOf(row, "tr"),
-    en: draftOf(row, "en"),
-    de: draftOf(row, "de"),
+    tr: row ? popupDraftFromRow(row, "tr") : emptyDraft(),
+    en: row ? popupDraftFromRow(row, "en") : emptyDraft(),
+    de: row ? popupDraftFromRow(row, "de") : emptyDraft(),
   });
   const [lang, setLang] = useState<Lang>("tr");
   const [target, setTarget] = useState(textOf(row ?? {}, "target") || "none");
@@ -175,7 +159,7 @@ function PopupForm({ row, onClose, onSaved }: { row: Record<string, unknown> | n
     form.append("file", file);
     const response = await p5Form("hq/site/media", form);
     const data = isRecord(response.body.data) ? response.body.data : null;
-    if (response.ok && data) patch({ image_media_path: textOf(data, "url") || textOf(data, "path") });
+    if (response.ok && data) patch(popupMediaFromUpload(data));
     else setError(failureText(response.status, response.body));
   }
 
@@ -212,7 +196,7 @@ function PopupForm({ row, onClose, onSaved }: { row: Record<string, unknown> | n
   const preview = {
     title: current.title.trim() || drafts.tr.title,
     body: current.body.trim() || drafts.tr.body,
-    image: current.image_media_path.trim() || drafts.tr.image_media_path,
+    image: current.image_url.trim() || drafts.tr.image_url,
   };
   const labels = PREVIEW_LABELS[lang];
 

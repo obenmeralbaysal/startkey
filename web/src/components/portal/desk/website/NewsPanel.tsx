@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
 import { ConfirmDialog, Skeleton } from "@/components/portal/office/ui";
-import { LOCALE_FALLBACK_NOTE, commitChips, filterNews, newsStatus, type NewsLocaleDraft, type NewsRow } from "@/lib/desk-website";
+import { LOCALE_FALLBACK_NOTE, commitChips, filterNews, fromIstanbulDatetimeLocal, newsKindLabel, newsStatus, toIstanbulDatetimeLocal, type NewsLocaleDraft, type NewsRow } from "@/lib/desk-website";
 
 import { failureText, isRecord, itemsOf, p5, textOf } from "./api";
 
@@ -71,7 +71,7 @@ export function NewsPanel() {
           {visible.map((row) => (
             <tr key={row.id}>
               <td data-label="Başlık">{row.locales.find((locale) => locale.locale === "tr")?.title || row.locales[0]?.title}</td>
-              <td data-label="Tür">{row.kind}</td>
+              <td data-label="Tür">{newsKindLabel(row.kind)}</td>
               <td data-label="Durum">{STATUS_LABEL[newsStatus(row)]}</td>
               <td data-label="Tarih">{row.published_at || "—"}</td>
               <td data-label="Düzenle"><button className="glass-btn-lite" type="button" onClick={() => { setCreating(false); setEditing(row); }}>Düzenle</button></td>
@@ -107,7 +107,7 @@ export function NewsPanel() {
 function NewsForm({ row, onClose, onSaved }: { row: NewsRow | null; onClose: () => void; onSaved: () => void }) {
   const [kind, setKind] = useState(row?.kind || "news");
   const [status, setStatus] = useState(row?.status === "published" || row?.scheduled ? "published" : "draft");
-  const [publishedAt, setPublishedAt] = useState(row?.published_at ? row.published_at.slice(0, 16) : "");
+  const [publishedAt, setPublishedAt] = useState(toIstanbulDatetimeLocal(row?.published_at ?? ""));
   const [locale, setLocale] = useState("tr");
   const [locales, setLocales] = useState<Record<string, NewsLocaleDraft>>(() => {
     const next = { tr: emptyLocale(), en: emptyLocale(), de: emptyLocale() };
@@ -121,7 +121,8 @@ function NewsForm({ row, onClose, onSaved }: { row: NewsRow | null; onClose: () 
   const [chip, setChip] = useState("");
   const [error, setError] = useState("");
   const current = locales[locale] ?? emptyLocale();
-  const scheduled = status === "published" && publishedAt && Date.parse(publishedAt) > Date.now();
+  const publishedInstant = fromIstanbulDatetimeLocal(publishedAt);
+  const scheduled = status === "published" && publishedInstant !== null && Date.parse(publishedInstant) > Date.now();
 
   async function save() {
     const payload = (["tr", "en", "de"] as const)
@@ -133,7 +134,7 @@ function NewsForm({ row, onClose, onSaved }: { row: NewsRow | null; onClose: () 
     }
     const response = await p5(row ? `admin/network-content/${row.id}` : "admin/network-content", {
       method: row ? "PUT" : "POST",
-      body: { kind, status, published_at: publishedAt || null, locales: payload },
+      body: { kind, status, published_at: fromIstanbulDatetimeLocal(publishedAt), locales: payload },
     });
     if (!response.ok) {
       setError(failureText(response.status, response.body));
