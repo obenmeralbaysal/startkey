@@ -1,0 +1,70 @@
+.web-screen,
+.web-sheet {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.web-tabs {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0 0 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.web-tabs a {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-height: var(--tap);
+  text-decoration: none;
+}
+
+.web-screen button,
+.web-screen input,
+.web-screen select,
+.web-screen textarea,
+.web-sheet button,
+.web-sheet input,
+.web-sheet select,
+.web-sheet textarea {
+  min-height: var(--tap);
+  max-width: 100%;
+}
+
+.web-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.web-grid label,
+.web-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  width: min(100%, 22rem);
+}
+
+.web-stack {
+  width: 100%;
+}
+
+.web-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.web-card {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, #e3e6ec);
+}

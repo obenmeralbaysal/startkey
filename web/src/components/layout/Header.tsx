@@ -602,8 +602,9 @@ function ApplicationMenu({
 
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function Header({ content, locale }: { content: HomepageContent; locale: Locale }) {
-  const { nav, languageSwitcher, headerButtons } = content;
+export function Header({ content, locale, menu }: { content: HomepageContent; locale: Locale; menu?: NavItem[] | null }) {
+  const nav = menu && menu.length > 0 ? menu : content.nav;
+  const { languageSwitcher, headerButtons } = content;
   const pathname = usePathname() || `/${locale}`;
   const labels = MENU_LABELS[locale];
   const desktopNav = buildHeaderNav(locale, nav, content.heroSearch.tabs);

@@ -1,6 +1,7 @@
 import { Breadcrumb } from "@/components/corporate/Breadcrumb";
 import { Picture } from "@/components/corporate/Picture";
 import type { CorporatePayload } from "@/lib/corporate";
+import type { CmsTeamGroup } from "@/lib/site-cms";
 
 function PersonCard({
   person,
@@ -46,21 +47,57 @@ function PersonCard({
   );
 }
 
-export function PeopleList({ data }: { data: Extract<CorporatePayload, { kind: "people-list" }> }) {
+export function PeopleList({
+  data,
+  groups,
+}: {
+  data: Extract<CorporatePayload, { kind: "people-list" }>;
+  groups?: CmsTeamGroup[] | null;
+}) {
   return (
     <>
       <Breadcrumb breadcrumb={data.breadcrumb} />
       <section className="agent-wrap ptb-100">
         <div className="container">
-          <div className="sk-center">
-            <div>
-              <div className="sk-split">
-                {data.people.map((person) => (
-                  <PersonCard person={person} key={person.externalId} />
-                ))}
+          {groups && groups.length > 0 ? (
+            groups.map((group) => (
+              <div key={group.id}>
+                <h2>{group.heading}</h2>
+                <div className="sk-split">
+                  {group.members.map((member) => (
+                    <div className="sk-half" key={member.id}>
+                      <div className="agent-card style1">
+                        <div className="agent-img">
+                          {member.photo_url ? <img src={member.photo_url} alt="" width={414} height={414} /> : null}
+                        </div>
+                        <div className="agent-info-wrap">
+                          <div className="agent-info">
+                            <h3>{member.full_name}</h3>
+                            {member.title ? <span>{member.title}</span> : null}
+                            {member.linkedin_url ? (
+                              <a href={member.linkedin_url} target="_blank" rel="noopener noreferrer">
+                                LinkedIn
+                              </a>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="sk-center">
+              <div>
+                <div className="sk-split">
+                  {data.people.map((person) => (
+                    <PersonCard person={person} key={person.externalId} />
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </section>
     </>

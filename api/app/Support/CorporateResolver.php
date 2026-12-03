@@ -30,6 +30,10 @@ class CorporateResolver
         $path = $this->normalisePath($path);
         $pageIndex = max(1, $pageIndex);
 
+        if ($p5 = app(P5PublicPages::class)->payload($locale, $path)) {
+            return $p5;
+        }
+
         if ($consultant = app(ConsultantApplicationPage::class)->payload($locale, $path)) {
             return $consultant;
         }

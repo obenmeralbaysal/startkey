@@ -1,5 +1,9 @@
 ## [2026-12-03]
 
+- **[Portal]**: Website Yönetimi masası, public site CMS yedeği, panel popup, GM dosyaları ve kariyer/ekspertiz formları eklendi. Reonix okunamazsa site yerleşik içeriğini gösterir. #3026
+
+## [2026-12-03]
+
 - **[Portal]**: Başvurular tek menüdür. Franchise Müşterileri `/portal/desk/basvurular`, Danışman başvuruları `/portal/desk/basvurular/danisman-basvurulari` adresindedir. Eski `/portal/desk/adaylar` adresi kalıcı olarak yeni adrese gider. Ofise Döndür isteğe bağlı paket seçer. #3025
 - **[Bugfix]**: Genel Merkez bildirim zili 1024px ve üzerinde sayfanın sağ üstünde durur. Dar ekranda aynı tek zil araç çubuğunda kalır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
 - **[Portal]**: Genel Merkez masasının araç çubuğunda bildirim zili vardır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025

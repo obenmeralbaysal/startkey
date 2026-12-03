@@ -145,7 +145,7 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
     manage.push(item("notifications", "/portal/office/settings/notifications", copy.notifications, "manage", "bell"));
   }
   manage.push(item("settings", "/portal/office/settings", copy.settings, "manage", "sliders"));
-  return [...work, ...manage];
+  return [...work, ...manage, item("gm-dosyalar", "/portal/office/gm-dosyalar", "GM Paylaşılmış Dosyalar", "manage", "grid")];
 }
 
 export function officeBottomNav(items: readonly OfficeMenuItem[]): OfficeMenuItem[] {

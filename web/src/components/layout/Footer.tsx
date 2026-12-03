@@ -7,8 +7,26 @@ const WIDGET_COLUMN_CLASSES = [
   "w-full sm:w-1/2 lg:w-1/2 xl:w-1/4 xl:pl-[calc(3rem*var(--sk-scale,1))]",
 ];
 
-export function Footer({ content }: { content: HomepageContent }) {
-  const { footer } = content;
+export function Footer({
+  content,
+  descriptionHtml,
+  copyrightHtml,
+  mapLink,
+  social,
+}: {
+  content: HomepageContent;
+  descriptionHtml?: string;
+  copyrightHtml?: string;
+  mapLink?: string;
+  social?: HomepageContent["footer"]["social"];
+}) {
+  const footer = {
+    ...content.footer,
+    descriptionHtml: descriptionHtml || content.footer.descriptionHtml,
+    copyrightHtml: copyrightHtml || content.footer.copyrightHtml,
+    mapLink: mapLink || content.footer.mapLink,
+    social: social && social.length > 0 ? social : content.footer.social,
+  };
   const locale = isLocale(content.lang) ? content.lang : defaultLocale;
 
   return (

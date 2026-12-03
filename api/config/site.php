@@ -217,6 +217,27 @@ return [
                 'de' => ['/de/people-detail', '/de/kadro-detay'],
             ],
         ],
+        'documents' => [
+            'lists' => [
+                'tr' => ['/dokumanlar', '/tr/dokumanlar'],
+                'en' => ['/en/documents'],
+                'de' => ['/de/dokumente'],
+            ],
+        ],
+        'career' => [
+            'lists' => [
+                'tr' => ['/kariyer', '/tr/kariyer'],
+                'en' => ['/en/careers'],
+                'de' => ['/de/karriere'],
+            ],
+        ],
+        'appraisal' => [
+            'lists' => [
+                'tr' => ['/ekspertiz-talebi', '/tr/ekspertiz-talebi'],
+                'en' => ['/en/appraisal-request'],
+                'de' => ['/de/gutachten-anfrage'],
+            ],
+        ],
         'champions' => [
             'lists' => [
                 'tr' => ['/tr/sampiyonlar'],
