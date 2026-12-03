@@ -112,7 +112,7 @@ export default async function LocaleLayout({
       <body>
         <SeminarBar content={content.seminarBar} />
         <div className="min-h-screen">
-          <Header content={content} locale={locale} menu={menu} />
+          <Header content={content} locale={locale} cmsMenu={menu} />
           {children}
           <Footer
             content={content}
