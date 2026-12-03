@@ -111,7 +111,6 @@ export function PeriodicAwards({
             educationCall(`awards/${grantFor.id}/grants`, { method: "POST", body })
               .then(() => {
                 tell("Hakediş eklendi.");
-                setGrantFor(null);
                 setGrantTick((value) => value + 1);
               })
               .catch((reason) => tell(failureText(reason), true))
@@ -211,32 +210,32 @@ function GrantForm({
   const [officeId, setOfficeId] = useState("");
   const [userId, setUserId] = useState("");
   const advisors = useOfficeAdvisors(Number(officeId) || 0);
-  const listed = awardGrants(row);
-  const [grants, setGrants] = useState<AwardGrantView[]>(listed.present ? listed.grants : []);
-  const [phase, setPhase] = useState<"load" | "list" | "missing">(listed.present ? "list" : "load");
+  const [grants, setGrants] = useState<AwardGrantView[]>([]);
+  const [phase, setPhase] = useState<"load" | "list" | "error">("load");
+  const [error, setError] = useState("");
   const awardType = awardKind(row, categories);
 
   useEffect(() => {
     let cancelled = false;
-    const onRow = awardGrants(row);
-    if (onRow.present) {
-      setGrants(onRow.grants);
-      setPhase("list");
-    }
-    educationCall(`awards/${row.id}`)
+    educationCall(`awards/${row.id}/grants`)
       .then((payload) => {
         if (cancelled) return;
         const next = awardGrants(payload);
-        if (next.present) {
-          setGrants(next.grants);
-          setPhase("list");
+        if (!next.present) {
+          setGrants([]);
+          setPhase("error");
+          setError("Hakediş listesi alınamadı.");
           return;
         }
-        if (!onRow.present) setPhase("missing");
+        setGrants(next.grants);
+        setError("");
+        setPhase("list");
       })
-      .catch(() => {
-        if (cancelled || onRow.present) return;
-        setPhase("missing");
+      .catch((reason) => {
+        if (cancelled) return;
+        setGrants([]);
+        setPhase("error");
+        setError(failureText(reason));
       });
     return () => {
       cancelled = true;
@@ -253,15 +252,15 @@ function GrantForm({
     <section className="glass-card">
       <h3>Manuel hakediş · {localeText(row.title_i18n) || localeText(row.title)}</h3>
       {phase === "load" ? <p>Yükleniyor…</p> : null}
-      {phase === "missing" ? <p className="glass-muted">Hakediş listesi ödül yanıtında yok.</p> : null}
+      {phase === "error" ? <p className="glass-muted">{error || "Hakediş listesi alınamadı."}</p> : null}
       {phase === "list" && grants.length === 0 ? <p className="glass-muted">Hakediş yok.</p> : null}
-      {grants.map((grant) => (
+      {phase === "list" ? grants.map((grant) => (
         <article key={grant.id} className="glass-item">
           <p>{grant.office} · {grant.advisor}</p>
           <p className="glass-muted">{grant.period || "—"} · {grant.note || "—"}</p>
           <button className="glass-btn-danger" type="button" onClick={() => onDelete(grant.id)}>Sil</button>
         </article>
-      ))}
+      )) : null}
       <div className={styles.fields}>
         <label className={styles.stack}>Ofis
           <select

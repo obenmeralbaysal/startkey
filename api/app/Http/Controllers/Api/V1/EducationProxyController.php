@@ -235,6 +235,11 @@ class EducationProxyController extends Controller
         return $this->remove($request, "desk/awards/{$id}");
     }
 
+    public function indexGrants(Request $request, int $id): Response
+    {
+        return $this->read($request, "desk/awards/{$id}/grants", $this->listRules([]));
+    }
+
     public function storeGrant(Request $request, int $id): Response
     {
         return $this->write($request, 'post', "desk/awards/{$id}/grants", [

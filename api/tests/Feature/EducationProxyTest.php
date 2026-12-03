@@ -92,6 +92,28 @@ class EducationProxyTest extends TestCase
         Http::assertNotSent(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), '/desk/trainings'));
     }
 
+    public function test_grant_list_is_proxied_to_desk_awards(): void
+    {
+        $cookie = $this->login('franchise_staff');
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/desk/*' => Http::response([
+                'status' => 'success',
+                'data' => ['rows' => [], 'meta' => ['page' => 1, 'per_page' => 20, 'total' => 0]],
+            ]),
+        ]);
+
+        $this->callWith($cookie)
+            ->getJson('/api/v1/portal/desk/education/awards/9/grants')
+            ->assertOk();
+
+        Http::assertSent(function ($request) {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+
+            return $request->method() === 'GET'
+                && $path === '/api/v1/integrations/portal/desk/awards/9/grants';
+        });
+    }
+
     public function test_franchise_staff_reads_and_cannot_write(): void
     {
         $cookie = $this->login('franchise_staff');

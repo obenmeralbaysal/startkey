@@ -390,8 +390,11 @@ function stamp(value: unknown): string {
 function grantList(payload: unknown): unknown[] | null {
   const root = record(payload);
   if (Array.isArray(root.grants)) return root.grants;
+  if (Array.isArray(root.rows)) return root.rows;
+  if (Array.isArray(root.data)) return root.data;
   const data = record(root.data);
   if (Array.isArray(data.grants)) return data.grants;
+  if (Array.isArray(data.rows)) return data.rows;
   const award = record(data.award ?? root.award);
   if (Array.isArray(award.grants)) return award.grants;
   return null;

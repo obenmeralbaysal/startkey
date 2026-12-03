@@ -1,5 +1,6 @@
 ## [2026-12-03]
 
+- **[Portal]**: Masa hakediş listesi `GET desk/awards/{id}/grants` ile okunur. Excel aktarımı başarısız yanıtta gövde mesajını gösterir. #3034
 - **[Portal]**: Eğitim başvurusu oluşunca Reonix `content/trainings/{external_id}/applications` ucuna iletilir. Reonix hatası yerel kaydı bozmaz. `franchise_staff` Eğitim/Seminer, Ödüller ve Kulüpler bölümlerini okur; yazma düğmeleri gizlenir. #3034
 - **[Portal]**: Genel Merkez masasına Eğitim/Seminer, Ödüller ve Kulüpler bölümleri eklendi. Kayıtlar Reonix `desk` uçlarına vekil ile gider; ofis portalı «Eğitim ve Ödüllerim» yalnız kendi eğitim, ödül ve kulüp kayıtlarını okur. #3031
 

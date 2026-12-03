@@ -24,6 +24,10 @@ Vekil kapısı süper admin (`is_admin`) ve `franchise_admin` yazmasına izin ve
 
 Ofis ve danışman seçicileri P10 PR #35'ten değişmeden kopyalandı: `web/src/components/portal/desk/hq-pages.tsx` (`useDeskOffices`, `useOfficeOptions`), `web/src/components/portal/office/api.ts` (`advisorsFromTeam`, `AdvisorOption`) ve `web/src/components/portal/office/advisors.tsx`. Bu üç dosya P10 ile aynıdır; birleştirmede çakışma bu kopyadan gelir. P13, P2 #33 (`franchise_admin` yazma izni) birleşmeden önce birleşmemelidir.
 
-## Hakediş silme yolu
+## Hakediş listesi
 
-Manuel hakediş silme `DELETE portal/desk/education/awards/{id}/grants/{grant}` olarak Reonix `desk/awards/{id}/grants/{grant}` yoluna gider.
+`GET portal/desk/education/awards/{id}/grants` Reonix `GET desk/awards/{id}/grants` listesini iletir (`{status, data:{rows, meta}}`). Satır alanları: `id`, `award_id`, `office_id`, `office_name`, `user_id`, `user_name`, `period`, `note`, `granted_at`. Silme numara kutusu yoktur; onay «Hakediş silinecek.» POST ve `DELETE portal/desk/education/awards/{id}/grants/{grant}` durur. P13, P2 #33 birleşmeden önce birleşmemelidir.
+
+## Excel hata metni
+
+`ExportButton` (`href`) başarısız yanıtta gövdeyi `exportFailureMessage` ile gösterir: `message` varsa o, boş/okunamaz ve 422 ise «Bu eğitimde indirilecek katılımcı yok.», aksi halde «Excel dosyası hazırlanamadı. Tekrar deneyin.» P10 PR #35 (birleşmemiş, `feat/3030-reos-p10-musteri-talep`) aynı dosyaya `headers` ve `label` ekler; bu paket o alanları almaz. Birleştirmede çakışma bu dosyadadır.

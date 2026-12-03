@@ -120,6 +120,19 @@ test("export errors and named grant or member rows", () => {
   });
   assert.deepEqual(awardGrants({ title: "Yok" }), { present: false, grants: [] });
   assert.equal(awardGrants({ grants: [] }).present, true);
+  assert.deepEqual(awardGrants({
+    status: "success",
+    data: { rows: [{ id: 7, office_name: "Ornek Ofis", user_name: "Danisman", period: "2026", note: "Not" }], meta: {} },
+  }), {
+    present: true,
+    grants: [{ id: "7", office: "Ornek Ofis", advisor: "Danisman", period: "2026", note: "Not" }],
+  });
+  assert.deepEqual(awardGrants({ rows: [] }), { present: true, grants: [] });
+  assert.deepEqual(awardGrants({ data: [] }), { present: true, grants: [] });
+  assert.deepEqual(awardGrants({ data: [{ id: 2, office_id: 4, user_id: 8 }] }), {
+    present: true,
+    grants: [{ id: "2", office: "4", advisor: "8", period: "", note: "" }],
+  });
 });
 
 test("office cards keep only the caller's rows", () => {

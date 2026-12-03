@@ -42,6 +42,7 @@ Route::delete('portal/desk/education/award-categories/{id}', [EducationProxyCont
 Route::get('portal/desk/education/awards', [EducationProxyController::class, 'indexAwards']);
 Route::post('portal/desk/education/awards', [EducationProxyController::class, 'storeAward']);
 Route::post('portal/desk/education/awards/{id}/grants', [EducationProxyController::class, 'storeGrant'])->whereNumber('id');
+Route::get('portal/desk/education/awards/{id}/grants', [EducationProxyController::class, 'indexGrants'])->whereNumber('id');
 Route::delete('portal/desk/education/awards/{id}/grants/{grant}', [EducationProxyController::class, 'destroyGrant'])->whereNumber('id')->whereNumber('grant');
 Route::get('portal/desk/education/awards/{id}', [EducationProxyController::class, 'showAward'])->whereNumber('id');
 Route::put('portal/desk/education/awards/{id}', [EducationProxyController::class, 'updateAward'])->whereNumber('id');
