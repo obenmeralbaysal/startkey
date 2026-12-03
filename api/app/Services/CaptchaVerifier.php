@@ -10,16 +10,23 @@ class CaptchaVerifier
     /**
      * Verifies a reCAPTCHA v3 token against Google.
      *
-     * Pass `$secret` to override the configured v3 secret. Verification is skipped
-     * when that secret is empty, which is the local development default. A score
-     * under the configured threshold, or an unexpected action, is rejected.
+     * Pass `$secret` to override the configured v3 secret. An empty secret fails
+     * closed: the submission is rejected, unless `site.recaptcha_v3_allow_empty`
+     * is on (automated tests, or an explicit local opt-in). A missing token, a
+     * score under the configured threshold, or an unexpected action is rejected.
      */
     public function verify(?string $token, ?string $ip, ?string $secret = null, ?string $expectedAction = null): bool
     {
         $secret ??= (string) config('site.recaptcha_v3_secret');
 
         if ($secret === '') {
-            return true;
+            if ((bool) config('site.recaptcha_v3_allow_empty')) {
+                return true;
+            }
+
+            Log::error('Captcha secret is not configured; public form submission rejected.');
+
+            return false;
         }
 
         if ($token === null || $token === '') {
