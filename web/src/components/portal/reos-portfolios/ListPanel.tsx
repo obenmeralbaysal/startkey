@@ -108,7 +108,7 @@ export function ListPanel({
   const [payload, setPayload] = useState<unknown>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
-  const extra = mode === "stale" ? { stale: "1" } : mode === "auto" ? { auto_passived: "1" } : {};
+  const extra: Record<string, string> = mode === "stale" ? { stale: "1" } : mode === "auto" ? { auto_passived: "1" } : {};
   const query = portfolioQuery(filters.values, extra, ["export"]);
   const countries = useLookup("locations/countries", officeId);
   const cities = useLookup("locations/cities", officeId);

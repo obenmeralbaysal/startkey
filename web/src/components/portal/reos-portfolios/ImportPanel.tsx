@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ExportButton, type ExportColumn } from "@/components/portal/common/ExportButton";
 import { EmptyState } from "@/components/portal/common/EmptyState";
@@ -29,15 +29,15 @@ export function ImportPanel({ apiBase, officeId }: { apiBase: string; officeId: 
   const [rollbackId, setRollbackId] = useState("");
   const [busy, setBusy] = useState(false);
 
-  function reload() {
+  const reload = useCallback(() => {
     reosCall({ apiBase, officeId, path: "import/batches" })
       .then((payload) => setBatches(dataRows(payload)))
       .catch(() => setBatches([]));
-  }
+  }, [apiBase, officeId]);
 
   useEffect(() => {
     reload();
-  }, [apiBase, officeId]);
+  }, [reload]);
 
   async function downloadTemplate() {
     setError("");

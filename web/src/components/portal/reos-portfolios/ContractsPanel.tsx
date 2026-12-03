@@ -132,7 +132,7 @@ export function ContractsPanel({
               }
             })
             .catch((reason: unknown) => setError(reason instanceof ReosError ? reason.message : "Excel dosyası hazırlanamadı."));
-        }}>Excel'e Aktar</button>
+        }}>{"Excel'e Aktar"}</button>
       ) : null}
       {error ? <ErrorNote message={error} onRetry={() => setVersion((value) => value + 1)} /> : null}
       {rows === null ? <p className="glass-muted">Yükleniyor</p> : rows.length === 0 ? <EmptyState message="Sözleşme yok." /> : (
