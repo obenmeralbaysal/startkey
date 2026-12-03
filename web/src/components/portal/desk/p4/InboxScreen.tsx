@@ -7,9 +7,9 @@ import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
 import { Skeleton } from "@/components/portal/office/ui";
-import { Sheet } from "@/components/portal/shell";
 
 import { downloadP4, messageOf, p4, recordOf, rowsOf, textOf } from "./api";
+import { P4Sheet } from "./P4Sheet";
 import { INBOX_TABS } from "./catalog";
 import "./p4.css";
 import { inboxExportPath, inboxListPath, unreadBadge, type InboxFilters } from "./query";
@@ -227,7 +227,7 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
           </aside>
         ) : null}
       </div>
-      <Sheet open={narrow && selected !== null} title="Kayıt ayrıntısı" onClose={closeDetail}>
+      <P4Sheet open={narrow && selected !== null} title="Kayıt ayrıntısı" onClose={closeDetail}>
         {selected ? (
           <>
             <h3>{textOf(selected, "full_name") || "Kayıt"}</h3>
@@ -250,7 +250,7 @@ function InboxList({ values, setValues, clear }: { values: Filters; setValues: (
             <button className="glass-btn-lite p4-tap" type="button" onClick={closeDetail}>Kapat</button>
           </>
         ) : null}
-      </Sheet>
+      </P4Sheet>
     </>
   );
 }

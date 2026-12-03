@@ -18,7 +18,7 @@ class NewsletterController extends Controller
     }
 
     /**
-     * Relays a newsletter signup. Duplicate addresses are not merged here.
+     * Relays a newsletter signup. A duplicate address comes back from Reonix as 200 with the same id. Any 2xx is success.
      */
     public function store(NewsletterSubscriptionRequest $request): JsonResponse
     {

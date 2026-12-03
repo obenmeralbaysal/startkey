@@ -110,6 +110,22 @@ class P4FormRelayTest extends TestCase
         Http::assertSent(fn ($request) => $this->isPortalCopy($request, 'https://reonix.test/api/v1/integrations/portal/inbox/training'));
     }
 
+    public function test_newsletter_duplicate_is_success_when_the_portal_answers_200(): void
+    {
+        $this->fakeCopies([
+            'https://reonix.test/api/v1/integrations/portal/inbox/newsletter' => Http::response(['status' => 'success', 'data' => ['id' => 2]], 200),
+        ]);
+
+        $this->postJson('/api/v1/newsletter', [
+            'first_name' => 'Ada',
+            'last_name' => 'Deniz',
+            'email' => 'ada@example.com',
+            'locale' => 'tr',
+        ])->assertCreated()->assertJsonPath('data.id', 2);
+
+        $this->assertSame(0, NewsletterSubscriber::query()->count());
+    }
+
     public function test_training_stores_nothing_when_the_portal_fails(): void
     {
         $this->fakeCopies([

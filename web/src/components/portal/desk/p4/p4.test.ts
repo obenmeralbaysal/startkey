@@ -18,7 +18,6 @@ test("applicant filters keep name, email and phone as separate parameters", () =
     phone: "555",
     city: "",
     district: "",
-    status: "",
     follow_up_status: "",
     source: "",
     assigned_user_id: "",
@@ -40,7 +39,6 @@ test("applicant filters keep name, email and phone as separate parameters", () =
     phone: "",
     city: "İzmir",
     district: "",
-    status: "new",
     follow_up_status: "potansiyel",
     source: "fuar",
     assigned_user_id: "4",
@@ -52,7 +50,7 @@ test("applicant filters keep name, email and phone as separate parameters", () =
   }, 2);
   const params = new URLSearchParams(query.slice(1));
   assert.equal(params.get("city"), "İzmir");
-  assert.equal(params.get("status"), "new");
+  assert.equal(params.has("status"), false);
   assert.equal(params.get("follow_up_status"), "potansiyel");
   assert.equal(params.get("source"), "fuar");
   assert.equal(params.get("assigned_user_id"), "4");
@@ -116,25 +114,38 @@ test("option maps keep the Reonix key order", () => {
   assert.deepEqual(pairsWithCurrent([["lise", "Lise"]], "lise"), [["lise", "Lise"]]);
 });
 
-test("event sentences use Turkish labels, names and Istanbul dates", () => {
+test("event sentences use the real franchise event row", () => {
   const when = "2026-12-15T09:00:00+03:00";
   const formatted = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(new Date(when));
+  const day = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeZone: "Europe/Istanbul" }).format(new Date("2026-12-15T00:00:00+03:00"));
   const istanbul = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(new Date("2026-12-15T23:30:00Z"));
-  assert.equal(eventSentence({ type: "follow_up", from: "basvuru_formu", to: "potansiyel" }), "Takip durumu: Başvuru Formu → Potansiyel");
-  assert.equal(eventSentence({ type: "status", from: "new", to: "contacted" }), "Başvuru durumu: Yeni → İletişime geçildi");
-  assert.equal(eventSentence({ type: "step", to: "completed", step_name: "Sözleşme" }), "Adım tamamlandı: Sözleşme");
-  assert.equal(eventSentence({ type: "step", to: "pending", step_name: "Sözleşme" }), "Adım beklemeye alındı: Sözleşme");
-  assert.equal(eventSentence({ type: "assign", from_name: "Ada", to_name: "Ece" }), "Atandı: Ada → Ece");
-  assert.equal(eventSentence({ type: "assign", from: "", to: 4 }, [{ id: "4", name: "Ece" }]), "Atandı: Atanmamış → Ece");
-  assert.equal(eventSentence({ type: "assign", from: "9", to: "4" }), "Atandı: #9 → #4");
-  assert.equal(eventSentence({ type: "note", note: "Arandı" }), "Not: Arandı");
-  assert.equal(eventSentence({ type: "interview", interviewed_at: when, interview_type: "Ofiste" }), `Görüşme: ${formatted} (Ofiste)`);
-  assert.equal(eventSentence({ type: "reminder", next_reminder_at: when }), `Hatırlatma kuruldu: ${formatted}`);
-  assert.equal(eventSentence({ type: "reminder", next_reminder_at: "2026-12-15T23:30:00Z" }), `Hatırlatma kuruldu: ${istanbul}`);
+  const row = {
+    id: 8,
+    from: "",
+    to: "",
+    note: "",
+    step_id: null,
+    user_id: 4,
+    actor_name: "Ada",
+    created_at: when,
+  };
+  assert.equal(eventSentence({ ...row, type: "follow_up", from: "basvuru_formu", to: "potansiyel" }), "Takip durumu: Başvuru Formu → Potansiyel");
+  assert.equal(eventSentence({ ...row, type: "status", from: "new", to: "contacted" }), "Başvuru durumu: Yeni → İletişime geçildi");
+  assert.equal(eventSentence({ ...row, type: "step", to: "completed", step_id: 3, step_name: "Sözleşme" }), "Adım tamamlandı: Sözleşme");
+  assert.equal(eventSentence({ ...row, type: "step", to: "pending", step_id: 3, step_name: "Sözleşme" }), "Adım beklemeye alındı: Sözleşme");
+  assert.equal(eventSentence({ ...row, type: "assign", from_name: "Ada", to_name: "Ece", to: "5" }), "Atandı: Ada → Ece");
+  assert.equal(eventSentence({ ...row, type: "assign", from: "", to: 4 }, [{ id: "4", name: "Ece" }]), "Atandı: Atanmamış → Ece");
+  assert.equal(eventSentence({ ...row, type: "assign", from: "9", to: "4" }), "Atandı: #9 → #4");
+  assert.equal(eventSentence({ ...row, type: "note", note: "Arandı" }), "Not: Arandı");
+  assert.equal(eventSentence({ ...row, type: "interview", to: "2026-12-15", note: "Ofiste" }), `Görüşme: ${day} — Ofiste`);
+  assert.equal(eventSentence({ ...row, type: "interview", to: "2026-12-15" }), `Görüşme: ${day}`);
+  assert.equal(day.includes("00:00"), false);
+  assert.equal(eventSentence({ ...row, type: "reminder", to: when, note: "Ara" }), `Hatırlatma kuruldu: ${formatted} — Ara`);
+  assert.equal(eventSentence({ ...row, type: "reminder", to: "2026-12-15T23:30:00Z" }), `Hatırlatma kuruldu: ${istanbul}`);
   assert.match(istanbul, /16/);
-  assert.equal(eventSentence({ type: "reminder", next_reminder_at: "" }), "Hatırlatma kaldırıldı");
-  assert.equal(eventSentence({ type: "custom", note: "ek" }), "Olay: custom. ek");
-  assert.equal(eventSentence({ type: "" }), "Olay: bilinmeyen");
+  assert.equal(eventSentence({ ...row, type: "reminder", to: "" }), "Hatırlatma kaldırıldı");
+  assert.equal(eventSentence({ ...row, type: "custom", note: "ek" }), "Olay: custom. ek");
+  assert.equal(eventSentence({ ...row, type: "" }), "Olay: bilinmeyen");
 });
 
 test("reject stays disabled until the reason has text", () => {
@@ -172,6 +183,20 @@ test("inline row controls use the 44px p4 tap class", () => {
   assert.match(inbox, /className="glass-btn-lite p4-tap"[\s\S]*?>\s*CV indir/);
   assert.match(reviews, /className="glass-btn-lite p4-tap"[\s\S]*?>Onayla</);
   assert.match(reviews, /className="glass-btn-lite p4-tap"[\s\S]*?>Reddet</);
+  assert.match(reviews, /<P4Sheet /);
+  assert.match(reviews, /colSpan=\{REVIEW_COLUMNS\}/);
+  assert.match(inbox, /<P4Sheet /);
+  assert.equal(inbox.includes("portal/shell"), false);
+  assert.equal(reviews.includes("<Sheet "), false);
+  assert.match(css, /\.p4-sheet \.p4-tap/);
+  assert.equal(applicants.includes("Başvuru Durumu"), false);
+  assert.equal(applicants.includes("Başvuru durumu"), false);
+  assert.match(applicants, /Eski değer: \{educationValue\} — listeden seçin/);
+  assert.match(applicants, /name="education_level" required/);
+  assert.match(applicants, /name="birth_date" type="date"/);
+  assert.match(applicants, /name="source_detail" maxLength=\{200\}/);
+  const query = readFileSync(join(dir, "query.ts"), "utf8");
+  assert.equal(query.includes("\"status\""), false);
   assert.equal([...applicants.matchAll(/p4-tap/g)].length >= 5, true);
   assert.equal([...inbox.matchAll(/p4-tap/g)].length >= 4, true);
 });

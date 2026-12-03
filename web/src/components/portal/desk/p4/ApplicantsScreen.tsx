@@ -13,7 +13,7 @@ import { withLang } from "@/lib/portal-ux";
 import type { Locale } from "@/lib/locales";
 
 import { messageOf, p4, recordOf, rowsOf, textOf } from "./api";
-import { APPLICATION_STATUSES, EDUCATION_LEVELS, FOLLOW_UPS, SOURCES, labelOf } from "./catalog";
+import { EDUCATION_LEVELS, FOLLOW_UPS, SOURCES, labelOf } from "./catalog";
 import { eventSentence, formatTrDateTime } from "./events";
 import { optionPairs, pairsWithCurrent } from "./options";
 import "./p4.css";
@@ -26,7 +26,6 @@ const DEFAULTS: ApplicantFilters = {
   phone: "",
   city: "",
   district: "",
-  status: "",
   follow_up_status: "",
   source: "",
   assigned_user_id: "",
@@ -207,7 +206,6 @@ function FilterFields({ values, setValues, onClear, people, sources }: { values:
         <label>Telefon<input value={values.phone} onChange={(event) => set("phone", event.target.value)} /></label>
         <label>İl<input value={values.city} onChange={(event) => set("city", event.target.value)} /></label>
         <label>İlçe<input value={values.district} onChange={(event) => set("district", event.target.value)} /></label>
-        <label>Başvuru durumu<select value={values.status} onChange={(event) => set("status", event.target.value)}><option value="">Tümü</option>{APPLICATION_STATUSES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Takip durumu<select value={values.follow_up_status} onChange={(event) => set("follow_up_status", event.target.value)}><option value="">Tümü</option>{FOLLOW_UPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Geliş kaynağı<select value={values.source} onChange={(event) => set("source", event.target.value)}><option value="">Tümü</option>{sources.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label>Yön. Satış Uzmanı<AssigneeSelect people={people} value={values.assigned_user_id} onChange={(value) => set("assigned_user_id", value)} /></label>
@@ -231,7 +229,6 @@ function ListTable({ rows, lang }: { rows: Record<string, unknown>[]; lang: Loca
             <th>Başvuru No</th>
             <th>Ad Soyad</th>
             <th>Takip Durumu</th>
-            <th>Başvuru Durumu</th>
             <th>İl/İlçe</th>
             <th>Telefon</th>
             <th>Durum</th>
@@ -246,7 +243,6 @@ function ListTable({ rows, lang }: { rows: Record<string, unknown>[]; lang: Loca
               <td data-label="Başvuru No">{textOf(row, "id")}</td>
               <td data-label="Ad Soyad">{textOf(row, "applicant_name")}</td>
               <td data-label="Takip Durumu">{textOf(row, "follow_up_label") || labelOf(FOLLOW_UPS, textOf(row, "follow_up_status"))}</td>
-              <td data-label="Başvuru Durumu">{labelOf(APPLICATION_STATUSES, textOf(row, "status"))}</td>
               <td data-label="İl/İlçe">{[textOf(row, "city"), textOf(row, "district")].filter(Boolean).join(" / ") || "—"}</td>
               <td data-label="Telefon">{textOf(row, "phone") || "—"}</td>
               <td data-label="Durum">{row.office_formed === true ? "Ofis oluştu" : "Ofis yok"}</td>
@@ -296,7 +292,9 @@ function CreateForm({ lang, onError, people, education, sources }: { lang: Local
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const body = Object.fromEntries(form.entries());
+    const body = Object.fromEntries(form.entries()) as Record<string, FormDataEntryValue>;
+    if (body.birth_date === "") delete body.birth_date;
+    if (typeof body.source_detail !== "string" || body.source_detail.trim() === "") delete body.source_detail;
     const response = await p4("hq/applications", { method: "POST", body });
     if (!response.ok) {
       onError(messageOf(response.body, "Aday kaydedilemedi."));
@@ -312,10 +310,12 @@ function CreateForm({ lang, onError, people, education, sources }: { lang: Local
       <label>E-posta *<input name="email" type="email" required /></label>
       <label>Telefon *<input name="phone" required /></label>
       <label>Başvuru tarihi *<input name="applied_at" type="date" required /></label>
+      <label>Doğum Tarihi<input name="birth_date" type="date" /></label>
       <label>Eğitim durumu *<select name="education_level" required defaultValue=""><option value="">Seçin</option>{education.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label>İl *<input name="city" required /></label>
       <label>İlçe *<input name="district" required /></label>
       <label>Geliş kaynağı *<select name="source" required defaultValue=""><option value="">Seçin</option>{sources.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Geliş Kaynağı Detayı<input name="source_detail" maxLength={200} /></label>
       <label>Takip durumu<select name="follow_up_status" defaultValue="basvuru_formu">{FOLLOW_UPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label>Satış uzmanı<AssigneeSelect people={people} name="assigned_user_id" /></label>
       <label>Meslek<input name="occupation" /></label>
@@ -382,7 +382,7 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
         <p>Başvuru No {textOf(row, "id")}</p>
         <p>{textOf(row, "email")} · {textOf(row, "phone")}</p>
         <p>{textOf(row, "city")} / {textOf(row, "district")}</p>
-        <p>{labelOf(APPLICATION_STATUSES, textOf(row, "status"))} · {textOf(row, "follow_up_label") || labelOf(FOLLOW_UPS, textOf(row, "follow_up_status"))}</p>
+        <p>{textOf(row, "follow_up_label") || labelOf(FOLLOW_UPS, textOf(row, "follow_up_status"))}</p>
         <p>Atanan: {textOf(row, "assigned_user_name") || "—"}</p>
         <p className="glass-muted">Adımlar {bar.completed}/{bar.total}</p>
       </article>
@@ -496,12 +496,15 @@ function EditForm({ row, education, sources, onSave }: { row: Record<string, unk
   const [formError, setFormError] = useState("");
   const educationValue = textOf(row, "education_level");
   const sourceValue = textOf(row, "source");
-  const educationOptions = pairsWithCurrent(education, educationValue);
+  const educationStale = educationValue !== "" && !education.some(([key]) => key === educationValue);
   const sourceOptions = pairsWithCurrent(sources, sourceValue);
+  const birthDate = textOf(row, "birth_date").slice(0, 10);
   return (
     <form className="glass-fields" onSubmit={(event) => {
       event.preventDefault();
       const body = Object.fromEntries(new FormData(event.currentTarget).entries()) as Record<string, string>;
+      if (!body.birth_date) delete body.birth_date;
+      if (!body.source_detail?.trim()) delete body.source_detail;
       void onSave(body).then((message) => setFormError(message ?? ""));
     }}>
       {formError ? <ErrorNote message={formError} /> : null}
@@ -510,8 +513,17 @@ function EditForm({ row, education, sources, onSave }: { row: Record<string, unk
       <label>Telefon *<input name="phone" required defaultValue={textOf(row, "phone")} /></label>
       <label>İl *<input name="city" required defaultValue={textOf(row, "city")} /></label>
       <label>İlçe *<input name="district" required defaultValue={textOf(row, "district")} /></label>
-      <label>Eğitim<select key={educationOptions.map(([key]) => key).join(",")} name="education_level" defaultValue={educationValue}>{educationValue === "" ? <option value="">Seçin</option> : null}{educationOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Doğum Tarihi<input name="birth_date" type="date" defaultValue={birthDate} /></label>
+      <label>
+        Eğitim durumu *
+        {educationStale ? <span className="glass-muted">Eski değer: {educationValue} — listeden seçin</span> : null}
+        <select key={`${educationStale ? "stale" : educationValue}:${education.map(([key]) => key).join(",")}`} name="education_level" required defaultValue={educationStale ? "" : educationValue}>
+          <option value="">Seçin</option>
+          {education.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </label>
       <label>Geliş kaynağı<select key={sourceOptions.map(([key]) => key).join(",")} name="source" defaultValue={sourceValue}>{sourceValue === "" ? <option value="">Seçin</option> : null}{sourceOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Geliş Kaynağı Detayı<input name="source_detail" maxLength={200} defaultValue={textOf(row, "source_detail")} /></label>
       <button className="glass-btn" type="submit">Kaydet</button>
     </form>
   );

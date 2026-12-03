@@ -11,7 +11,6 @@ export type ApplicantFilters = {
   phone: string;
   city: string;
   district: string;
-  status: string;
   follow_up_status: string;
   source: string;
   assigned_user_id: string;
@@ -32,7 +31,6 @@ export function applicantQuery(filters: ApplicantFilters, page = 1): string {
     "phone",
     "city",
     "district",
-    "status",
     "follow_up_status",
     "source",
     "assigned_user_id",

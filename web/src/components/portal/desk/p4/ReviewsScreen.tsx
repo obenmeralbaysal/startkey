@@ -1,19 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 import { EmptyState } from "@/components/portal/common/EmptyState";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
-import { Sheet } from "@/components/portal/shell";
 
 import { messageOf, p4, rowsOf, textOf } from "./api";
+import { P4Sheet } from "./P4Sheet";
 import { REJECTION_REASONS, canReject } from "./catalog";
 import "./p4.css";
 import { useNarrowDesk } from "./viewport";
 
 const DEFAULTS = { office_id: "", consultant_id: "", date_from: "", date_to: "", status: "pending" };
+const REVIEW_COLUMNS = 13;
 
 export function ReviewsScreen() {
   const filters = usePersistentFilters("p4-yorumlar", DEFAULTS);
@@ -135,40 +136,46 @@ export function ReviewsScreen() {
                 const id = textOf(row, "id");
                 const panelOpen = rejectingId === id;
                 return (
-                  <tr key={id}>
-                    <td data-label="Danışman">{textOf(row, "consultant") || "—"}</td>
-                    <td data-label="Ofis">{textOf(row, "office") || "—"}</td>
-                    <td data-label="Ad">{textOf(row, "author_first_name") || "—"}</td>
-                    <td data-label="Soyad">{textOf(row, "author_last_name") || "—"}</td>
-                    <td data-label="Cep">{textOf(row, "author_phone") || "—"}</td>
-                    <td data-label="E-posta">{textOf(row, "author_email") || "—"}</td>
-                    <td data-label="Yorum">{textOf(row, "body") || "—"}</td>
-                    <td data-label="Tarih">{(textOf(row, "reviewed_on") || textOf(row, "created_at")).slice(0, 10) || "—"}</td>
-                    <td data-label="IP">{textOf(row, "ip") || "—"}</td>
-                    <td data-label="Yıldız">{textOf(row, "rating") || "—"}</td>
-                    <td data-label="Durum">{statusLabel(textOf(row, "status"))}</td>
-                    <td data-label="Kaynak">{textOf(row, "source") || "—"}</td>
-                    <td data-label="İşlem">
-                      <div className="p4-actions">
-                        <button className="glass-btn-lite p4-tap" type="button" onClick={() => void decide(row, "approve")}>Onayla</button>
-                        <button className="glass-btn-lite p4-tap" type="button" onClick={() => (panelOpen ? closeReject() : openReject(id))}>Reddet</button>
-                      </div>
-                      {panelOpen && !narrow ? (
-                        <RejectPanel reason={reason} error={rejectError} onReason={setReason} onCancel={closeReject} onConfirm={() => void decide(row, "reject")} />
-                      ) : null}
-                    </td>
-                  </tr>
+                  <Fragment key={id}>
+                    <tr>
+                      <td data-label="Danışman">{textOf(row, "consultant") || "—"}</td>
+                      <td data-label="Ofis">{textOf(row, "office") || "—"}</td>
+                      <td data-label="Ad">{textOf(row, "author_first_name") || "—"}</td>
+                      <td data-label="Soyad">{textOf(row, "author_last_name") || "—"}</td>
+                      <td data-label="Cep">{textOf(row, "author_phone") || "—"}</td>
+                      <td data-label="E-posta">{textOf(row, "author_email") || "—"}</td>
+                      <td data-label="Yorum">{textOf(row, "body") || "—"}</td>
+                      <td data-label="Tarih">{(textOf(row, "reviewed_on") || textOf(row, "created_at")).slice(0, 10) || "—"}</td>
+                      <td data-label="IP">{textOf(row, "ip") || "—"}</td>
+                      <td data-label="Yıldız">{textOf(row, "rating") || "—"}</td>
+                      <td data-label="Durum">{statusLabel(textOf(row, "status"))}</td>
+                      <td data-label="Kaynak">{textOf(row, "source") || "—"}</td>
+                      <td data-label="İşlem">
+                        <div className="p4-actions">
+                          <button className="glass-btn-lite p4-tap" type="button" onClick={() => void decide(row, "approve")}>Onayla</button>
+                          <button className="glass-btn-lite p4-tap" type="button" onClick={() => (panelOpen ? closeReject() : openReject(id))}>Reddet</button>
+                        </div>
+                      </td>
+                    </tr>
+                    {panelOpen && !narrow ? (
+                      <tr>
+                        <td colSpan={REVIEW_COLUMNS}>
+                          <RejectPanel reason={reason} error={rejectError} onReason={setReason} onCancel={closeReject} onConfirm={() => void decide(row, "reject")} />
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
                 );
               })}
             </tbody>
           </table>
         </div>
       )}
-      <Sheet open={narrow && rejecting !== null} title="Red gerekçesi" onClose={closeReject}>
+      <P4Sheet open={narrow && rejecting !== null} title="Red gerekçesi" onClose={closeReject}>
         {rejecting ? (
           <RejectPanel reason={reason} error={rejectError} onReason={setReason} onCancel={closeReject} onConfirm={() => void decide(rejecting, "reject")} />
         ) : null}
-      </Sheet>
+      </P4Sheet>
     </section>
   );
 }

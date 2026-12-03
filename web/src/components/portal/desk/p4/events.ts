@@ -8,10 +8,15 @@ const TR_DATE = new Intl.DateTimeFormat("tr-TR", {
   timeZone: "Europe/Istanbul",
 });
 
+const TR_DAY = new Intl.DateTimeFormat("tr-TR", {
+  dateStyle: "medium",
+  timeZone: "Europe/Istanbul",
+});
+
 export function formatTrDateTime(value: string): string {
   const date = parseEventDate(value);
   if (!date) return value;
-  return TR_DATE.format(date);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? TR_DAY.format(date) : TR_DATE.format(date);
 }
 
 export function eventSentence(event: Record<string, unknown>, assignees: readonly AssigneeRef[] = []): string {
@@ -21,13 +26,17 @@ export function eventSentence(event: Record<string, unknown>, assignees: readonl
   if (type === "step") return stepSentence(event);
   if (type === "assign") return `Atandı: ${party(event.from_name, event.from, assignees)} → ${party(event.to_name, event.to, assignees)}`;
   if (type === "note") return `Not: ${str(event.note) || "—"}`;
-  if (type === "interview") return `Görüşme: ${str(event.interviewed_at) ? formatTrDateTime(str(event.interviewed_at)) : "—"} (${str(event.interview_type) || "—"})`;
+  if (type === "interview") return withNote(`Görüşme: ${str(event.to) ? formatTrDateTime(str(event.to)) : "—"}`, str(event.note));
   if (type === "reminder") {
-    const when = str(event.next_reminder_at);
-    return when ? `Hatırlatma kuruldu: ${formatTrDateTime(when)}` : "Hatırlatma kaldırıldı";
+    const when = str(event.to);
+    return when ? withNote(`Hatırlatma kuruldu: ${formatTrDateTime(when)}`, str(event.note)) : "Hatırlatma kaldırıldı";
   }
   const note = str(event.note);
   return note ? `Olay: ${type || "bilinmeyen"}. ${note}` : `Olay: ${type || "bilinmeyen"}`;
+}
+
+function withNote(sentence: string, note: string): string {
+  return note ? `${sentence} — ${note}` : sentence;
 }
 
 function stepSentence(event: Record<string, unknown>): string {

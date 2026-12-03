@@ -10,7 +10,7 @@ Sayfalama (yeni listeler ve `GET hq/applications?page=`): `meta.current_page`, `
 
 XLSX dosya adı: `<rapor>-<yyyymmdd>.xlsx`. Filtre, liste/rapor ile aynıdır; export sayfa dilimini değil filtrenin tamamını alır. Kayıt yoksa dosya inmez: `422` ve `Dışa aktarılacak kayıt yok.`
 
-Kimlik: HQ için `Authorization: Bearer`. Kariyer, ekspertiz ve gelen kutusu formları `portal.key` grubundadır: `X-Portal-Key` ve `throttle:10,60` (`client_ip`). Ağ, anahtarın ağıdır (`portal_network`). İstek gövdesindeki `network_id` ve `network_slug` yok sayılır. StartKey sunucusu ziyaretçi adresini `client_ip` ile iletir (`$request->ip()`; ham `X-Forwarded-For` okunmaz); değer geçerli IPv4 veya IPv6 ise kaydın `ip` alanına yazılır, aksi halde istek IP'si kullanılır. Aşımda Reonix `429` ve Türkçe `message` döner. StartKey bunu `429` olarak iletir ve yerel satır yazmaz; diğer Reonix hataları `503` kalır. Kariyer ve ekspertiz hata metni istekte `locale` yoksa Türkçedir.
+Kimlik: HQ için `Authorization: Bearer`. Kariyer, ekspertiz ve gelen kutusu formları `portal.key` grubundadır: `X-Portal-Key`. Reonix limiter'ı ziyaretçi IP'si ve tür başına dakikada 30, ağ başına dakikada 600 istektir. Ağ, anahtarın ağıdır (`portal_network`). İstek gövdesindeki `network_id` ve `network_slug` yok sayılır. StartKey sunucusu ziyaretçi adresini `client_ip` ile iletir (`$request->ip()`; ham `X-Forwarded-For` okunmaz); değer geçerli IPv4 veya IPv6 ise kaydın `ip` alanına yazılır, aksi halde istek IP'si kullanılır. Aşımda Reonix `429` ve Türkçe `message` döner. StartKey bunu `429` olarak iletir ve yerel satır yazmaz; diğer Reonix hataları `503` kalır. Kariyer ve ekspertiz hata metni istekte `locale` yoksa Türkçedir.
 
 ## Sabit listeler
 
@@ -151,7 +151,7 @@ Detayda sıralı `steps` (durum, kim, ne zaman), `follow_up_status`, `events`, a
 
 `POST /api/v1/hq/applications` — elle aday. Zorunlu: `first_name`+`last_name` (veya `applicant_name`), `email`, `phone`, `applied_at`, `education_level` (listedeki anahtar), `city`, `district`, `source`. `entry_channel` her zaman `hq_manual`. Ad ve soyad `applicant_name` alanına birleştirilir. Liste dışı `education_level` `422`.
 
-`PUT /api/v1/hq/applications/{id}` — aynı alanlar, kısmi.
+`PUT /api/v1/hq/applications/{id}` — aynı alanlar, kısmi. Liste dışı `education_level` burada da `422`. `birth_date` ve `source_detail` (en fazla 200 karakter) isteğe bağlıdır; boş gelebilir.
 
 `PUT /api/v1/hq/applications/{id}/status` — mevcut. `status`, `notes`, `rejection_reason`. Durum değişince `type=status` olay yazılır.
 
@@ -220,6 +220,8 @@ Yanıt: `{ "status": "success", "data": { "id": 1 } }`
 Tek tablo `hq_inbox_messages`: türler aynı kolonları paylaşır (ad, e-posta, telefon, konu, mesaj, JSON `payload`). İlan sorusu zaten talep olarak açıldığı için kopyalanmaz.
 
 `POST /api/v1/integrations/portal/inbox/{type}` — `X-Portal-Key`. `type` yukarıdaki altı değer. `email` zorunlu. `contact` için `message` zorunlu. `newsletter` için ad zorunlu değil. Opsiyonel: `phone`, `subject`, `payload` (eğitim adı, dil, iletişim tercihi), `source_site`, `office_id`, `consultant_user_id`, `client_ip`. Anahtar yok veya yanlışsa `401`.
+
+`newsletter` aynı e-posta ile ikinci kez gelirse Reonix `200` ve aynı `id` döner. StartKey relay'i 2xx cevabı başarı sayar ve ziyaretçiye yine başarı döner.
 
 `GET /api/v1/hq/inbox` — `type`, `read`, `date_from`, `date_to`, `search`, `office_id`, `consultant_user_id`. `type` boşsa yalnız kutu tablosu. `type=listing_inquiry` talepleri salt okur.
 

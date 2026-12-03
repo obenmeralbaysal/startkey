@@ -1,4 +1,5 @@
-.p4-screen {
+.p4-screen,
+.p4-sheet {
   min-width: 0;
 }
 
@@ -7,13 +8,20 @@
 .p4-screen .glass-btn-lite,
 .p4-screen input,
 .p4-screen select,
-.p4-screen textarea {
+.p4-screen textarea,
+.p4-sheet button,
+.p4-sheet .glass-btn,
+.p4-sheet .glass-btn-lite,
+.p4-sheet input,
+.p4-sheet select,
+.p4-sheet textarea {
   min-height: var(--tap);
   max-width: 100%;
 }
 
 @media (max-width: 719px) {
-  .p4-screen .p4-tap {
+  .p4-screen .p4-tap,
+  .p4-sheet .p4-tap {
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
@@ -23,7 +31,8 @@
     min-height: var(--tap);
   }
 
-  .p4-screen .ux-table td a.p4-tap {
+  .p4-screen .ux-table td a.p4-tap,
+  .p4-sheet .ux-table td a.p4-tap {
     padding-inline: 12px;
     border-radius: var(--r-sm);
     color: var(--accent);
@@ -64,7 +73,8 @@
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
-  min-width: min(100%, 16rem);
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
 }
 
