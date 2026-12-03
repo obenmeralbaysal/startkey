@@ -148,6 +148,70 @@
   gap: 16px;
 }
 
+.optional-attributes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.optional-attributes-title {
+  margin: 0;
+  color: var(--label);
+  font-size: 16px;
+}
+
+.optional-attributes-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.optional-attributes-field input,
+.optional-attributes-field select {
+  min-height: var(--tap);
+  width: 100%;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--separator);
+  padding: 0 10px;
+  background: var(--material-thick);
+  color: var(--label);
+}
+
+.optional-attributes-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  color: var(--label);
+}
+
+.optional-attributes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.optional-attributes-save {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 14px;
+  border-radius: var(--pill);
+  border: 1px solid var(--separator);
+  background: var(--ux-navy);
+  color: var(--material-thick);
+  cursor: pointer;
+}
+
+.optional-attributes-save:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
 @media (max-width: 390px) {
   .tableWrap {
     display: none;
