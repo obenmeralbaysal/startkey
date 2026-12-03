@@ -1,5 +1,6 @@
 ## [2026-12-03]
 
+- **[Bugfix]**: HQ REOS çağrılarının tamamı portal anahtarını ve oturum tokenini gönderir; Reonix 403/404/409/422 gövdesi (Türkçe mesaj dahil) aynen döner. Ulaşılamayan veya 5xx yanıt 422 olur. #3027
 - **[Portal]**: Genel Merkez ve ofis portalına REOS portföy araçları eklendi: detaylı liste, harita, sözleşmeler, güncel olmayan ve pasife çekilen ilanlar, Excel içe aktarma ve güncelleme uyarısı. HQ istekleri `portal/hq/reos` üzerinden Reonix sözleşmesine vekil olur. #3027
 
 ## [2026-12-01]

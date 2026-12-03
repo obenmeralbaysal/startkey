@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Services\ReonixClient;
-use App\Services\ReonixException;
 use App\Support\PortalNetworkAccess;
+use App\Support\PortalPayload;
+use Illuminate\Http\Client\Response;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 
 class PortalReosPortfolioController extends Controller
 {
@@ -48,7 +49,8 @@ class PortalReosPortfolioController extends Controller
     /** @var list<string> */
     private const SETTINGS_BODY = ['enabled', 'days', 'warn_days_before'];
 
-    public function __construct(private readonly ReonixClient $reonix) {}
+    /** @var list<string> */
+    private const PASS_KEYS = ['data', 'meta', 'counts', 'error', 'message', 'errors'];
 
     public function portfolios(Request $request): JsonResponse
     {
@@ -102,20 +104,13 @@ class PortalReosPortfolioController extends Controller
             return $gate;
         }
 
-        try {
-            $upstream = $this->reonix->exchange(
-                'patch',
-                'integrations/portal/desk/reos/contracts/'.$contractId,
-                [],
-                $this->body($request, self::CONTRACT_BODY),
-                [],
-                $gate['token'],
-            );
-        } catch (ReonixException) {
-            return $this->unavailable();
-        }
-
-        return $this->pass($upstream);
+        return $this->call(
+            $gate['token'],
+            'patch',
+            'contracts/'.$contractId,
+            [],
+            $this->body($request, self::CONTRACT_BODY),
+        );
     }
 
     public function updateStaleSettings(Request $request): JsonResponse
@@ -172,26 +167,16 @@ class PortalReosPortfolioController extends Controller
             ], 422);
         }
 
-        try {
-            $upstream = $this->reonix->exchange(
-                'post',
-                'integrations/portal/desk/reos/import/preview',
-                [],
-                null,
-                [
-                    'file' => [
-                        'contents' => $contents,
-                        'filename' => $file->getClientOriginalName(),
-                        'type' => $file->getMimeType() ?: 'application/octet-stream',
-                    ],
-                ],
-                $gate['token'],
-            );
-        } catch (ReonixException) {
-            return $this->unavailable();
-        }
-
-        return $this->pass($upstream);
+        return $this->call(
+            $gate['token'],
+            'post',
+            'import/preview',
+            [],
+            null,
+            $contents,
+            $file->getClientOriginalName(),
+            $file->getMimeType() ?: 'application/octet-stream',
+        );
     }
 
     /**
@@ -204,13 +189,7 @@ class PortalReosPortfolioController extends Controller
             return $gate;
         }
 
-        try {
-            $remote = $this->reonix->get('desk/reos/'.$path, $this->query($request, $keys), $gate['token']);
-        } catch (ReonixException $e) {
-            return $this->fromException($e);
-        }
-
-        return response()->json($remote);
+        return $this->call($gate['token'], 'get', $path, $this->query($request, $keys));
     }
 
     /**
@@ -223,13 +202,55 @@ class PortalReosPortfolioController extends Controller
             return $gate;
         }
 
-        try {
-            $remote = $this->reonix->{$method}('desk/reos/'.$path, $json, $gate['token']);
-        } catch (ReonixException $e) {
-            return $this->fromException($e);
+        return $this->call($gate['token'], $method, $path, [], $json);
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     * @param  array<string, mixed>|null  $json
+     */
+    private function call(string $token, string $method, string $path, array $query = [], ?array $json = null, ?string $file = null, ?string $fileName = null, ?string $fileType = null): JsonResponse
+    {
+        $base = (string) config('reonix.base_url');
+        $key = (string) config('reonix.portal_key');
+        if ($base === '' || $key === '') {
+            return $this->unavailable();
         }
 
-        return response()->json($remote);
+        $url = $base.'/api/v1/integrations/portal/desk/reos/'.ltrim($path, '/');
+        $pending = Http::acceptJson()
+            ->connectTimeout(3)
+            ->timeout($file !== null ? 60 : 20)
+            ->withHeaders(['X-Portal-Key' => $key])
+            ->withToken($token);
+
+        try {
+            if ($file !== null) {
+                $response = $pending->attach(
+                    'file',
+                    $file,
+                    $fileName ?? 'upload',
+                    ['Content-Type' => $fileType ?: 'application/octet-stream'],
+                )->post($url);
+            } else {
+                $payload = $method === 'get' ? $query : ($json ?? []);
+                $response = match ($method) {
+                    'get' => $pending->asJson()->get($url, $payload),
+                    'post' => $pending->asJson()->post($url, $payload),
+                    'put' => $pending->asJson()->put($url, $payload),
+                    'patch' => $pending->asJson()->patch($url, $payload),
+                    default => null,
+                };
+            }
+        } catch (\Throwable) {
+            return $this->unavailable();
+        }
+
+        if (! $response instanceof Response) {
+            return $this->unavailable();
+        }
+
+        return $this->pass($response);
     }
 
     /**
@@ -312,55 +333,38 @@ class PortalReosPortfolioController extends Controller
         return $out;
     }
 
-    private function fromException(ReonixException $e): JsonResponse
-    {
-        if ($e->error === 'unavailable') {
-            return $this->unavailable();
-        }
-        $status = $e->status >= 400 && $e->status < 600 ? $e->status : 422;
-
-        return response()->json([
-            'error' => $e->error,
-            'message' => $this->message($e->error),
-        ], $status);
-    }
-
     private function unavailable(): JsonResponse
     {
         return response()->json([
-            'error' => 'unavailable',
             'message' => __('messages.portal.unavailable'),
         ], 422);
     }
 
-    private function pass(\Illuminate\Http\Client\Response $upstream): JsonResponse
+    private function pass(Response $upstream): JsonResponse
     {
+        $status = $upstream->status();
+        $pass = ($status >= 200 && $status < 300) || in_array($status, [403, 404, 409, 422], true);
+        if (! $pass) {
+            return $this->unavailable();
+        }
+
         $payload = $upstream->json();
         if (! is_array($payload)) {
             return $this->unavailable();
         }
-        $status = $upstream->status();
-        if ($status < 200 || $status >= 300) {
-            $error = is_string($payload['error'] ?? null) ? $payload['error'] : 'unavailable';
-            $message = is_string($payload['message'] ?? null) ? $payload['message'] : $this->message($error);
-            $body = ['error' => $error, 'message' => $message];
-            if (isset($payload['errors']) && is_array($payload['errors'])) {
-                $body['errors'] = $payload['errors'];
-            }
-            $code = $status >= 400 && $status < 600 ? $status : 422;
-
-            return response()->json($body, $code);
+        $clean = PortalPayload::scrub($payload);
+        if (! is_array($clean)) {
+            return $this->unavailable();
         }
 
-        return response()->json($payload, $status);
-    }
+        $body = [];
+        foreach (self::PASS_KEYS as $key) {
+            if (array_key_exists($key, $clean)) {
+                $body[$key] = $clean[$key];
+            }
+        }
 
-    private function message(string $error): string
-    {
-        $key = 'messages.portal.'.$error;
-        $translated = __($key);
-
-        return $translated === $key ? __('messages.portal.unavailable') : $translated;
+        return response()->json($body, $status);
     }
 
     /**

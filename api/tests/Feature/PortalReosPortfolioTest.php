@@ -79,7 +79,9 @@ class PortalReosPortfolioTest extends TestCase
             return is_array($body)
                 && ($body['contract_type'] ?? null) === 'exclusive'
                 && ($body['wet_signed'] ?? null) === true
-                && ! array_key_exists('ignored', $body);
+                && ! array_key_exists('ignored', $body)
+                && $request->hasHeader('Authorization', 'Bearer secret-token-is_admin')
+                && $request->hasHeader('X-Portal-Key', 'test-key');
         });
     }
 
@@ -109,8 +111,57 @@ class PortalReosPortfolioTest extends TestCase
         Http::assertSent(function ($request) {
             return $request->method() === 'POST'
                 && parse_url($request->url(), PHP_URL_PATH) === '/api/v1/integrations/portal/desk/reos/import/preview'
-                && str_contains($request->body(), 'liste.xlsx');
+                && str_contains($request->body(), 'liste.xlsx')
+                && $request->hasHeader('Authorization', 'Bearer secret-token-is_admin')
+                && $request->hasHeader('X-Portal-Key', 'test-key');
         });
+    }
+
+    public function test_upstream_conflict_and_validation_messages_pass_through(): void
+    {
+        $cookie = $this->login('is_admin', [
+            'http://reonix.test/api/v1/integrations/portal/desk/reos/contracts/9' => Http::response([
+                'error' => 'not_auto_passived',
+                'message' => 'Bu portföy otomatik pasife çekilmedi.',
+                'password' => 'hidden',
+            ], 409),
+            'http://reonix.test/api/v1/integrations/portal/desk/reos/stale-settings' => Http::response([
+                'error' => 'validation',
+                'message' => 'Gün sayısı geçersiz.',
+                'errors' => ['days' => ['Gün sayısı 7 ile 365 arasında olmalı.']],
+            ], 422),
+        ]);
+
+        $this->callWith($cookie)
+            ->patchJson('/api/v1/portal/hq/reos/contracts/9', ['contract_type' => 'general'])
+            ->assertStatus(409)
+            ->assertJsonPath('error', 'not_auto_passived')
+            ->assertJsonPath('message', 'Bu portföy otomatik pasife çekilmedi.')
+            ->assertJsonMissingPath('password');
+
+        $this->callWith($cookie)
+            ->putJson('/api/v1/portal/hq/reos/stale-settings', [
+                'enabled' => true,
+                'days' => 1,
+                'warn_days_before' => 0,
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Gün sayısı geçersiz.')
+            ->assertJsonPath('errors.days.0', 'Gün sayısı 7 ile 365 arasında olmalı.');
+    }
+
+    public function test_upstream_server_error_is_unavailable(): void
+    {
+        $cookie = $this->login('franchise_admin', [
+            'http://reonix.test/api/v1/integrations/portal/desk/reos/portfolios*' => Http::response([
+                'message' => 'SQLSTATE secret',
+            ], 500),
+        ]);
+
+        $this->callWith($cookie)
+            ->getJson('/api/v1/portal/hq/reos/portfolios')
+            ->assertStatus(422)
+            ->assertExactJson(['message' => 'İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.']);
     }
 
     public function test_office_user_is_denied(): void
@@ -140,8 +191,24 @@ class PortalReosPortfolioTest extends TestCase
         $this->callWith($cookie)
             ->getJson('/api/v1/portal/hq/reos/portfolios')
             ->assertStatus(422)
-            ->assertJsonPath('error', 'unavailable')
-            ->assertJsonPath('message', 'İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.');
+            ->assertExactJson(['message' => 'İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.']);
+    }
+
+    public function test_missing_portal_key_is_unavailable(): void
+    {
+        $cookie = $this->login('franchise_admin', [
+            'http://reonix.test/api/v1/integrations/portal/desk/reos/*' => Http::response(['data' => []], 200),
+        ]);
+        config(['reonix.portal_key' => '']);
+
+        $this->callWith($cookie)
+            ->getJson('/api/v1/portal/hq/reos/portfolios')
+            ->assertStatus(422)
+            ->assertExactJson(['message' => 'İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.']);
+
+        Http::assertNotSent(function ($request) {
+            return str_contains($request->url(), '/desk/reos/');
+        });
     }
 
     /**
