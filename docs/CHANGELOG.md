@@ -1,3 +1,14 @@
+## [2026-12-03]
+
+- **[Portal]**: Danışmanlar ekranı Ekip Yönetimi ile birleşti. Menüde tek madde kalır; Kullanıcılar, Toplu Portföy Aktarımı, Ünvan Yönetimi ve Roller kendi adreslerine gider. Eski `/portal/desk/danismanlar` kalıcı olarak Kullanıcılar sekmesine döner. #3024
+
+## [2026-12-02]
+
+- **[Portal]**: Genel Merkez masasına Ekip Yönetimi ve Ofis/Bölge Yönetimi eklendi. Ofis kartında telefon dahil profil alanları yerinde düzenlenir. Kullanıcı pasife alma, portföy devri, MYK belgesi ve bölge bağlantısı StartKey üzerinden Reonix’e gider. #3024
+- **[Bugfix]**: Toplu portföy aktarımı ofis üyelerini 50 kayıtlık sayfalarla yükler. Son ofis sahibinin çıkarılamaması Reonix cümlesiyle gösterilir. Ekip, bölge ve ofis profili düğmeleri en az 44px dokunma alanına çıkar. #3024
+- **[Bugfix]**: Son ofis sahibi Düzenle ekranında hem uyarıda hem Yetkisi altında görünür. Pasife alma ve arşive göndermede aynı cümle yalnız alan notunda durur. #3024
+- **[Portal]**: Toplu Portföy Aktarımı varsayılan olarak tüm portföyleri taşır; listeden tek tek veya seçili portföyler de aktarılabilir. #3024
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.
