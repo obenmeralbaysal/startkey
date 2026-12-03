@@ -1,3 +1,7 @@
+## [2026-12-03]
+
+- **[Portal]**: Ofiste müşteri arama ve filtre, aşama ve puan, Excel içe/dışa aktarma (önizleme, hata raporu, geri al) ve müşteri raporu eklendi. Talebe amaç, ROI, evcil hayvan ve bina yaşı eklendi. Genel Merkezde «Marka Talepleri» listelenir; yeni talep açılmaz. #3030
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.

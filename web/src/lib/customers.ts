@@ -1,0 +1,209 @@
+export const SCORE_PENDING_TITLE = "Puan kuralı henüz belirlenmedi";
+export const SCORE_PENDING_NOTE = "Puan kuralı henüz belirlenmedi.";
+
+export const CONTACT_STAGES = [
+  { key: "genel_veri_havuzu", label: "Genel Veri Havuzu" },
+  { key: "takip_edilmesi_gerekli", label: "Takip Edilmesi Gerekli" },
+  { key: "potansiyel", label: "Potansiyel" },
+  { key: "sicak", label: "Sıcak" },
+  { key: "satis_kapama", label: "Satış Kapama" },
+  { key: "pazarlik_fiyatlama", label: "Pazarlık&Fiyatlama" },
+  { key: "evraklar_toplama", label: "Evraklar Toplama" },
+  { key: "satis_imza", label: "Satış&İmza" },
+  { key: "protokol_imzalama", label: "Protokol İmzalama" },
+  { key: "opsiyon_konulma", label: "Opsiyon Konulma" },
+  { key: "kapora_alinma", label: "Kapora Alınma" },
+] as const;
+
+export type ContactStage = (typeof CONTACT_STAGES)[number]["key"];
+
+export const CONTACT_TYPES = [
+  { value: "buyer", label: "Alıcı" },
+  { value: "seller", label: "Satıcı" },
+  { value: "contractor", label: "Müteahhit" },
+  { value: "tenant", label: "Kiracı" },
+  { value: "landlord", label: "Ev Sahibi" },
+  { value: "portfolio_seeker", label: "Portföy Arayanı" },
+  { value: "other", label: "Diğer" },
+] as const;
+
+export const GENDERS = [
+  { value: "kadin", label: "Kadın" },
+  { value: "erkek", label: "Erkek" },
+  { value: "belirtilmemis", label: "Belirtilmemiş" },
+] as const;
+
+export const CONTACT_LANGUAGES = [
+  { value: "tr", label: "Türkçe" },
+  { value: "en", label: "İngilizce" },
+  { value: "ru", label: "Rusça" },
+  { value: "ar", label: "Arapça" },
+  { value: "de", label: "Almanca" },
+] as const;
+
+export const INCOME_CURRENCIES = ["TRY", "USD", "EUR", "GBP"] as const;
+
+export type CustomerFilters = {
+  q: string;
+  id: string;
+  first_name: string;
+  last_name: string;
+  type: string;
+  source_type: string;
+  stage: string;
+  nationality: string;
+  city_id: string;
+  district_id: string;
+  neighborhood_id: string;
+  email: string;
+  phone: string;
+  contact_language: string;
+  income_min: string;
+  income_max: string;
+  income_currency: string;
+  investment_budget_min: string;
+  investment_budget_max: string;
+  rent_budget_min: string;
+  rent_budget_max: string;
+  assigned_to: string;
+  gender: string;
+  age_min: string;
+  age_max: string;
+  children_min: string;
+  children_max: string;
+};
+
+export const CUSTOMER_FILTER_DEFAULTS: CustomerFilters = {
+  q: "",
+  id: "",
+  first_name: "",
+  last_name: "",
+  type: "",
+  source_type: "",
+  stage: "",
+  nationality: "",
+  city_id: "",
+  district_id: "",
+  neighborhood_id: "",
+  email: "",
+  phone: "",
+  contact_language: "",
+  income_min: "",
+  income_max: "",
+  income_currency: "",
+  investment_budget_min: "",
+  investment_budget_max: "",
+  rent_budget_min: "",
+  rent_budget_max: "",
+  assigned_to: "",
+  gender: "",
+  age_min: "",
+  age_max: "",
+  children_min: "",
+  children_max: "",
+};
+
+const QUERY_KEYS = Object.keys(CUSTOMER_FILTER_DEFAULTS) as (keyof CustomerFilters)[];
+
+export function stageLabel(key: unknown): string {
+  const found = CONTACT_STAGES.find((stage) => stage.key === key);
+  return found ? found.label : "";
+}
+
+export function customerFilterQuery(values: CustomerFilters): string {
+  const params = new URLSearchParams();
+  for (const key of QUERY_KEYS) {
+    const value = values[key].trim();
+    if (value) params.set(key, value);
+  }
+  return params.toString();
+}
+
+export function customerFiltersActive(values: CustomerFilters): boolean {
+  return QUERY_KEYS.some((key) => values[key].trim() !== "");
+}
+
+export function scoreDisplay(score: unknown): { text: string; title: string } {
+  if (score == null || score === "") return { text: "—", title: SCORE_PENDING_TITLE };
+  const n = typeof score === "number" ? score : Number(score);
+  if (!Number.isInteger(n) || n < 0 || n > 100) return { text: "—", title: SCORE_PENDING_TITLE };
+  return { text: String(n), title: "" };
+}
+
+export type ImportPhase = "choose" | "preview" | "done";
+
+export function importPhase(input: { batchId: string; committed: boolean }): ImportPhase {
+  if (input.committed) return "done";
+  if (input.batchId.trim() !== "") return "preview";
+  return "choose";
+}
+
+export type StageCount = { key: string; label: string; count: number };
+
+export function stageCounts(payload: unknown): StageCount[] {
+  const rows = stagePayload(payload);
+  return CONTACT_STAGES.map((stage) => {
+    const found = rows.find((row) => row.key === stage.key);
+    return { key: stage.key, label: stage.label, count: found?.count ?? 0 };
+  });
+}
+
+export function scoreNote(payload: unknown): string {
+  const score = scorePayload(payload);
+  return typeof score?.note === "string" && score.note.trim() ? score.note : SCORE_PENDING_NOTE;
+}
+
+export function contactBody(form: FormData): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    first_name: textField(form, "first_name"),
+    last_name: textField(form, "last_name"),
+    phone: textField(form, "phone"),
+    email: textField(form, "email") || null,
+  };
+  const stage = textField(form, "stage");
+  if (CONTACT_STAGES.some((item) => item.key === stage)) body.stage = stage;
+  const gender = textField(form, "gender");
+  if (GENDERS.some((item) => item.value === gender)) body.gender = gender;
+  const nationality = textField(form, "nationality").toUpperCase();
+  if (/^[A-Z]{2}$/.test(nationality)) body.nationality = nationality;
+  const language = textField(form, "contact_language").toLowerCase();
+  if (CONTACT_LANGUAGES.some((item) => item.value === language)) body.contact_language = language;
+  const currency = textField(form, "income_currency").toUpperCase();
+  if ((INCOME_CURRENCIES as readonly string[]).includes(currency)) body.income_currency = currency;
+  for (const key of ["income_min", "income_max", "investment_budget_min", "investment_budget_max", "rent_budget_min", "rent_budget_max"] as const) {
+    const raw = textField(form, key);
+    if (raw === "") continue;
+    const n = Number(raw);
+    if (Number.isFinite(n) && n >= 0) body[key] = n;
+  }
+  return body;
+}
+
+function textField(form: FormData, key: string): string {
+  const value = form.get(key);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function stagePayload(payload: unknown): { key: string; count: number }[] {
+  const source = record(payload);
+  const data = record(source?.data) ?? source;
+  const stages = data?.stages;
+  if (!Array.isArray(stages)) return [];
+  return stages.flatMap((row) => {
+    const item = record(row);
+    if (!item || typeof item.key !== "string") return [];
+    const count = typeof item.count === "number" ? item.count : Number(item.count);
+    return [{ key: item.key, count: Number.isFinite(count) ? count : 0 }];
+  });
+}
+
+function scorePayload(payload: unknown): { note?: unknown } | null {
+  const source = record(payload);
+  const data = record(source?.data) ?? source;
+  const score = data?.score;
+  return record(score);
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value != null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}

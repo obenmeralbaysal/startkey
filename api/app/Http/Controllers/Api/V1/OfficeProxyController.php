@@ -235,7 +235,14 @@ class OfficeProxyController extends Controller
 
     private function binary(string $type): bool
     {
-        foreach (['image/', 'video/', 'application/pdf', 'application/octet-stream'] as $allowed) {
+        foreach ([
+            'image/',
+            'video/',
+            'application/pdf',
+            'application/octet-stream',
+            'application/vnd.ms-excel',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ] as $allowed) {
             if (str_starts_with($type, $allowed)) {
                 return true;
             }

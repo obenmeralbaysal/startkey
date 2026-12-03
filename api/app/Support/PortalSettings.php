@@ -37,6 +37,7 @@ final class PortalSettings
             'office-wide' => ! $officeWide,
             'office-settings' => ! ($role === 'owner' || ($role === 'office_manager' && ! $branched)),
             'branch-write', 'team-write' => ! in_array($role, ['owner', 'office_manager'], true),
+            'staff' => ! in_array($role, ['owner', 'broker', 'manager', 'office_manager', 'agent', 'consultant'], true),
             default => true,
         };
     }
@@ -101,6 +102,9 @@ final class PortalSettings
         }
         if ($write && preg_match('#^portfolios/[1-9]\d*/(approve|revision-request)$#', $path) === 1) {
             return 'manager';
+        }
+        if ($path === 'contacts/report' || $path === 'contacts/export' || $path === 'contacts/import' || str_starts_with($path, 'contacts/import/')) {
+            return 'staff';
         }
 
         return null;
