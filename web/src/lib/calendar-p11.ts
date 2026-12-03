@@ -1,5 +1,7 @@
 /** Pure calendar, task, meeting, and activity helpers for office P11. */
 
+import { exportFileName } from "./xlsx.ts";
+
 export const CALENDAR_VIEWS = ["month", "week", "day"] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
 
@@ -405,6 +407,24 @@ export function meetingListPath(filters: { from: string; to: string; channel: st
   setText(params, "portfolio_id", filters.portfolio_id);
   const query = params.toString();
   return query ? `meetings?${query}` : "meetings";
+}
+
+export const MEETING_IMPORT_HEADERS = [
+  "Başlık",
+  "İlişkili Kişi",
+  "İlişkili Portföy",
+  "Görüşme Şekli",
+  "Görüşme Detayı",
+  "Görüşme Notları",
+  "Görüşme Tarihi",
+  "Kim Görüştü?",
+] as const;
+
+export function meetingImportTemplate(date = new Date()): { headers: readonly string[]; fileName: string } {
+  return {
+    headers: MEETING_IMPORT_HEADERS,
+    fileName: exportFileName("gorusmeler-sablon", date),
+  };
 }
 
 export function mapMeetingImport(payload: unknown): ImportPreview {

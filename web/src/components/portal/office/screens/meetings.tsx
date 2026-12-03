@@ -16,6 +16,7 @@ import {
   localInputToApi,
   lookupLabel,
   mapMeetingImport,
+  meetingImportTemplate,
   meetingListPath,
   namedOptions,
   nowLocalInput,
@@ -23,6 +24,7 @@ import {
   type ImportPreview,
 } from "@/lib/calendar-p11";
 import { withLang } from "@/lib/portal-ux";
+import { buildXlsx } from "@/lib/xlsx";
 
 const DEFAULTS = { from: "", to: "", channel: "", user_id: "", q: "", contact_id: "", portfolio_id: "" };
 const tap = { minHeight: "var(--tap)", minWidth: "var(--tap)" } as const;
@@ -37,8 +39,8 @@ export function Meetings() {
   const [error, setError] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const contacts = useOfficeList("contacts?limit=100");
-  const portfolios = useOfficeList("portfolios?limit=100");
+  const contacts = useOfficeList(open ? "contacts?limit=100" : "");
+  const portfolios = useOfficeList(open ? "portfolios?limit=100" : "");
   const team = useOfficeList("team");
   const people = namedOptions(contacts.data);
   const homes = namedOptions(portfolios.data);
@@ -110,10 +112,26 @@ export function Meetings() {
     }
   }
 
+  function downloadTemplate() {
+    try {
+      const template = meetingImportTemplate();
+      const bytes = buildXlsx(template.headers.map((label) => ({ key: label, label })), []);
+      const blob = new Blob([Uint8Array.from(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = template.fileName;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Şablon hazırlanamadı. Tekrar deneyin.");
+    }
+  }
+
   const exportRows = meetings.map((row) => ({
     title: textOf(row.title),
-    contact: lookupLabel(people, textOf(row.contact_id)),
-    portfolio: lookupLabel(homes, textOf(row.portfolio_id)),
+    contact: displayName(row.contact_name),
+    portfolio: displayName(row.portfolio_name),
     channel: channelLabel(textOf(row.channel)),
     detail: textOf(row.detail),
     notes: textOf(row.notes),
@@ -141,6 +159,7 @@ export function Meetings() {
           />
         </label>
         <button className="glass-btn" type="button" style={tap} onClick={() => void upload(true)}>{"Excel'den Al"}</button>
+        <button className="glass-btn-lite" type="button" style={tap} onClick={downloadTemplate}>Şablonu indir</button>
         {preview ? <button className="glass-btn" type="button" style={tap} onClick={() => void upload(false)}>İçe aktar</button> : null}
       </div>
       {preview ? (
@@ -225,8 +244,8 @@ export function Meetings() {
                 id,
                 cells: [
                   textOf(row.title),
-                  contactId ? <Link key="c" href={withLang(`/portal/office/contacts/${contactId}`, locale)}>{lookupLabel(people, contactId)}</Link> : "",
-                  portfolioId ? <Link key="p" href={withLang(`/portal/office/portfolios/${portfolioId}`, locale)}>{lookupLabel(homes, portfolioId)}</Link> : "",
+                  contactId ? <Link key="c" href={withLang(`/portal/office/contacts/${contactId}`, locale)}>{displayName(row.contact_name)}</Link> : displayName(row.contact_name),
+                  portfolioId ? <Link key="p" href={withLang(`/portal/office/portfolios/${portfolioId}`, locale)}>{displayName(row.portfolio_name)}</Link> : displayName(row.portfolio_name),
                   channelLabel(textOf(row.channel)),
                   textOf(row.detail),
                   textOf(row.notes),
@@ -252,6 +271,11 @@ function textOf(value: unknown): string {
   if (typeof value === "string") return value;
   if (typeof value === "number") return String(value);
   return "";
+}
+
+function displayName(value: unknown): string {
+  const name = textOf(value).trim();
+  return name || "—";
 }
 
 function numberOr(value: FormDataEntryValue | null): number | undefined {

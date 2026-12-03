@@ -1,3 +1,7 @@
+## [2026-12-03]
+
+- **[Portal]**: Görüşme listesi satırdaki kişi ve portföy adını kullanır. Excel içe aktarma şablonu tarayıcıda indirilir. Ofis aktivitesi kategorisi aktivite türü listesinden seçilir. Ofis yolu `activities`, `meetings` ve `tasks` uçlarına izin verir.
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.

@@ -21,9 +21,12 @@ expect(PortalPath::office('admin/portal-limit-requests/18/photos/01-ab.jpg') ===
 expect(PortalPath::office('admin') === null, 'generic admin stays denied');
 expect(PortalPath::office('admin/users') === null, 'other admin paths stay denied');
 expect(PortalPath::office('hq-requests/18/photos/../secret') === null, 'traversal preview is rejected');
+expect(PortalPath::office('activities') === 'activities', 'activities is allowed');
+expect(PortalPath::office('meetings') === 'meetings', 'meetings is allowed');
+expect(PortalPath::office('tasks') === 'tasks', 'tasks is allowed');
 
 if ($fail > 0) {
     fwrite(STDERR, "{$fail} assertion(s) failed\n");
     exit(1);
 }
-echo "PortalPath: 8/8\n";
+echo "PortalPath: 11/11\n";

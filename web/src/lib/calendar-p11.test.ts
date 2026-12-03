@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { buildXlsx } from "./xlsx.ts";
 import {
   CELL_CAP,
   activityListPath,
@@ -11,6 +12,7 @@ import {
   eventsOnDay,
   expenseLabel,
   mapMeetingImport,
+  meetingImportTemplate,
   meetingListPath,
   monthGrid,
   moreLabel,
@@ -137,6 +139,24 @@ test("task range labels and list paths", () => {
   assert.equal(taskListPath("today"), "tasks?range=today");
   assert.equal(taskListPath("between", { from: "2026-12-01", to: "2026-12-07", assigned_to: "10" }), "tasks?range=between&from=2026-12-01&to=2026-12-07&assigned_to=10");
   assert.deepEqual(taskCounts({ data: { overdue: 1, today: 0, upcoming: 2 } }), { overdue: 1, today: 0, upcoming: 2 });
+});
+
+test("meeting import template is a dated header row", () => {
+  const template = meetingImportTemplate(new Date(2026, 11, 3));
+  assert.deepEqual([...template.headers], [
+    "Başlık",
+    "İlişkili Kişi",
+    "İlişkili Portföy",
+    "Görüşme Şekli",
+    "Görüşme Detayı",
+    "Görüşme Notları",
+    "Görüşme Tarihi",
+    "Kim Görüştü?",
+  ]);
+  assert.equal(template.fileName, "gorusmeler-sablon-20261203.xlsx");
+  const text = new TextDecoder().decode(buildXlsx(template.headers.map((label) => ({ key: label, label })), []));
+  assert.equal(text.includes("Kim Görüştü?"), true);
+  assert.equal(text.includes('<row r="2">'), false);
 });
 
 test("meeting import keeps every error row", () => {

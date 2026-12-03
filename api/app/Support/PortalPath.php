@@ -18,6 +18,7 @@ final class PortalPath
 
     /** @var list<string> */
     private const ALLOWED = [
+        'activities',
         'activity-types',
         'addon',
         'agreements',
@@ -56,6 +57,7 @@ final class PortalPath
         'matchmaking-weights',
         'matches',
         'me',
+        'meetings',
         'neighborhoods',
         'network/announcements',
         'notifications',
@@ -70,6 +72,7 @@ final class PortalPath
         'reports',
         'roles',
         'settings',
+        'tasks',
         'team',
         'visits',
         'whatsapp',

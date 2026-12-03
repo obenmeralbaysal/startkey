@@ -32,8 +32,13 @@ export function Activities() {
   const [error, setError] = useState("");
   const contacts = useOfficeList(tab === "customer" || open ? "contacts?limit=100" : "");
   const portfolios = useOfficeList(tab === "portfolio" || open ? "portfolios?limit=100" : "");
+  const activityTypes = useOfficeList(tab === "office" ? "activity-types" : "");
   const team = useOfficeList("team");
-  const list = useOfficeList(activityListPath({ ...filters.values, tab }));
+  const categories = activityTypeOptions(activityTypes.data);
+  const officeReady = tab === "office" && !activityTypes.loading && !activityTypes.error;
+  const officeCategory = categories.some((option) => option.label === filters.values.category) ? filters.values.category : "";
+  const categoryForList = officeReady ? officeCategory : filters.values.category;
+  const list = useOfficeList(activityListPath({ ...filters.values, tab, category: categoryForList }));
   const rows = recordList(list.data);
   const people = namedOptions(contacts.data);
   const homes = namedOptions(portfolios.data);
@@ -49,6 +54,10 @@ export function Activities() {
     }
     if (tab === "portfolio" && !/^\d+$/.test(String(form.get("portfolio_id") ?? ""))) {
       setError("Portföy aktivitesinde portföy zorunludur. Portföyü seçip tekrar kaydedin.");
+      return;
+    }
+    if (tab === "office" && !text(form.get("category"))) {
+      setError("Ofis aktivitesinde kategori seçin.");
       return;
     }
     setError("");
@@ -83,11 +92,21 @@ export function Activities() {
           </button>
         ))}
       </div>
+      {tab === "office" ? <ActivityTypeStatus loading={activityTypes.loading} error={activityTypes.error} empty={officeReady && categories.length === 0} onRetry={activityTypes.reload} /> : null}
       {open ? (
         <form className="glass-form" onSubmit={(event) => void save(event)}>
           <h3>Yeni aktivite</h3>
           <p className="glass-muted">{activityTabLabel(tab)}</p>
-          <input name="category" placeholder="Kategori" required style={tap} />
+          {tab === "office" ? (
+            categories.length > 0 ? (
+              <label style={tap}>Kategori
+                <select name="category" required defaultValue="" style={tap}>
+                  <option value="">Seçin</option>
+                  {categories.map((option) => <option key={option.id} value={option.label}>{option.label}</option>)}
+                </select>
+              </label>
+            ) : null
+          ) : <input name="category" placeholder="Kategori" required style={tap} />}
           <input name="category_detail" placeholder="Kategori Detay" style={tap} />
           <input name="occurred_at" type="datetime-local" style={tap} />
           {tab === "portfolio" ? (
@@ -116,7 +135,16 @@ export function Activities() {
           <div className="glass-fields" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             <input type="date" aria-label="Başlangıç" style={tap} value={filters.values.from} onChange={(event) => filters.setValues({ ...filters.values, from: event.target.value })} />
             <input type="date" aria-label="Bitiş" style={tap} value={filters.values.to} onChange={(event) => filters.setValues({ ...filters.values, to: event.target.value })} />
-            <input aria-label="Kategori" placeholder="Kategori" style={tap} defaultValue={filters.values.category} onBlur={(event) => filters.setValues({ ...filters.values, category: event.target.value })} />
+            {tab === "office" ? (
+              categories.length > 0 ? (
+                <select aria-label="Kategori" style={tap} value={officeCategory} onChange={(event) => filters.setValues({ ...filters.values, category: event.target.value })}>
+                  <option value="">Kategori</option>
+                  {categories.map((option) => <option key={option.id} value={option.label}>{option.label}</option>)}
+                </select>
+              ) : null
+            ) : (
+              <input aria-label="Kategori" placeholder="Kategori" style={tap} defaultValue={filters.values.category} onBlur={(event) => filters.setValues({ ...filters.values, category: event.target.value })} />
+            )}
             <select aria-label="Kullanıcı" style={tap} value={filters.values.user_id} onChange={(event) => filters.setValues({ ...filters.values, user_id: event.target.value })}>
               <option value="">Kullanıcı</option>
               {staff.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
@@ -174,6 +202,22 @@ export function Activities() {
       ) : null}
     </PageFrame>
   );
+}
+
+function activityTypeOptions(payload: unknown): Array<{ id: string; label: string }> {
+  return recordList(payload).flatMap((row) => {
+    const id = textOf(row.id);
+    const label = textOf(row.name) || textOf(row.title);
+    if (!id || !label) return [];
+    return [{ id, label }];
+  });
+}
+
+function ActivityTypeStatus({ loading, error, empty, onRetry }: { loading: boolean; error: string; empty: boolean; onRetry: () => void }) {
+  if (loading) return <p className="glass-muted">Aktivite türleri yükleniyor.</p>;
+  if (error) return <ErrorNote message={error} onRetry={onRetry} />;
+  if (empty) return <EmptyState message="Aktivite türü yok." hint="Ofis aktivitesi için tanımlı kategori bulunmuyor." />;
+  return null;
 }
 
 function money(value: string | undefined): number | undefined {
