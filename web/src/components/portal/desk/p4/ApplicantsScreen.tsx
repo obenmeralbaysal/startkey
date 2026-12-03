@@ -8,12 +8,13 @@ import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
 import { Skeleton } from "@/components/portal/office/ui";
-import { Icon, Sheet } from "@/components/portal/shell";
+import { Icon } from "@/components/portal/shell";
 import { deskPath } from "@/lib/desk-routes";
 import { withLang } from "@/lib/portal-ux";
 import type { Locale } from "@/lib/locales";
 
 import { messageOf, p4, recordOf, rowsOf, textOf } from "./api";
+import { P4Sheet } from "./P4Sheet";
 import { EDUCATION_LEVELS, FOLLOW_UPS, SOURCES, labelOf } from "./catalog";
 import { eventSentence, formatTrDateTime } from "./events";
 import { optionPairs, pairsWithCurrent } from "./options";
@@ -523,7 +524,8 @@ function ConvertToOffice({ onSend }: { onSend: (body: { office_name: string; pac
   return (
     <>
       <button className="glass-btn-danger" type="button" aria-haspopup="dialog" onClick={() => { setLocalError(""); setOpen(true); }}>Ofise Döndür</button>
-      <Sheet open={open} onClose={() => setOpen(false)} className="glass-confirm">
+      {/* Portaled: .glass-card keeps -webkit-backdrop-filter and .glass-view's glass-rise transform traps position:fixed inside the tall card. */}
+      <P4Sheet open={open} onClose={() => setOpen(false)} title="" className="glass-confirm">
         <div className="glass-hero-icon"><Icon name="alert" /></div>
         <h2>Emin misiniz?</h2>
         <p>Aday ofise dönüştürülür. Ofis adı dolu olmalıdır.</p>
@@ -537,7 +539,7 @@ function ConvertToOffice({ onSend }: { onSend: (body: { office_name: string; pac
           <button className="glass-btn-lite" type="button" onClick={() => setOpen(false)}>Vazgeç</button>
           <button className="glass-btn-danger" type="button" onClick={confirm}>Ofise Döndür</button>
         </div>
-      </Sheet>
+      </P4Sheet>
     </>
   );
 }
