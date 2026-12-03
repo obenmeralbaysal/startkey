@@ -70,7 +70,7 @@ export function OptionalAttributes({ id, portfolio, onSaved }: { id: string; por
 
   return (
     <form className={styles["optional-attributes"]} onSubmit={save}>
-      <h3 className={styles["optional-attributes-title"]}>Ek Özellikler</h3>
+      <h3 className={styles["optional-attributes-title"]}>Ek bilgiler (isteğe bağlı)</h3>
       {visible.map((definition) => (
         <AttributeControl key={Number(definition.id)} definition={definition} value={values[Number(definition.id)] ?? ""} onChange={setValue} />
       ))}

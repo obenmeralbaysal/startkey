@@ -182,12 +182,21 @@ export function officeCanEditSettings(role: string): boolean {
   return role === "owner" || role === "broker" || role === "manager" || role === "office_manager";
 }
 
-export function visibleTabs(mount: "hq" | "office", role: string): readonly { id: ScreenTabId; label: string }[] {
+export function visibleTabs(
+  mount: "hq" | "office",
+  role: string,
+  access: "read" | "write" = "write",
+): readonly { id: ScreenTabId; label: string }[] {
   return SCREEN_TABS.filter((tab) => {
+    if (access === "read" && (tab.id === "excel" || tab.id === "ayarlar")) return false;
     if (tab.id === "excel") return mount === "hq" || officeCanImport(role);
     if (tab.id === "ayarlar") return mount === "hq" || officeCanEditSettings(role);
     return true;
   });
+}
+
+export function isScreenTab(value: string | null | undefined): value is ScreenTabId {
+  return SCREEN_TABS.some((tab) => tab.id === value);
 }
 
 export type TemplateColumn = {
@@ -349,6 +358,31 @@ export function pageMeta(payload: unknown): { current_page: number; last_page: n
   };
 }
 
+const EXPORT_CAP_KEYS = ["cap", "limit", "max", "export_limit", "truncated_to"] as const;
+
+export function truncationNotice(payload: unknown): string {
+  const meta = record(record(payload)?.meta);
+  if (meta?.truncated !== true) return "";
+  let cap = 5000;
+  for (const key of EXPORT_CAP_KEYS) {
+    const value = meta[key];
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      cap = value;
+      break;
+    }
+  }
+  return `İlk ${cap} kayıt aktarıldı. Süzgeci daraltıp tekrar deneyin.`;
+}
+
+export function mapCapNote(payload: unknown, shown: number, limit = 200): string {
+  if (shown <= 0) return "";
+  const meta = record(record(payload)?.meta);
+  const metaLimit = typeof meta?.limit === "number" && meta.limit > 0 ? meta.limit : limit;
+  const capped = meta?.capped === true || meta?.truncated === true || shown >= metaLimit;
+  if (!capped) return "";
+  return `Son ${metaLimit} portföy gösteriliyor`;
+}
+
 export function dataRows(payload: unknown): Record<string, unknown>[] {
   const data = record(payload)?.data;
   if (!Array.isArray(data)) return [];
@@ -428,6 +462,137 @@ export const CONTRACT_FILTER_DEFAULTS: Record<string, string> = {
   ends_to: "",
   page: "",
 };
+
+export type PanelId = "liste" | "harita" | "sozlesmeler" | "guncel-olmayanlar" | "pasife-cekilenler";
+
+export const PANEL_PREFIX: Record<PanelId, string> = {
+  liste: "l_",
+  harita: "h_",
+  sozlesmeler: "c_",
+  "guncel-olmayanlar": "s_",
+  "pasife-cekilenler": "p_",
+};
+
+/** Contract sub-tab is `ctab` so it does not collide with the screen `tab`. */
+export const CONTRACT_URL_ALIAS: Record<string, string> = { tab: "ctab" };
+
+export function panelStorageKey(mount: "hq" | "office", panel: PanelId): string {
+  return `reos-portfolios-${mount}-${panel}`;
+}
+
+export function prefixedDefaults(
+  prefix: string,
+  source: Record<string, string>,
+  alias: Record<string, string> = {},
+): Record<string, string> {
+  const next: Record<string, string> = {};
+  for (const [key, value] of Object.entries(source)) {
+    next[alias[key] ?? `${prefix}${key}`] = value;
+  }
+  return next;
+}
+
+export function unprefixedFilters(
+  prefix: string,
+  values: Record<string, string>,
+  alias: Record<string, string> = {},
+): Record<string, string> {
+  const reverse: Record<string, string> = {};
+  for (const [logical, urlKey] of Object.entries(alias)) reverse[urlKey] = logical;
+  const next: Record<string, string> = {};
+  for (const [key, value] of Object.entries(values)) {
+    const logical = reverse[key] ?? (key.startsWith(prefix) ? key.slice(prefix.length) : "");
+    if (logical === "") continue;
+    next[logical] = value;
+  }
+  return next;
+}
+
+export function listPanelDefaults(panel: Exclude<PanelId, "sozlesmeler">): Record<string, string> {
+  return prefixedDefaults(PANEL_PREFIX[panel], LIST_FILTER_DEFAULTS);
+}
+
+export function contractPanelDefaults(): Record<string, string> {
+  return prefixedDefaults(PANEL_PREFIX.sozlesmeler, CONTRACT_FILTER_DEFAULTS, CONTRACT_URL_ALIAS);
+}
+
+const PAGING_KEYS = new Set(["page", "per_page", "tab"]);
+
+export function activeFilterCount(values: Record<string, string>, defaults: Record<string, string>): number {
+  let count = 0;
+  for (const key of Object.keys(defaults)) {
+    const logical = key === "ctab" ? "tab" : key.replace(/^[a-z]_/, "");
+    if (PAGING_KEYS.has(logical)) continue;
+    const value = values[key] ?? "";
+    if (value !== "" && value !== (defaults[key] ?? "")) count += 1;
+  }
+  return count;
+}
+
+export function activeFilterLabel(count: number): string {
+  return count > 0 ? `${count} süzgeç etkin · Temizle` : "";
+}
+
+export function filteredEmptyMessage(active: number, fallback: string): string {
+  return active > 0 ? "Süzgece uyan kayıt yok. Temizle" : fallback;
+}
+
+export const CONTRACT_TYPE_CHIPS = [
+  { id: "general", label: "Genel Yetki" },
+  { id: "exclusive", label: "Tek Yetki" },
+  { id: "none", label: "Sözleşmesiz" },
+] as const;
+
+export function contractTypeLabel(type: string): string {
+  if (type === "exclusive") return "Tek Yetki";
+  if (type === "general") return "Genel Yetki";
+  return "Belirtilmemiş";
+}
+
+/** «Sözleşmesiz» is not a contract query key. Callers filter the loaded page. */
+export function omitUncontracted(filters: Record<string, string>): Record<string, string> {
+  if (filters.contract_type !== "none") return filters;
+  return { ...filters, contract_type: "" };
+}
+
+export function keepUncontracted(rows: Record<string, unknown>[], contractType: string): Record<string, unknown>[] {
+  if (contractType !== "none") return rows;
+  return rows.filter((row) => text(row, "contract_type") === "");
+}
+
+export const IMPORT_STATUS_LABELS: Record<string, string> = {
+  previewed: "Önizlendi",
+  applied: "Uygulandı",
+  rolled_back: "Geri alındı",
+};
+
+export function importStatusLabel(status: string): string {
+  return IMPORT_STATUS_LABELS[status] ?? status;
+}
+
+export function settingsSourceLabel(source: string): string {
+  if (source === "network") return "Ağ ayarı";
+  if (source === "office") return "Ofis ayarı";
+  if (source === "default") return "Varsayılan";
+  return "";
+}
+
+export function formatDisplayDate(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed === "") return "";
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  if (iso) return `${iso[3]}.${iso[2]}.${iso[1]}`;
+  const dmy = /^(\d{2}\.\d{2}\.\d{4})/.exec(trimmed);
+  if (dmy) return dmy[1];
+  return trimmed;
+}
+
+export function portfolioStatusLabel(status: string, label = ""): string {
+  if (label !== "") return label;
+  return STATUS_LABELS[status] ?? status;
+}
+
+export const PREVIEW_ROW_LIMIT = 200;
 
 export const YES_NO = [
   { value: "", label: "Hepsi" },

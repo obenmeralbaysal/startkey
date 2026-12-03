@@ -17,7 +17,25 @@ import {
   sortPreviewRows,
   staleBadge,
   templateSheets,
+  activeFilterCount,
+  activeFilterLabel,
+  contractPanelDefaults,
+  contractTypeLabel,
+  filteredEmptyMessage,
+  formatDisplayDate,
+  importStatusLabel,
+  keepUncontracted,
+  listPanelDefaults,
+  mapCapNote,
+  omitUncontracted,
+  panelStorageKey,
+  portfolioStatusLabel,
+  settingsSourceLabel,
+  truncationNotice,
+  unprefixedFilters,
   visibleTabs,
+  CONTRACT_URL_ALIAS,
+  PANEL_PREFIX,
   type TemplateColumn,
 } from "./logic.ts";
 
@@ -105,6 +123,86 @@ test("export file name and office gates", () => {
   assert.equal(officeCanEditSettings("office_manager"), true);
   assert.deepEqual(visibleTabs("office", "agent").map((tab) => tab.id), ["liste", "harita", "sozlesmeler", "guncel-olmayanlar", "pasife-cekilenler"]);
   assert.equal(visibleTabs("hq", "agent").some((tab) => tab.id === "excel"), true);
+  assert.deepEqual(visibleTabs("hq", "franchise_staff", "read").map((tab) => tab.id), ["liste", "harita", "sozlesmeler", "guncel-olmayanlar", "pasife-cekilenler"]);
+  assert.equal(visibleTabs("hq", "franchise_admin", "write").some((tab) => tab.id === "ayarlar"), true);
+  assert.equal(visibleTabs("hq", "franchise_admin", "read").some((tab) => tab.id === "excel"), false);
   assert.equal(createdPortfolioId({ data: { id: 15 } }), "15");
   assert.equal(createdPortfolioId({ data: { portfolio: { id: 9 } } }), "9");
+});
+
+test("panel filters use separate url names and storage keys", () => {
+  const list = listPanelDefaults("liste");
+  const map = listPanelDefaults("harita");
+  const stale = listPanelDefaults("guncel-olmayanlar");
+  const passed = listPanelDefaults("pasife-cekilenler");
+  const contracts = contractPanelDefaults();
+  assert.equal(list.l_q, "");
+  assert.equal(map.h_office_id, "");
+  assert.equal(stale.s_user_id, "");
+  assert.equal(passed.p_page, "");
+  assert.equal("q" in list, false);
+  assert.equal("tab" in contracts, false);
+  assert.equal(contracts.ctab, "owner_sale");
+  assert.equal(contracts.c_q, "");
+  assert.equal(contracts.c_office_id, "");
+  assert.equal(contracts.c_user_id, "");
+  assert.equal(contracts.c_page, "");
+  const keys = (["liste", "harita", "sozlesmeler", "guncel-olmayanlar", "pasife-cekilenler"] as const).map((panel) => panelStorageKey("hq", panel));
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(keys[0], "reos-portfolios-hq-liste");
+  const params = new URLSearchParams(contractQuery(unprefixedFilters(PANEL_PREFIX.sozlesmeler, {
+    ctab: "sale",
+    c_q: "ada",
+    c_page: "2",
+    c_office_id: "4",
+  }, CONTRACT_URL_ALIAS)));
+  assert.equal(params.get("tab"), "sale");
+  assert.equal(params.get("q"), "ada");
+  assert.equal(params.get("page"), "2");
+  assert.equal(params.get("office_id"), "4");
+  assert.equal(params.has("ctab"), false);
+  assert.equal(params.has("c_q"), false);
+  const listParams = new URLSearchParams(unprefixedFilters(PANEL_PREFIX.liste, { ...list, l_q: "arsa", l_page: "3" }));
+  assert.equal(listParams.get("q"), "arsa");
+  assert.equal(listParams.has("l_q"), false);
+  assert.equal(Object.keys(list).some((key) => key.startsWith(PANEL_PREFIX.harita)), false);
+});
+
+test("contract type chips, unspecified label, and client-side sozlesmesiz", () => {
+  assert.equal(contractTypeLabel(""), "Belirtilmemiş");
+  assert.equal(contractTypeLabel("exclusive"), "Tek Yetki");
+  assert.equal(contractTypeLabel("general"), "Genel Yetki");
+  const rows = keepUncontracted([
+    { contract_type: "general" },
+    { contract_type: "" },
+    { contract_type: "exclusive" },
+  ], "none");
+  assert.equal(rows.length, 1);
+  assert.equal(omitUncontracted({ contract_type: "none", q: "a" }).contract_type, "");
+  assert.equal(omitUncontracted({ contract_type: "exclusive" }).contract_type, "exclusive");
+});
+
+test("turkish status, dates, truncation, and active filter count", () => {
+  assert.equal(portfolioStatusLabel("active"), "Aktif");
+  assert.equal(portfolioStatusLabel("passive"), "Pasif");
+  assert.equal(importStatusLabel("previewed"), "Önizlendi");
+  assert.equal(importStatusLabel("applied"), "Uygulandı");
+  assert.equal(importStatusLabel("rolled_back"), "Geri alındı");
+  assert.equal(settingsSourceLabel("network"), "Ağ ayarı");
+  assert.equal(settingsSourceLabel("office"), "Ofis ayarı");
+  assert.equal(settingsSourceLabel("default"), "Varsayılan");
+  assert.equal(settingsSourceLabel("office") === "office", false);
+  assert.equal(formatDisplayDate("2026-12-03"), "03.12.2026");
+  assert.equal(formatDisplayDate("2026-12-03T10:00:00"), "03.12.2026");
+  assert.equal(formatDisplayDate("03.12.2026"), "03.12.2026");
+  assert.equal(truncationNotice({ meta: { truncated: true } }), "İlk 5000 kayıt aktarıldı. Süzgeci daraltıp tekrar deneyin.");
+  assert.equal(truncationNotice({ meta: { truncated: true, cap: 250 } }), "İlk 250 kayıt aktarıldı. Süzgeci daraltıp tekrar deneyin.");
+  assert.equal(truncationNotice({ meta: { truncated: false } }), "");
+  assert.equal(mapCapNote({ meta: { capped: true, limit: 200 } }, 12), "Son 200 portföy gösteriliyor");
+  const defaults = listPanelDefaults("guncel-olmayanlar");
+  assert.equal(activeFilterCount({ ...defaults, s_q: "kadıköy", s_office_id: "4" }, defaults), 2);
+  assert.equal(activeFilterCount({ ...defaults, s_page: "3" }, defaults), 0);
+  assert.equal(activeFilterLabel(2), "2 süzgeç etkin · Temizle");
+  assert.equal(filteredEmptyMessage(2, "Güncel olmayan portföy yok."), "Süzgece uyan kayıt yok. Temizle");
+  assert.equal(filteredEmptyMessage(0, "Güncel olmayan portföy yok."), "Güncel olmayan portföy yok.");
 });

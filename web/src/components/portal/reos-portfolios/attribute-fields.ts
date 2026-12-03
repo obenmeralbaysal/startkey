@@ -100,8 +100,12 @@ function visibleWhenParent(definition: AttributeRow, values: Readonly<Record<num
 }
 
 export function optionalAttributeDefinitions(definitions: AttributeRow[], filter: AttributeFilter): AttributeRow[] {
+  const hideLegacyTakas = definitions.some((definition) => String(definition.name ?? "") === "takas_kabul");
   return definitions
     .filter((definition) => {
+      if (hideLegacyTakas && String(definition.name ?? "") === "takas") {
+        return false;
+      }
       const owner = definition.office_id;
       const listingType = definition.listing_type;
       if (scopeOf(definition) !== "property") {
@@ -167,15 +171,53 @@ export function prefillAttributeValues(
   return next;
 }
 
+function parentConditionMet(definition: AttributeRow, values: Readonly<Record<number, string>>, byId: Map<number, AttributeRow>): boolean {
+  if (!definition.parent_id) {
+    return true;
+  }
+  const parentId = Number(definition.parent_id);
+  const parent = byId.get(parentId);
+  const parentValue = values[parentId] ?? "";
+  if (parentValue === "" || parentValue !== String(definition.show_when_value ?? "")) {
+    return false;
+  }
+  if (parent && !parentConditionMet(parent, values, byId)) {
+    return false;
+  }
+  return true;
+}
+
+function storedValue(definition: AttributeRow, values: Readonly<Record<number, string>>): string {
+  const kind = inputKind(definition);
+  const raw = values[Number(definition.id)] ?? "";
+  return kind === "date" ? toIsoDate(raw) : raw;
+}
+
 export function attributePayload(definitions: AttributeRow[], values: Readonly<Record<number, string>>): AttributeWrite[] {
-  return definitions.flatMap((definition) => {
+  const byId = new Map(definitions.map((definition) => [Number(definition.id), definition]));
+  const emitted: AttributeWrite[] = [];
+  const seen = new Set<number>();
+
+  function emit(definition: AttributeRow) {
     const definitionId = Number(definition.id);
-    const kind = inputKind(definition);
-    const raw = values[definitionId] ?? "";
-    const value = kind === "date" ? toIsoDate(raw) : raw;
-    if (value === "") {
-      return [];
+    if (seen.has(definitionId) || !parentConditionMet(definition, values, byId)) {
+      return;
     }
-    return [{ definition_id: definitionId, value }];
-  });
+    const value = storedValue(definition, values);
+    if (value === "") {
+      return;
+    }
+    if (definition.parent_id) {
+      const parent = byId.get(Number(definition.parent_id));
+      if (parent) emit(parent);
+    }
+    if (seen.has(definitionId)) {
+      return;
+    }
+    seen.add(definitionId);
+    emitted.push({ definition_id: definitionId, value });
+  }
+
+  for (const definition of definitions) emit(definition);
+  return emitted;
 }

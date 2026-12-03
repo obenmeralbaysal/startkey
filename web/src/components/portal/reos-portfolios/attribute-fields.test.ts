@@ -171,6 +171,8 @@ test("OptionalAttributes renders a date input and work.tsx mounts it", () => {
   const component = readFileSync(join(dir, "OptionalAttributes.tsx"), "utf8");
   const work = readFileSync(join(dir, "../office/work.tsx"), "utf8");
   assert.equal(component.includes('type="date"'), true);
+  assert.equal(component.includes("Ek bilgiler (isteğe bağlı)"), true);
+  assert.equal(component.includes("include_inherited=1"), true);
   assert.equal(
     work.includes('import { OptionalAttributes } from "@/components/portal/reos-portfolios/OptionalAttributes";'),
     true,
@@ -178,5 +180,38 @@ test("OptionalAttributes renders a date input and work.tsx mounts it", () => {
   assert.equal(
     work.includes('<OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />'),
     true,
+  );
+});
+
+test("legacy takas is hidden when takas_kabul is loaded", () => {
+  const legacy = { id: 40, name: "takas", label: "Takas", input_type: "boolean", scope: "property", is_required: false, sort_order: 1 };
+  const accepted = { id: 41, name: "takas_kabul", label: "Takas Kabul", input_type: "select", options: ["Var", "Yok"], scope: "property", is_required: false, sort_order: 2 };
+  const both = optionalAttributeDefinitions([legacy, accepted], { type: "sale", officeId: 5, values: {} });
+  assert.deepEqual(labels(both), ["Takas Kabul"]);
+  const onlyLegacy = optionalAttributeDefinitions([legacy], { type: "sale", officeId: 5, values: {} });
+  assert.deepEqual(labels(onlyLegacy), ["Takas"]);
+});
+
+test("conditional child is saved only with its parent and only when the condition matches", () => {
+  const ratio = { id: 23, name: "takas_orani", label: "Takas Oranı", input_type: "number", parent_id: 41, show_when_value: "Var", scope: "property", is_required: false };
+  const accepted = { id: 41, name: "takas_kabul", label: "Takas Kabul", input_type: "select", options: ["Var", "Yok"], scope: "property", is_required: false };
+  const tenant = { id: 51, name: "mevcut_kiraci", label: "Mevcut Kiracı", input_type: "select", options: ["Var", "Yok"], scope: "property", is_required: false };
+  const rentEnd = { id: 52, name: "kira_bitis_tarihi", label: "Kira Bitiş", input_type: "date", parent_id: 51, show_when_value: "Var", scope: "property", is_required: false };
+  assert.deepEqual(
+    attributePayload([installment, downPayment, accepted, ratio], { 21: "Var", 22: "30", 41: "Var", 23: "10" }),
+    [
+      { definition_id: 21, value: "Var" },
+      { definition_id: 22, value: "30" },
+      { definition_id: 41, value: "Var" },
+      { definition_id: 23, value: "10" },
+    ],
+  );
+  assert.deepEqual(
+    attributePayload([installment, downPayment, tenant, rentEnd], { 21: "Yok", 22: "30", 51: "Var", 52: "03.12.2026" }),
+    [
+      { definition_id: 21, value: "Yok" },
+      { definition_id: 51, value: "Var" },
+      { definition_id: 52, value: "2026-12-03" },
+    ],
   );
 });

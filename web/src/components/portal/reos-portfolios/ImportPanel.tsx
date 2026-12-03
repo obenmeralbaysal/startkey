@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ExportButton, type ExportColumn } from "@/components/portal/common/ExportButton";
 import { EmptyState } from "@/components/portal/common/EmptyState";
@@ -9,7 +9,7 @@ import { ConfirmDialog } from "@/components/portal/office/ui";
 import { buildXlsxSheets } from "@/lib/xlsx";
 
 import { ReosError, reosCall } from "./client";
-import { dataRows, previewSummary, readPreview, readTemplateColumns, sortPreviewRows, templateSheets, text, type PreviewRow } from "./logic";
+import { PREVIEW_ROW_LIMIT, dataRows, importStatusLabel, previewSummary, readPreview, readTemplateColumns, sortPreviewRows, templateSheets, text, type PreviewRow } from "./logic";
 import styles from "./reos-portfolios.module.css";
 
 const ERROR_COLUMNS: ExportColumn[] = [
@@ -20,12 +20,12 @@ const ERROR_COLUMNS: ExportColumn[] = [
 
 type Batch = Record<string, unknown>;
 
-export function ImportPanel({ apiBase, officeId }: { apiBase: string; officeId: number | null }) {
+export function ImportPanel({ apiBase, officeId, readOnly = false }: { apiBase: string; officeId: number | null; readOnly?: boolean }) {
+  const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<{ batchId: string; fileName: string; rows: PreviewRow[] } | null>(null);
   const [result, setResult] = useState("");
   const [batches, setBatches] = useState<Batch[]>([]);
-  const [confirm, setConfirm] = useState<"apply" | "rollback" | null>(null);
   const [rollbackId, setRollbackId] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -96,8 +96,7 @@ export function ImportPanel({ apiBase, officeId }: { apiBase: string; officeId: 
   }
 
   async function apply() {
-    if (!preview) return;
-    setConfirm(null);
+    if (!preview || readOnly) return;
     setBusy(true);
     try {
       const payload = await reosCall({ apiBase, officeId, method: "POST", path: `import/${preview.batchId}/apply` });
@@ -113,7 +112,7 @@ export function ImportPanel({ apiBase, officeId }: { apiBase: string; officeId: 
   }
 
   async function rollback(batchId: string) {
-    setConfirm(null);
+    setRollbackId("");
     setBusy(true);
     try {
       const payload = await reosCall({ apiBase, officeId, method: "POST", path: `import/${batchId}/rollback` });
@@ -134,18 +133,29 @@ export function ImportPanel({ apiBase, officeId }: { apiBase: string; officeId: 
       : [{ row: row.row, column: "", message: "Hatalı satır" }]
   )) : [];
 
+  const visibleRows = preview ? preview.rows.slice(0, PREVIEW_ROW_LIMIT) : [];
+
   return (
     <div className={styles.steps}>
+      <p className="glass-muted">1 Örnek dosyayı indir → 2 Doldur → 3 Yükle</p>
       <div className={styles.toolbar}>
         <button className="glass-btn" type="button" onClick={() => void downloadTemplate()}>Örnek Dosya İndir</button>
-        <label className={styles.action}>
-          Dosya seç
-          <input
-            type="file"
-            accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-            onChange={(event) => void upload(event.target.files?.[0])}
-          />
-        </label>
+        {readOnly ? null : (
+          <>
+            <button className={styles.action} type="button" onClick={() => fileRef.current?.click()}>Dosya seç</button>
+            <input
+              ref={fileRef}
+              className={styles.fileInput}
+              type="file"
+              accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                void upload(file);
+              }}
+            />
+          </>
+        )}
       </div>
       {error ? <ErrorNote message={error} /> : null}
       {result ? <p className="glass-notice">{result}</p> : null}
@@ -165,7 +175,7 @@ export function ImportPanel({ apiBase, officeId }: { apiBase: string; officeId: 
                 </tr>
               </thead>
               <tbody>
-                {preview.rows.map((row) => (
+                {visibleRows.map((row) => (
                   <tr key={row.row}>
                     <td>{row.row}</td>
                     <td>{row.title}</td>
@@ -177,60 +187,90 @@ export function ImportPanel({ apiBase, officeId }: { apiBase: string; officeId: 
               </tbody>
             </table>
           </div>
-          <button className="glass-btn" type="button" disabled={busy || summary.valid === 0} onClick={() => setConfirm("apply")}>Onayla ve Yükle</button>
+          <div className={styles.cards}>
+            {visibleRows.map((row) => {
+              const problem = row.ok ? "" : row.errors.map((item) => `${item.column}: ${item.message}`).join(" · ");
+              return (
+                <article key={`p-${row.row}`} className={styles.card}>
+                  {problem ? <strong className={styles.stale}>{problem}</strong> : null}
+                  <span>{`Satır ${row.row}`}</span>
+                  <strong>{row.title}</strong>
+                  <span>{row.office_name}</span>
+                  <span>{row.consultant_name}</span>
+                </article>
+              );
+            })}
+          </div>
+          {readOnly ? null : (
+            <button className="glass-btn" type="button" disabled={busy || summary.valid === 0} onClick={() => void apply()}>
+              {`Onayla ve Yükle (${summary.valid} satır)`}
+            </button>
+          )}
         </section>
       ) : null}
       <section>
         <h2>Yükleme geçmişi</h2>
         {batches.length === 0 ? <EmptyState message="Henüz yükleme yok." /> : (
-          <div className={styles.tableWrap}>
-            <table className="ux-table">
-              <thead>
-                <tr>
-                  <th>Dosya</th>
-                  <th>Durum</th>
-                  <th>Geçerli</th>
-                  <th>Hatalı</th>
-                  <th>İşlem</th>
-                </tr>
-              </thead>
-              <tbody>
-                {batches.map((batch) => {
-                  const id = text(batch, "batch_id");
-                  return (
-                    <tr key={id}>
-                      <td>{text(batch, "file_name")}</td>
-                      <td>{text(batch, "status")}</td>
-                      <td>{text(batch, "valid")}</td>
-                      <td>{text(batch, "invalid")}</td>
-                      <td>
-                        {text(batch, "status") === "applied" ? (
-                          <button className={styles.action} type="button" onClick={() => { setRollbackId(id); setConfirm("rollback"); }}>Geri Al</button>
-                        ) : null}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className={styles.tableWrap}>
+              <table className="ux-table">
+                <thead>
+                  <tr>
+                    <th>Dosya</th>
+                    <th>Durum</th>
+                    <th>Geçerli</th>
+                    <th>Hatalı</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {batches.map((batch) => {
+                    const id = text(batch, "batch_id");
+                    const status = text(batch, "status");
+                    return (
+                      <tr key={id}>
+                        <td>{text(batch, "file_name")}</td>
+                        <td>{importStatusLabel(status)}</td>
+                        <td>{text(batch, "valid")}</td>
+                        <td>{text(batch, "invalid")}</td>
+                        <td>
+                          {status === "applied" && !readOnly ? (
+                            <button className={styles.action} type="button" onClick={() => setRollbackId(id)}>Geri Al</button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className={styles.cards}>
+              {batches.map((batch) => {
+                const id = text(batch, "batch_id");
+                const status = text(batch, "status");
+                return (
+                  <article key={`h-${id}`} className={styles.card}>
+                    <strong>{text(batch, "file_name")}</strong>
+                    <span>{importStatusLabel(status)}</span>
+                    <span>{`Geçerli ${text(batch, "valid")}`}</span>
+                    <span>{`Hatalı ${text(batch, "invalid")}`}</span>
+                    {status === "applied" && !readOnly ? (
+                      <button className={styles.action} type="button" onClick={() => setRollbackId(id)}>Geri Al</button>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+          </>
         )}
       </section>
       <ConfirmDialog
-        open={confirm === "apply"}
-        title="Onayla ve Yükle"
-        message="Geçerli satırlar portföy olarak açılır."
-        confirmLabel="Onayla ve Yükle"
-        onConfirm={() => void apply()}
-        onCancel={() => setConfirm(null)}
-      />
-      <ConfirmDialog
-        open={confirm === "rollback"}
+        open={rollbackId !== ""}
         title="Geri Al"
         message="Bu yüklemede açılan portföyler geri alınır. Kapanış kaydı olanlar durur."
         confirmLabel="Geri Al"
         onConfirm={() => void rollback(rollbackId)}
-        onCancel={() => setConfirm(null)}
+        onCancel={() => setRollbackId("")}
       />
     </div>
   );

@@ -17,21 +17,26 @@ const TAB_DEFAULTS = { tab: "liste" };
 export function ReosPortfoliosApp({
   mount,
   apiBase,
+  readOnly = false,
+  embedded = false,
 }: {
   mount: "hq" | "office";
   apiBase: string;
+  readOnly?: boolean;
+  embedded?: boolean;
 }) {
   const office = useOffice();
   const role = mount === "office" ? roleOf(office.office) : "";
   const officeId = mount === "office" ? office.officeId : null;
-  const tabs = visibleTabs(mount, role);
+  const tabs = visibleTabs(mount, role, readOnly ? "read" : "write");
   const stored = usePersistentFilters(`reos-portfolios-${mount}-tab`, TAB_DEFAULTS);
   const current = tabs.some((tab) => tab.id === stored.values.tab) ? stored.values.tab as ScreenTabId : "liste";
 
   return (
     <section className={`glass-card ${styles.screen}`} data-screen="reos-portfolios">
-      <h1>{mount === "office" ? "Portföy Araçları" : "Portföy Yönetimi"}</h1>
-      <div className={styles.tabs} role="tablist" aria-label="Portföy Yönetimi">
+      {embedded ? null : <h1>Portföyler</h1>}
+      {embedded ? null : (
+      <div className={styles.tabs} role="tablist" aria-label="Portföyler">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -46,13 +51,14 @@ export function ReosPortfoliosApp({
           </button>
         ))}
       </div>
-      {current === "liste" ? <ListPanel mount={mount} apiBase={apiBase} officeId={officeId} mode="list" /> : null}
+      )}
+      {current === "liste" ? <ListPanel mount={mount} apiBase={apiBase} officeId={officeId} mode="list" readOnly={readOnly} /> : null}
       {current === "harita" ? <MapPanel mount={mount} apiBase={apiBase} officeId={officeId} /> : null}
-      {current === "sozlesmeler" ? <ContractsPanel mount={mount} apiBase={apiBase} officeId={officeId} /> : null}
-      {current === "guncel-olmayanlar" ? <ListPanel mount={mount} apiBase={apiBase} officeId={officeId} mode="stale" /> : null}
-      {current === "pasife-cekilenler" ? <ListPanel mount={mount} apiBase={apiBase} officeId={officeId} mode="auto" /> : null}
-      {current === "excel" ? <ImportPanel apiBase={apiBase} officeId={officeId} /> : null}
-      {current === "ayarlar" ? <SettingsPanel mount={mount} apiBase={apiBase} officeId={officeId} /> : null}
+      {current === "sozlesmeler" ? <ContractsPanel mount={mount} apiBase={apiBase} officeId={officeId} readOnly={readOnly} /> : null}
+      {current === "guncel-olmayanlar" ? <ListPanel mount={mount} apiBase={apiBase} officeId={officeId} mode="stale" readOnly={readOnly} /> : null}
+      {current === "pasife-cekilenler" ? <ListPanel mount={mount} apiBase={apiBase} officeId={officeId} mode="auto" readOnly={readOnly} /> : null}
+      {current === "excel" ? <ImportPanel apiBase={apiBase} officeId={officeId} readOnly={readOnly} /> : null}
+      {current === "ayarlar" ? <SettingsPanel mount={mount} apiBase={apiBase} officeId={officeId} readOnly={readOnly} /> : null}
     </section>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
 
 import { ReosError, reosCall } from "./client";
-import { record } from "./logic";
+import { record, settingsSourceLabel } from "./logic";
 import styles from "./reos-portfolios.module.css";
 
 type Settings = { enabled: boolean; days: string; warn_days_before: string; source: string };
@@ -25,10 +25,12 @@ export function SettingsPanel({
   mount,
   apiBase,
   officeId,
+  readOnly = false,
 }: {
   mount: "hq" | "office";
   apiBase: string;
   officeId: number | null;
+  readOnly?: boolean;
 }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [inherit, setInherit] = useState(false);
@@ -53,7 +55,7 @@ export function SettingsPanel({
   }, [apiBase, officeId, mount]);
 
   async function save() {
-    if (!settings) return;
+    if (!settings || readOnly) return;
     setError("");
     setSaved("");
     const body = mount === "office" && inherit
@@ -79,25 +81,26 @@ export function SettingsPanel({
       {mount === "office" ? (
         <label className={styles.field}>
           <span>Ağ ayarını kullan</span>
-          <input type="checkbox" checked={inherit} onChange={(event) => setInherit(event.target.checked)} />
+          <input type="checkbox" checked={inherit} disabled={readOnly} onChange={(event) => setInherit(event.target.checked)} />
         </label>
       ) : null}
       <label className={styles.field}>
-        <span>Uyarı açık</span>
-        <input type="checkbox" checked={settings.enabled} disabled={inherit} onChange={(event) => setSettings({ ...settings, enabled: event.target.checked })} />
+        <span>Güncellenmeyen portföyleri uyar ve pasife çek</span>
+        <input type="checkbox" checked={settings.enabled} disabled={inherit || readOnly} onChange={(event) => setSettings({ ...settings, enabled: event.target.checked })} />
       </label>
       <label className={styles.field}>
-        <span>Gün</span>
-        <input type="number" min={7} max={365} value={settings.days} disabled={inherit} onChange={(event) => setSettings({ ...settings, days: event.target.value })} />
+        <span>Kaç gün güncellenmezse pasife çekilsin</span>
+        <input type="number" min={7} max={365} value={settings.days} disabled={inherit || readOnly} onChange={(event) => setSettings({ ...settings, days: event.target.value })} />
       </label>
       <label className={styles.field}>
-        <span>Uyarı günü</span>
-        <input type="number" min={0} max={60} value={settings.warn_days_before} disabled={inherit} onChange={(event) => setSettings({ ...settings, warn_days_before: event.target.value })} />
+        <span>Pasife çekmeden kaç gün önce uyarılsın</span>
+        <input type="number" min={0} max={60} value={settings.warn_days_before} disabled={inherit || readOnly} onChange={(event) => setSettings({ ...settings, warn_days_before: event.target.value })} />
       </label>
-      {settings.source ? <p className="glass-muted">{`Kaynak: ${settings.source}`}</p> : null}
+      <p className="glass-muted">{`${settings.days || "90"} gün güncellenmeyen portföy pasife çekilir; ${settings.warn_days_before || "7"} gün önce uyarılır.`}</p>
+      {settingsSourceLabel(settings.source) ? <p className="glass-muted">{`Kaynak: ${settingsSourceLabel(settings.source)}`}</p> : null}
       {error ? <ErrorNote message={error} /> : null}
       {saved ? <p className="glass-notice">{saved}</p> : null}
-      <button className="glass-btn" type="submit">Kaydet</button>
+      {readOnly ? null : <button className="glass-btn" type="submit">Kaydet</button>}
     </form>
   );
 }

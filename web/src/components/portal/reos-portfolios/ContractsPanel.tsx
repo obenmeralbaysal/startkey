@@ -1,37 +1,52 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import { ExportButton, type ExportColumn } from "@/components/portal/common/ExportButton";
-import { buildXlsx } from "@/lib/xlsx";
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
+import { buildXlsx } from "@/lib/xlsx";
+import { officeLabel } from "@/components/portal/office/access";
 import { EmptyState } from "@/components/portal/common/EmptyState";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
+import { useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
 
 import { ReosError, reosCall } from "./client";
+import { useConsultants, useHqOffices, type Choice } from "./lookups";
 import {
-  CONTRACT_FILTER_DEFAULTS,
   CONTRACT_TABS,
+  CONTRACT_TYPE_CHIPS,
+  CONTRACT_URL_ALIAS,
+  PANEL_PREFIX,
   YES_NO,
+  activeFilterCount,
+  activeFilterLabel,
   contractExportName,
+  contractPanelDefaults,
   contractQuery,
+  contractTypeLabel,
   countOf,
   dataRows,
+  filteredEmptyMessage,
+  formatDisplayDate,
+  keepUncontracted,
+  omitUncontracted,
   pageMeta,
+  panelStorageKey,
   text,
+  truncationNotice,
+  unprefixedFilters,
 } from "./logic";
 import styles from "./reos-portfolios.module.css";
 
-const COLUMNS: ExportColumn[] = [
+const COLUMNS = [
   { key: "consultant_name", label: "Danışman" },
   { key: "customer_name", label: "Müşteri" },
   { key: "listing_no", label: "İlan No" },
   { key: "category_root", label: "Portföy Tipi" },
   { key: "portfolio_status_label", label: "Portföy Durumu" },
   { key: "contract_type_label", label: "Sözleşme Durumu" },
-  { key: "starts_at", label: "Başlangıç", type: "date" },
-  { key: "ends_at", label: "Bitiş", type: "date" },
+  { key: "starts_at", label: "Başlangıç", type: "date" as const },
+  { key: "ends_at", label: "Bitiş", type: "date" as const },
   { key: "wet_signed", label: "Islak İmzalı Sözleşme" },
 ];
 
@@ -39,23 +54,35 @@ export function ContractsPanel({
   mount,
   apiBase,
   officeId,
+  readOnly = false,
 }: {
   mount: "hq" | "office";
   apiBase: string;
   officeId: number | null;
+  readOnly?: boolean;
 }) {
-  const filters = usePersistentFilters(`reos-portfolios-${mount}-contracts`, CONTRACT_FILTER_DEFAULTS);
+  const defaults = useMemo(() => contractPanelDefaults(), []);
+  const filters = usePersistentFilters(panelStorageKey(mount, "sozlesmeler"), defaults);
+  const office = useOffice();
   const [rows, setRows] = useState<Record<string, unknown>[] | null>(null);
   const [payload, setPayload] = useState<unknown>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [version, setVersion] = useState(0);
-  const [exportRows, setExportRows] = useState<Record<string, unknown>[] | null>(null);
-  const query = contractQuery(filters.values);
+  const [notice, setNotice] = useState("");
+  const [emptyExport, setEmptyExport] = useState(false);
+  const prefix = PANEL_PREFIX.sozlesmeler;
+  const logical = unprefixedFilters(prefix, filters.values, CONTRACT_URL_ALIAS);
+  const query = contractQuery(omitUncontracted(logical));
+  const hqOffices = useHqOffices(mount === "hq");
+  const consultants = useConsultants(mount, officeId, logical.office_id ?? "");
+  const active = activeFilterCount(filters.values, defaults);
+  const shown = keepUncontracted(rows ?? [], logical.contract_type ?? "");
 
   useEffect(() => {
     let cancelled = false;
-    setExportRows(null);
+    setNotice("");
+    setEmptyExport(false);
     reosCall({ apiBase, officeId, path: `contracts?${query}` })
       .then((body) => {
         if (cancelled) return;
@@ -74,6 +101,41 @@ export function ContractsPanel({
   }, [apiBase, officeId, query, version]);
 
   const meta = pageMeta(payload);
+  const currentTab = filters.values.ctab || "owner_sale";
+
+  function patch(partial: Record<string, string>) {
+    const next = { ...filters.values, [`${prefix}page`]: "" };
+    for (const [key, value] of Object.entries(partial)) {
+      next[key === "tab" ? "ctab" : `${prefix}${key}`] = value;
+    }
+    filters.setValues(next);
+  }
+
+  async function exportRows() {
+    setError("");
+    setNotice("");
+    setEmptyExport(false);
+    try {
+      const exported = contractQuery(omitUncontracted({ ...logical, page: "", per_page: "", export: "1" }));
+      const body = await reosCall({ apiBase, officeId, path: `contracts?${exported}` });
+      const next = keepUncontracted(dataRows(body), logical.contract_type ?? "");
+      if (next.length === 0) {
+        setEmptyExport(true);
+        return;
+      }
+      const bytes = buildXlsx(COLUMNS, next);
+      const blob = new Blob([Uint8Array.from(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = contractExportName();
+      link.click();
+      URL.revokeObjectURL(url);
+      setNotice(truncationNotice(body));
+    } catch (reason) {
+      setError(reason instanceof ReosError ? reason.message : "Excel dosyası hazırlanamadı.");
+    }
+  }
 
   return (
     <div className={styles.screen}>
@@ -83,59 +145,45 @@ export function ContractsPanel({
             key={tab.id}
             className={styles.tab}
             type="button"
-            data-on={filters.values.tab === tab.id ? "true" : "false"}
-            onClick={() => filters.setValues({ ...filters.values, tab: tab.id, page: "" })}
+            data-on={currentTab === tab.id ? "true" : "false"}
+            onClick={() => patch({ tab: tab.id })}
           >
             {`${tab.label} (${countOf(payload, tab.id)})`}
           </button>
         ))}
       </div>
+      <div className={styles.toolbar} role="group" aria-label="Sözleşme Türü">
+        {CONTRACT_TYPE_CHIPS.map((item) => (
+          <button
+            key={item.id}
+            className={styles.chip}
+            type="button"
+            data-on={logical.contract_type === item.id ? "true" : "false"}
+            onClick={() => patch({ contract_type: logical.contract_type === item.id ? "" : item.id })}
+          >
+            {item.label}
+          </button>
+        ))}
+        {active > 0 ? <button className={styles.action} type="button" onClick={filters.clear}>{activeFilterLabel(active)}</button> : null}
+      </div>
       <div className={styles.panel}>
         <label className={styles.field}>
-          <span>Sözleşme Türü</span>
-          <select value={filters.values.contract_type} onChange={(event) => filters.setValues({ ...filters.values, contract_type: event.target.value, page: "" })}>
-            <option value="">Hepsi</option>
-            <option value="general">Genel Yetki</option>
-            <option value="exclusive">Tek Yetki</option>
-          </select>
-        </label>
-        <label className={styles.field}>
           <span>Islak İmzalı</span>
-          <select value={filters.values.wet_signed} onChange={(event) => filters.setValues({ ...filters.values, wet_signed: event.target.value, page: "" })}>
+          <select value={logical.wet_signed ?? ""} onChange={(event) => patch({ wet_signed: event.target.value })}>
             {YES_NO.map((item) => <option key={item.label} value={item.value}>{item.label}</option>)}
           </select>
         </label>
-        <label className={styles.field}><span>Ofis</span><input value={filters.values.office_id} onChange={(event) => filters.setValues({ ...filters.values, office_id: event.target.value, page: "" })} /></label>
-        <label className={styles.field}><span>Danışman</span><input value={filters.values.user_id} onChange={(event) => filters.setValues({ ...filters.values, user_id: event.target.value, page: "" })} /></label>
-        <label className={styles.field}><span>Başlangıç</span><input type="date" value={filters.values.starts_from} onChange={(event) => filters.setValues({ ...filters.values, starts_from: event.target.value, page: "" })} /></label>
-        <label className={styles.field}><span>Bitiş</span><input type="date" value={filters.values.ends_to} onChange={(event) => filters.setValues({ ...filters.values, ends_to: event.target.value, page: "" })} /></label>
+        <ChoiceField label="Ofis" value={logical.office_id ?? ""} options={hqOffices} lockedName={mount === "office" ? officeLabel(office.office) : ""} onChange={(office_id) => patch({ office_id, user_id: "" })} />
+        <ChoiceField label="Danışman" value={logical.user_id ?? ""} options={consultants} onChange={(user_id) => patch({ user_id })} />
+        <label className={styles.field}><span>Başlangıç</span><input type="date" value={logical.starts_from ?? ""} onChange={(event) => patch({ starts_from: event.target.value })} /></label>
+        <label className={styles.field}><span>Bitiş</span><input type="date" value={logical.ends_to ?? ""} onChange={(event) => patch({ ends_to: event.target.value })} /></label>
         <button className="glass-btn-lite" type="button" onClick={filters.clear}>Temizle</button>
       </div>
-      {exportRows && exportRows.length === 0 ? <p className="sk-export glass-muted">Aktarılacak kayıt yok.</p> : null}
-      {exportRows && exportRows.length > 0 ? <ExportButton report="sozlesmeler" columns={COLUMNS} rows={exportRows} /> : null}
-      {exportRows === null ? (
-        <button className="glass-btn sk-export-btn" type="button" onClick={() => {
-          const exported = contractQuery({ ...filters.values, page: "", per_page: "", export: "1" });
-          reosCall({ apiBase, officeId, path: `contracts?${exported}` })
-            .then((body) => {
-              const next = dataRows(body);
-              setExportRows(next);
-              if (next.length > 0) {
-                const bytes = buildXlsx(COLUMNS, next);
-                const blob = new Blob([Uint8Array.from(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = contractExportName();
-                link.click();
-                URL.revokeObjectURL(url);
-              }
-            })
-            .catch((reason: unknown) => setError(reason instanceof ReosError ? reason.message : "Excel dosyası hazırlanamadı."));
-        }}>{"Excel'e Aktar"}</button>
-      ) : null}
+      {emptyExport ? <p className="sk-export glass-muted">Aktarılacak kayıt yok.</p> : null}
+      {notice ? <p className="glass-notice">{notice}</p> : null}
+      <button className="glass-btn sk-export-btn" type="button" onClick={() => void exportRows()}>{"Excel'e Aktar"}</button>
       {error ? <ErrorNote message={error} onRetry={() => setVersion((value) => value + 1)} /> : null}
-      {rows === null ? <p className="glass-muted">Yükleniyor</p> : rows.length === 0 ? <EmptyState message="Sözleşme yok." /> : (
+      {rows === null ? <p className="glass-muted">Yükleniyor</p> : shown.length === 0 ? <EmptyState message={filteredEmptyMessage(active, "Sözleşme yok.")} /> : (
         <>
           <div className={styles.tableWrap}>
             <table className="ux-table">
@@ -153,19 +201,19 @@ export function ContractsPanel({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {shown.map((row) => (
                   <tr key={text(row, "id")}>
                     <td>{text(row, "consultant_name")}</td>
                     <td>{text(row, "customer_name")}</td>
                     <td>{text(row, "listing_no")}</td>
                     <td>{text(row, "category_root")}</td>
                     <td>{text(row, "portfolio_status_label")}</td>
-                    <td><span className={styles.badge}>{text(row, "contract_type_label") || (text(row, "contract_type") === "exclusive" ? "Tek Yetki" : "Genel Yetki")}</span></td>
-                    <td>{text(row, "starts_at")}</td>
-                    <td>{text(row, "ends_at")}</td>
+                    <td><span className={styles.badge}>{contractTypeLabel(text(row, "contract_type"))}</span></td>
+                    <td>{formatDisplayDate(text(row, "starts_at"))}</td>
+                    <td>{formatDisplayDate(text(row, "ends_at"))}</td>
                     <td>
                       {text(row, "wet_signed") === "Evet" || row.wet_signed === true ? <span className={`${styles.badge} ${styles.wet}`}>Islak İmzalı Sözleşme</span> : null}
-                      <button className={styles.action} type="button" onClick={() => setEditing(row)}>Düzenle</button>
+                      {readOnly ? null : <button className={styles.action} type="button" onClick={() => setEditing(row)}>Düzenle</button>}
                     </td>
                   </tr>
                 ))}
@@ -173,12 +221,15 @@ export function ContractsPanel({
             </table>
           </div>
           <div className={styles.cards}>
-            {rows.map((row) => (
+            {shown.map((row) => (
               <article key={`c-${text(row, "id")}`} className={styles.card}>
                 <strong>{text(row, "customer_name") || text(row, "portfolio_title")}</strong>
-                <span>{text(row, "contract_type_label")}</span>
+                <span>{contractTypeLabel(text(row, "contract_type"))}</span>
+                <span>{text(row, "listing_no") ? `İlan No ${text(row, "listing_no")}` : ""}</span>
+                <span>{`Bitiş ${formatDisplayDate(text(row, "ends_at"))}`}</span>
                 <span>{text(row, "consultant_name")}</span>
-                <button className={styles.action} type="button" onClick={() => setEditing(row)}>Düzenle</button>
+                {text(row, "wet_signed") === "Evet" || row.wet_signed === true ? <span className={`${styles.badge} ${styles.wet}`}>Islak İmzalı Sözleşme</span> : null}
+                {readOnly ? null : <button className={styles.action} type="button" onClick={() => setEditing(row)}>Düzenle</button>}
               </article>
             ))}
           </div>
@@ -186,9 +237,9 @@ export function ContractsPanel({
       )}
       {meta.last_page > 1 ? (
         <div className={styles.pager}>
-          <button className={styles.action} type="button" disabled={meta.current_page <= 1} onClick={() => filters.setValues({ ...filters.values, page: String(meta.current_page - 1) })}>Önceki</button>
+          <button className={styles.action} type="button" disabled={meta.current_page <= 1} onClick={() => filters.setValues({ ...filters.values, [`${prefix}page`]: String(meta.current_page - 1) })}>Önceki</button>
           <span>{`${meta.current_page} / ${meta.last_page}`}</span>
-          <button className={styles.action} type="button" disabled={meta.current_page >= meta.last_page} onClick={() => filters.setValues({ ...filters.values, page: String(meta.current_page + 1) })}>Sonraki</button>
+          <button className={styles.action} type="button" disabled={meta.current_page >= meta.last_page} onClick={() => filters.setValues({ ...filters.values, [`${prefix}page`]: String(meta.current_page + 1) })}>Sonraki</button>
         </div>
       ) : null}
       <ContractEdit
@@ -202,6 +253,49 @@ export function ContractsPanel({
         }}
       />
     </div>
+  );
+}
+
+function ChoiceField({
+  label,
+  value,
+  options,
+  lockedName = "",
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: Choice[] | null;
+  lockedName?: string;
+  onChange: (value: string) => void;
+}) {
+  if (lockedName !== "") {
+    return (
+      <label className={styles.field}>
+        <span>{label}</span>
+        <select value="" disabled><option value="">{lockedName}</option></select>
+      </label>
+    );
+  }
+  if (options === null) {
+    return <label className={styles.field}><span>{label}</span><select disabled value=""><option value="">Yükleniyor</option></select></label>;
+  }
+  if (options.length === 0) {
+    return (
+      <label className={styles.field}>
+        <span>{label}</span>
+        <input value={value} onChange={(event) => onChange(event.target.value)} />
+      </label>
+    );
+  }
+  return (
+    <label className={styles.field}>
+      <span>{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Hepsi</option>
+        {options.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>
+    </label>
   );
 }
 
