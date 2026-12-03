@@ -22,7 +22,9 @@ class AuthenticatePortalSession
         }
 
         $user = is_array($session['user'] ?? null) ? $session['user'] : [];
-        if (! in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true) && PortalNetworkAccess::isReader($user)) {
+        if (! in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true)
+            && PortalNetworkAccess::isReader($user)
+            && ! PortalNetworkAccess::canWriteFinance($user, $request->path())) {
             return response()->json(['message' => __('messages.portal.forbidden')], 403);
         }
 

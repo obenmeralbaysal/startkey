@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { EmptyState, ErrorNote, ExportButton } from "@/components/portal/common";
-import { duesWrite } from "@/components/portal/dues/api";
 import { openDebtOf, overpayWarning, prepaidCredit } from "@/components/portal/dues/overpay";
 import { Skeleton } from "@/components/portal/office/ui";
-import { financeGet } from "@/components/portal/desk/finance/api";
+import { financeGet, financeSend } from "@/components/portal/desk/finance/api";
 import { FinanceTable, Pager } from "@/components/portal/desk/finance/table";
 import { FilterBar } from "@/components/portal/common/FilterBar";
 import {
@@ -138,6 +137,15 @@ function InvoiceResults({ values, notice }: { values: InvoiceFilterValues; notic
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const payRequest = useRef(0);
+  const payFormRef = useRef<HTMLFormElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!pay) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    payFormRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    amountRef.current?.focus({ preventScroll: true });
+  }, [pay]);
 
   useEffect(() => {
     let cancelled = false;
@@ -207,7 +215,7 @@ function InvoiceResults({ values, notice }: { values: InvoiceFilterValues; notic
     try {
       const payload: Record<string, unknown> = { amount: value, method };
       if (description.trim()) payload.description = description.trim();
-      await duesWrite(`dues/offices/${officeId}/collections`, "POST", payload);
+      await financeSend(`desk/finance/offices/${officeId}/collections`, "POST", payload);
       const extra = prepaidCredit(value, openDebtOf(openDebt));
       setVersion((current) => current + 1);
       let cariError = "";
@@ -278,14 +286,14 @@ function InvoiceResults({ values, notice }: { values: InvoiceFilterValues; notic
       ) : null}
       <Pager body={body} page={page} onPage={setPage} />
       {pay ? (
-        <form className="glass-card sk-no-print" onSubmit={(event) => { void save(event); }}>
+        <form ref={payFormRef} className="glass-card sk-no-print" onSubmit={(event) => { void save(event); }}>
           <h3>Ödeme Ekle</h3>
           <p className="glass-muted">{String(pay.office_name ?? "")} · {String(pay.number ?? "")}. Tutar, fatura kalanı ile ofisin açık borcundan küçük olanıdır. Yalnız EFT/havale.</p>
           {cariStatus === "loading" ? <p className="glass-muted">Cari satırı yükleniyor.</p> : null}
           {noDebt ? <p>Bu ofisin açık borcu yok.</p> : null}
           <label>
             Tutar
-            <input type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required={!noDebt} disabled={noDebt} />
+            <input ref={amountRef} type="number" min="0.01" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required={!noDebt} disabled={noDebt} />
           </label>
           <label>
             Yöntem

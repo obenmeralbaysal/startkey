@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Cookie;
 use Tests\TestCase;
 
@@ -82,39 +83,121 @@ class PortalFinanceProxyTest extends TestCase
         });
     }
 
-    public function test_network_reader_finance_writes_are_forbidden(): void
+    public function test_franchise_admin_finance_writes_are_forwarded(): void
     {
-        foreach (['franchise_admin', 'franchise_staff'] as $role) {
-            $cookie = $this->login($role);
-            Http::fake();
-            $this->callWith($cookie)
-                ->postJson('/api/v1/portal/desk/finance/bank-accounts', ['bank_name' => 'Banka'])
-                ->assertForbidden()
-                ->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
-            $this->callWith($cookie)
-                ->putJson('/api/v1/portal/desk/finance/bank-accounts/3', ['bank_name' => 'Banka'])
-                ->assertForbidden();
-            $this->callWith($cookie)
-                ->deleteJson('/api/v1/portal/desk/finance/bank-accounts/3')
-                ->assertForbidden();
-            Http::assertNothingSent();
-        }
+        $admin = $this->login('franchise_admin');
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/*' => Http::response([
+                'status' => 'success',
+                'data' => ['id' => 3],
+            ], 200),
+        ]);
+
+        $this->callWith($admin)
+            ->postJson('/api/v1/portal/desk/finance/bank-accounts', $this->bankPayload())
+            ->assertCreated()
+            ->assertJsonPath('message', 'Banka hesabı kaydedildi.')
+            ->assertJsonPath('data.id', 3);
+        $this->callWith($admin)
+            ->putJson('/api/v1/portal/desk/finance/bank-accounts/3', ['bank_name' => 'Banka'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Banka hesabı güncellendi.');
+        $this->callWith($admin)
+            ->deleteJson('/api/v1/portal/desk/finance/bank-accounts/3')
+            ->assertOk()
+            ->assertJsonPath('message', 'Banka hesabı silindi.');
+        $this->callWith($admin)
+            ->postJson('/api/v1/portal/desk/finance/instruments', $this->instrumentPayload())
+            ->assertCreated()
+            ->assertJsonPath('message', 'Kayıt eklendi.');
+        $this->callWith($admin)
+            ->postJson('/api/v1/portal/desk/finance/offices/7/collections', $this->collectionPayload())
+            ->assertCreated()
+            ->assertJsonPath('message', 'Tahsilat kaydedildi.')
+            ->assertJsonPath('data.id', 3);
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && $this->reonixPath($request->url()) === '/api/v1/integrations/portal/desk/finance/bank-accounts');
+        Http::assertSent(fn ($request) => $request->method() === 'PUT' && $this->reonixPath($request->url()) === '/api/v1/integrations/portal/desk/finance/bank-accounts/3');
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE' && $this->reonixPath($request->url()) === '/api/v1/integrations/portal/desk/finance/bank-accounts/3');
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && $this->reonixPath($request->url()) === '/api/v1/integrations/portal/desk/finance/instruments');
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && $this->reonixPath($request->url()) === '/api/v1/integrations/portal/dues/offices/7/collections'
+                && ($request->data()['amount'] ?? null) == 12.5
+                && $request->hasHeader('Authorization', 'Bearer secret-token-franchise_admin');
+        });
+
+        Http::fake();
+        $this->callWith($admin)
+            ->postJson('/api/v1/portal/desk/finance/offices/7/collections', ['amount' => 0])
+            ->assertStatus(422);
+        Http::assertNothingSent();
     }
 
-    public function test_office_user_and_consultant_are_forbidden(): void
+    public function test_franchise_admin_dues_writes_stay_forbidden(): void
     {
-        foreach (['owner', 'agent'] as $role) {
-            $cookie = $this->login($role);
-            Http::fake();
-            $this->callWith($cookie)
-                ->getJson('/api/v1/portal/desk/finance/invoices')
-                ->assertForbidden()
-                ->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
-            $this->callWith($cookie)
-                ->postJson('/api/v1/portal/desk/finance/bank-accounts', ['bank_name' => 'Banka'])
-                ->assertForbidden();
-            Http::assertNothingSent();
-        }
+        $admin = $this->login('franchise_admin');
+        Http::fake();
+
+        $this->callWith($admin)
+            ->postJson('/api/v1/portal/dues/offices/7/collections', $this->collectionPayload())
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
+        $this->callWith($admin)
+            ->putJson('/api/v1/portal/dues/offices/7', ['monthly_dues' => 100])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
+        Http::assertNothingSent();
+    }
+
+    #[DataProvider('financeWriteReaders')]
+    public function test_other_readers_cannot_write_finance(string $role): void
+    {
+        $cookie = $this->login($role);
+        $this->assertSessionRole($cookie, $role);
+        Http::fake();
+        $this->assertFinanceWritesForbidden($cookie);
+        Http::assertNothingSent();
+    }
+
+    /**
+     * @return list<array{0: string}>
+     */
+    public static function financeWriteReaders(): array
+    {
+        return [
+            ['franchise_staff'],
+            ['network_context'],
+            ['owner'],
+            ['agent'],
+        ];
+    }
+
+    #[DataProvider('officeFinanceReaders')]
+    public function test_office_user_and_consultant_are_forbidden(string $role): void
+    {
+        $cookie = $this->login($role);
+        $this->assertSessionRole($cookie, $role);
+        Http::fake();
+        $this->callWith($cookie)
+            ->getJson('/api/v1/portal/desk/finance/invoices')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
+        $this->callWith($cookie)
+            ->postJson('/api/v1/portal/desk/finance/bank-accounts', ['bank_name' => 'Banka'])
+            ->assertForbidden();
+        Http::assertNothingSent();
+    }
+
+    /**
+     * @return list<array{0: string}>
+     */
+    public static function officeFinanceReaders(): array
+    {
+        return [
+            ['owner'],
+            ['agent'],
+        ];
     }
 
     public function test_reonix_422_message_is_passed_through(): void
@@ -147,6 +230,80 @@ class PortalFinanceProxyTest extends TestCase
         Http::assertNothingSent();
     }
 
+    private function reonixPath(string $url): string
+    {
+        return (string) parse_url($url, PHP_URL_PATH);
+    }
+
+    private function assertSessionRole(Cookie $cookie, string $role): void
+    {
+        $session = $this->callWith($cookie)->getJson('/api/v1/portal/session')->assertOk();
+        if (in_array($role, ['owner', 'agent'], true)) {
+            $session->assertJsonPath('data.user.offices.0.role', $role);
+
+            return;
+        }
+
+        $session->assertJsonPath('data.user.role', $role === 'network_context' ? null : $role);
+    }
+
+    private function assertFinanceWritesForbidden(Cookie $cookie): void
+    {
+        $this->callWith($cookie)
+            ->postJson('/api/v1/portal/desk/finance/bank-accounts', $this->bankPayload())
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
+        $this->callWith($cookie)
+            ->putJson('/api/v1/portal/desk/finance/bank-accounts/3', ['bank_name' => 'Banka'])
+            ->assertForbidden();
+        $this->callWith($cookie)
+            ->deleteJson('/api/v1/portal/desk/finance/bank-accounts/3')
+            ->assertForbidden();
+        $this->callWith($cookie)
+            ->postJson('/api/v1/portal/desk/finance/instruments', $this->instrumentPayload())
+            ->assertForbidden();
+        $this->callWith($cookie)
+            ->postJson('/api/v1/portal/desk/finance/offices/7/collections', $this->collectionPayload())
+            ->assertForbidden();
+    }
+
+    /**
+     * @return array{bank_name: string, account_holder: string, iban: string}
+     */
+    private function bankPayload(): array
+    {
+        return [
+            'bank_name' => 'Banka',
+            'account_holder' => 'StartKey',
+            'iban' => 'TR330006100519786457841326',
+        ];
+    }
+
+    /**
+     * @return array{kind: string, debtor_name: string, amount: float, due_date: string}
+     */
+    private function instrumentPayload(): array
+    {
+        return [
+            'kind' => 'cek',
+            'debtor_name' => 'Ada',
+            'amount' => 10.0,
+            'due_date' => '2026-12-31',
+        ];
+    }
+
+    /**
+     * @return array{amount: float, method: string, description: string}
+     */
+    private function collectionPayload(): array
+    {
+        return [
+            'amount' => 12.5,
+            'method' => 'eft',
+            'description' => 'Aidat',
+        ];
+    }
+
     private function callWith(Cookie $cookie): self
     {
         return $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
@@ -156,7 +313,8 @@ class PortalFinanceProxyTest extends TestCase
     {
         config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
         $isAdmin = $role === 'is_admin';
-        $network = in_array($role, ['franchise_admin', 'franchise_staff'], true);
+        $contextOnly = $role === 'network_context';
+        $network = $contextOnly || in_array($role, ['franchise_admin', 'franchise_staff'], true);
         Http::fake([
             'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
                 'data' => [
@@ -172,7 +330,7 @@ class PortalFinanceProxyTest extends TestCase
                             'role_slug' => $role,
                         ]],
                         'context' => $network ? 'network' : 'office',
-                        'role' => $isAdmin ? null : $role,
+                        'role' => $isAdmin || $contextOnly ? null : $role,
                     ],
                 ],
             ], 200),

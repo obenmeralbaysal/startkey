@@ -216,6 +216,21 @@ class PortalFinanceController extends Controller
         return $this->forward($session, 'get', "desk/finance/instruments/{$id}/events");
     }
 
+    public function collect(Request $request, int $id): JsonResponse
+    {
+        $session = $this->gate($request);
+        if ($session instanceof JsonResponse) {
+            return $session;
+        }
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'method' => ['sometimes', 'in:eft,havale'],
+        ]);
+
+        return $this->forward($session, 'post', "dues/offices/{$id}/collections", $data, 201, 'Tahsilat kaydedildi.');
+    }
+
     /**
      * @return array<string, mixed>
      */

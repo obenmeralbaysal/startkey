@@ -16,3 +16,4 @@ Route::get('portal/desk/finance/instruments', [PortalFinanceController::class, '
 Route::post('portal/desk/finance/instruments', [PortalFinanceController::class, 'storeInstrument']);
 Route::put('portal/desk/finance/instruments/{id}', [PortalFinanceController::class, 'updateInstrument'])->whereNumber('id');
 Route::get('portal/desk/finance/instruments/{id}/events', [PortalFinanceController::class, 'instrumentEvents'])->whereNumber('id');
+Route::post('portal/desk/finance/offices/{id}/collections', [PortalFinanceController::class, 'collect'])->whereNumber('id');
