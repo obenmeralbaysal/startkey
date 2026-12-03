@@ -8,13 +8,18 @@
  *
  * `sub`:
  * - "none" — `/portal/desk/<section>`; extra segments parse as null.
- *   `panel` and `basvurular` keep their historical behaviour and ignore extra segments.
+ *   `panel` keeps its historical behaviour and ignores extra segments.
  * - "office-id" — optional numeric id (`/portal/desk/<section>/:id`).
  * - "office-id-tab" — optional numeric id and office tab.
+ * - "id-or-tab" — optional numeric id, or one named `pathTabs` segment and no third segment.
+ *   The default path is the section root. `pathTabs` is not the office-tab list and
+ *   does not make the first tab the default URL.
  *
  * `aliases` feed the legacy hash map (`#danisman` → basvurular, `#paket` → ofisler).
  * `danisman` and `paket` are hash-only: they are not URL path aliases.
  */
+
+export const BASVURULAR_CONSULTANT_TAB = "danisman-basvurulari" as const;
 
 export type DeskMenuIcon = "chart" | "inbox" | "grid" | "people" | "tag" | "wallet";
 
@@ -24,18 +29,19 @@ export type DeskSectionDef = {
   readonly icon: DeskMenuIcon;
   readonly adminOnly: boolean;
   readonly aliases: readonly string[];
-  readonly sub: "none" | "office-id" | "office-id-tab";
+  readonly sub: "none" | "office-id" | "office-id-tab" | "id-or-tab";
+  /** Second-segment names for `sub: "id-or-tab"`. Omitted on every other mode. */
+  readonly pathTabs?: readonly string[];
 };
 
 export const DESK_SECTION_DEFS = [
   { section: "panel", label: "Panel", icon: "chart", adminOnly: false, aliases: ["panel"], sub: "none" },
-  { section: "basvurular", label: "Başvurular", icon: "inbox", adminOnly: false, aliases: ["basvurular", "basvuru", "danisman"], sub: "none" },
+  { section: "basvurular", label: "Başvurular", icon: "inbox", adminOnly: false, aliases: ["basvurular", "basvuru", "danisman"], sub: "id-or-tab", pathTabs: [BASVURULAR_CONSULTANT_TAB] },
   { section: "ofisler", label: "Ofisler", icon: "grid", adminOnly: false, aliases: ["ofisler", "ofis", "paket"], sub: "office-id-tab" },
   { section: "danismanlar", label: "Danışmanlar", icon: "people", adminOnly: true, aliases: [], sub: "none" },
   { section: "portfoyler", label: "Portföyler", icon: "tag", adminOnly: true, aliases: [], sub: "none" },
   { section: "aidat", label: "Aidat", icon: "wallet", adminOnly: true, aliases: [], sub: "office-id" },
   { section: "gelen-kutusu", label: "Gelen Kutusu", icon: "inbox", adminOnly: true, aliases: [], sub: "none" },
-  { section: "adaylar", label: "Franchise Müşterileri", icon: "people", adminOnly: true, aliases: [], sub: "office-id" },
   { section: "yorumlar", label: "Danışman Müşteri Yorumları", icon: "tag", adminOnly: true, aliases: [], sub: "none" },
 ] as const satisfies readonly DeskSectionDef[];
 
@@ -62,12 +68,14 @@ const HASH_ONLY_ALIASES = new Set(["danisman", "paket"]);
  * Sections that historically ignore extra path segments.
  * New `sub: "none"` sections reject extras instead.
  */
-const IGNORE_EXTRA_SECTIONS = new Set(["panel", "basvurular"]);
+const IGNORE_EXTRA_SECTIONS = new Set(["panel"]);
 
 export type ParsedDeskParts = {
   section: string;
   officeId: string | null;
   officeTab: string | null;
+  /** Set only for an `id-or-tab` named segment. Never an office tab. */
+  namedTab?: string;
 };
 
 export function hashSection(defs: readonly DeskSectionDef[], key: string): string {
@@ -98,6 +106,11 @@ export function deskPathWith(
   if (def?.sub === "office-id" && id) {
     return `/portal/desk/${section}/${encodeURIComponent(id)}`;
   }
+  if (def?.sub === "id-or-tab") {
+    if (id && /^\d+$/.test(id)) return `/portal/desk/${section}/${encodeURIComponent(id)}`;
+    if (officeTab && (def.pathTabs ?? []).includes(officeTab)) return `/portal/desk/${section}/${officeTab}`;
+    return `/portal/desk/${section}`;
+  }
   return `/portal/desk/${section}`;
 }
 
@@ -120,6 +133,17 @@ export function parseDeskPartsWith(
     if (raw && officeId === null) return null;
     if (list[2]) return null;
     return { section: def.section, officeId, officeTab: null };
+  }
+  if (def.sub === "id-or-tab") {
+    const raw = list[1] ?? "";
+    if (list[2]) return null;
+    if (raw === "") return { section: def.section, officeId: null, officeTab: null };
+    if (/^\d+$/.test(raw)) return { section: def.section, officeId: raw, officeTab: null };
+    const named = raw.toLowerCase();
+    if ((def.pathTabs ?? []).includes(named)) {
+      return { section: def.section, officeId: null, officeTab: null, namedTab: named };
+    }
+    return null;
   }
   const raw = list[1] ?? "";
   const officeId = /^\d+$/.test(raw) ? raw : null;

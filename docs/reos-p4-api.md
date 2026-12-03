@@ -155,7 +155,7 @@ Detayda sıralı `steps` (durum, kim, ne zaman), `follow_up_status`, `events`, a
 
 `PUT /api/v1/hq/applications/{id}/status` — mevcut. `status`, `notes`, `rejection_reason`. Durum değişince `type=status` olay yazılır.
 
-`POST /api/v1/hq/applications/{id}/convert-to-office` — mevcut ofise dönüştürme. Başarılı olunca Ofis Oluşumu adımı `completed` olur.
+`POST /api/v1/hq/applications/{id}/convert-to-office` — `{ "office_name": "Ofis", "package": "kod" }`. `package` boş veya yoksa ağ varsayılanı. Başarılı olunca Ofis Oluşumu adımı `completed` olur.
 
 `PUT /api/v1/hq/applications/{id}/follow-up` — `{ "follow_up_status": "potansiyel", "note": "Arandı" }`
 
@@ -165,7 +165,7 @@ Detayda sıralı `steps` (durum, kim, ne zaman), `follow_up_status`, `events`, a
 
 Zamanı gelen kayıtlar `app:dispatch-franchise-reminders` ile işlenir (`everyFiveMinutes`, `withoutOverlapping`). Koşul: `next_reminder_at <= now()` ve (`reminder_notified_at` boş veya `reminder_notified_at < next_reminder_at`). Satır kilidi altında `reminder_notified_at = now()` yazılır; ikinci çalışma aynı hatırlatmayı tekrar göndermez. Tarih son bildiriden sonraya alınırsa süre gelince yeniden gider.
 
-Alıcı: `assigned_user_id`, yoksa `reminder_set_by`. Bildirim `NotificationService::send(..., push: false)`. Başlık `Franchise aday hatırlatması`. Gövde yalnız aday adıdır (telefon ve e-posta yok). Veri: `application_id` ve `url` = `/portal/desk/adaylar/{id}`. Gönderimde `franchise_application_events.type = reminder` yazılır. E-posta, SMS ve OneSignal yoktur.
+Alıcı: `assigned_user_id`, yoksa `reminder_set_by`. Bildirim `NotificationService::send(..., push: false)`. Başlık `Franchise aday hatırlatması`. Gövde yalnız aday adıdır (telefon ve e-posta yok). Veri: `application_id` ve `url` = `/portal/desk/basvurular/{id}`. Gönderimde `franchise_application_events.type = reminder` yazılır. E-posta, SMS ve OneSignal yoktur.
 
 `POST /api/v1/hq/applications/{id}/notes` — `{ "note": "Not" }`
 

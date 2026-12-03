@@ -58,7 +58,7 @@ function PendingCounterRow() {
           <strong>{counters ? value.hq : "—"}</strong>
         </article>
         <article className="glass-kpi">
-          <small>Ofis başvuruları</small>
+          <small>Franchise Müşterileri</small>
           <strong>{counters ? value.officeApplications : "—"}</strong>
         </article>
         <article className="glass-kpi">

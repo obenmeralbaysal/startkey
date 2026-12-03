@@ -7,7 +7,8 @@ import { EmptyState } from "@/components/portal/common/EmptyState";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
-import { ConfirmButton, Skeleton } from "@/components/portal/office/ui";
+import { Skeleton } from "@/components/portal/office/ui";
+import { Icon, Sheet } from "@/components/portal/shell";
 import { deskPath } from "@/lib/desk-routes";
 import { withLang } from "@/lib/portal-ux";
 import type { Locale } from "@/lib/locales";
@@ -248,7 +249,7 @@ function ListTable({ rows, lang }: { rows: Record<string, unknown>[]; lang: Loca
               <td data-label="Durum">{row.office_formed === true ? "Ofis oluştu" : "Ofis yok"}</td>
               <td data-label="Atanan">{textOf(row, "assigned_user_name") || "—"}</td>
               <td data-label="Tarih">{textOf(row, "applied_at").slice(0, 10)}</td>
-              <td data-label="İşlem"><Link className="p4-tap" href={withLang(deskPath("adaylar", textOf(row, "id")), lang)}>Detay ve Yönetim</Link></td>
+              <td data-label="İşlem"><Link className="p4-tap" href={withLang(deskPath("basvurular", textOf(row, "id")), lang)}>Detay ve Yönetim</Link></td>
             </tr>
           ))}
         </tbody>
@@ -301,7 +302,7 @@ function CreateForm({ lang, onError, people, education, sources }: { lang: Local
       return;
     }
     const created = recordOf(response.body);
-    if (created) window.location.href = withLang(deskPath("adaylar", textOf(created, "id")), lang);
+    if (created) window.location.href = withLang(deskPath("basvurular", textOf(created, "id")), lang);
   }
   return (
     <form className="glass-fields" onSubmit={(event) => void submit(event)}>
@@ -331,7 +332,6 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   const [row, setRow] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
-  const [officeName, setOfficeName] = useState("");
 
   const load = useCallback(async () => {
     const response = await p4(`hq/applications/${id}`);
@@ -358,7 +358,7 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   }
 
   if (!row && !error) return <Skeleton />;
-  if (!row) return <section className="glass-card p4-screen"><ErrorNote message={error} onRetry={() => void load()} /><Link href={withLang(deskPath("adaylar"), lang)}>Listeye dön</Link></section>;
+  if (!row) return <section className="glass-card p4-screen"><ErrorNote message={error} onRetry={() => void load()} /><Link href={withLang(deskPath("basvurular"), lang)}>Listeye dön</Link></section>;
 
   const steps = Array.isArray(row.steps) ? row.steps.filter((item): item is Record<string, unknown> => !!item && typeof item === "object") : [];
   const events = Array.isArray(row.events) ? row.events.filter((item): item is Record<string, unknown> => !!item && typeof item === "object") : [];
@@ -367,7 +367,7 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   return (
     <section className="glass-card p4-screen" data-screen="desk-applicant">
       <div className="p4-actions">
-        <Link className="glass-btn-lite" href={withLang(deskPath("adaylar"), lang)}>Listeye dön</Link>
+        <Link className="glass-btn-lite" href={withLang(deskPath("basvurular"), lang)}>Listeye dön</Link>
         {canWrite ? <button className="glass-btn-lite" type="button" onClick={() => setEditing((value) => !value)}>Bilgileri Düzenle</button> : null}
       </div>
       {error ? <ErrorNote message={error} onRetry={() => void load()} /> : null}
@@ -437,16 +437,7 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
             <input name="reminder_note" placeholder="Not" />
             <button className="glass-btn-lite" type="submit">Kaydet</button>
           </form>
-          <div className="p4-actions">
-            <input aria-label="Ofis adı" value={officeName} onChange={(event) => setOfficeName(event.target.value)} placeholder="Ofis adı" />
-            <ConfirmButton label="Ofise Döndür" message="Aday ofise dönüştürülür. Ofis adı dolu olmalıdır." onConfirm={() => {
-              if (!officeName.trim()) {
-                setError("Ofis adı zorunludur.");
-                return;
-              }
-              void send(`hq/applications/${id}/convert-to-office`, "POST", { office_name: officeName.trim() });
-            }} />
-          </div>
+          <ConvertToOffice onSend={(body) => void send(`hq/applications/${id}/convert-to-office`, "POST", body)} />
         </div>
       ) : null}
       {editing && canWrite ? (
@@ -489,6 +480,65 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
         </div>
       )}
     </section>
+  );
+}
+
+function ConvertToOffice({ onSend }: { onSend: (body: { office_name: string; package?: string }) => void }) {
+  const [open, setOpen] = useState(false);
+  const [officeName, setOfficeName] = useState("");
+  const [packageCode, setPackageCode] = useState("");
+  const [packages, setPackages] = useState<Array<{ code: string; name: string }>>([]);
+  const [localError, setLocalError] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    fetch("/api/v1/portal/packages", { credentials: "include", headers: { Accept: "application/json" } })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => ({}))) as { data?: Array<{ code?: string; name?: string }> };
+        const rows = Array.isArray(body.data) ? body.data : [];
+        if (!cancelled) {
+          setPackages(rows.flatMap((item) => (item.code ? [{ code: String(item.code), name: String(item.name ?? item.code) }] : [])));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPackages([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  function confirm() {
+    if (!officeName.trim()) {
+      setLocalError("Ofis adı zorunludur.");
+      return;
+    }
+    const body: { office_name: string; package?: string } = { office_name: officeName.trim() };
+    if (packageCode !== "") body.package = packageCode;
+    setOpen(false);
+    onSend(body);
+  }
+
+  return (
+    <>
+      <button className="glass-btn-danger" type="button" aria-haspopup="dialog" onClick={() => { setLocalError(""); setOpen(true); }}>Ofise Döndür</button>
+      <Sheet open={open} onClose={() => setOpen(false)} className="glass-confirm">
+        <div className="glass-hero-icon"><Icon name="alert" /></div>
+        <h2>Emin misiniz?</h2>
+        <p>Aday ofise dönüştürülür. Ofis adı dolu olmalıdır.</p>
+        <input aria-label="Ofis adı" value={officeName} onChange={(event) => setOfficeName(event.target.value)} placeholder="Ofis adı" />
+        <select aria-label="Paket" value={packageCode} onChange={(event) => setPackageCode(event.target.value)}>
+          <option value="">Varsayılan paket</option>
+          {packages.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+        </select>
+        {localError ? <p className="glass-muted">{localError}</p> : null}
+        <div className="glass-actions">
+          <button className="glass-btn-lite" type="button" onClick={() => setOpen(false)}>Vazgeç</button>
+          <button className="glass-btn-danger" type="button" onClick={confirm}>Ofise Döndür</button>
+        </div>
+      </Sheet>
+    </>
   );
 }
 

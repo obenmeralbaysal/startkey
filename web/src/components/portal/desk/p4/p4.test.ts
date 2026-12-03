@@ -218,10 +218,24 @@ test("hq desk shell mounts one notification bell without an all-notifications li
 });
 
 test("p4 desk sections stay at the end and parse an applicant id", () => {
-  assert.deepEqual(DESK_SECTION_DEFS.slice(-3).map((item) => item.section), ["gelen-kutusu", "adaylar", "yorumlar"]);
-  assert.equal(DESK_SECTION_DEFS.at(-3)?.adminOnly, true);
+  assert.deepEqual(DESK_SECTION_DEFS.slice(-3).map((item) => item.section), ["aidat", "gelen-kutusu", "yorumlar"]);
+  assert.equal(DESK_SECTION_DEFS.some((item) => item.section === "adaylar"), false);
+  assert.equal(DESK_SECTION_DEFS.at(-2)?.adminOnly, true);
   assert.equal(parseDeskPartsWith(DESK_SECTION_DEFS, ["gelen-kutusu", "4"]), null);
-  assert.deepEqual(parseDeskPartsWith(DESK_SECTION_DEFS, ["adaylar", "15"]), { section: "adaylar", officeId: "15", officeTab: null });
-  assert.equal(deskPathWith(DESK_SECTION_DEFS, "adaylar", 15), "/portal/desk/adaylar/15");
+  assert.deepEqual(parseDeskPartsWith(DESK_SECTION_DEFS, ["basvurular", "15"]), { section: "basvurular", officeId: "15", officeTab: null });
+  assert.equal(deskPathWith(DESK_SECTION_DEFS, "basvurular", 15), "/portal/desk/basvurular/15");
+  assert.deepEqual(parseDeskPartsWith(DESK_SECTION_DEFS, ["basvurular", "danisman-basvurulari"]), {
+    section: "basvurular",
+    officeId: null,
+    officeTab: null,
+    namedTab: "danisman-basvurulari",
+  });
+  assert.equal(parseDeskPartsWith(DESK_SECTION_DEFS, ["adaylar", "15"]), null);
   assert.equal(deskPathWith(DESK_SECTION_DEFS, "yorumlar"), "/portal/desk/yorumlar");
+  const applicants = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "ApplicantsScreen.tsx"), "utf8");
+  assert.equal(applicants.includes('deskPath("adaylar"'), false);
+  assert.match(applicants, /deskPath\("basvurular"/);
+  assert.match(applicants, /\/api\/v1\/portal\/packages/);
+  assert.match(applicants, /hq\/applications\/\$\{id\}\/convert-to-office/);
+  assert.equal(applicants.includes("ConfirmButton"), false);
 });
