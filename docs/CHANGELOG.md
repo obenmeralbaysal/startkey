@@ -1,5 +1,6 @@
 ## [2026-12-03]
 
+- **[Bugfix]**: Genel Merkez bildirim zili 1024px ve üzerinde sayfanın sağ üstünde durur. Dar ekranda aynı tek zil araç çubuğunda kalır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
 - **[Portal]**: Genel Merkez masasının araç çubuğunda bildirim zili vardır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
 - **[Bugfix]**: Mobil gelen kutusu ve yorum ret penceresi sayfa gövdesinde açılır. Masaüstünde ret paneli satırın altında tam genişliktedir. Aday listesinde başvuru durumu kolonu ve filtresi yoktur; olay satırı kalır. Görüşme ve hatırlatma metni olayın `to` ve `note` alanındandır. Eski eğitim değeri listeden seçilemez. Yeni adayda doğum tarihi ve geliş kaynağı detayı isteğe bağlıdır. Bülten sözleşmesi Reonix hız sınırını ve aynı e-postanın `200` cevabını yazar. #3025
 

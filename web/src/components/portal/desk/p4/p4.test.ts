@@ -201,9 +201,20 @@ test("inline row controls use the 44px p4 tap class", () => {
   assert.equal([...inbox.matchAll(/p4-tap/g)].length >= 4, true);
 });
 
-test("hq desk shell mounts the notification bell without an all-notifications link", () => {
-  const shell = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../HqDeskShell.tsx"), "utf8");
-  assert.match(shell, /<NotificationBell allHref=\{null\} \/>/);
+test("hq desk shell mounts one notification bell without an all-notifications link", () => {
+  const desk = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const shell = readFileSync(join(desk, "HqDeskShell.tsx"), "utf8");
+  const bell = readFileSync(join(desk, "HqNotificationBell.tsx"), "utf8");
+  const css = readFileSync(join(desk, "hq-desk-bell.css"), "utf8");
+  assert.match(shell, /toolbar=\{<HqNotificationBell \/>\}/);
+  assert.equal(shell.includes("<NotificationBell"), false);
+  assert.match(bell, /<NotificationBell allHref=\{null\} \/>/);
+  assert.equal([...bell.matchAll(/<NotificationBell\b/g)].length, 1);
+  assert.match(bell, /matchMedia\(/);
+  assert.match(bell, /\(min-width: 1024px\)/);
+  assert.match(bell, /createPortal\(/);
+  assert.match(bell, /document\.body/);
+  assert.match(css, /\.hq-desk-bell\s*\{[^}]*position:\s*fixed;/);
 });
 
 test("p4 desk sections stay at the end and parse an applicant id", () => {
