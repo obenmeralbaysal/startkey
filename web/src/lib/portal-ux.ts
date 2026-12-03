@@ -112,7 +112,6 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   const work: OfficeMenuItem[] = [
     item("summary", "/portal/office", copy.summary, "work", "home", copy.summary),
     item("portfolios", "/portal/office/listings", copy.portfolios, "work", "building"),
-    item("portfoy-araclari", "/portal/office/portfoy-araclari", "Portföy Araçları", "work", "tag"),
     item("contacts", "/portal/office/contacts", copy.contacts, "work", "people", copy.contacts),
     item("demands", "/portal/office/demands", copy.demands, "work", "search", copy.demands),
     item("matches", "/portal/office/matches", copy.matches, "work", "link"),
@@ -224,7 +223,6 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
   const titles: Record<string, string> = {
     portfolios: copy.portfolios,
     listings: copy.portfolios,
-    "portfoy-araclari": "Portföy Araçları",
     contacts: copy.contacts,
     demands: copy.demands,
     matches: copy.matches,

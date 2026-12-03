@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { officeCall, rows } from "@/components/portal/office/api";
 import { CloneDraftButton } from "@/components/portal/reos-portfolios/CloneDraftButton";
+import { ReosPortfoliosApp } from "@/components/portal/reos-portfolios/ReosPortfoliosApp";
+import { isScreenTab, visibleTabs } from "@/components/portal/reos-portfolios/logic";
 import { roleOf } from "@/components/portal/office/access";
 import { EmptyState, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { initials, Sheet } from "@/components/portal/shell";
@@ -48,6 +51,10 @@ import { withLang } from "@/lib/portal-ux";
 
 export function PortfolioList() {
   const { officeId, office, locale, notice, userId } = useOffice();
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const toolsOpen = isScreenTab(params.get("tab"));
   const copy = PORTAL_UX_COPY[locale];
   const list = copy.listings;
   const role = roleOf(office);
@@ -175,11 +182,29 @@ export function PortfolioList() {
       </header>
       <div className="ux-port-tabs" role="tablist">
         {PORTFOLIO_TABS.map((item) => (
-          <button key={item} type="button" role="tab" aria-selected={tab === item} onClick={() => setTab(item)}>
+          <button key={item} type="button" role="tab" aria-selected={!toolsOpen && tab === item} onClick={() => {
+            setTab(item);
+            if (!params.get("tab")) return;
+            const next = new URLSearchParams(params.toString());
+            next.delete("tab");
+            const query = next.toString();
+            router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+          }}>
             {list.tabs[item]} ({tabCountLabel(loaded === null ? null : counts?.[item])})
           </button>
         ))}
+        {visibleTabs("office", role).map((item) => (
+          <button key={item.id} type="button" role="tab" aria-selected={params.get("tab") === item.id} onClick={() => {
+            const next = new URLSearchParams(params.toString());
+            next.set("tab", item.id);
+            router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+          }}>
+            {item.label}
+          </button>
+        ))}
       </div>
+      {toolsOpen ? <ReosPortfoliosApp mount="office" apiBase="/api/v1/portal/office/portfolios/reos" embedded /> : (
+      <>
       <div className="ux-port-filters">
         <label className="ux-field">
           <span className="ux-sr">{list.search}</span>
@@ -278,6 +303,8 @@ export function PortfolioList() {
           </div>
         </form>
       </Sheet>
+      </>
+      )}
     </section>
   );
 }

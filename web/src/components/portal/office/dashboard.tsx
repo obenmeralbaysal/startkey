@@ -128,7 +128,7 @@ export function OfficeDashboard() {
         </div>
         <Link className="ux-create" href={withLang("/portal/office/portfolios/new", locale)}>+ {copy.newPortfolio}</Link>
       </header>
-      <StaleBand apiBase="/api/v1/portal/office/portfolios/reos" officeId={officeNumber(office)} href={withLang("/portal/office/portfoy-araclari?tab=guncel-olmayanlar", locale)} />
+      <StaleBand apiBase="/api/v1/portal/office/portfolios/reos" officeId={officeNumber(office)} href={withLang("/portal/office/listings?tab=guncel-olmayanlar", locale)} />
 
       <div className="ux-actions">
         {actions.map((action) => {

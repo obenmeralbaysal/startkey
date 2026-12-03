@@ -8,7 +8,6 @@ import { DeskApplications } from "@/components/portal/desk/applications";
 import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
 import { DeskDenied, PanelScreen } from "@/components/portal/desk/panel";
 import { DuesApp } from "@/components/portal/dues";
-import { ReosPortfoliosApp } from "@/components/portal/reos-portfolios/ReosPortfoliosApp";
 import { useOffice } from "@/components/portal/office/ui";
 import type { DeskSection, OfficeTab } from "@/lib/desk-routes";
 import type { HqDeskAccount } from "@/lib/desk-shell";
@@ -29,9 +28,8 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   basvurular: ({ canWrite, user }) => <DeskApplications canWrite={canWrite} showPackage={user.is_admin} />,
   ofisler: ({ officeId, officeTab, canWrite }) => <FranchiseDesk officeId={officeId} officeTab={officeTab} searchable readOnly={!canWrite} />,
   danismanlar: ({ canWrite }) => (canWrite ? <DeskConsultants /> : <DeskDenied />),
-  portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolios /> : <DeskDenied />),
+  portfoyler: ({ user }) => <DeskPortfolios readOnly={!user.is_admin} />,
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
-  "portfoy-yonetimi": ({ canWrite }) => (canWrite ? <ReosPortfoliosApp mount="hq" apiBase="/api/v1/portal/hq/reos" /> : <DeskDenied />),
 };
 
 export function DeskScreen({
