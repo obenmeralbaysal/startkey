@@ -1,3 +1,12 @@
+## [2026-12-03]
+
+- **[Bugfix]**: İsteğe bağlı portföy alanı temizlenince boş değer kaydolur. Koşul kapanınca üst alanın güncel değeri gider; kayıtlı değerle aynıysa istek atılmaz ve «Değişiklik yok» denir. #3027
+- **[Portal]**: «Sözleşmesiz» süzgeci `contract_type=none` olarak sunucuya gider. HQ danışman seçici tüm sayfaları yükler. Portföyler yazma yetkisi `is_admin` veya `franchise_admin` içindir. Ülke süzgeci kaldırıldı. #3027
+- **[Portal]**: REOS portföy araçları mevcut Portföyler ve Portföylerim ekranlarının sekmelerine alındı. Panellerin süzgeçleri birbirine karışmaz; Excel, harita, sözleşme ve güncel olmayan liste telefon ve salt okur kullanımda düzeltildi. İsteğe bağlı alan başlığı «Ek bilgiler (isteğe bağlı)». #3027
+- **[Portal]**: Portföy formunda aktif aşamada zorunlu olmayan kategori özellikleri «Ek Özellikler» altında düzenlenir. Tarih alanları tarih seçicidir; alt kategori üst kategorinin özelliklerini de gösterir. Yayın zorunluluğu değişmez. #3027
+- **[Bugfix]**: HQ REOS çağrılarının tamamı portal anahtarını ve oturum tokenini gönderir; Reonix 403/404/409/422 gövdesi (Türkçe mesaj dahil) aynen döner. Ulaşılamayan veya 5xx yanıt 422 olur. #3027
+- **[Portal]**: Genel Merkez ve ofis portalına REOS portföy araçları eklendi: detaylı liste, harita, sözleşmeler, güncel olmayan ve pasife çekilen ilanlar, Excel içe aktarma ve güncelleme uyarısı. HQ istekleri `portal/hq/reos` üzerinden Reonix sözleşmesine vekil olur. #3027
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.

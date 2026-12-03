@@ -50,6 +50,10 @@ test("office tabs keep the current order", () => {
   assert.deepEqual(OFFICE_TAB_DEFS.map((item) => item.label), ["Genel bilgi", "Danışmanlar", "Görseller", "Paket-limit", "Aidat"]);
 });
 
+test("portfolio tools stay off the desk menu", () => {
+  assert.equal(DESK_SECTION_DEFS.some((item) => item.section === "portfoy-yonetimi" || item.label === "Portföy Yönetimi"), false);
+});
+
 test("a synthetic sub none section parses without registry edits", () => {
   const defs: DeskSectionDef[] = [
     { section: "sentetik", label: "Sentetik", icon: "chart", adminOnly: false, aliases: ["syn"], sub: "none" },

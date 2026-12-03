@@ -1,0 +1,281 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tab,
+.chip,
+.action,
+.layer {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 14px;
+  border-radius: var(--pill);
+  border: 1px solid var(--separator);
+  background: var(--material);
+  color: var(--ux-navy);
+  cursor: pointer;
+}
+
+.tab[data-on="true"],
+.chip[data-on="true"],
+.layer[data-on="true"] {
+  background: var(--ux-navy);
+  color: var(--material-thick);
+}
+
+.toolbar,
+.rowActions,
+.pager,
+.layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.search {
+  flex: 1 1 180px;
+  min-height: var(--tap);
+  min-width: 0;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--separator);
+  padding: 0 12px;
+  background: var(--material-thick);
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.field input,
+.field select {
+  min-height: var(--tap);
+  width: 100%;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--separator);
+  padding: 0 10px;
+  background: var(--material-thick);
+  color: var(--label);
+}
+
+.tableWrap {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.cards {
+  display: none;
+}
+
+.card {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--r);
+  background: var(--material);
+  box-shadow: var(--shadow-sm);
+}
+
+.stale {
+  color: var(--ux-red);
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: var(--pill);
+  background: var(--fill);
+}
+
+.wet {
+  background: var(--ux-navy);
+  color: var(--material-thick);
+}
+
+.map {
+  height: 420px;
+  min-height: 280px;
+  border-radius: var(--r);
+  overflow: hidden;
+  background: var(--fill);
+}
+
+.mapHost {
+  height: 100%;
+  width: 100%;
+}
+
+.band {
+  display: block;
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-radius: var(--r);
+  background: var(--material);
+  color: var(--ux-red);
+  box-shadow: var(--shadow-sm);
+  min-height: var(--tap);
+}
+
+.summary {
+  margin: 0;
+}
+
+.steps {
+  display: grid;
+  gap: 16px;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.sheetTop,
+.sheetBottom {
+  display: none;
+}
+
+.optional-attributes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.optional-attributes-title {
+  margin: 0;
+  color: var(--label);
+  font-size: 16px;
+}
+
+.optional-attributes-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.optional-attributes-field input,
+.optional-attributes-field select {
+  min-height: var(--tap);
+  width: 100%;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--separator);
+  padding: 0 10px;
+  background: var(--material-thick);
+  color: var(--label);
+}
+
+.optional-attributes-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  color: var(--label);
+}
+
+.optional-attributes-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.optional-attributes-save {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 14px;
+  border-radius: var(--pill);
+  border: 1px solid var(--separator);
+  background: var(--ux-navy);
+  color: var(--material-thick);
+  cursor: pointer;
+}
+
+.optional-attributes-save:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+@media (max-width: 390px) {
+  .tableWrap {
+    display: none;
+  }
+
+  .cards {
+    display: grid;
+    gap: 12px;
+  }
+
+  .sheet[data-open="true"] {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+    background: var(--material-thick);
+  }
+
+  .sheetTop,
+  .sheetBottom {
+    display: flex;
+    position: sticky;
+    z-index: 1;
+    flex: 0 0 auto;
+    padding: 8px 16px;
+    background: var(--material-thick);
+  }
+
+  .sheetTop {
+    top: 0;
+  }
+
+  .sheetBottom {
+    bottom: 0;
+  }
+
+  .sheetTop .action,
+  .sheetBottom .action {
+    width: 100%;
+  }
+
+  .sheetBody {
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 16px;
+  }
+
+  .map {
+    height: 70vh;
+  }
+}

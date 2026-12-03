@@ -71,6 +71,7 @@ import { DemandScreen } from "@/components/portal/office/screens/demands";
 import { OFFICE_SCREENS } from "@/components/portal/office/screens/registry";
 import { ReportsHub } from "@/components/portal/office/screens/reports";
 import { BranchList, Settings } from "@/components/portal/office/screens/settings";
+import { OptionalAttributes } from "@/components/portal/reos-portfolios/OptionalAttributes";
 
 export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string }) {
   const { office, locale } = useOffice();
@@ -1046,6 +1047,7 @@ function PortfolioDetail({ id }: { id: string }) {
       <PortfolioSummary portfolio={portfolio} primary={primary} onPrimary={runPrimary} />
       <PortfolioGallery portfolio={portfolio} />
       <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
+      <OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
       <div className="glass-actions">
         {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
         <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/generate-showcase-link`)}>Vitrin bağlantısı</button>

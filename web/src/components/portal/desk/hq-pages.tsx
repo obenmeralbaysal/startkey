@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
+import { ReosPortfoliosApp } from "@/components/portal/reos-portfolios/ReosPortfoliosApp";
+import { isScreenTab, visibleTabs } from "@/components/portal/reos-portfolios/logic";
 import { Sheet, useToast } from "@/components/portal/shell";
 import { SiteImageField } from "@/components/portal/desk/SiteImageField";
 import { refreshPortfolioPending } from "@/lib/desk-shell";
@@ -550,9 +553,13 @@ type PendingConfirm =
   | { kind: "approve"; ids: number[] }
   | { kind: "hold"; ids: number[]; titles: string[] };
 
-export function DeskPortfolios() {
+export function DeskPortfolios({ readOnly = false }: { readOnly?: boolean }) {
   const toast = useToast();
   const search = usePagedSearch();
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const toolsOpen = isScreenTab(params.get("tab"));
   const [officeId, setOfficeId] = useState("");
   const [status, setStatus] = useState<PortfolioStatus>("pending");
   const [selected, setSelected] = useState<number[]>([]);
@@ -607,17 +614,39 @@ export function DeskPortfolios() {
             key={tab.status}
             className="glass-btn-lite"
             type="button"
-            aria-current={status === tab.status ? "page" : undefined}
+            aria-current={!toolsOpen && status === tab.status ? "page" : undefined}
             onClick={() => {
               setStatus(tab.status);
               search.setPage(1);
+              if (!params.get("tab")) return;
+              const next = new URLSearchParams(params.toString());
+              next.delete("tab");
+              const query = next.toString();
+              router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
             }}
           >
             {tab.label}
             {list.counts ? ` ${list.counts[tab.status]}` : ""}
           </button>
         ))}
+        {visibleTabs("hq", "", readOnly ? "read" : "write").map((tab) => (
+          <button
+            key={tab.id}
+            className="glass-btn-lite"
+            type="button"
+            aria-current={params.get("tab") === tab.id ? "page" : undefined}
+            onClick={() => {
+              const next = new URLSearchParams(params.toString());
+              next.set("tab", tab.id);
+              router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
       </nav>
+      {toolsOpen ? <ReosPortfoliosApp mount="hq" apiBase="/api/v1/portal/hq/reos" readOnly={readOnly} embedded /> : (
+      <>
       <DeskFilters
         draft={search.draft}
         placeholder="Başlık"
@@ -630,7 +659,7 @@ export function DeskPortfolios() {
           search.setPage(1);
         }}
       />
-      {rows.length > 0 && !list.error ? (
+      {rows.length > 0 && !list.error && !readOnly ? (
         <div className="glass-bulk">
           <label className="glass-check">
             <input
@@ -672,6 +701,7 @@ export function DeskPortfolios() {
           const checked = selected.includes(row.id);
           return (
             <div key={row.id} className="glass-item">
+              {readOnly ? null : (
               <label className="glass-check">
                 <input
                   type="checkbox"
@@ -683,12 +713,13 @@ export function DeskPortfolios() {
                   }}
                 />
               </label>
+              )}
               <p>
                 <strong>{row.title}</strong>
                 <span className="glass-muted"> · {row.officeName}</span>
               </p>
               <span className="glass-pill" data-tone={STATUS_TONE[row.status]}>{STATUS_LABEL[row.status]}</span>
-              <div className="glass-fields">
+              {readOnly ? null : <div className="glass-fields">
                 <button
                   className="glass-btn-lite"
                   type="button"
@@ -705,7 +736,7 @@ export function DeskPortfolios() {
                 >
                   Siteden kaldır
                 </button>
-              </div>
+              </div>}
             </div>
           );
         }}
@@ -726,6 +757,8 @@ export function DeskPortfolios() {
           void run(next.kind, next.ids, false);
         }}
       />
+      </>
+      )}
     </section>
   );
 }
