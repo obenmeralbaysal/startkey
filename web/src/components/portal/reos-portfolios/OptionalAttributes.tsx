@@ -7,7 +7,7 @@ import { useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 
 import {
-  attributePayload,
+  changedAttributePayload,
   choiceList,
   inputKind,
   optionalAttributeDefinitions,
@@ -51,15 +51,17 @@ export function OptionalAttributes({ id, portfolio, onSaved }: { id: string; por
     if (pending) {
       return;
     }
-    const attributes = attributePayload(visible, values);
+    const previous = prefillAttributeValues(loaded, portfolio.attributes, {});
+    const attributes = changedAttributePayload(visible, values, previous);
+    if (attributes.length === 0) {
+      notice("Değişiklik yok");
+      return;
+    }
     setPending(true);
-    const request = attributes.length === 0
-      ? Promise.resolve()
-      : officeCall("portfolio-attributes", officeId, {
-          method: "POST",
-          body: { portfolio_id: Number(id), attributes },
-        });
-    request
+    officeCall("portfolio-attributes", officeId, {
+      method: "POST",
+      body: { portfolio_id: Number(id), attributes },
+    })
       .then(() => {
         notice("Alanlar kaydedildi.");
         onSaved();

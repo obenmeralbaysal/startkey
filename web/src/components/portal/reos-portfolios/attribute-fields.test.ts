@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   attributePayload,
+  changedAttributePayload,
   displayAttributeValue,
   inputKind,
   optionalAttributeDefinitions,
@@ -157,6 +158,57 @@ test("payload builder drops empty values and sends Y-m-d", () => {
   assert.deepEqual(attributePayload([dated], { 14: "2026-12-03" }), [
     { definition_id: 14, value: "2026-12-03" },
   ]);
+  assert.deepEqual(
+    changedAttributePayload(
+      [dated, own, pump],
+      { 14: "03.12.2026", 12: "", 11: "2" },
+      {},
+    ),
+    [
+      { definition_id: 14, value: "2026-12-03" },
+      { definition_id: 11, value: "2" },
+    ],
+  );
+});
+
+test("a cleared field is sent as an empty value", () => {
+  assert.deepEqual(
+    changedAttributePayload([own, pump], { 12: "", 11: "" }, { 12: "Tabela", 11: "2" }),
+    [
+      { definition_id: 12, value: "" },
+      { definition_id: 11, value: "" },
+    ],
+  );
+});
+
+test("closing a child condition sends the parent value that closed it", () => {
+  assert.deepEqual(
+    changedAttributePayload(
+      [installment, downPayment],
+      { 21: "Yok", 22: "99" },
+      { 21: "Var", 22: "30" },
+    ),
+    [{ definition_id: 21, value: "Yok" }],
+  );
+  assert.deepEqual(
+    changedAttributePayload(
+      [installment, downPayment],
+      { 21: "", 22: "99" },
+      { 21: "Var", 22: "30" },
+    ),
+    [{ definition_id: 21, value: "" }],
+  );
+});
+
+test("unchanged optional attributes produce an empty payload", () => {
+  assert.deepEqual(
+    changedAttributePayload(
+      [installment, downPayment, own, dated],
+      { 21: "Var", 22: "30", 12: "Tabela", 14: "2026-12-03" },
+      { 21: "Var", 22: "30", 12: "Tabela", 14: "03.12.2026" },
+    ),
+    [],
+  );
 });
 
 test("dd.mm.yyyy stored dates display as Y-m-d", () => {
@@ -181,6 +233,24 @@ test("OptionalAttributes renders a date input and work.tsx mounts it", () => {
     work.includes('<OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />'),
     true,
   );
+});
+
+test("optional attribute save reports no change without announcing success", () => {
+  const dir = dirname(fileURLToPath(import.meta.url));
+  const component = readFileSync(join(dir, "OptionalAttributes.tsx"), "utf8");
+  const saveStart = component.indexOf("function save");
+  const saveEnd = component.indexOf("return (", saveStart);
+  const save = component.slice(saveStart, saveEnd);
+  const emptyAt = save.indexOf("attributes.length === 0");
+  const requestAt = save.indexOf("officeCall");
+  const savedAt = save.indexOf('notice("Alanlar kaydedildi.")');
+  const emptyBranch = save.slice(emptyAt, requestAt);
+  assert.equal(save.includes('notice("Değişiklik yok")'), true);
+  assert.equal(save.includes('notice("Alanlar kaydedildi.")'), true);
+  assert.equal(emptyAt >= 0 && requestAt > emptyAt && savedAt > requestAt, true);
+  assert.equal(emptyBranch.includes("Alanlar kaydedildi."), false);
+  assert.equal(emptyBranch.includes("return"), true);
+  assert.equal(component.includes("changedAttributePayload"), true);
 });
 
 test("legacy takas is hidden when takas_kabul is loaded", () => {

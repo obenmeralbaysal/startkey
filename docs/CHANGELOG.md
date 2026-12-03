@@ -1,5 +1,6 @@
 ## [2026-12-03]
 
+- **[Bugfix]**: İsteğe bağlı portföy alanı temizlenince boş değer kaydolur. Koşul kapanınca üst alanın güncel değeri gider; kayıtlı değerle aynıysa istek atılmaz ve «Değişiklik yok» denir. #3027
 - **[Portal]**: «Sözleşmesiz» süzgeci `contract_type=none` olarak sunucuya gider. HQ danışman seçici tüm sayfaları yükler. Portföyler yazma yetkisi `is_admin` veya `franchise_admin` içindir. Ülke süzgeci kaldırıldı. #3027
 - **[Portal]**: REOS portföy araçları mevcut Portföyler ve Portföylerim ekranlarının sekmelerine alındı. Panellerin süzgeçleri birbirine karışmaz; Excel, harita, sözleşme ve güncel olmayan liste telefon ve salt okur kullanımda düzeltildi. İsteğe bağlı alan başlığı «Ek bilgiler (isteğe bağlı)». #3027
 - **[Portal]**: Portföy formunda aktif aşamada zorunlu olmayan kategori özellikleri «Ek Özellikler» altında düzenlenir. Tarih alanları tarih seçicidir; alt kategori üst kategorinin özelliklerini de gösterir. Yayın zorunluluğu değişmez. #3027

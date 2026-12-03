@@ -221,3 +221,27 @@ export function attributePayload(definitions: AttributeRow[], values: Readonly<R
   for (const definition of definitions) emit(definition);
   return emitted;
 }
+
+export function changedAttributePayload(
+  definitions: AttributeRow[],
+  values: Readonly<Record<number, string>>,
+  previousStored: Readonly<Record<number, string>>,
+): AttributeWrite[] {
+  const byId = new Map(definitions.map((definition) => [Number(definition.id), definition]));
+  const emitted: AttributeWrite[] = [];
+
+  for (const definition of definitions) {
+    if (!parentConditionMet(definition, values, byId)) {
+      continue;
+    }
+    const definitionId = Number(definition.id);
+    const value = storedValue(definition, values);
+    const previous = storedValue(definition, { [definitionId]: previousStored[definitionId] ?? "" });
+    if (value === previous) {
+      continue;
+    }
+    emitted.push({ definition_id: definitionId, value });
+  }
+
+  return emitted;
+}
