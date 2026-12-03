@@ -236,7 +236,7 @@ export function TransferPanel() {
       setNotice("");
       return;
     }
-    const ids = transferPortfolioIds(selection, allIds);
+    const ids = transferPortfolioIds(selection, allIds ?? undefined);
     if (ids !== null && ids.length === 0) {
       setBusy(false);
       setError("En az bir portföy seçin.");
