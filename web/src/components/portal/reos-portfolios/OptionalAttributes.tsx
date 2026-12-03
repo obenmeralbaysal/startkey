@@ -37,6 +37,7 @@ export function OptionalAttributes({ id, portfolio, onSaved }: { id: string; por
     return null;
   }
 
+  const current = portfolio;
   const visible = optionalAttributeDefinitions(loaded, { type, officeId, values });
   if (visible.length === 0) {
     return null;
@@ -51,7 +52,7 @@ export function OptionalAttributes({ id, portfolio, onSaved }: { id: string; por
     if (pending) {
       return;
     }
-    const previous = prefillAttributeValues(loaded, portfolio.attributes, {});
+    const previous = prefillAttributeValues(loaded, current.attributes, {});
     const attributes = changedAttributePayload(visible, values, previous);
     if (attributes.length === 0) {
       notice("Değişiklik yok");
