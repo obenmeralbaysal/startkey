@@ -1,8 +1,41 @@
-import { DEFAULT_REPORT, REPORT_DEFS, type ReportSlug } from "../components/portal/desk/reports/defs.ts";
+import { ALL_CITIES_LABEL, DEFAULT_REPORT, REPORT_DEFS, type ReportSlug } from "../components/portal/desk/reports/defs.ts";
 import { formatColumn, type ReportValueType } from "../components/portal/desk/reports/format.ts";
 
-export { DEFAULT_REPORT, REPORT_DEFS, formatColumn };
+export { ALL_CITIES_LABEL, DEFAULT_REPORT, REPORT_DEFS, formatColumn };
 export type { ReportSlug, ReportValueType };
+
+export type ReportCity = { id: number; name: string };
+
+/** True only for a positive integer string with no leading zero (`"6"`, not `"0"`, `"06"`, `"1.5"`, or `"Ankara"`). */
+export function isReportCityId(value: string): boolean {
+  return /^[1-9]\d*$/.test(value);
+}
+
+/** Drop a stored city_id that Reonix would reject. Other keys stay as they are. */
+export function cleanReportFilters(filters: Record<string, string>): Record<string, string> {
+  if (!Object.prototype.hasOwnProperty.call(filters, "city_id")) return filters;
+  if (filters.city_id === "" || isReportCityId(filters.city_id)) return filters;
+  return { ...filters, city_id: "" };
+}
+
+/** `{ data: [{ id, name }] }` from `GET /api/v1/portal/office/locations/cities`. Invalid rows are dropped. */
+export function readCities(body: unknown): ReportCity[] {
+  const data = asRecord(body)?.data;
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((row) => {
+    const item = asRecord(row);
+    if (!item || typeof item.name !== "string" || item.name === "") return [];
+    const id = cityRecordId(item.id);
+    if (id === null) return [];
+    return [{ id, name: item.name }];
+  });
+}
+
+function cityRecordId(value: unknown): number | null {
+  if (typeof value === "number" && Number.isInteger(value) && value >= 1) return value;
+  if (typeof value === "string" && isReportCityId(value)) return Number(value);
+  return null;
+}
 
 export function isReportSlug(value: string): value is ReportSlug {
   return REPORT_DEFS.some((item) => item.slug === value);
@@ -41,10 +74,10 @@ export function defaultFilters(slug: string, now = new Date()): Record<string, s
   return next;
 }
 
-/** Query string of non-empty filters, then non-empty extras (page, per_page). */
+/** Query string of non-empty filters, then non-empty extras (page, per_page). Invalid city_id values are omitted. */
 export function reportQuery(filters: Record<string, string>, extras: Record<string, string> = {}): string {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) {
+  for (const [key, value] of Object.entries(cleanReportFilters(filters))) {
     if (value !== "") params.set(key, value);
   }
   for (const [key, value] of Object.entries(extras)) {

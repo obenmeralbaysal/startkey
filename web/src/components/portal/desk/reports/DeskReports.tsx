@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { REPORT_DEFS, DEFAULT_REPORT, type ReportSlug } from "@/components/portal/desk/reports/defs";
 import { ReportView } from "@/components/portal/desk/reports/ReportView";
-import { isReportSlug } from "@/lib/desk-reports";
+import { isReportSlug, readCities, type ReportCity } from "@/lib/desk-reports";
 
 export type OfficeOption = { id: number; name: string };
 
@@ -16,6 +16,7 @@ export function DeskReports() {
   const raw = params.get("rapor") ?? "";
   const slug: ReportSlug = isReportSlug(raw) ? raw : DEFAULT_REPORT;
   const [offices, setOffices] = useState<OfficeOption[]>([]);
+  const [cities, setCities] = useState<ReportCity[]>([]);
 
   useEffect(() => {
     if (raw !== "" && !isReportSlug(raw)) {
@@ -35,6 +36,21 @@ export function DeskReports() {
       })
       .catch(() => {
         if (!cancelled) setOffices([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/v1/portal/office/locations/cities", { credentials: "include", headers: { Accept: "application/json" } })
+      .then(async (response) => (response.ok ? response.json().catch(() => ({})) : {}))
+      .then((body) => {
+        if (!cancelled) setCities(readCities(body));
+      })
+      .catch(() => {
+        if (!cancelled) setCities([]);
       });
     return () => {
       cancelled = true;
@@ -61,7 +77,7 @@ export function DeskReports() {
           </button>
         ))}
       </div>
-      <ReportView key={slug} slug={slug} offices={offices} />
+      <ReportView key={slug} slug={slug} offices={offices} cities={cities} />
     </section>
   );
 }

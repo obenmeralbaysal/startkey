@@ -1,9 +1,11 @@
 export type ReportFilterOption = { readonly value: string; readonly label: string };
 
+export const ALL_CITIES_LABEL = "Tüm iller";
+
 export type ReportFilterDef = {
   readonly key: string;
   readonly label: string;
-  readonly control: "date" | "month" | "text" | "office" | "select";
+  readonly control: "date" | "month" | "text" | "office" | "select" | "city";
   readonly options?: readonly ReportFilterOption[];
   readonly defaultValue: string;
 };
@@ -168,7 +170,7 @@ export const REPORT_DEFS = [
       OFFICE,
       { key: "status", label: "Durum", control: "select", options: PORTFOLIO_STATUS, defaultValue: "" },
       { key: "listing_type", label: "İlan tipi", control: "select", options: [ALL, SALE, RENT], defaultValue: "" },
-      { key: "city_id", label: "İl", control: "text", defaultValue: "" },
+      { key: "city_id", label: "İl", control: "city", defaultValue: "" },
     ],
   },
   {

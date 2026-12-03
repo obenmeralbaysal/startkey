@@ -1,22 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { FilterBar, usePersistentFilters } from "@/components/portal/common/FilterBar";
-import { REPORT_DEFS, type ReportFilterDef, type ReportSlug } from "@/components/portal/desk/reports/defs";
+import { ALL_CITIES_LABEL, REPORT_DEFS, type ReportFilterDef, type ReportSlug } from "@/components/portal/desk/reports/defs";
 import { formatColumn } from "@/components/portal/desk/reports/format";
 import type { OfficeOption } from "@/components/portal/desk/reports/DeskReports";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
-import { clampPage, defaultFilters, readReport, reportErrorMessage, reportQuery, type ReportTable } from "@/lib/desk-reports";
+import { clampPage, cleanReportFilters, defaultFilters, readReport, reportErrorMessage, reportQuery, type ReportCity, type ReportTable } from "@/lib/desk-reports";
 
 const PAGE_SIZE = "50";
 
-export function ReportView({ slug, offices }: { slug: ReportSlug; offices: OfficeOption[] }) {
+export function ReportView({ slug, offices, cities }: { slug: ReportSlug; offices: OfficeOption[]; cities: ReportCity[] }) {
   const def = REPORT_DEFS.find((item) => item.slug === slug) ?? REPORT_DEFS[0];
   const defaults = defaultFilters(slug);
   const filters = usePersistentFilters(`desk-report:${slug}`, defaults);
+  const didCleanCity = useRef(false);
   const signature = reportQuery(filters.values);
   const [page, setPage] = useState(1);
   const [seen, setSeen] = useState(signature);
@@ -27,6 +28,14 @@ export function ReportView({ slug, offices }: { slug: ReportSlug; offices: Offic
     setSeen(signature);
     setPage(1);
   }
+
+  useEffect(() => {
+    if (didCleanCity.current) return;
+    const cleaned = cleanReportFilters(filters.values);
+    if (cleaned === filters.values) return;
+    didCleanCity.current = true;
+    filters.setValues(cleaned);
+  }, [filters.values, filters.setValues]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,7 +93,7 @@ export function ReportView({ slug, offices }: { slug: ReportSlug; offices: Offic
       <h2>{def.title}</h2>
       <FilterBar filterKey={`desk-report:${slug}`} defaults={defaults}>
         {({ values, setValues }) => (
-          <ReportFilters defFilters={def.filters} values={values} setValues={setValues} offices={offices} />
+          <ReportFilters defFilters={def.filters} values={values} setValues={setValues} offices={offices} cities={cities} />
         )}
       </FilterBar>
       {hasRows ? (
@@ -159,15 +168,17 @@ function ReportFilters({
   values,
   setValues,
   offices,
+  cities,
 }: {
   defFilters: readonly ReportFilterDef[];
   values: Record<string, string>;
   setValues: (next: Record<string, string>) => void;
   offices: OfficeOption[];
+  cities: ReportCity[];
 }) {
-  const [draft, setDraft] = useState(values);
+  const [draft, setDraft] = useState(() => cleanReportFilters(values));
   useEffect(() => {
-    setDraft(values);
+    setDraft(cleanReportFilters(values));
   }, [values]);
 
   function setField(key: string, value: string) {
@@ -196,6 +207,15 @@ function ReportFilters({
                 </option>
               ))}
             </select>
+          ) : field.control === "city" ? (
+            <select value={draft[field.key] ?? ""} onChange={(event) => setField(field.key, event.target.value)}>
+              <option value="">{ALL_CITIES_LABEL}</option>
+              {cities.map((city) => (
+                <option key={city.id} value={String(city.id)}>
+                  {city.name}
+                </option>
+              ))}
+            </select>
           ) : (
             <input
               type={field.control === "date" ? "date" : field.control === "month" ? "month" : "text"}
@@ -205,7 +225,7 @@ function ReportFilters({
           )}
         </label>
       ))}
-      <button className="glass-btn" type="button" onClick={() => setValues(draft)}>
+      <button className="glass-btn" type="button" onClick={() => setValues(cleanReportFilters(draft))}>
         Filtrele
       </button>
     </>

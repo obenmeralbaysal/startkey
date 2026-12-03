@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  ALL_CITIES_LABEL,
   clampPage,
+  cleanReportFilters,
   defaultFilters,
   formatColumn,
   isReportSlug,
+  readCities,
   readReport,
   REPORT_DEFS,
   reportErrorMessage,
@@ -86,7 +89,43 @@ test("enumerated filters send the values Reonix accepts, with Tümü first", () 
   const view = REPORT_DEFS.find((item) => item.slug === "ciro-islem")?.filters.find((item) => item.key === "report_type");
   assert.equal(view?.control, "select");
   assert.deepEqual(view?.options?.map((option) => option.value), ["office", "consultant"]);
-  assert.equal(REPORT_DEFS.find((item) => item.slug === "portfoy")?.filters.find((item) => item.key === "city_id")?.control, "text");
+  const city = REPORT_DEFS.find((item) => item.slug === "portfoy")?.filters.find((item) => item.key === "city_id");
+  assert.equal(city?.control, "city");
+  assert.equal(city && "options" in city ? city.options : undefined, undefined);
+  assert.equal(ALL_CITIES_LABEL, "Tüm iller");
+});
+
+test("portfoy city_id is a city selector and only integer ids are queried", () => {
+  const city = REPORT_DEFS.find((item) => item.slug === "portfoy")?.filters.find((item) => item.key === "city_id");
+  assert.equal(city?.control, "city");
+  assert.equal(city && "options" in city ? city.options : undefined, undefined);
+  assert.equal(ALL_CITIES_LABEL, "Tüm iller");
+  assert.equal(reportQuery({ date_from: "2026-01-01", city_id: "6" }), "date_from=2026-01-01&city_id=6");
+  assert.equal(reportQuery({ city_id: "" }), "");
+  assert.equal(reportQuery({ city_id: "Ankara" }), "");
+  assert.equal(reportQuery({ city_id: "0" }), "");
+  assert.equal(reportQuery({ city_id: "1.5" }), "");
+  assert.deepEqual(cleanReportFilters({ city_id: "Ankara", status: "active" }), { city_id: "", status: "active" });
+  assert.deepEqual(
+    readCities({
+      status: "ok",
+      data: [
+        { id: 6, name: "Ankara", plate_code: "06" },
+        { id: "34", name: "İstanbul" },
+        { id: 0, name: "Sıfır" },
+        { id: 1.5, name: "Yarım" },
+        { id: "Ankara", name: "Ankara" },
+        { id: 7, name: "" },
+        { name: "Adsız" },
+        null,
+      ],
+    }),
+    [
+      { id: 6, name: "Ankara" },
+      { id: 34, name: "İstanbul" },
+    ],
+  );
+  assert.deepEqual(readCities(null), []);
 });
 
 test("readReport keeps totals null and report errors stay Turkish", () => {
