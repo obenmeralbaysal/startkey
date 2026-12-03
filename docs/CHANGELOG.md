@@ -1,3 +1,7 @@
+## [2026-12-03]
+
+- **[Portal]**: Genel Merkez ve ofis portalına REOS portföy araçları eklendi: detaylı liste, harita, sözleşmeler, güncel olmayan ve pasife çekilen ilanlar, Excel içe aktarma ve güncelleme uyarısı. HQ istekleri `portal/hq/reos` üzerinden Reonix sözleşmesine vekil olur. #3027
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.

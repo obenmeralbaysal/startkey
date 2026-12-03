@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { officeCall, rows } from "@/components/portal/office/api";
+import { CloneDraftButton } from "@/components/portal/reos-portfolios/CloneDraftButton";
 import { roleOf } from "@/components/portal/office/access";
 import { EmptyState, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { initials, Sheet } from "@/components/portal/shell";
@@ -242,6 +243,7 @@ export function PortfolioList() {
                     <div className="ux-port-status">
                       <span className="ux-port-pill" data-tab={state ?? "all"}>{state ? list.tabs[state] : String(row.status ?? "")}</span>
                       {wait ? <Link className="ux-port-pill" data-tab="waiting" href={href}>{wait}</Link> : null}
+                      <CloneDraftButton portfolioId={id} />
                       {approve ? (
                         <div className="ux-port-actions">
                           <button className="ux-port-approve" type="button" disabled={busy} onClick={() => approveRow(id)}>{list.approve}</button>

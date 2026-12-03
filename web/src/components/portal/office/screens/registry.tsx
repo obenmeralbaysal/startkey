@@ -1,9 +1,13 @@
 import type { ReactNode } from "react";
 
+import { ReosPortfoliosScreen } from "@/components/portal/office/screens/reos-portfolios";
+
 export type OfficeScreenProps = { parts: string[]; tab: string };
 
 /** P1–P15: add ONE line here per new office section: "<url-segment>": Component */
-export const OFFICE_SCREENS: Readonly<Record<string, (props: OfficeScreenProps) => ReactNode>> = {};
+export const OFFICE_SCREENS: Readonly<Record<string, (props: OfficeScreenProps) => ReactNode>> = {
+  "portfoy-araclari": ReosPortfoliosScreen,
+};
 
 /**
  * Office menu items are built by role in `officeMenu` (`web/src/lib/portal-ux.ts`), not a static list.

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { DeskStats } from "@/components/portal/DeskStats";
+import { StaleBand } from "@/components/portal/reos-portfolios/StaleBand";
 import { loadApplicationCounts } from "@/components/portal/desk/applications";
 import { officeCall } from "@/components/portal/office/api";
 import { HqApprovalInbox } from "@/components/portal/office/hq-inbox";
@@ -20,6 +21,7 @@ export function PanelScreen({ lang, isAdmin, role, canDecide }: { lang: Locale; 
   return (
     <>
       <PendingCounterRow />
+      <StaleBand apiBase="/api/v1/portal/hq/reos" href="/portal/desk/portfoy-yonetimi?tab=guncel-olmayanlar" />
       <NetworkSummaryCards lang={lang} />
       {isAdmin ? <DeskStats /> : null}
       <HqApprovalInbox canDecide={canDecide} sourcePath={HQ_REQUESTS_PATH} />

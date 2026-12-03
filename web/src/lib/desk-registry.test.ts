@@ -50,6 +50,18 @@ test("office tabs keep the current order", () => {
   assert.deepEqual(OFFICE_TAB_DEFS.map((item) => item.label), ["Genel bilgi", "Danışmanlar", "Görseller", "Paket-limit", "Aidat"]);
 });
 
+test("portfoy yonetimi is the admin desk section", () => {
+  const last = DESK_SECTION_DEFS[DESK_SECTION_DEFS.length - 1];
+  assert.equal(last?.section, "portfoy-yonetimi");
+  assert.equal(last?.label, "Portföy Yönetimi");
+  assert.equal(last?.icon, "tag");
+  assert.equal(last?.adminOnly, true);
+  assert.deepEqual([...(last?.aliases ?? [])], []);
+  assert.equal(last?.sub, "none");
+  assert.equal(deskPath("portfoy-yonetimi"), "/portal/desk/portfoy-yonetimi");
+  assert.equal(parseDeskParts(["portfoy-yonetimi", "ek"]), null);
+});
+
 test("a synthetic sub none section parses without registry edits", () => {
   const defs: DeskSectionDef[] = [
     { section: "sentetik", label: "Sentetik", icon: "chart", adminOnly: false, aliases: ["syn"], sub: "none" },
