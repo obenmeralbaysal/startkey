@@ -201,6 +201,11 @@ test("inline row controls use the 44px p4 tap class", () => {
   assert.equal([...inbox.matchAll(/p4-tap/g)].length >= 4, true);
 });
 
+test("hq desk shell mounts the notification bell without an all-notifications link", () => {
+  const shell = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../HqDeskShell.tsx"), "utf8");
+  assert.match(shell, /<NotificationBell allHref=\{null\} \/>/);
+});
+
 test("p4 desk sections stay at the end and parse an applicant id", () => {
   assert.deepEqual(DESK_SECTION_DEFS.slice(-3).map((item) => item.section), ["gelen-kutusu", "adaylar", "yorumlar"]);
   assert.equal(DESK_SECTION_DEFS.at(-3)?.adminOnly, true);

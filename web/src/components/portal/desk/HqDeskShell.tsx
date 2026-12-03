@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { officeCall } from "@/components/portal/office/api";
+import { NotificationBell } from "@/components/portal/office/chrome";
 import { OfficeProvider } from "@/components/portal/office/ui";
 import { AppShell, Icon, initials, ToastProvider, useToast } from "@/components/portal/shell";
 import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
@@ -148,6 +149,7 @@ function HqDeskChrome({
       <AppShell
         links={links}
         homeHref={withLang(deskPath("panel"), lang)}
+        toolbar={<NotificationBell allHref={null} />}
         footer={
           <div className="glass-side-group">
             <div className="glass-who">

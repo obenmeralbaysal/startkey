@@ -66,7 +66,7 @@ export function UserChip({ first, last, role, locale }: { first: string; last: s
   );
 }
 
-export function NotificationBell() {
+export function NotificationBell({ allHref }: { allHref?: string | null } = {}) {
   const { officeId, locale } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
   const [open, setOpen] = useState(false);
@@ -88,6 +88,7 @@ export function NotificationBell() {
 
   const badge = notificationBadge(payload);
   const lines = notificationLines(payload);
+  const listHref = allHref === undefined ? withLang("/portal/office/settings/notifications", locale) : allHref;
 
   return (
     <div className="ux-bell-wrap">
@@ -110,7 +111,7 @@ export function NotificationBell() {
               ))}
             </ul>
           )}
-          <Link href={withLang("/portal/office/settings/notifications", locale)} onClick={() => setOpen(false)}>{copy.allNotifications}</Link>
+          {listHref ? <Link href={listHref} onClick={() => setOpen(false)}>{copy.allNotifications}</Link> : null}
         </div>
       ) : null}
     </div>
