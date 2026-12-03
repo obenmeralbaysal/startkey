@@ -9,7 +9,7 @@ import { formatDisplayDate, localToday } from "@/components/portal/desk/office/o
 
 import { hqCall, readOffices, readRoles, roleLabel, type OfficeOption, type RoleOption } from "./api";
 import styles from "./ekip.module.css";
-import { actionErrorMessage, mykExpired, mykFileError, publishChoiceFromApi, publishChoiceToApi, publishPermissionLabel, type PublishChoice } from "./logic";
+import { actionErrorMessage, confirmDialogErrors, membershipDialogErrors, mykExpired, mykFileError, publishChoiceFromApi, publishChoiceToApi, publishPermissionLabel, type PublishChoice } from "./logic";
 import { personName, readInventory, readUser, readUsers, type Inventory, type TeamUser } from "./model";
 
 const FILTERS = { q: "", office_id: "", role: "", status: "active" };
@@ -279,8 +279,9 @@ function EditDialog({
     });
     setBusy(false);
     if (!result.ok) {
-      setErrors(result.errors);
-      setMessage(Object.keys(result.errors).length > 0 ? "" : result.message);
+      const mapped = membershipDialogErrors(result.errors, result.message);
+      setErrors(mapped.fields);
+      setMessage(mapped.banner);
       return;
     }
     const next = readUser(result.data);
@@ -369,7 +370,8 @@ function branchOptions(peers: TeamUser[], user: TeamUser | null): { id: number; 
 
 function SuspendDialog({ user, onClose, onDone }: { user: TeamUser | null; onClose: () => void; onDone: (next: TeamUser | null) => void }) {
   const [inventory, setInventory] = useState<Inventory | null>(null);
-  const [error, setError] = useState("");
+  const [banner, setBanner] = useState("");
+  const [fieldError, setFieldError] = useState("");
   const [action, setAction] = useState<"transfer" | "keep">("keep");
   const [target, setTarget] = useState("");
   const [reason, setReason] = useState("");
@@ -379,17 +381,21 @@ function SuspendDialog({ user, onClose, onDone }: { user: TeamUser | null; onClo
     if (!user) return;
     if (user.status === "passive") {
       setInventory(null);
-      setError("");
+      setBanner("");
+      setFieldError("");
       return;
     }
     let cancelled = false;
     setInventory(null);
-    setError("");
+    setBanner("");
+    setFieldError("");
     setReason("");
     hqCall<Record<string, unknown>>(`/api/v1/portal/hq/offices/${user.office_id}/users/${user.user_id}/inventory`).then((result) => {
       if (cancelled) return;
       if (!result.ok) {
-        setError(actionErrorMessage(result.errors, result.message) || "Portföy sayısı alınamadı. Yeniden deneyin.");
+        const mapped = confirmDialogErrors(result.errors, result.message || "Portföy sayısı alınamadı. Yeniden deneyin.");
+        setBanner(mapped.banner);
+        setFieldError(mapped.field);
         return;
       }
       const next = readInventory(result.data);
@@ -410,7 +416,9 @@ function SuspendDialog({ user, onClose, onDone }: { user: TeamUser | null; onClo
       const result = await hqCall<Record<string, unknown>>(`/api/v1/portal/hq/offices/${user.office_id}/users/${user.user_id}/reactivate`, { method: "POST", body: {} });
       setBusy(false);
       if (!result.ok) {
-        setError(actionErrorMessage(result.errors, result.message));
+        const mapped = confirmDialogErrors(result.errors, result.message);
+        setBanner(mapped.banner);
+        setFieldError(mapped.field);
         return;
       }
       onDone(readUser(result.data));
@@ -418,7 +426,8 @@ function SuspendDialog({ user, onClose, onDone }: { user: TeamUser | null; onClo
     }
     if (!inventory) return;
     if (action === "transfer" && target === "") {
-      setError("Devredilecek danışmanı seçin.");
+      setBanner("Devredilecek danışmanı seçin.");
+      setFieldError("");
       return;
     }
     setBusy(true);
@@ -432,17 +441,20 @@ function SuspendDialog({ user, onClose, onDone }: { user: TeamUser | null; onClo
     });
     setBusy(false);
     if (!result.ok) {
-      setError(actionErrorMessage(result.errors, result.message));
+      const mapped = confirmDialogErrors(result.errors, result.message);
+      setBanner(mapped.banner);
+      setFieldError(mapped.field);
       return;
     }
     const row = result.data && typeof result.data === "object" && "row" in result.data ? readUser(result.data.row) : readUser(result.data);
     onDone(row);
   }
 
-  const waiting = user?.status !== "passive" && inventory === null && error === "";
+  const waiting = user?.status !== "passive" && inventory === null && banner === "" && fieldError === "";
   return (
     <Sheet open={user !== null} title={user?.status === "passive" ? "Aktifleştir" : "Pasife al"} onClose={onClose}>
-      {error ? <ErrorNote message={error} /> : null}
+      {banner ? <ErrorNote message={banner} /> : null}
+      {fieldError ? <p className="glass-notice" data-tone="error" role="alert" data-field-error="user_id">{fieldError}</p> : null}
       {user?.status === "passive" ? <p>{personName(user)} yeniden aktif olur.</p> : null}
       {user && user.status !== "passive" ? (
         <>
@@ -487,7 +499,8 @@ function OffboardDialog({ user, onClose, onDone }: { user: TeamUser | null; onCl
   const [candidates, setCandidates] = useState<{ user_id: number; name: string }[]>([]);
   const [target, setTarget] = useState("");
   const [reason, setReason] = useState("");
-  const [error, setError] = useState("");
+  const [banner, setBanner] = useState("");
+  const [fieldError, setFieldError] = useState("");
   const [busy, setBusy] = useState(false);
   const needsTarget = (user?.portfolio_count ?? 0) > 0;
 
@@ -496,7 +509,11 @@ function OffboardDialog({ user, onClose, onDone }: { user: TeamUser | null; onCl
     let cancelled = false;
     hqCall<Record<string, unknown>>(`/api/v1/portal/hq/offices/${user.office_id}/users/${user.user_id}/inventory`).then((result) => {
       if (cancelled || !result.ok) {
-        if (!cancelled && !result.ok) setError(actionErrorMessage(result.errors, result.message));
+        if (!cancelled && !result.ok) {
+          const mapped = confirmDialogErrors(result.errors, result.message);
+          setBanner(mapped.banner);
+          setFieldError(mapped.field);
+        }
         return;
       }
       const next = readInventory(result.data);
@@ -511,7 +528,8 @@ function OffboardDialog({ user, onClose, onDone }: { user: TeamUser | null; onCl
   async function confirm() {
     if (!user || busy) return;
     if (needsTarget && target === "") {
-      setError("Portföyler için bir danışman seçin.");
+      setBanner("Portföyler için bir danışman seçin.");
+      setFieldError("");
       return;
     }
     setBusy(true);
@@ -524,7 +542,9 @@ function OffboardDialog({ user, onClose, onDone }: { user: TeamUser | null; onCl
     });
     setBusy(false);
     if (!result.ok) {
-      setError(actionErrorMessage(result.errors, result.message));
+      const mapped = confirmDialogErrors(result.errors, result.message);
+      setBanner(mapped.banner);
+      setFieldError(mapped.field);
       return;
     }
     onDone();
@@ -533,7 +553,8 @@ function OffboardDialog({ user, onClose, onDone }: { user: TeamUser | null; onCl
   return (
     <Sheet open={user !== null} title="Arşive Gönder" onClose={onClose}>
       <p>Kullanıcı hesabı silinmez; yalnız bu ofisteki üyeliği biter.</p>
-      {error ? <ErrorNote message={error} /> : null}
+      {banner ? <ErrorNote message={banner} /> : null}
+      {fieldError ? <p className="glass-notice" data-tone="error" role="alert" data-field-error="user_id">{fieldError}</p> : null}
       {needsTarget ? (
         <label>
           Portföyleri devret

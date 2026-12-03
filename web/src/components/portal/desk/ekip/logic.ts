@@ -104,6 +104,46 @@ export function actionErrorMessage(errors: Record<string, string>, message: stri
   return message;
 }
 
+const MEMBERSHIP_FIELD_KEYS = ["role_id", "title_id", "branch_id", "ttbs_no", "myk_no"] as const;
+
+/** Membership keys stay on their controls. last_owner (`user_id`) also sits under Yetkisi and in the banner. */
+export function membershipDialogErrors(
+  errors: Record<string, string>,
+  message: string,
+): { banner: string; fields: Record<string, string> } {
+  const fields: Record<string, string> = {};
+  for (const key of MEMBERSHIP_FIELD_KEYS) {
+    const text = errors[key]?.trim() ?? "";
+    if (text !== "") fields[key] = text;
+  }
+  const owner = errors.user_id?.trim() ?? "";
+  if (owner !== "" && (fields.role_id ?? "") === "") fields.role_id = owner;
+
+  const membership = new Set<string>(MEMBERSHIP_FIELD_KEYS);
+  let banner = owner;
+  if (banner === "") {
+    for (const [key, value] of Object.entries(errors)) {
+      if (key === "user_id" || membership.has(key)) continue;
+      const text = value.trim();
+      if (text !== "") {
+        banner = text;
+        break;
+      }
+    }
+  }
+  if (banner === "" && Object.keys(fields).length === 0) banner = message;
+  return { banner, fields };
+}
+
+/** Field note wins. The same sentence is not repeated in the banner. */
+export function confirmDialogErrors(
+  errors: Record<string, string>,
+  message: string,
+): { banner: string; field: string } {
+  const field = actionErrorMessage(errors, "");
+  return { banner: field !== "" ? "" : message, field };
+}
+
 export type PageMeta = {
   current_page: number;
   per_page: number;

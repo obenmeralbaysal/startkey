@@ -3,6 +3,8 @@ import test from "node:test";
 
 import {
   actionErrorMessage,
+  confirmDialogErrors,
+  membershipDialogErrors,
   moveItem,
   moveItemBy,
   mykFileError,
@@ -87,6 +89,46 @@ test("action error prefers the owner sentence, then another field, then the mess
   assert.equal(actionErrorMessage({ region: "Bölge seçin" }, generic), "Bölge seçin");
   assert.equal(actionErrorMessage({}, generic), generic);
   assert.equal(actionErrorMessage({ user_id: "  ", note: "" }, generic), generic);
+});
+
+test("Düzenle shows last_owner in the banner and under Yetkisi", () => {
+  const generic = "İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.";
+  const sentence = "Bu ofisin son aktif sahibi bu işlemle çıkarılamaz.";
+  const lastOwner = membershipDialogErrors({ user_id: sentence }, generic);
+  assert.equal(lastOwner.banner, sentence);
+  assert.equal(lastOwner.fields.role_id, sentence);
+
+  const roleOnly = membershipDialogErrors({ role_id: "Rol seçin" }, generic);
+  assert.equal(roleOnly.banner, "");
+  assert.equal(roleOnly.fields.role_id, "Rol seçin");
+
+  const unmapped = membershipDialogErrors({ office_id: "Ofis yok" }, generic);
+  assert.equal(unmapped.banner, "Ofis yok");
+  assert.equal(unmapped.fields.role_id, undefined);
+});
+
+test("Pasife al shows last_owner once as a field note", () => {
+  const generic = "İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.";
+  const sentence = "Bu ofisin son aktif sahibi bu işlemle çıkarılamaz.";
+  const lastOwner = confirmDialogErrors({ user_id: sentence }, sentence);
+  assert.equal(lastOwner.field, sentence);
+  assert.equal(lastOwner.banner, "");
+
+  const genericOnly = confirmDialogErrors({}, generic);
+  assert.equal(genericOnly.banner, generic);
+  assert.equal(genericOnly.field, "");
+});
+
+test("Arşive Gönder shows last_owner once as a field note", () => {
+  const generic = "İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.";
+  const sentence = "Bu ofisin son aktif sahibi bu işlemle çıkarılamaz.";
+  const lastOwner = confirmDialogErrors({ user_id: sentence }, sentence);
+  assert.equal(lastOwner.field, sentence);
+  assert.equal(lastOwner.banner, "");
+
+  const genericOnly = confirmDialogErrors({}, generic);
+  assert.equal(genericOnly.banner, generic);
+  assert.equal(genericOnly.field, "");
 });
 
 test("MYK file is pdf or image and at most 10 MB", () => {
