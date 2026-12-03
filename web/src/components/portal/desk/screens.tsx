@@ -7,6 +7,7 @@ import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { DeskApplications } from "@/components/portal/desk/applications";
 import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
 import { DeskDenied, PanelScreen } from "@/components/portal/desk/panel";
+import { AwardsDesk, ClubsDesk, EducationDesk } from "@/components/portal/desk/education/screens";
 import { DuesApp } from "@/components/portal/dues";
 import { useOffice } from "@/components/portal/office/ui";
 import type { DeskSection, OfficeTab } from "@/lib/desk-routes";
@@ -30,6 +31,9 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   danismanlar: ({ canWrite }) => (canWrite ? <DeskConsultants /> : <DeskDenied />),
   portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolios /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
+  egitim: ({ canWrite, notice }) => <EducationDesk canWrite={canWrite} notice={notice} />,
+  oduller: ({ canWrite, notice, user }) => <AwardsDesk canWrite={canWrite} notice={notice} isAdmin={user.is_admin} />,
+  kulupler: ({ canWrite, notice }) => <ClubsDesk canWrite={canWrite} notice={notice} />,
 };
 
 export function DeskScreen({

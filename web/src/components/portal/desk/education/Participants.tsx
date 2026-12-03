@@ -1,0 +1,208 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+
+import { EmptyState, ErrorNote, ExportButton, FilterBar } from "@/components/portal/common";
+import { educationCall, failureText, useEducationList, type EducationRow } from "@/components/portal/desk/education/api";
+import { DeleteConfirm, Notice, Pager } from "@/components/portal/desk/education/ui";
+import styles from "@/components/portal/desk/education/education.module.css";
+import { listQuery, localeText, participantExportPath, participantStatusLabel, sourceLabel } from "@/lib/education";
+
+const FILTERS = { status: "", q: "" };
+
+export function Participants({
+  training,
+  canWrite,
+  notice,
+  onBack,
+}: {
+  training: EducationRow;
+  canWrite: boolean;
+  notice: (message: string) => void;
+  onBack: () => void;
+}) {
+  const id = Number(training.id);
+  return (
+    <section className={`glass-card ${styles.screen}`}>
+      <div className={styles.actions}>
+        <button className="glass-btn-lite" type="button" onClick={onBack}>Listeye dön</button>
+        <h2>Katılımcılar · {localeText(training.title)}</h2>
+      </div>
+      <FilterBar filterKey={`egitim-katilimci-${id}`} defaults={FILTERS}>
+        {({ values, setValues }) => <ParticipantList id={id} filters={values} setValues={setValues} canWrite={canWrite} notice={notice} />}
+      </FilterBar>
+    </section>
+  );
+}
+
+function ParticipantList({
+  id,
+  filters,
+  setValues,
+  canWrite,
+  notice,
+}: {
+  id: number;
+  filters: typeof FILTERS;
+  setValues: (next: typeof FILTERS) => void;
+  canWrite: boolean;
+  notice: (message: string) => void;
+}) {
+  const [page, setPage] = useState(1);
+  const list = useEducationList(`trainings/${id}/participants?${listQuery(filters, page)}`);
+  const [banner, setBanner] = useState({ message: "", error: false });
+  const [remove, setRemove] = useState<EducationRow | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  function tell(message: string, error = false) {
+    setBanner({ message, error });
+    notice(message);
+  }
+
+  async function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const first = String(form.get("first_name") ?? "").trim();
+    const last = String(form.get("last_name") ?? "").trim();
+    if (!first || !last) {
+      tell("Ad ve soyad gerekli.", true);
+      return;
+    }
+    setBusy(true);
+    try {
+      await educationCall(`trainings/${id}/participants`, {
+        method: "POST",
+        body: {
+          first_name: first,
+          last_name: last,
+          email: String(form.get("email") ?? "").trim(),
+          phone: String(form.get("phone") ?? "").trim(),
+          office_id: String(form.get("office_id") ?? "").trim(),
+          user_id: String(form.get("user_id") ?? "").trim(),
+          notes: String(form.get("notes") ?? "").trim(),
+          source: "hq",
+        },
+      });
+      event.currentTarget.reset();
+      tell("Katılımcı eklendi.");
+      list.reload();
+    } catch (reason) {
+      tell(failureText(reason), true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateStatus(row: EducationRow, status: string) {
+    try {
+      await educationCall(`trainings/${id}/participants/${row.id}`, { method: "PUT", body: { status } });
+      tell("Katılımcı güncellendi.");
+      list.reload();
+    } catch (reason) {
+      tell(failureText(reason), true);
+    }
+  }
+
+  return (
+    <>
+      <div className={styles.fields}>
+        <label className={styles.stack}>Durum
+          <select value={filters.status} onChange={(event) => { setValues({ ...filters, status: event.target.value }); setPage(1); }}>
+            <option value="">Tümü</option>
+            <option value="applied">Başvurdu</option>
+            <option value="approved">Onaylandı</option>
+            <option value="attended">Katıldı</option>
+            <option value="rejected">Reddedildi</option>
+            <option value="cancelled">İptal</option>
+          </select>
+        </label>
+        <label className={styles.stack}>Ara
+          <input value={filters.q} onChange={(event) => { setValues({ ...filters, q: event.target.value }); setPage(1); }} />
+        </label>
+      </div>
+      <ExportButton href={participantExportPath(id, filters)} report="katilimcilar" />
+      <Notice message={banner.message} error={banner.error} />
+      {list.loading ? <p>Yükleniyor…</p> : null}
+      {list.error ? <ErrorNote message={list.error} onRetry={list.reload} /> : null}
+      {!list.loading && !list.error && list.rows.length === 0 ? <EmptyState message="Katılımcı yok." /> : null}
+      {list.rows.length > 0 ? (
+        <div className="ux-table-wrap">
+          <table className="ux-table">
+            <thead>
+              <tr>
+                <th>Ad</th>
+                <th>Soyad</th>
+                <th>E-posta</th>
+                <th>Telefon</th>
+                <th>Durum</th>
+                <th>Kaynak</th>
+                <th>İşlem</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.rows.map((row) => (
+                <tr key={String(row.id)}>
+                  <td data-label="Ad">{text(row.first_name)}</td>
+                  <td data-label="Soyad">{text(row.last_name)}</td>
+                  <td data-label="E-posta">{text(row.email) || "—"}</td>
+                  <td data-label="Telefon">{text(row.phone) || "—"}</td>
+                  <td data-label="Durum">
+                    {canWrite ? (
+                      <select value={text(row.status)} onChange={(event) => void updateStatus(row, event.target.value)}>
+                        {["applied", "approved", "attended", "rejected", "cancelled"].map((status) => (
+                          <option key={status} value={status}>{participantStatusLabel(status)}</option>
+                        ))}
+                      </select>
+                    ) : participantStatusLabel(row.status)}
+                  </td>
+                  <td data-label="Kaynak">{sourceLabel(row.source)}</td>
+                  <td data-label="İşlem">
+                    {canWrite ? <button className="glass-btn-danger" type="button" onClick={() => setRemove(row)}>Sil</button> : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      <Pager page={page} total={list.meta.total} perPage={list.meta.perPage} onPage={setPage} />
+      {canWrite ? (
+        <form className="glass-form" onSubmit={(event) => void add(event)}>
+          <h3>Katılımcı ekle</h3>
+          <div className={styles.fields}>
+            <label className={styles.stack}>Ad<input name="first_name" /></label>
+            <label className={styles.stack}>Soyad<input name="last_name" /></label>
+            <label className={styles.stack}>E-posta<input name="email" type="email" /></label>
+            <label className={styles.stack}>Telefon<input name="phone" /></label>
+            <label className={styles.stack}>Ofis no<input name="office_id" inputMode="numeric" /></label>
+            <label className={styles.stack}>Danışman no<input name="user_id" inputMode="numeric" /></label>
+            <label className={styles.stack}>Not<input name="notes" /></label>
+          </div>
+          <button className="glass-btn" type="submit" disabled={busy}>{busy ? "Kaydediliyor…" : "Ekle"}</button>
+        </form>
+      ) : null}
+      <DeleteConfirm
+        open={remove !== null}
+        busy={busy}
+        message="Katılımcı silinecek."
+        onCancel={() => setRemove(null)}
+        onConfirm={() => {
+          if (!remove || busy) return;
+          setBusy(true);
+          educationCall(`trainings/${id}/participants/${remove.id}`, { method: "DELETE" })
+            .then(() => {
+              tell("Katılımcı silindi.");
+              setRemove(null);
+              list.reload();
+            })
+            .catch((reason) => tell(failureText(reason), true))
+            .finally(() => setBusy(false));
+        }}
+      />
+    </>
+  );
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}

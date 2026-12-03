@@ -1,0 +1,62 @@
+.screen {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.tabs,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.tabs {
+  margin: 0 0 12px;
+}
+
+.tabs button,
+.actions button,
+.fields input,
+.fields select,
+.fields textarea,
+.fields input[type="file"] {
+  min-height: var(--tap);
+  max-width: 100%;
+}
+
+.fields {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  margin: 0 0 12px;
+}
+
+.fields label,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.photo {
+  width: 72px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+}
+
+.steps {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--ux-navy);
+  font-weight: 600;
+}
+
+.lock {
+  color: var(--ux-red);
+  font-weight: 600;
+}
