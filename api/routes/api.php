@@ -48,6 +48,8 @@ Route::prefix('v1')->group(function () {
         ->whereNumber('externalId');
     Route::post('franchise/applications', [FranchiseApplicationController::class, 'store'])
         ->middleware('throttle:franchise-application');
+    Route::post('career/applications', [\App\Http\Controllers\Api\V1\CareerApplicationController::class, 'store'])->middleware('throttle:contact');
+    Route::post('appraisal-requests', [\App\Http\Controllers\Api\V1\AppraisalRequestController::class, 'store'])->middleware('throttle:contact');
     Route::get('consultant-applications/offices', [ConsultantApplicationController::class, 'offices']);
     Route::post('consultant-applications', [ConsultantApplicationController::class, 'store'])
         ->middleware('throttle:consultant-application');

@@ -34,6 +34,7 @@ return [
     ],
     'portal' => [
         'unavailable' => 'İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.',
+        'too_many' => 'Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.',
         'forbidden' => 'Bu işlem için yetkiniz yok.',
         'settings_forbidden' => 'Bu ayara erişim yetkiniz yok.',
         'city_required' => 'İl seçin.',

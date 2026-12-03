@@ -14,9 +14,13 @@ class ReonixClient
         return $this->send('get', $path, $data, $token);
     }
 
-    public function post(string $path, array $data = [], ?string $token = null): array
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, array{contents: string, filename: string, type: string}>  $files
+     */
+    public function post(string $path, array $data = [], ?string $token = null, array $files = []): array
     {
-        return $this->send('post', $path, $data, $token);
+        return $this->send('post', $path, $data, $token, $files);
     }
 
     public function put(string $path, array $data = [], ?string $token = null): array
@@ -29,7 +33,11 @@ class ReonixClient
         return $this->send('delete', $path, $data, $token);
     }
 
-    private function send(string $method, string $path, array $data, ?string $token): array
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, array{contents: string, filename: string, type: string}>  $files
+     */
+    private function send(string $method, string $path, array $data, ?string $token, array $files = []): array
     {
         $base = (string) config('reonix.base_url');
         $key = (string) config('reonix.portal_key');
@@ -37,15 +45,25 @@ class ReonixClient
             throw new ReonixException('unavailable');
         }
 
-        $request = $this->pending(15)
-            ->asJson()
+        $request = $this->pending($files === [] ? 15 : 60)
             ->withHeaders(['X-Portal-Key' => $key]);
         if ($token) {
             $request = $request->withToken($token);
         }
 
+        $url = $base.'/api/v1/integrations/portal/'.ltrim($path, '/');
+
         try {
-            $response = $request->{$method}($base.'/api/v1/integrations/portal/'.ltrim($path, '/'), $data);
+            if ($files !== []) {
+                foreach ($files as $name => $file) {
+                    $request = $request->attach($name, $file['contents'], $file['filename'], ['Content-Type' => $file['type']]);
+                }
+                $response = $request->send(strtoupper($method), $url, [
+                    'multipart' => $this->fields($data),
+                ]);
+            } else {
+                $response = $request->asJson()->{$method}($url, $data);
+            }
         } catch (\Throwable $e) {
             throw new ReonixException('unavailable');
         }

@@ -20,6 +20,8 @@ export type DeskRoute = {
   section: DeskSection;
   officeId: string | null;
   officeTab: OfficeTab | null;
+  /** Present only for a Başvurular named tab. Not an office tab. */
+  namedTab?: string;
 };
 
 const PENDING_STATUSES = new Set(["new", "pending", "submitted", "waiting", "open"]);
@@ -30,6 +32,11 @@ export function deskPath(
   officeTab?: OfficeTab | null,
 ): string {
   return deskPathWith(DESK_SECTION_DEFS, section, officeId, officeTab);
+}
+
+/** Named `id-or-tab` segment. The menu path stays `deskPath(section)` (the section root). */
+export function deskNamedTabPath(section: DeskSection, tab: string): string {
+  return deskPathWith(DESK_SECTION_DEFS, section, null, tab);
 }
 
 export function isOfficeTab(value: string | null | undefined): value is OfficeTab {
@@ -43,6 +50,7 @@ export function parseDeskParts(parts: string[] | undefined): DeskRoute | null {
     section: route.section as DeskSection,
     officeId: route.officeId,
     officeTab: route.officeTab as OfficeTab | null,
+    ...(route.namedTab ? { namedTab: route.namedTab } : {}),
   };
 }
 

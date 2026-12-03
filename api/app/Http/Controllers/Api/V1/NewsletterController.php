@@ -4,22 +4,21 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\NewsletterSubscriptionRequest;
-use App\Models\NewsletterSubscriber;
 use App\Services\CaptchaVerifier;
+use App\Services\ReonixException;
+use App\Services\ReonixInboxRelay;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Log;
 
 class NewsletterController extends Controller
 {
-    public function __construct(private readonly CaptchaVerifier $captcha)
-    {
+    public function __construct(
+        private readonly CaptchaVerifier $captcha,
+        private readonly ReonixInboxRelay $relay,
+    ) {
     }
 
     /**
-     * Stores a newsletter subscription from the homepage form.
-     *
-     * Re-submitting an address updates the stored name instead of creating a second
-     * row, so a double submit cannot duplicate the subscriber.
+     * Relays a newsletter signup. A duplicate address comes back from Reonix as 200 with the same id. Any 2xx is success.
      */
     public function store(NewsletterSubscriptionRequest $request): JsonResponse
     {
@@ -37,24 +36,19 @@ class NewsletterController extends Controller
             ], 422);
         }
 
-        $email = mb_strtolower(trim($request->string('email')->value()));
+        $name = trim($request->string('first_name')->value().' '.$request->string('last_name')->value());
 
-        $subscriber = NewsletterSubscriber::updateOrCreate(
-            ['email' => $email],
-            [
-                'first_name' => trim($request->string('first_name')->value()),
-                'last_name' => trim($request->string('last_name')->value()),
-                'locale' => $request->string('locale')->value(),
-                'ip_address' => $request->ip(),
-            ],
-        );
+        try {
+            $remote = $this->relay->deliver('inbox/newsletter', [
+                'full_name' => $name !== '' ? $name : null,
+                'email' => mb_strtolower(trim($request->string('email')->value())),
+                'payload' => ['locale' => $request->string('locale')->value()],
+                'source_site' => 'startkey',
+            ], $request->ip());
+        } catch (ReonixException $exception) {
+            return $this->relay->failed($exception);
+        }
 
-        Log::info('Newsletter subscription stored.', [
-            'subscriber_id' => $subscriber->id,
-            'locale' => $subscriber->locale,
-            'created' => $subscriber->wasRecentlyCreated,
-        ]);
-
-        return response()->json(['data' => ['id' => $subscriber->id]], 201);
+        return $this->relay->created($remote);
     }
 }

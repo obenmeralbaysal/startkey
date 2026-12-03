@@ -1,3 +1,18 @@
+## [2026-12-03]
+
+- **[Bugfix]**: Ofise Döndür onayı sayfa gövdesinde açılır. Kartın filtre ve yükseliş animasyonu sabit pencereyi görünümün dışına itmez. #3025
+- **[Portal]**: Başvurular tek menüdür. Franchise Müşterileri `/portal/desk/basvurular`, Danışman başvuruları `/portal/desk/basvurular/danisman-basvurulari` adresindedir. Eski `/portal/desk/adaylar` adresi kalıcı olarak yeni adrese gider. Ofise Döndür isteğe bağlı paket seçer. #3025
+- **[Bugfix]**: Genel Merkez bildirim zili 1024px ve üzerinde sayfanın sağ üstünde durur. Dar ekranda aynı tek zil araç çubuğunda kalır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
+- **[Portal]**: Genel Merkez masasının araç çubuğunda bildirim zili vardır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
+- **[Bugfix]**: Mobil gelen kutusu ve yorum ret penceresi sayfa gövdesinde açılır. Masaüstünde ret paneli satırın altında tam genişliktedir. Aday listesinde başvuru durumu kolonu ve filtresi yoktur; olay satırı kalır. Görüşme ve hatırlatma metni olayın `to` ve `note` alanındandır. Eski eğitim değeri listeden seçilemez. Yeni adayda doğum tarihi ve geliş kaynağı detayı isteğe bağlıdır. Bülten sözleşmesi Reonix hız sınırını ve aynı e-postanın `200` cevabını yazar. #3025
+
+## [2026-12-02]
+
+- **[Bugfix]**: Form iletimi ziyaretçi adresini `client_ip` olarak gönderir. Reonix `429` cevabı aynı durum ve Türkçe mesajla döner; yerel kayıt yazılmaz. Kariyer ve ekspertiz hata metni, istekte dil yoksa uygulama dilinden bağımsız Türkçedir. #3025
+- **[Portal]**: İletişim, bülten, eğitim, kariyer ve ekspertiz gönderimleri yerel satır yazmadan Reonix'e iletilir. Eğitim ve geliş kaynağı seçenekleri `hq/p4/options` ucundan gelir. Hatırlatma alanına panel bildirimi notu eklendi. #3025
+- **[Portal]**: Gelen kutusu kopyası portal anahtarıyla `integrations/portal` uçlarına gider; ziyaretçi adresi `client_ip` olur ve ağ kimliği gönderilmez. Satış uzmanı atanabilir listeden seçilir. Kariyer ve ekspertiz rozetleri kutu sayaçlarındandır. Ad, e-posta ve telefon ayrı filtrelenir. #3025
+- **[Portal]**: Genel Merkez masasına Gelen Kutusu, Franchise Müşterileri ve Danışman Müşteri Yorumları eklendi. İletişim, bülten ve eğitim formları yerel kaydı tutup portala iletir. Kariyer ve ekspertiz için public API eklendi. #3025
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.

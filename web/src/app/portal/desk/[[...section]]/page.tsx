@@ -23,7 +23,7 @@ export default async function DeskPage({
         </main>
       }
     >
-      <DeskApp section={route.section} officeId={route.officeId} officeTab={route.officeTab} />
+      <DeskApp section={route.section} officeId={route.officeId} officeTab={route.officeTab} namedTab={route.namedTab ?? null} />
     </Suspense>
   );
 }

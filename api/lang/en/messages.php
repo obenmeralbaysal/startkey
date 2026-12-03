@@ -34,6 +34,7 @@ return [
     ],
     'portal' => [
         'unavailable' => 'The request could not be completed. Please try again.',
+        'too_many' => 'Too many attempts were made. Please try again shortly.',
         'forbidden' => 'You are not allowed to do this.',
         'settings_forbidden' => 'You do not have access to this setting.',
         'city_required' => 'Select a city.',

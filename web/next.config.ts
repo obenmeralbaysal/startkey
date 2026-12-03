@@ -43,6 +43,13 @@ const nextConfig: NextConfig = {
   // rendered in one piece, exactly as the reference serves it.
   htmlLimitedBots: /.*/,
 
+  async redirects() {
+    return [
+      { source: "/portal/desk/adaylar", destination: "/portal/desk/basvurular", permanent: true },
+      { source: "/portal/desk/adaylar/:id", destination: "/portal/desk/basvurular/:id", permanent: true },
+    ];
+  },
+
   async rewrites() {
     return [
       {

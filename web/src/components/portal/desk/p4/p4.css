@@ -1,0 +1,97 @@
+.p4-screen,
+.p4-sheet {
+  min-width: 0;
+}
+
+.p4-screen button,
+.p4-screen .glass-btn,
+.p4-screen .glass-btn-lite,
+.p4-screen input,
+.p4-screen select,
+.p4-screen textarea,
+.p4-sheet button,
+.p4-sheet .glass-btn,
+.p4-sheet .glass-btn-lite,
+.p4-sheet input,
+.p4-sheet select,
+.p4-sheet textarea {
+  min-height: var(--tap);
+  max-width: 100%;
+}
+
+@media (max-width: 719px) {
+  .p4-screen .p4-tap,
+  .p4-sheet .p4-tap {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: var(--tap);
+    min-height: var(--tap);
+  }
+
+  .p4-screen .ux-table td a.p4-tap,
+  .p4-sheet .ux-table td a.p4-tap {
+    padding-inline: 12px;
+    border-radius: var(--r-sm);
+    color: var(--accent);
+    line-height: 1.2;
+    text-decoration: none;
+  }
+}
+
+.p4-tabs,
+.p4-actions,
+.p4-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.p4-tabs {
+  margin-bottom: 12px;
+}
+
+.p4-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(16rem, 0.8fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.p4-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.p4-reject {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.p4-reject textarea {
+  width: 100%;
+  min-height: calc(var(--tap) * 2);
+}
+
+.p4-done > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  cursor: pointer;
+}
+
+@media (max-width: 719px) {
+  .p4-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

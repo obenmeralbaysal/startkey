@@ -234,15 +234,15 @@ Superadmin aynı CMS tablolarına (`cms_articles`, `cms_people`, `cms_pages`, `c
 
 **Mevcut Durum:**
 
-Başarı, doğrulama, hız sınırı ve genel hata metinleri `web/src/content/public-form-status.ts` içinde tutulur. Referans sitenin canlı sisteme gönderim sonrası gösterdiği metinler gözlemlenemediği için bu dizeler proje içinde yazılmıştır. Gönderimler `contact_messages`, `training_applications`, `franchise_applications` ve `listing_inquiries` tablolarına yazılır; e-posta veya CRM iletimi yoktur.
+Başarı, doğrulama, hız sınırı ve genel hata metinleri `web/src/content/public-form-status.ts` içinde tutulur. Referans sitenin canlı sisteme gönderim sonrası gösterdiği metinler gözlemlenemediği için bu dizeler proje içinde yazılmıştır. İletişim, bülten ve eğitim başvurusu yeni satır yazmaz; kayıt Reonix gelen kutusuna gider. Franchise başvurusu yerel satır da yazar. Portal bağlantısı varken ilan talebi Reonix'tedir.
 
 **Geçici Olmasının Nedeni:**
 
-Referans sitenin gerçek post-submit metinleri public olarak kaydedilemedi. İletişim, bülten, eğitim başvurusu ve danışman yorumu StartKey veritabanında kalır. Franchise ve danışman başvurusu Reonix’e gider. Portal bağlantısı varken ilan talebi Reonix’te kişi ve talep olur; yerel `listing_inquiries` satırı yazılmaz. Bağlantı yoksa yerel satır kalır.
+Referans sitenin gerçek post-submit metinleri public olarak kaydedilemedi. İletişim, bülten ve eğitim başvurusu StartKey veritabanına yeni satır yazmaz; kayıt Reonix'tedir. Danışman yorumu StartKey veritabanında kalır. Franchise ve danışman başvurusu Reonix’e gider. Portal bağlantısı varken ilan talebi Reonix’te kişi ve talep olur; yerel `listing_inquiries` satırı yazılmaz. Bağlantı yoksa yerel satır kalır.
 
 **Gelecekteki Implementasyon:**
 
-Referans sitedeki gerçek sonuç metinleri gözlemlendiğinde bu dosyadaki dizeler birebir değiştirilecektir. İletim hedefi netleşince kayıtlar o sisteme aktarılacaktır.
+Referans sitedeki gerçek sonuç metinleri gözlemlendiğinde bu dosyadaki dizeler birebir değiştirilecektir.
 
 **Durum:** Açık
 
@@ -305,7 +305,7 @@ Kapsam:
 * İlan detay iletişim formu (`TD-007`)
 * Danışman yorum formu (`TD-013`)
 
-Gönderimler şu an yerel tablolara da yazılır (`newsletter_subscribers`, `contact_messages`, `training_applications`, `franchise_applications`, `consultant_comments`). Franchise ve danışman başvurusu ayrıca Reonix’e gider. İletişim, bülten, eğitim başvurusu ve danışman yorumu StartKey veritabanında kalır. Portal bağlantısı varken ilan talebi yalnızca Reonix’e gider.
+İletişim, bülten ve eğitim başvurusu yerel tabloya yeni satır yazmaz; kayıt Reonix gelen kutusundadır. Eski satırlar durur. Franchise başvurusu ve danışman yorumu yerel tabloda kalır (`franchise_applications`, `consultant_comments`). Franchise ve danışman başvurusu Reonix’e gider. Portal bağlantısı varken ilan talebi yalnızca Reonix’e gider.
 
 **Geçici Olmasının Nedeni:**
 

@@ -34,6 +34,7 @@ return [
     ],
     'portal' => [
         'unavailable' => 'Der Vorgang konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.',
+        'too_many' => 'Es wurden zu viele Versuche unternommen. Bitte versuchen Sie es etwas später erneut.',
         'forbidden' => 'Sie dürfen diesen Vorgang nicht ausführen.',
         'settings_forbidden' => 'Sie haben keinen Zugriff auf diese Einstellung.',
         'city_required' => 'Wählen Sie eine Stadt.',
