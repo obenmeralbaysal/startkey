@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   applicationOpenLabel,
+  canWriteEducation,
   currentYearPeriod,
   errorMessage,
   flattenFields,
@@ -24,6 +25,18 @@ import {
   trainingErrors,
   videoUrlError,
 } from "./education.ts";
+
+test("education writes follow the desk proxy", () => {
+  assert.equal(canWriteEducation({ is_admin: true }), true);
+  assert.equal(canWriteEducation({ is_admin: true, role: "franchise_staff" }), true);
+  assert.equal(canWriteEducation({ role: "franchise_admin" }), true);
+  assert.equal(canWriteEducation({ role_slug: "franchise_admin" }), true);
+  assert.equal(canWriteEducation({ data: { user: { role: "franchise_admin" } } }), true);
+  assert.equal(canWriteEducation({ role: "franchise_staff" }), false);
+  assert.equal(canWriteEducation({ role_slug: "franchise_staff" }), false);
+  assert.equal(canWriteEducation({ role: "owner" }), false);
+  assert.equal(canWriteEducation(null), false);
+});
 
 test("locale text prefers Turkish and rows come from the desk envelope", () => {
   assert.equal(localeText({ tr: "Seminer", en: "Seminar" }), "Seminer");

@@ -2,23 +2,23 @@
 
 Faz 1 (ana sayfa) kapsamında bilerek geçici bırakılan uygulamalar.
 
-### TD-028 — Public eğitim başvurusu P13 katılımcı ucuna bağlı değil
+### TD-028 — Public eğitim başvurusu Reonix katılımcı ucuna bağlı
 
 **Alan:** Portal / Eğitim
 
 **Mevcut Durum:**
 
-HQ katılımcı ekleme `POST portal/desk/education/trainings/{id}/participants` üzerinden Reonix `desk/trainings/{id}/participants` yoluna gider. Public `TrainingApplication` ve gelen kutusu bu uca yazmaz.
+HQ katılımcı ekleme `POST portal/desk/education/trainings/{id}/participants` üzerinden Reonix `desk/trainings/{id}/participants` yoluna gider. Public `TrainingApplication` satırı oluşunca `created` kancası Reonix `POST content/trainings/{external_id}/applications` yoluna ad, soyad, e-posta ve telefon gönderir. Gelen kutusu aynı modeli yazdığı için aynı kancaya girer. Kapasite denetlenmez. Reonix hatası yerel kaydı bozmaz.
 
 **Geçici Olmasının Nedeni:**
 
-P13 sözleşmesi public controller ve site/CMS dosyalarına dokunulmamasını ister. Bağlama sonraki iş olarak bırakıldı.
+P13 sözleşmesi public controller ve site/CMS dosyalarına dokunulmamasını isterdi. Bağ, controller değişmeden `TrainingApplication::created` ile kuruldu.
 
 **Gelecekteki Implementasyon:**
 
-Public form ve P4 gelen kutusu, mevcut public controller'lar değişmeden bu katılımcı ucuna bağlanır. Ayrıntı `docs/egitim-odul-kulup.md`.
+Uygulandı. Public form ve P4 gelen kutusu, mevcut public controller'lar değişmeden bu katılımcı ucuna gider. Ayrıntı `docs/egitim-odul-kulup.md`.
 
-**Durum:** Açık
+**Durum:** Çözüldü
 
 ### TD-027 — Ofis içi talep havuzu yok
 

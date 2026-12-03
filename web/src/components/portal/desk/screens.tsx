@@ -12,6 +12,7 @@ import { DuesApp } from "@/components/portal/dues";
 import { useOffice } from "@/components/portal/office/ui";
 import type { DeskSection, OfficeTab } from "@/lib/desk-routes";
 import type { HqDeskAccount } from "@/lib/desk-shell";
+import { canWriteEducation } from "@/lib/education";
 import type { Locale } from "@/lib/locales";
 
 export type DeskScreenProps = {
@@ -31,9 +32,9 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   danismanlar: ({ canWrite }) => (canWrite ? <DeskConsultants /> : <DeskDenied />),
   portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolios /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
-  egitim: ({ canWrite, notice }) => <EducationDesk canWrite={canWrite} notice={notice} />,
-  oduller: ({ canWrite, notice, user }) => <AwardsDesk canWrite={canWrite} notice={notice} isAdmin={user.is_admin} />,
-  kulupler: ({ canWrite, notice }) => <ClubsDesk canWrite={canWrite} notice={notice} />,
+  egitim: ({ notice, user }) => <EducationDesk canWrite={canWriteEducation(user)} notice={notice} />,
+  oduller: ({ notice, user }) => <AwardsDesk canWrite={canWriteEducation(user)} notice={notice} isAdmin={user.is_admin} />,
+  kulupler: ({ notice, user }) => <ClubsDesk canWrite={canWriteEducation(user)} notice={notice} />,
 };
 
 export function DeskScreen({

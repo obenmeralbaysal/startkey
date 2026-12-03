@@ -81,7 +81,9 @@ export function PeriodicAwards({
         </div>
       ) : null}
       <Pager page={page} total={list.meta.total} perPage={list.meta.perPage} onPage={setPage} />
-      <AwardWizard open={wizard} categories={categories.rows} notice={notice} onClose={() => setWizard(false)} onSaved={() => { setBanner({ message: "Ödül kaydedildi.", error: false }); list.reload(); }} />
+      {canWrite ? (
+        <AwardWizard open={wizard} categories={categories.rows} notice={notice} onClose={() => setWizard(false)} onSaved={() => { setBanner({ message: "Ödül kaydedildi.", error: false }); list.reload(); }} />
+      ) : null}
       {grantFor ? (
         <GrantForm
           row={grantFor}

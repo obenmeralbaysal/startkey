@@ -14,9 +14,11 @@ Kulüp logosu `multipart` alan `logo` (png, jpg, webp, en fazla 2 MB) ile kulüp
 
 Vekil kapısı süper admin (`is_admin`) ve `franchise_admin` yazmasına izin verecek şekilde durur. `franchise_staff` ve ofis rolleri vekilde de 403 alır. `franchise_admin` yazması, P2'de middleware'e eklenen tek satırlık izne bağlıdır. Bu paket o satırı eklemez. İzin gelene kadar franchise admin yazma istekleri oturum middleware'inde kalır.
 
+`Eğitim/Seminer`, `Ödüller` ve `Kulüpler` menüde kalır (`adminOnly` false). `franchise_staff` listeleri, detayı, katılımcıları ve dışa aktarmayı açar. Yazma düğmeleri `canWriteEducation` ile gizlenir: `is_admin` veya `franchise_admin` yazar, `franchise_staff` salt okur.
+
 ## Public form
 
-StartKey public `TrainingApplication` akışı ve gelen kutusu bu pakette `POST desk/trainings/{id}/participants` ucuna bağlanmaz. Bağlama sonraki iştir. Public controller'lar ve site/CMS dosyaları değişmedi.
+`TrainingApplication` satırı oluşunca `TrainingApplication::created` kancası Reonix `POST /api/v1/integrations/portal/content/trainings/{external_id}/applications` yoluna `first_name`, `last_name`, `email` ve `phone` gönderir. Kapasite denetlenmez. Reonix 404, 5xx veya bağlantı hatası yerel başvuruyu değiştirmez; log yalnız başvuru kimliği ve `external_id` tutar. `base_url` veya `portal_key` boşsa çağrı yapılmaz. Public controller ve site/CMS dosyaları değişmedi. Kanca, public form ile gelen kutusu dahil her yeni satırı kapsar.
 
 ## Hakediş silme yolu
 

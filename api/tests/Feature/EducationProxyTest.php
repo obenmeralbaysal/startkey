@@ -102,6 +102,8 @@ class EducationProxyTest extends TestCase
             ]),
         ]);
 
+        $this->callWith($cookie)->getJson('/api/v1/portal/desk/education/trainings')->assertOk();
+        $this->callWith($cookie)->getJson('/api/v1/portal/desk/education/awards')->assertOk();
         $this->callWith($cookie)->getJson('/api/v1/portal/desk/education/clubs')->assertOk();
         $this->callWith($cookie)->postJson('/api/v1/portal/desk/education/clubs', [
             'name' => ['tr' => 'Kulüp'],

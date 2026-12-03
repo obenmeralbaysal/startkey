@@ -24,6 +24,12 @@ export const CALC_RULES = [
 
 export type EducationRow = Record<string, unknown>;
 
+/** Desk education writes: super admin or franchise_admin. franchise_staff stays read-only. */
+export function canWriteEducation(user: unknown): boolean {
+  if (educationWriter(user)) return true;
+  return educationWriter(nestedEducationUser(user));
+}
+
 const KIND_LABEL: Record<string, string> = {
   egitim: "Eğitim",
   seminer: "Seminer",
@@ -264,6 +270,25 @@ export function ownClubs(payload: unknown): OwnClub[] {
     name: localeText(row.name) || localeText(row.title),
     kind: row.kind === "periodic" ? "Dönemsel" : row.kind === "unlimited" ? "Süresiz" : kindLabel(row.kind),
   }));
+}
+
+function educationWriter(user: unknown): boolean {
+  if (!user || typeof user !== "object" || Array.isArray(user)) return false;
+  const record = user as Record<string, unknown>;
+  if (record.is_admin === true) return true;
+  return record.role === "franchise_admin" || record.role_slug === "franchise_admin";
+}
+
+function nestedEducationUser(user: unknown): unknown {
+  if (!user || typeof user !== "object" || Array.isArray(user)) return null;
+  const record = user as Record<string, unknown>;
+  const data = record.data;
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    const nested = data as Record<string, unknown>;
+    if (nested.user && typeof nested.user === "object") return nested.user;
+  }
+  if (record.user && typeof record.user === "object" && !Array.isArray(record.user)) return record.user;
+  return null;
 }
 
 function record(value: unknown): EducationRow {

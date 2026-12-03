@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\TrainingApplication;
+use App\Services\TrainingParticipantForwarder;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -58,6 +60,10 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('consultant-comment', function (Request $request) {
             return Limit::perMinute(5)->by($request->ip());
+        });
+
+        TrainingApplication::created(function (TrainingApplication $application): void {
+            app(TrainingParticipantForwarder::class)->forward($application);
         });
     }
 }
