@@ -211,3 +211,17 @@ export function text(row: OfficeRecord, keys: string[]): string {
   }
   return String(row.id ?? "");
 }
+
+export type AdvisorOption = { id: number; name: string };
+
+export function advisorsFromTeam(payload: unknown): AdvisorOption[] {
+  return rows(payload).flatMap((row) => {
+    const id = Number(row.id ?? row.user_id ?? 0);
+    if (!id) return [];
+    const first = typeof row.first_name === "string" ? row.first_name.trim() : "";
+    const last = typeof row.last_name === "string" ? row.last_name.trim() : "";
+    const person = `${first} ${last}`.trim();
+    const email = typeof row.email === "string" ? row.email.trim() : "";
+    return [{ id, name: person || email || String(id) }];
+  });
+}

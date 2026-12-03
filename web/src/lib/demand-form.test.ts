@@ -7,6 +7,7 @@ import {
   demandFormBlocks,
   demandPayload,
   emptyDemandDraft,
+  officeDemandQuery,
   parseDemandAttributes,
   toggleCategoryId,
 } from "./demand-form.ts";
@@ -93,6 +94,27 @@ test("voice draft fills the form without requiring missing fields", () => {
   assert.equal(filled.notes, "dikte");
   assert.equal(filled.attributes[0]?.definition_id, 87);
   assert.deepEqual(demandFormBlocks(filled), []);
+});
+
+test("optional purpose, roi, pets, and building age stay off the payload until set", () => {
+  const empty = demandPayload(emptyDemandDraft());
+  assert.equal(empty.purpose, undefined);
+  assert.equal(empty.roi_years, undefined);
+  assert.equal(empty.pets, undefined);
+  assert.equal(empty.max_building_age, undefined);
+  const body = demandPayload({
+    ...emptyDemandDraft(),
+    purpose: "yatirim",
+    roi_years: 7,
+    pets: "hayir",
+    max_building_age: 10,
+  });
+  assert.equal(body.purpose, "yatirim");
+  assert.equal(body.roi_years, 7);
+  assert.equal(body.pets, "hayir");
+  assert.equal(body.max_building_age, 10);
+  assert.equal(demandPayload({ ...emptyDemandDraft(), max_building_age: null }).max_building_age, undefined);
+  assert.equal(officeDemandQuery({ purpose: "kullanim", roi_years: "4", pets: "", max_building_age: "10+" }), "demands?purpose=kullanim&roi_years=4&max_building_age=10%2B");
 });
 
 test("attribute schema path uses demand context and parses definitions", () => {

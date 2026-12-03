@@ -1,4 +1,6 @@
 export type DemandType = "" | "sale" | "rent";
+export type DemandPurpose = "" | "yatirim" | "kullanim";
+export type DemandPets = "" | "farketmez" | "evet" | "hayir";
 
 export type DemandLocation = {
   city_id: number | null;
@@ -36,6 +38,10 @@ export type DemandDraft = {
   price_is_deal_breaker: boolean;
   size_is_deal_breaker: boolean;
   duration_days: number | null;
+  purpose: DemandPurpose;
+  roi_years: number | null;
+  pets: DemandPets;
+  max_building_age: number | "10+" | null;
   notes: string;
   match_network: boolean;
   attributes: DemandAttributeValue[];
@@ -63,6 +69,10 @@ export function emptyDemandDraft(matchNetwork = false): DemandDraft {
     price_is_deal_breaker: false,
     size_is_deal_breaker: false,
     duration_days: DEFAULT_DEMAND_DURATION_DAYS,
+    purpose: "",
+    roi_years: null,
+    pets: "",
+    max_building_age: null,
     notes: "",
     match_network: matchNetwork,
     attributes: [],
@@ -120,6 +130,12 @@ export function demandPayload(draft: DemandDraft): Record<string, unknown> {
   if (draft.price_is_deal_breaker) body.price_is_deal_breaker = true;
   if (draft.size_is_deal_breaker) body.size_is_deal_breaker = true;
   assignInteger(body, "duration_days", draft.duration_days);
+  if (draft.purpose === "yatirim" || draft.purpose === "kullanim") body.purpose = draft.purpose;
+  if (draft.roi_years != null && draft.roi_years >= 1 && draft.roi_years <= 50) body.roi_years = Math.round(draft.roi_years);
+  if (draft.pets === "farketmez" || draft.pets === "evet" || draft.pets === "hayir") body.pets = draft.pets;
+  if (typeof draft.max_building_age === "number" && draft.max_building_age >= 1 && draft.max_building_age <= 10) {
+    body.max_building_age = Math.round(draft.max_building_age);
+  }
   if (draft.notes.trim()) body.notes = draft.notes.trim();
   const attributes = draft.attributes.filter(attributeFilled).map((row) => ({
     definition_id: row.definition_id,
@@ -153,6 +169,16 @@ export function applyDemandVoiceDraft(draft: DemandDraft, resolved: unknown): De
   if (maxSize != null) next.max_size = maxSize;
   const duration = asNumber(resolved.duration_days);
   if (duration != null) next.duration_days = Math.round(duration);
+  if (resolved.purpose === "yatirim" || resolved.purpose === "kullanim") next.purpose = resolved.purpose;
+  const roi = asNumber(resolved.roi_years);
+  if (roi != null) next.roi_years = Math.round(roi);
+  if (resolved.pets === "farketmez" || resolved.pets === "evet" || resolved.pets === "hayir") next.pets = resolved.pets;
+  if (resolved.max_building_age === "10+") next.max_building_age = "10+";
+  else if (resolved.max_building_age === null) next.max_building_age = null;
+  else {
+    const age = asNumber(resolved.max_building_age);
+    if (age != null) next.max_building_age = Math.round(age);
+  }
   if (typeof resolved.notes === "string" && resolved.notes.trim()) next.notes = resolved.notes;
   if (typeof resolved.match_network === "boolean") next.match_network = resolved.match_network;
   const attributes = attributesFrom(resolved.attributes);
@@ -299,6 +325,50 @@ function textOf(row: Record<string, unknown>, keys: string[]): string {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return "";
+}
+
+export type OfficeDemandFilters = {
+  purpose: string;
+  roi_years: string;
+  pets: string;
+  max_building_age: string;
+};
+
+export const OFFICE_DEMAND_FILTER_DEFAULTS: OfficeDemandFilters = {
+  purpose: "",
+  roi_years: "",
+  pets: "",
+  max_building_age: "",
+};
+
+export function officeDemandQuery(values: OfficeDemandFilters): string {
+  const params = new URLSearchParams();
+  if (values.purpose === "yatirim" || values.purpose === "kullanim") params.set("purpose", values.purpose);
+  if (values.pets === "farketmez" || values.pets === "evet" || values.pets === "hayir") params.set("pets", values.pets);
+  const roi = Number(values.roi_years);
+  if (values.roi_years.trim() !== "" && Number.isInteger(roi) && roi >= 1 && roi <= 50) params.set("roi_years", String(roi));
+  if (values.max_building_age === "10+") params.set("max_building_age", "10+");
+  const age = Number(values.max_building_age);
+  if (values.max_building_age.trim() !== "" && Number.isInteger(age) && age >= 1 && age <= 10) params.set("max_building_age", String(age));
+  const query = params.toString();
+  return query ? `demands?${query}` : "demands";
+}
+
+export function demandChoiceLabel(kind: "purpose" | "pets" | "age", value: unknown): string {
+  if (kind === "purpose") {
+    if (value === "yatirim") return "Yatırım";
+    if (value === "kullanim") return "Kullanım";
+  }
+  if (kind === "pets") {
+    if (value === "farketmez") return "Farketmez";
+    if (value === "evet") return "Evet";
+    if (value === "hayir") return "Hayır";
+  }
+  if (kind === "age") {
+    const age = typeof value === "number" ? value : Number(value);
+    if (Number.isInteger(age) && age >= 1 && age <= 10) return String(age);
+  }
+  return "—";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

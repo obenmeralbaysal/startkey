@@ -46,6 +46,12 @@
   max-width: 100%;
 }
 
+.sk-filter-after {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .sk-error-note {
   display: flex;
   flex-wrap: wrap;

@@ -105,6 +105,68 @@ class ReonixClient
         }
     }
 
+    /**
+     * Office user API multipart forward. Token and X-Office-Id match OfficeProxyController.
+     *
+     * @param  array<string, array{contents: string, filename: string, type: string}>  $files
+     */
+    public function forwardFile(string $method, string $path, array $files, ?string $token, ?string $officeId): Response
+    {
+        $base = (string) config('reonix.base_url');
+        if ($base === '') {
+            throw new ReonixException('unavailable');
+        }
+
+        $pending = $this->pending(60);
+        if ($token) {
+            $pending = $pending->withToken($token);
+        }
+        if ($officeId !== null && $officeId !== '') {
+            $pending = $pending->withHeaders(['X-Office-Id' => $officeId]);
+        }
+        foreach ($files as $name => $file) {
+            $pending = $pending->attach($name, $file['contents'], $file['filename'], ['Content-Type' => $file['type']]);
+        }
+
+        try {
+            return $pending->send(strtoupper($method), $base.'/api/v1/'.ltrim($path, '/'), [
+                'multipart' => [],
+            ]);
+        } catch (\Throwable $e) {
+            throw new ReonixException('unavailable');
+        }
+    }
+
+    /**
+     * HQ desk group: portal key plus the session token. Returns the raw response so xlsx can pass through.
+     *
+     * @param  array<string, scalar>  $query
+     * @param  array<string, string>  $headers
+     */
+    public function portalRaw(string $method, string $path, array $query = [], ?string $token = null, array $headers = []): Response
+    {
+        $base = (string) config('reonix.base_url');
+        $key = (string) config('reonix.portal_key');
+        if ($base === '' || $key === '') {
+            throw new ReonixException('unavailable');
+        }
+
+        $pending = $this->pending(60)->withHeaders(array_merge(['X-Portal-Key' => $key], $headers));
+        if ($token) {
+            $pending = $pending->withToken($token);
+        }
+        $url = $base.'/api/v1/integrations/portal/'.ltrim($path, '/');
+        if ($query !== []) {
+            $url .= '?'.http_build_query($query);
+        }
+
+        try {
+            return $pending->send(strtoupper($method), $url);
+        } catch (\Throwable $e) {
+            throw new ReonixException('unavailable');
+        }
+    }
+
     private function pending(int $timeout): PendingRequest
     {
         $pending = Http::acceptJson()->connectTimeout(3)->timeout($timeout);

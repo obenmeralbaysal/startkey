@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { EmptyState, ErrorNote, FilterBar } from "@/components/portal/common";
 import { canDeleteRecords, roleOf } from "@/components/portal/office/access";
 import { isRecord, officeCall, one, rows, text, type OfficeRecord } from "@/components/portal/office/api";
-import { ConfirmButton, ConfirmDialog, PageFrame, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
+import { ConfirmButton, ConfirmDialog, PageFrame, RecordTable, RecordView, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 import { VoiceDraft } from "@/components/portal/office/work";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
@@ -14,9 +15,12 @@ import {
   applyDemandVoiceDraft,
   demandAttributeSchemaPath,
   demandFormBlocks,
+  demandChoiceLabel,
   demandPayload,
   emptyDemandDraft,
   emptyLocation,
+  OFFICE_DEMAND_FILTER_DEFAULTS,
+  officeDemandQuery,
   parseDemandAttributes,
   toggleCategoryId,
   type DemandAttributeDef,
@@ -59,12 +63,80 @@ export function DemandMissing() {
 export function DemandList() {
   const { locale } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
-  const list = useData("demands");
   return (
     <PageFrame title={copy.demands} action={<Link className="ux-create" href={withLang("/portal/office/demands/new", locale)}>+ {copy.newDemand}</Link>}>
-      <RecordTable rows={rows(list.data)} loading={list.data === undefined} href={(row) => withLang(`/portal/office/demands/${row.id}`, locale)} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
+      <FilterBar
+        filterKey="office-demands"
+        defaults={OFFICE_DEMAND_FILTER_DEFAULTS}
+        after={({ values }) => <DemandRows path={officeDemandQuery(values)} />}
+      >
+        {({ values, setValues }) => (
+          <>
+            <label className="ux-field">
+              <span>Talep Amacı</span>
+              <select value={values.purpose} onChange={(event) => setValues({ ...values, purpose: event.target.value })}>
+                <option value="">Tümü</option>
+                <option value="yatirim">Yatırım</option>
+                <option value="kullanim">Kullanım</option>
+              </select>
+            </label>
+            <label className="ux-field">
+              <span>ROI (yıl)</span>
+              <input type="number" min={1} max={50} value={values.roi_years} onChange={(event) => setValues({ ...values, roi_years: event.target.value })} />
+            </label>
+            <label className="ux-field">
+              <span>Evcil Hayvan</span>
+              <select value={values.pets} onChange={(event) => setValues({ ...values, pets: event.target.value })}>
+                <option value="">Tümü</option>
+                <option value="farketmez">Farketmez</option>
+                <option value="evet">Evet</option>
+                <option value="hayir">Hayır</option>
+              </select>
+            </label>
+            <label className="ux-field">
+              <span>Maksimum Bina Yaşı</span>
+              <select value={values.max_building_age} onChange={(event) => setValues({ ...values, max_building_age: event.target.value })}>
+                <option value="">Tümü</option>
+                {Array.from({ length: 10 }, (_, index) => String(index + 1)).map((age) => <option key={age} value={age}>{age}</option>)}
+                <option value="10+">10+</option>
+              </select>
+            </label>
+          </>
+        )}
+      </FilterBar>
     </PageFrame>
   );
+}
+
+function DemandRows({ path }: { path: string }) {
+  const { officeId, locale } = useOffice();
+  const copy = PORTAL_UX_COPY[locale];
+  const [data, setData] = useState<unknown>(undefined);
+  const [failed, setFailed] = useState("");
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setFailed("");
+    setData(undefined);
+    officeCall(path, officeId)
+      .then((payload) => {
+        if (!cancelled) setData(payload);
+      })
+      .catch((error: Error) => {
+        if (!cancelled) {
+          setData(null);
+          setFailed(error.message || "Talepler yüklenemedi.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [path, officeId, version]);
+  if (failed) return <ErrorNote message={failed} onRetry={() => setVersion((value) => value + 1)} />;
+  if (data === undefined) return <Skeleton label="Talepler yükleniyor" />;
+  const list = rows(data);
+  if (list.length === 0) return <EmptyState message={path === "demands" ? "Talep yok." : "Bu filtreyle talep yok."} />;
+  return <RecordTable rows={list} href={(row) => withLang(`/portal/office/demands/${row.id}`, locale)} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />;
 }
 
 export function useMergedDemandAttributes(categoryIds: number[]): DemandAttributeDef[] {
@@ -271,6 +343,32 @@ export function DemandForm() {
           <input type="checkbox" checked={draft.size_is_deal_breaker} onChange={(event) => setDraft((current) => ({ ...current, size_is_deal_breaker: event.target.checked }))} />
         </label>
         <label className="ux-field"><span>Süre (gün)</span><input type="number" min={1} max={365} value={draft.duration_days ?? ""} onChange={(event) => setDraft((current) => ({ ...current, duration_days: optionalNumber(event.target.value) }))} /></label>
+        <label className="ux-field">
+          <span>Talep Amacı</span>
+          <select value={draft.purpose} onChange={(event) => setDraft((current) => ({ ...current, purpose: event.target.value === "yatirim" || event.target.value === "kullanim" ? event.target.value : "" }))}>
+            <option value="">Seçilmedi</option>
+            <option value="yatirim">Yatırım</option>
+            <option value="kullanim">Kullanım</option>
+          </select>
+        </label>
+        <label className="ux-field"><span>ROI (yıl)</span><input type="number" min={1} max={50} value={draft.roi_years ?? ""} onChange={(event) => setDraft((current) => ({ ...current, roi_years: optionalNumber(event.target.value) }))} /></label>
+        <label className="ux-field">
+          <span>Evcil Hayvan</span>
+          <select value={draft.pets} onChange={(event) => setDraft((current) => ({ ...current, pets: event.target.value === "farketmez" || event.target.value === "evet" || event.target.value === "hayir" ? event.target.value : "" }))}>
+            <option value="">Seçilmedi</option>
+            <option value="farketmez">Farketmez</option>
+            <option value="evet">Evet</option>
+            <option value="hayir">Hayır</option>
+          </select>
+        </label>
+        <label className="ux-field">
+          <span>Maksimum Bina Yaşı</span>
+          <select value={draft.max_building_age == null ? "" : String(draft.max_building_age)} onChange={(event) => setDraft((current) => ({ ...current, max_building_age: event.target.value === "10+" ? "10+" : optionalNumber(event.target.value) }))}>
+            <option value="">Seçilmedi</option>
+            {Array.from({ length: 10 }, (_, index) => String(index + 1)).map((age) => <option key={age} value={age}>{age}</option>)}
+            <option value="10+">10+</option>
+          </select>
+        </label>
         {attributeDefs.map((def) => (
           <DemandAttributeField key={def.id} def={def} value={draft.attributes.find((row) => row.definition_id === def.id)} onChange={setAttribute} />
         ))}
@@ -326,6 +424,7 @@ export function DemandDetail({ id }: { id: string }) {
     <section className="glass-card">
       <h2>Talep</h2>
       <RecordView value={item.data} />
+      <DemandCriteria record={record} />
       <div className="glass-actions">
         <button className="glass-btn-lite" type="button" onClick={() => { setResult("success"); setNote(""); setCloseOpen(true); }}>Kapat</button>
         {canDeleteRecords(roleOf(office)) ? <ConfirmButton label="Sil" message="Talep kalıcı olarak silinir." onConfirm={() => officeCall(`demands/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/demands"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
@@ -345,5 +444,24 @@ export function DemandDetail({ id }: { id: string }) {
         </label>
       </ConfirmDialog>
     </section>
+  );
+}
+
+function ownText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function DemandCriteria({ record }: { record: OfficeRecord | null }) {
+  if (!record) return null;
+  const purpose = ownText(record.purpose_label) || demandChoiceLabel("purpose", record.purpose);
+  const pets = ownText(record.pets_label) || demandChoiceLabel("pets", record.pets);
+  const age = ownText(record.max_building_age_label) || (record.max_building_age == null ? "—" : demandChoiceLabel("age", record.max_building_age));
+  return (
+    <dl className="glass-fields">
+      <div><dt>Talep Amacı</dt><dd>{purpose}</dd></div>
+      <div><dt>ROI (yıl)</dt><dd>{record.roi_years == null || record.roi_years === "" ? "—" : String(record.roi_years)}</dd></div>
+      <div><dt>Evcil Hayvan</dt><dd>{pets}</dd></div>
+      <div><dt>Maksimum Bina Yaşı</dt><dd>{age}</dd></div>
+    </dl>
   );
 }

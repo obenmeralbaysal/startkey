@@ -9,6 +9,8 @@ export type ExportColumn = XlsxColumn;
 
 type ExportButtonProps = {
   report: string;
+  label?: string;
+  headers?: Record<string, string>;
 } & (
   | { href: string; columns?: never; rows?: never }
   | { href?: undefined; columns: ExportColumn[]; rows: Record<string, unknown>[] }
@@ -16,7 +18,7 @@ type ExportButtonProps = {
 
 export function ExportButton(props: ExportButtonProps) {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const rows = "rows" in props ? props.rows : undefined;
   if (rows && rows.length === 0) {
     return <p className="sk-export glass-muted">Aktarılacak kayıt yok.</p>;
@@ -24,14 +26,20 @@ export function ExportButton(props: ExportButtonProps) {
 
   async function run() {
     setBusy(true);
-    setFailed(false);
+    setFailed("");
     try {
       if ("href" in props && props.href) {
         const response = await fetch(props.href, {
           credentials: "include",
-          headers: { Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+          headers: {
+            Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ...props.headers,
+          },
         });
-        if (!response.ok) throw new Error("export");
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => null)) as { message?: unknown } | null;
+          throw new Error(typeof payload?.message === "string" && payload.message ? payload.message : "export");
+        }
         const blob = await response.blob();
         const name = fileNameFromDisposition(response.headers.get("Content-Disposition"), exportFileName(props.report));
         downloadBlob(blob, name);
@@ -40,8 +48,8 @@ export function ExportButton(props: ExportButtonProps) {
         const blob = new Blob([Uint8Array.from(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
         downloadBlob(blob, exportFileName(props.report));
       }
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(error instanceof Error && error.message !== "export" ? error.message : "Excel dosyası hazırlanamadı. Tekrar deneyin.");
     } finally {
       setBusy(false);
     }
@@ -50,9 +58,9 @@ export function ExportButton(props: ExportButtonProps) {
   return (
     <div className="sk-export">
       <button className="glass-btn sk-export-btn" type="button" disabled={busy} aria-busy={busy} onClick={() => void run()}>
-        {busy ? "Hazırlanıyor…" : "Excel'e Aktar"}
+        {busy ? "Hazırlanıyor…" : (props.label ?? "Excel'e Aktar")}
       </button>
-      {failed ? <ErrorNote message="Excel dosyası hazırlanamadı. Tekrar deneyin." onRetry={() => void run()} /> : null}
+      {failed ? <ErrorNote message={failed} onRetry={() => void run()} /> : null}
     </div>
   );
 }

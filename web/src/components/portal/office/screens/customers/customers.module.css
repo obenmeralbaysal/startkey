@@ -1,0 +1,108 @@
+.screen {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.actions,
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.actions a,
+.rowActions a,
+.rowActions button,
+.tap {
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.field input,
+.field select {
+  width: 100%;
+  min-height: var(--tap);
+  max-width: 100%;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: var(--tap);
+  padding: 0 8px;
+  border-radius: var(--r-sm, 8px);
+  background: var(--material, transparent);
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.cards {
+  display: grid;
+  gap: 12px;
+}
+
+.card {
+  min-width: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.facts dt,
+.facts dd {
+  margin: 0;
+}
+
+.preview {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.flag {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 2px 6px;
+  border-radius: var(--r-sm, 8px);
+  background: var(--material, transparent);
+}
+
+@media (max-width: 719px) {
+  .field {
+    flex-basis: 100%;
+  }
+
+  .facts div,
+  .card {
+    overflow-wrap: anywhere;
+  }
+}

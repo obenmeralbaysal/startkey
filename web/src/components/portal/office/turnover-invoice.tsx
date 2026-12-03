@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { roleOf } from "@/components/portal/office/access";
-import { OfficeError, officeCall, rows, text, type OfficeRecord } from "@/components/portal/office/api";
+import { advisorsFromTeam, OfficeError, officeCall, type OfficeRecord } from "@/components/portal/office/api";
 import { PageFrame, useOffice } from "@/components/portal/office/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { canUploadTurnoverDirect, HQ_REQUESTS_PATH } from "@/lib/hq-approval";
@@ -40,14 +40,7 @@ export function TurnoverInvoiceForm({
         })
           .then((response) => response.json().catch(() => ({})))
           .then((payload) => consultantsOf(payload))
-      : officeCall("team", selectedOffice).then((payload) =>
-          rows(payload).flatMap((row) => {
-            const id = Number(row.id ?? row.user_id ?? 0);
-            if (!id) return [];
-            const name = `${text(row, ["first_name"])} ${text(row, ["last_name"])}`.trim() || String(row.email ?? id);
-            return [{ id, name }];
-          }),
-        );
+      : officeCall("team", selectedOffice).then((payload) => advisorsFromTeam(payload));
     load
       .then((list) => {
         if (!cancelled) setTeam(list);
