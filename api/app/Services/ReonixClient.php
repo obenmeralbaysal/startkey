@@ -154,7 +154,8 @@ class ReonixClient
         }
         if ($response->failed()) {
             $error = is_string($body['error'] ?? null) ? $body['error'] : 'unavailable';
-            throw new ReonixException($error, $response->status());
+            $upstream = is_string($body['message'] ?? null) ? $body['message'] : null;
+            throw new ReonixException($error, $response->status(), $upstream);
         }
 
         return $body;

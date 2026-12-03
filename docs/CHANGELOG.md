@@ -1,3 +1,7 @@
+## [2026-12-03]
+
+- **[Portal]**: Genel Merkez masasına Finans eklendi: ofis faturaları, cari ekstre, banka hesapları, çek ve senet. Bölüm Aidat ile aynı `canWrite` kapısındadır; ağ okuyucusu yazamaz. Fatura ödemesi mevcut aidat tahsilatına (EFT/havale) gider; tutar fatura kalanı ile cari açık borcun küçüğüdür, açık borç yoksa kayıt kapalıdır. Tahsilattan sonra fatura listesi ve cari satırı yenilenir. Ofis faturalama ekranı aktif IBAN ve yazdırılabilir cari ekstre gösterir. #3023
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.

@@ -75,7 +75,8 @@ final class PortalSettings
         if (str_starts_with($path, 'office/imap-settings') || str_starts_with($path, 'office/subscription')) {
             return 'manager';
         }
-        if ($path === 'hq/office/billing' || str_starts_with($path, 'hq/office/billing/')) {
+        if ($path === 'hq/office/billing' || str_starts_with($path, 'hq/office/billing/')
+            || $path === 'hq/office/statement' || str_starts_with($path, 'hq/office/statement/')) {
             return 'manager';
         }
         if (preg_match('#^offices/\d+/sahibinden-sellers(?:/|$)#', $path) === 1) {
