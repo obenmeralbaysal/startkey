@@ -13,7 +13,7 @@ import { buildXlsx } from "@/lib/xlsx";
 
 import { CloneDraftButton } from "./CloneDraftButton";
 import { ReosError, reosCall } from "./client";
-import { useConsultants, useHqOffices, type Choice } from "./lookups";
+import { ConsultantField, useConsultants, useHqOffices, type Choice } from "./lookups";
 import {
   CONTRACT_TYPE_CHIPS,
   PANEL_PREFIX,
@@ -27,11 +27,9 @@ import {
   dataRows,
   filteredEmptyMessage,
   formatDisplayDate,
-  keepUncontracted,
   listPanelDefaults,
   listedBadge,
   money,
-  omitUncontracted,
   pageMeta,
   panelStorageKey,
   portfolioExportName,
@@ -128,10 +126,9 @@ export function ListPanel({
   const [payload, setPayload] = useState<unknown>(null);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
-  const logical = omitUncontracted(unprefixedFilters(prefix, filters.values));
+  const logical = unprefixedFilters(prefix, filters.values);
   const extra: Record<string, string> = mode === "stale" ? { stale: "1" } : mode === "auto" ? { auto_passived: "1" } : {};
   const query = portfolioQuery(logical, extra, ["export"]);
-  const countries = useLookup("locations/countries", officeId);
   const cities = useLookup("locations/cities", officeId);
   const districts = useLookup(logical.city_id ? `locations/districts?city_id=${logical.city_id}` : "", officeId);
   const neighborhoods = useLookup(logical.district_id ? `locations/neighborhoods?district_id=${logical.district_id}` : "", officeId);
@@ -168,7 +165,7 @@ export function ListPanel({
   }
 
   const meta = pageMeta(payload);
-  const shown = keepUncontracted(rows ?? [], filters.values[`${prefix}contract_type`] ?? "");
+  const shown = rows ?? [];
   const empty = filteredEmptyMessage(
     active,
     mode === "stale" ? "Güncel olmayan portföy yok." : mode === "auto" ? "Pasife çekilen portföy yok." : "Bu filtreye uyan portföy yok.",
@@ -248,11 +245,6 @@ export function ListPanel({
                 <Select label="Durumu" value={values[`${prefix}status`] ?? ""} onChange={(status) => setValues({ ...values, [`${prefix}status`]: status, [`${prefix}page`]: "" })} options={[["", "Hepsi"], ...STATUS_CHIPS.map((item) => [item.status, item.label] as [string, string]), ["archived", "Arşiv"], ["rejected", "Reddedildi"], ["closed", "Kapandı"]]} />
                 <Text label="UAVT Kodu" value={values[`${prefix}uavt_code`] ?? ""} onChange={(uavt_code) => setValues({ ...values, [`${prefix}uavt_code`]: uavt_code, [`${prefix}page`]: "" })} />
                 <Text label="Müşteri Id" value={values[`${prefix}owner_contact_id`] ?? ""} onChange={(owner_contact_id) => setValues({ ...values, [`${prefix}owner_contact_id`]: owner_contact_id, [`${prefix}page`]: "" })} />
-                {countries.length > 0 ? (
-                  <Select label="Ülke" value={values[`${prefix}country_id`] ?? ""} onChange={(country_id) => setValues({ ...values, [`${prefix}country_id`]: country_id, [`${prefix}page`]: "" })} options={[["", "Hepsi"], ...countries.map((item) => [item.id, item.name] as [string, string])]} />
-                ) : (
-                  <Text label="Ülke" value={values[`${prefix}country_id`] ?? ""} onChange={(country_id) => setValues({ ...values, [`${prefix}country_id`]: country_id, [`${prefix}page`]: "" })} />
-                )}
                 <Select label="İl" value={values[`${prefix}city_id`] ?? ""} onChange={(city_id) => setValues({ ...values, [`${prefix}city_id`]: city_id, [`${prefix}district_id`]: "", [`${prefix}neighborhood_id`]: "", [`${prefix}page`]: "" })} options={[["", "Hepsi"], ...cities.map((item) => [item.id, item.name] as [string, string])]} />
                 <Select label="İlçe" value={values[`${prefix}district_id`] ?? ""} onChange={(district_id) => setValues({ ...values, [`${prefix}district_id`]: district_id, [`${prefix}neighborhood_id`]: "", [`${prefix}page`]: "" })} options={[["", "Hepsi"], ...districts.map((item) => [item.id, item.name] as [string, string])]} />
                 <Select label="Mahalle" value={values[`${prefix}neighborhood_id`] ?? ""} onChange={(neighborhood_id) => setValues({ ...values, [`${prefix}neighborhood_id`]: neighborhood_id, [`${prefix}page`]: "" })} options={[["", "Hepsi"], ...neighborhoods.map((item) => [item.id, item.name] as [string, string])]} />
@@ -278,10 +270,9 @@ export function ListPanel({
                   lockedName={mount === "office" ? officeLabel(office.office) : ""}
                   onChange={(office_id) => setValues({ ...values, [`${prefix}office_id`]: office_id, [`${prefix}user_id`]: "", [`${prefix}page`]: "" })}
                 />
-                <PartySelect
-                  label="Danışman"
+                <ConsultantField
                   value={values[`${prefix}user_id`] ?? ""}
-                  options={consultants}
+                  lookup={consultants}
                   onChange={(user_id) => setValues({ ...values, [`${prefix}user_id`]: user_id, [`${prefix}page`]: "" })}
                 />
                 <Select label="EİDS Yetkilendirilmesi" value={values[`${prefix}eids_authorized`] ?? ""} onChange={(eids_authorized) => setValues({ ...values, [`${prefix}eids_authorized`]: eids_authorized, [`${prefix}page`]: "" })} options={YES_NO.map((item) => [item.value, item.label])} />

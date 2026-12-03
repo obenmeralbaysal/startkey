@@ -28,7 +28,7 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   basvurular: ({ canWrite, user }) => <DeskApplications canWrite={canWrite} showPackage={user.is_admin} />,
   ofisler: ({ officeId, officeTab, canWrite }) => <FranchiseDesk officeId={officeId} officeTab={officeTab} searchable readOnly={!canWrite} />,
   danismanlar: ({ canWrite }) => (canWrite ? <DeskConsultants /> : <DeskDenied />),
-  portfoyler: ({ user }) => <DeskPortfolios readOnly={!user.is_admin} />,
+  portfoyler: ({ canWrite }) => <DeskPortfolios readOnly={!canWrite} />,
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
 };
 

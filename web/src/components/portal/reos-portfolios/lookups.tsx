@@ -2,9 +2,29 @@
 
 import { useEffect, useState } from "react";
 
-import { isRecord, officeCall, rows, text } from "@/components/portal/office/api";
+import { isRecord, officeCall, rows } from "@/components/portal/office/api";
+
+import {
+  CONSULTANT_SEARCH_MIN,
+  consultantChoice,
+  consultantPageContinues,
+  filterConsultantChoices,
+  hqConsultantQuery,
+  HQ_CONSULTANT_PER_PAGE,
+  mergeConsultantChoices,
+  readHqConsultantPage,
+  type ConsultantChoice,
+} from "./logic";
+import styles from "./reos-portfolios.module.css";
 
 export type Choice = { id: string; name: string };
+
+export type ConsultantLookup =
+  | { state: "loading"; options: ConsultantChoice[] }
+  | { state: "ready"; options: ConsultantChoice[] }
+  | { state: "unavailable"; options: ConsultantChoice[] };
+
+const LOADING: ConsultantLookup = { state: "loading", options: [] };
 
 export function useHqOffices(enabled: boolean): Choice[] | null {
   const [options, setOptions] = useState<Choice[] | null>(null);
@@ -34,52 +54,100 @@ export function useHqOffices(enabled: boolean): Choice[] | null {
   return options;
 }
 
-export function useConsultants(mount: "hq" | "office", officeId: number | null, selectedOffice: string): Choice[] | null {
-  const [options, setOptions] = useState<Choice[] | null>(null);
+export function useConsultants(mount: "hq" | "office", officeId: number | null, selectedOffice: string): ConsultantLookup {
+  const [lookup, setLookup] = useState<ConsultantLookup>(LOADING);
   useEffect(() => {
     let cancelled = false;
-    const apply = (list: Choice[]) => {
-      if (!cancelled) setOptions(list);
+    const finish = (options: ConsultantChoice[]) => {
+      if (cancelled) return;
+      setLookup(options.length === 0 ? { state: "unavailable", options: [] } : { state: "ready", options });
     };
+    setLookup(LOADING);
     if (mount === "office") {
       if (!officeId) {
-        apply([]);
+        finish([]);
         return () => {
           cancelled = true;
         };
       }
       officeCall("team", officeId)
         .then((payload) => {
-          apply(rows(payload).flatMap((row) => {
-            const id = row.user_id ?? row.id;
-            if (typeof id !== "number" && typeof id !== "string") return [];
-            const name = text(row, ["first_name", "name"]) || String(id);
-            return [{ id: String(id), name }];
+          finish(rows(payload).flatMap((row) => {
+            const choice = consultantChoice(row);
+            return choice ? [choice] : [];
           }));
         })
-        .catch(() => apply([]));
+        .catch(() => finish([]));
     } else {
-      const params = new URLSearchParams({ page: "1", per_page: "20" });
-      if (selectedOffice !== "") params.set("office_id", selectedOffice);
-      fetch(`/api/v1/portal/desk/consultants?${params.toString()}`, { credentials: "include", headers: { Accept: "application/json" } })
-        .then(async (response) => (await response.json().catch(() => ({}))) as { data?: unknown })
-        .then((body) => {
-          const list = Array.isArray(body.data) ? body.data : [];
-          apply(list.flatMap((item) => {
-            if (!isRecord(item)) return [];
-            const id = item.id ?? item.user_id;
-            if (typeof id !== "number" && typeof id !== "string") return [];
-            const person = `${typeof item.first_name === "string" ? item.first_name : ""} ${typeof item.last_name === "string" ? item.last_name : ""}`.trim();
-            const name = typeof item.name === "string" && item.name !== "" ? item.name : person;
-            if (name === "") return [];
-            return [{ id: String(id), name }];
-          }));
-        })
-        .catch(() => apply([]));
+      const load = async () => {
+        const pages: ConsultantChoice[][] = [];
+        let page = 1;
+        for (;;) {
+          const response = await fetch(`/api/v1/portal/desk/consultants?${hqConsultantQuery(page, selectedOffice)}`, {
+            credentials: "include",
+            headers: { Accept: "application/json" },
+          });
+          if (!response.ok) throw new Error("consultants");
+          const body: unknown = await response.json();
+          const parsed = readHqConsultantPage(body);
+          pages.push(parsed.choices);
+          if (!consultantPageContinues(page, parsed.last, parsed.count, HQ_CONSULTANT_PER_PAGE)) break;
+          page += 1;
+        }
+        finish(mergeConsultantChoices(pages));
+      };
+      load().catch(() => finish([]));
     }
     return () => {
       cancelled = true;
     };
   }, [mount, officeId, selectedOffice]);
-  return options;
+  return lookup;
+}
+
+export function ConsultantField({
+  value,
+  lookup,
+  onChange,
+}: {
+  value: string;
+  lookup: ConsultantLookup;
+  onChange: (value: string) => void;
+}) {
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    setQuery("");
+  }, [lookup]);
+  if (lookup.state === "loading") {
+    return (
+      <label className={styles.field}>
+        <span>Danışman</span>
+        <select disabled value=""><option value="">Yükleniyor</option></select>
+      </label>
+    );
+  }
+  if (lookup.state !== "ready") {
+    return <p className={styles.field}>Danışman listesi alınamadı</p>;
+  }
+  const shown = filterConsultantChoices(lookup.options, query);
+  const selected = lookup.options.find((item) => item.id === value);
+  const selectedHidden = value !== "" && !shown.some((item) => item.id === value);
+  return (
+    <label className={styles.field}>
+      <span>Danışman</span>
+      {lookup.options.length >= CONSULTANT_SEARCH_MIN ? (
+        <input
+          value={query}
+          placeholder="Danışman ara"
+          aria-label="Danışman ara"
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      ) : null}
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">Hepsi</option>
+        {selected && selectedHidden ? <option value={value}>{selected.name}</option> : null}
+        {shown.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>
+    </label>
+  );
 }

@@ -21,13 +21,20 @@ import {
   activeFilterLabel,
   contractPanelDefaults,
   contractTypeLabel,
+  CONSULTANT_SEARCH_MIN,
+  CONTRACT_ROW_CHIPS,
+  CONTRACT_TYPE_CHIPS,
+  consultantPageContinues,
+  filterConsultantChoices,
   filteredEmptyMessage,
   formatDisplayDate,
+  hqConsultantQuery,
+  HQ_CONSULTANT_PER_PAGE,
   importStatusLabel,
-  keepUncontracted,
   listPanelDefaults,
   mapCapNote,
-  omitUncontracted,
+  mergeConsultantChoices,
+  readHqConsultantPage,
   panelStorageKey,
   portfolioStatusLabel,
   settingsSourceLabel,
@@ -124,8 +131,10 @@ test("export file name and office gates", () => {
   assert.deepEqual(visibleTabs("office", "agent").map((tab) => tab.id), ["liste", "harita", "sozlesmeler", "guncel-olmayanlar", "pasife-cekilenler"]);
   assert.equal(visibleTabs("hq", "agent").some((tab) => tab.id === "excel"), true);
   assert.deepEqual(visibleTabs("hq", "franchise_staff", "read").map((tab) => tab.id), ["liste", "harita", "sozlesmeler", "guncel-olmayanlar", "pasife-cekilenler"]);
+  assert.equal(visibleTabs("hq", "franchise_admin", "write").some((tab) => tab.id === "excel"), true);
   assert.equal(visibleTabs("hq", "franchise_admin", "write").some((tab) => tab.id === "ayarlar"), true);
   assert.equal(visibleTabs("hq", "franchise_admin", "read").some((tab) => tab.id === "excel"), false);
+  assert.equal(visibleTabs("hq", "franchise_admin", "read").some((tab) => tab.id === "ayarlar"), false);
   assert.equal(createdPortfolioId({ data: { id: 15 } }), "15");
   assert.equal(createdPortfolioId({ data: { portfolio: { id: 9 } } }), "9");
 });
@@ -166,20 +175,50 @@ test("panel filters use separate url names and storage keys", () => {
   assert.equal(listParams.get("q"), "arsa");
   assert.equal(listParams.has("l_q"), false);
   assert.equal(Object.keys(list).some((key) => key.startsWith(PANEL_PREFIX.harita)), false);
+  assert.equal("l_country_id" in list, false);
+  assert.equal(listParams.has("country_id"), false);
 });
 
-test("contract type chips, unspecified label, and client-side sozlesmesiz", () => {
+test("contract_type=none stays in the query string", () => {
   assert.equal(contractTypeLabel(""), "Belirtilmemiş");
   assert.equal(contractTypeLabel("exclusive"), "Tek Yetki");
   assert.equal(contractTypeLabel("general"), "Genel Yetki");
-  const rows = keepUncontracted([
-    { contract_type: "general" },
-    { contract_type: "" },
-    { contract_type: "exclusive" },
-  ], "none");
-  assert.equal(rows.length, 1);
-  assert.equal(omitUncontracted({ contract_type: "none", q: "a" }).contract_type, "");
-  assert.equal(omitUncontracted({ contract_type: "exclusive" }).contract_type, "exclusive");
+  const list = new URLSearchParams(portfolioQuery({ contract_type: "none", q: "a", country_id: "90" }));
+  assert.equal(list.get("contract_type"), "none");
+  assert.equal(list.get("q"), "a");
+  assert.equal(list.has("country_id"), false);
+  const contracts = new URLSearchParams(contractQuery({ contract_type: "none", tab: "sale" }));
+  assert.equal(contracts.get("contract_type"), "none");
+  assert.equal(CONTRACT_TYPE_CHIPS.some((item) => item.id === "none"), true);
+  assert.equal(CONTRACT_ROW_CHIPS.some((item) => item.id === "none"), false);
+});
+
+test("hq consultant pages walk until the last page and can be filtered", () => {
+  const params = new URLSearchParams(hqConsultantQuery(2, "10"));
+  assert.equal(params.get("page"), "2");
+  assert.equal(params.get("per_page"), String(HQ_CONSULTANT_PER_PAGE));
+  assert.equal(params.get("office_id"), "10");
+  const first = readHqConsultantPage({
+    data: [
+      { id: 1, name: "Ada Yılmaz" },
+      { id: 2, first_name: "Mert", last_name: "Demir" },
+      { id: 3, name: "" },
+    ],
+    pagination: { current_page: 1, total_pages: 2, per_page: HQ_CONSULTANT_PER_PAGE },
+  });
+  assert.equal(first.last, 2);
+  assert.equal(first.count, 3);
+  assert.equal(consultantPageContinues(1, first.last, first.count, HQ_CONSULTANT_PER_PAGE), true);
+  const second = readHqConsultantPage({
+    data: [{ id: 2, name: "Mert Demir" }, { user_id: 4, name: "Ece Kaya" }],
+    pagination: { current_page: 2, total_pages: 2 },
+  });
+  assert.equal(consultantPageContinues(2, second.last, second.count, HQ_CONSULTANT_PER_PAGE), false);
+  const merged = mergeConsultantChoices([first.choices, second.choices]);
+  assert.deepEqual(merged.map((item) => item.id), ["1", "2", "4"]);
+  const many = Array.from({ length: CONSULTANT_SEARCH_MIN }, (_, index) => ({ id: String(index + 1), name: `Kişi ${index + 1}` }));
+  assert.equal(filterConsultantChoices(many, "kişi 2").length, 1);
+  assert.equal(filterConsultantChoices(many, "  ").length, CONSULTANT_SEARCH_MIN);
 });
 
 test("turkish status, dates, truncation, and active filter count", () => {

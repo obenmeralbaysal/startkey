@@ -11,10 +11,10 @@ import { useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
 
 import { ReosError, reosCall } from "./client";
-import { useConsultants, useHqOffices, type Choice } from "./lookups";
+import { ConsultantField, useConsultants, useHqOffices, type Choice } from "./lookups";
 import {
+  CONTRACT_ROW_CHIPS,
   CONTRACT_TABS,
-  CONTRACT_TYPE_CHIPS,
   CONTRACT_URL_ALIAS,
   PANEL_PREFIX,
   YES_NO,
@@ -28,8 +28,6 @@ import {
   dataRows,
   filteredEmptyMessage,
   formatDisplayDate,
-  keepUncontracted,
-  omitUncontracted,
   pageMeta,
   panelStorageKey,
   text,
@@ -73,11 +71,11 @@ export function ContractsPanel({
   const [emptyExport, setEmptyExport] = useState(false);
   const prefix = PANEL_PREFIX.sozlesmeler;
   const logical = unprefixedFilters(prefix, filters.values, CONTRACT_URL_ALIAS);
-  const query = contractQuery(omitUncontracted(logical));
+  const query = contractQuery(logical);
   const hqOffices = useHqOffices(mount === "hq");
   const consultants = useConsultants(mount, officeId, logical.office_id ?? "");
   const active = activeFilterCount(filters.values, defaults);
-  const shown = keepUncontracted(rows ?? [], logical.contract_type ?? "");
+  const shown = rows ?? [];
 
   useEffect(() => {
     let cancelled = false;
@@ -116,9 +114,9 @@ export function ContractsPanel({
     setNotice("");
     setEmptyExport(false);
     try {
-      const exported = contractQuery(omitUncontracted({ ...logical, page: "", per_page: "", export: "1" }));
+      const exported = contractQuery({ ...logical, page: "", per_page: "", export: "1" });
       const body = await reosCall({ apiBase, officeId, path: `contracts?${exported}` });
-      const next = keepUncontracted(dataRows(body), logical.contract_type ?? "");
+      const next = dataRows(body);
       if (next.length === 0) {
         setEmptyExport(true);
         return;
@@ -153,7 +151,7 @@ export function ContractsPanel({
         ))}
       </div>
       <div className={styles.toolbar} role="group" aria-label="Sözleşme Türü">
-        {CONTRACT_TYPE_CHIPS.map((item) => (
+        {CONTRACT_ROW_CHIPS.map((item) => (
           <button
             key={item.id}
             className={styles.chip}
@@ -174,7 +172,7 @@ export function ContractsPanel({
           </select>
         </label>
         <ChoiceField label="Ofis" value={logical.office_id ?? ""} options={hqOffices} lockedName={mount === "office" ? officeLabel(office.office) : ""} onChange={(office_id) => patch({ office_id, user_id: "" })} />
-        <ChoiceField label="Danışman" value={logical.user_id ?? ""} options={consultants} onChange={(user_id) => patch({ user_id })} />
+        <ConsultantField value={logical.user_id ?? ""} lookup={consultants} onChange={(user_id) => patch({ user_id })} />
         <label className={styles.field}><span>Başlangıç</span><input type="date" value={logical.starts_from ?? ""} onChange={(event) => patch({ starts_from: event.target.value })} /></label>
         <label className={styles.field}><span>Bitiş</span><input type="date" value={logical.ends_to ?? ""} onChange={(event) => patch({ ends_to: event.target.value })} /></label>
         <button className="glass-btn-lite" type="button" onClick={filters.clear}>Temizle</button>

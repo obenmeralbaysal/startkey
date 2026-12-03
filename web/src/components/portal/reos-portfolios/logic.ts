@@ -9,7 +9,6 @@ export const PORTFOLIO_QUERY_KEYS = [
   "status",
   "uavt_code",
   "owner_contact_id",
-  "country_id",
   "city_id",
   "district_id",
   "neighborhood_id",
@@ -422,7 +421,6 @@ export const LIST_FILTER_DEFAULTS: Record<string, string> = {
   status: "",
   uavt_code: "",
   owner_contact_id: "",
-  country_id: "",
   city_id: "",
   district_id: "",
   neighborhood_id: "",
@@ -543,21 +541,83 @@ export const CONTRACT_TYPE_CHIPS = [
   { id: "none", label: "Sözleşmesiz" },
 ] as const;
 
+/** Contract rows are contracts. «Sözleşmesiz» stays on the portfolio list only. */
+export const CONTRACT_ROW_CHIPS = CONTRACT_TYPE_CHIPS.filter((item) => item.id !== "none");
+
 export function contractTypeLabel(type: string): string {
   if (type === "exclusive") return "Tek Yetki";
   if (type === "general") return "Genel Yetki";
   return "Belirtilmemiş";
 }
 
-/** «Sözleşmesiz» is not a contract query key. Callers filter the loaded page. */
-export function omitUncontracted(filters: Record<string, string>): Record<string, string> {
-  if (filters.contract_type !== "none") return filters;
-  return { ...filters, contract_type: "" };
+/** Desk consultant index forwards `per_page` and returns `pagination.total_pages`. */
+export const HQ_CONSULTANT_PER_PAGE = 100;
+
+export const HQ_CONSULTANT_PAGE_CAP = 200;
+
+export const CONSULTANT_SEARCH_MIN = 12;
+
+export type ConsultantChoice = { id: string; name: string };
+
+export function hqConsultantQuery(page: number, officeId: string): string {
+  const params = new URLSearchParams({
+    page: String(page),
+    per_page: String(HQ_CONSULTANT_PER_PAGE),
+  });
+  const office = officeId.trim();
+  if (office !== "") params.set("office_id", office);
+  return params.toString();
 }
 
-export function keepUncontracted(rows: Record<string, unknown>[], contractType: string): Record<string, unknown>[] {
-  if (contractType !== "none") return rows;
-  return rows.filter((row) => text(row, "contract_type") === "");
+export function consultantChoice(item: Record<string, unknown>): ConsultantChoice | null {
+  const id = item.id ?? item.user_id;
+  if (typeof id !== "number" && typeof id !== "string") return null;
+  const person = `${typeof item.first_name === "string" ? item.first_name : ""} ${typeof item.last_name === "string" ? item.last_name : ""}`.trim();
+  const name = typeof item.name === "string" && item.name !== "" ? item.name : person;
+  if (name === "") return null;
+  return { id: String(id), name };
+}
+
+export function readHqConsultantPage(payload: unknown): { last: number; count: number; choices: ConsultantChoice[] } {
+  const body = record(payload);
+  const pagination = record(body?.pagination) ?? record(body?.meta);
+  const lastRaw = pagination?.total_pages ?? pagination?.last_page;
+  const last = typeof lastRaw === "number" && Number.isFinite(lastRaw) ? lastRaw : 1;
+  const data = Array.isArray(body?.data) ? body.data : [];
+  const choices: ConsultantChoice[] = [];
+  for (const item of data) {
+    const row = record(item);
+    if (!row) continue;
+    const choice = consultantChoice(row);
+    if (choice) choices.push(choice);
+  }
+  return { last, count: data.length, choices };
+}
+
+export function consultantPageContinues(page: number, last: number, rowCount: number, perPage: number): boolean {
+  if (page >= HQ_CONSULTANT_PAGE_CAP) return false;
+  if (rowCount <= 0) return false;
+  if (last > page) return true;
+  return rowCount >= perPage;
+}
+
+export function mergeConsultantChoices(pages: readonly ConsultantChoice[][]): ConsultantChoice[] {
+  const seen = new Set<string>();
+  const out: ConsultantChoice[] = [];
+  for (const page of pages) {
+    for (const item of page) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+export function filterConsultantChoices(options: readonly ConsultantChoice[], query: string): ConsultantChoice[] {
+  const needle = query.trim().toLocaleLowerCase("tr");
+  if (needle === "") return [...options];
+  return options.filter((item) => item.name.toLocaleLowerCase("tr").includes(needle));
 }
 
 export const IMPORT_STATUS_LABELS: Record<string, string> = {

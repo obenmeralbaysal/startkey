@@ -22,7 +22,7 @@ class PortalReosPortfolioTest extends TestCase
         ]);
 
         $this->callWith($cookie)
-            ->getJson('/api/v1/portal/hq/reos/portfolios?q=daire&status=active&page=2&evil=1&notes=secret')
+            ->getJson('/api/v1/portal/hq/reos/portfolios?q=daire&status=active&page=2&contract_type=none&evil=1&notes=secret')
             ->assertOk()
             ->assertJsonPath('data.0.title', 'Daire')
             ->assertJsonPath('data.0.status', 'active')
@@ -41,6 +41,7 @@ class PortalReosPortfolioTest extends TestCase
 
             return ($query['q'] ?? null) === 'daire'
                 && ($query['status'] ?? null) === 'active'
+                && ($query['contract_type'] ?? null) === 'none'
                 && (string) ($query['page'] ?? '') === '2'
                 && ! array_key_exists('evil', $query)
                 && ! array_key_exists('notes', $query)
