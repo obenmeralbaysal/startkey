@@ -6,6 +6,7 @@ import {
   CUSTOMER_FILTER_DEFAULTS,
   contactBody,
   customerFilterQuery,
+  formatAddedOn,
   importPhase,
   scoreDisplay,
   scoreNote,
@@ -29,6 +30,15 @@ test("stages stay in the contract order", () => {
   ]);
   assert.equal(stageLabel("sicak"), "Sıcak");
   assert.equal(stageLabel("missing"), "");
+});
+
+test("added date is gg.aa.yyyy in Istanbul", () => {
+  assert.equal(formatAddedOn("2026-12-01T21:00:00Z"), "02.12.2026");
+  assert.equal(formatAddedOn("2026-12-01T20:59:59Z"), "01.12.2026");
+  assert.equal(formatAddedOn(""), "—");
+  assert.equal(formatAddedOn("  "), "—");
+  assert.equal(formatAddedOn(null), "—");
+  assert.equal(formatAddedOn("not-a-date"), "—");
 });
 
 test("customer filters drop empty values", () => {

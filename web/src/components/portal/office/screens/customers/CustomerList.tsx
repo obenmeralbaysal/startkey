@@ -15,6 +15,7 @@ import {
   INCOME_CURRENCIES,
   customerFilterQuery,
   customerFiltersActive,
+  formatAddedOn,
   stageLabel,
   type CustomerFilters,
 } from "@/lib/customers";
@@ -132,7 +133,7 @@ function CustomerRows({ values }: { values: CustomerFilters }) {
                 <th>Aşaması</th>
                 <th>Müşteri Puanı</th>
                 <th>Müşteri No</th>
-                <th>Oluşturma Tarihi</th>
+                <th>Eklenme</th>
                 <th>Ofis</th>
                 <th>Danışman</th>
                 <th>E-posta</th>
@@ -149,7 +150,7 @@ function CustomerRows({ values }: { values: CustomerFilters }) {
                     <td data-label="Aşaması">{text(row, ["stage_label"]) || stageLabel(row.stage) || "—"}</td>
                     <td data-label="Müşteri Puanı"><ScoreBadge score={row.score} /></td>
                     <td data-label="Müşteri No">{text(row, ["customer_no", "contact_no", "id"]) || "—"}</td>
-                    <td data-label="Oluşturma Tarihi">{text(row, ["created_at"]) || "—"}</td>
+                    <td data-label="Eklenme">{formatAddedOn(row.created_at)}</td>
                     <td data-label="Ofis">{text(row, ["office_name", "office"]) || "—"}</td>
                     <td data-label="Danışman">{text(row, ["consultant_name", "assigned_name", "agent_name"]) || "—"}</td>
                     <td data-label="E-posta">{text(row, ["email"]) || "—"}</td>

@@ -5,7 +5,7 @@ Ofis müşteri listesi, Excel aktarımı, müşteri raporu ve Genel Merkez «Mar
 ## Adımlar
 
 - Talep bulma (Genel Merkez): Marka Talepleri (varsayılan Aktif) → filtre → Talep Kartı. 3 adım. Yeni talep ve düzenleme yoktur.
-- Müşteri aktarımı: Müşterilerim → Excel'den Aktar → dosya seç (önizleme kendiliğinden) → Aktar. 4 adım. Geri al onay ister.
+- Müşteri aktarımı: Müşterilerim → Excel'den Aktar → dosya seç (önizleme kendiliğinden) → Aktar. 4 adım. Geri al onay ister. İpucu: Doğum Tarihi gg.aa.yyyy (yalnız yıl kabul edilmez, geçersiz tarih hata satırıdır); tutarlarda nokta binlik, virgül ondalık (1.500 veya 1.500,75; «1,500» belirsiz sayılır); CSV UTF-8 veya Windows-1254.
 - Müşteri raporu menüde raporların yanındadır. 11 aşama sözleşmedeki sıradadır.
 
 ## API

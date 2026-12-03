@@ -110,6 +110,26 @@ export function stageLabel(key: unknown): string {
   return found ? found.label : "";
 }
 
+const ADDED_ON = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/Istanbul",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+export function formatAddedOn(value: unknown): string {
+  if (typeof value !== "string" || value.trim() === "") return "—";
+  const date = new Date(value.trim());
+  if (Number.isNaN(date.getTime())) return "—";
+  const parts = ADDED_ON.formatToParts(date);
+  const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  const day = pick("day");
+  const month = pick("month");
+  const year = pick("year");
+  if (!/^\d{2}$/.test(day) || !/^\d{2}$/.test(month) || !/^\d{4}$/.test(year)) return "—";
+  return `${day}.${month}.${year}`;
+}
+
 export function customerFilterQuery(values: CustomerFilters): string {
   const params = new URLSearchParams();
   for (const key of QUERY_KEYS) {

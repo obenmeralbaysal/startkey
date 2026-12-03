@@ -109,6 +109,7 @@ export function CustomerImportScreen() {
         description="Müşterilerim, dosya, önizleme, aktar."
         action={<Link className="glass-btn-lite" href={withLang("/portal/office/contacts", locale)}>Müşterilerim</Link>}
       >
+        <p>Doğum Tarihi gg.aa.yyyy (yalnız yıl kabul edilmez, geçersiz tarih hata satırıdır); tutarlarda nokta binlik, virgül ondalık (1.500 veya 1.500,75; «1,500» belirsiz sayılır); CSV UTF-8 veya Windows-1254.</p>
         <div className={styles.rowActions}>
           <button className={`glass-btn-lite ${styles.tap}`} type="button" onClick={() => void downloadOfficeFile(officeId, "contacts/import/template", "ornek-musteri.xlsx")}>
             Örnek Excel
