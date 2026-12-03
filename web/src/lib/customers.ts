@@ -158,6 +158,43 @@ export function importPhase(input: { batchId: string; committed: boolean }): Imp
   return "choose";
 }
 
+export type ImportIssue = { row: number; label: string; message: string };
+
+export function importFieldLabel(field: string, columns: readonly string[]): string {
+  const trimmed = field.trim();
+  if (!trimmed) return "";
+  const exact = columns.find((column) => column === trimmed);
+  if (exact) return exact;
+  const folded = trimmed.toLocaleLowerCase("tr");
+  return columns.find((column) => column.toLocaleLowerCase("tr") === folded) ?? trimmed;
+}
+
+export function importIssues(errors: unknown, columns: readonly string[]): ImportIssue[] {
+  if (!Array.isArray(errors)) return [];
+  const issues: ImportIssue[] = [];
+  for (const item of errors) {
+    if (item == null || typeof item !== "object" || Array.isArray(item)) continue;
+    const record = item as Record<string, unknown>;
+    const row = typeof record.row === "number" ? record.row : Number(record.row);
+    if (!Number.isInteger(row) || row < 1) continue;
+    const field = typeof record.field === "string" ? record.field : "";
+    const message = typeof record.message === "string" ? record.message.trim() : "";
+    const label = importFieldLabel(field, columns);
+    if (!label && !message) continue;
+    issues.push({ row, label, message });
+  }
+  return issues.sort((left, right) => left.row - right.row);
+}
+
+export function importIssueText(issue: { label: string; message: string }): string {
+  if (issue.label && issue.message) return `${issue.label}: ${issue.message}`;
+  return issue.label || issue.message;
+}
+
+export function importIssueLine(issue: ImportIssue): string {
+  return `Satır ${issue.row} — ${importIssueText(issue)}`;
+}
+
 export type StageCount = { key: string; label: string; count: number };
 
 export function stageCounts(payload: unknown): StageCount[] {

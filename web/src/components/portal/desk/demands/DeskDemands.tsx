@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { EmptyState, ErrorNote, ExportButton, FilterBar } from "@/components/portal/common";
+import { useDeskOffices } from "@/components/portal/desk/hq-pages";
 import { LocationFilters } from "@/components/portal/office/screens/customers/LocationFilters";
 import { Sheet } from "@/components/portal/shell";
 import { Skeleton } from "@/components/portal/office/ui";
@@ -61,6 +62,7 @@ export function DeskDemands() {
 }
 
 function DemandFilters({ values, setValues }: { values: DeskDemandFilters; setValues: (next: DeskDemandFilters) => void }) {
+  const { offices, ready } = useDeskOffices();
   function set<K extends keyof DeskDemandFilters>(key: K, value: string) {
     setValues({ ...values, [key]: value });
   }
@@ -128,7 +130,15 @@ function DemandFilters({ values, setValues }: { values: DeskDemandFilters; setVa
           <option value="closed">Kapalı</option>
         </select>
       </label>
-      <Field label="Ofis" value={values.office_id} onChange={(value) => set("office_id", value)} />
+      <label className={styles.field}>
+        Ofis
+        <select value={values.office_id} onChange={(event) => set("office_id", event.target.value)}>
+          <option value="">{ready && offices.length === 0 ? "Seçenek yok" : "Ofis seçin"}</option>
+          {offices.map((office) => (
+            <option key={office.id} value={office.id}>{office.name}</option>
+          ))}
+        </select>
+      </label>
       <LocationFilters
         cityId={values.city_id}
         districtId={values.district_id}
@@ -270,7 +280,6 @@ function DemandDrawer({ id, mode, onClose }: { id: string | null; mode: "card" |
           <Fact label="ROI (yıl)" value={row.roi_years == null ? "—" : String(row.roi_years)} />
           <Fact label="Evcil Hayvan" value={String(row.pets_label ?? "—")} />
           <Fact label="Maksimum Bina Yaşı" value={row.max_building_age == null ? "—" : String(row.max_building_age)} />
-          <Fact label="Not" value={String(row.notes ?? "—")} />
         </dl>
       ) : null}
       {mode === "matches" && payload !== undefined && !error && matches.length === 0 ? <EmptyState message="Eşleşen portföy yok." /> : null}
@@ -300,7 +309,7 @@ function detailRow(payload: unknown): Record<string, unknown> | null {
   const data = root.data;
   if (data && typeof data === "object" && !Array.isArray(data)) {
     const record = data as Record<string, unknown>;
-    if (record.id != null || record.demand_no != null || record.notes != null) return record;
+    if (record.id != null || record.demand_no != null) return record;
   }
   if (root.id != null || root.demand_no != null) return root;
   return null;

@@ -1,5 +1,6 @@
 ## [2026-12-03]
 
+- **[UI]**: Excel aktarım önizlemesi hata nedenini (alan ve ileti) ve 50 satırın ötesindeki hataları gösterir. Aynı dosya yeniden seçilebilir; indirme hatası bildirilir. Müşteri ve aktarım danışmanı ile marka talebi ofisi adlı seçicidir. HQ talep kartında serbest not yoktur. #3031
 - **[Bugfix]**: Müşteri listesinde «Eklenme» Europe/Istanbul saatine göre gg.aa.yyyy gösterilir. Aktarım ipucu doğum tarihi, tutar ayracı ve CSV kodlamasını söyler. #3030
 - **[Portal]**: Ofiste müşteri arama ve filtre, aşama ve puan, Excel içe/dışa aktarma (önizleme, hata raporu, geri al) ve müşteri raporu eklendi. Talebe amaç, ROI, evcil hayvan ve bina yaşı eklendi. Genel Merkezde «Marka Talepleri» listelenir; yeni talep açılmaz. #3030
 

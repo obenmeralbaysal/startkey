@@ -7,6 +7,9 @@ import {
   contactBody,
   customerFilterQuery,
   formatAddedOn,
+  importFieldLabel,
+  importIssueLine,
+  importIssues,
   importPhase,
   scoreDisplay,
   scoreNote,
@@ -61,6 +64,27 @@ test("score badge stays empty until a rule exists", () => {
   assert.deepEqual(scoreDisplay(""), { text: "—", title: "Puan kuralı henüz belirlenmedi" });
   assert.deepEqual(scoreDisplay(80), { text: "80", title: "" });
   assert.equal(scoreDisplay(101).text, "—");
+});
+
+test("import preview names the field and keeps every error row", () => {
+  const columns = ["Ad", "Telefon", "E-posta"];
+  const issues = importIssues([
+    { row: 2, field: "Telefon", message: "Telefon geçersiz." },
+    { row: 51, field: "phone", message: "Telefon zorunludur." },
+    { row: 2, field: "E-posta", message: "E-posta geçersiz." },
+    { row: 4, field: "bilinmeyen", message: "Alan hatalı." },
+    { row: "x", field: "Ad", message: "yok" },
+    { row: 3, field: "  ", message: "  " },
+  ], columns);
+  assert.deepEqual(issues.map((issue) => importIssueLine(issue)), [
+    "Satır 2 — Telefon: Telefon geçersiz.",
+    "Satır 2 — E-posta: E-posta geçersiz.",
+    "Satır 4 — bilinmeyen: Alan hatalı.",
+    "Satır 51 — phone: Telefon zorunludur.",
+  ]);
+  assert.equal(importFieldLabel("telefon", columns), "Telefon");
+  assert.equal(importFieldLabel("soyad", ["Ad"]), "soyad");
+  assert.deepEqual(importIssues(null, columns), []);
 });
 
 test("import steps are file, preview, then done", () => {

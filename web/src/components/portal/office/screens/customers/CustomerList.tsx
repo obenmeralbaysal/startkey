@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { EmptyState, ErrorNote, ExportButton, FilterBar } from "@/components/portal/common";
+import { AdvisorSelect, useOfficeAdvisors } from "@/components/portal/office/advisors";
 import { officeCall, rows, text, type OfficeRecord } from "@/components/portal/office/api";
 import { PageFrame, Skeleton, useOffice } from "@/components/portal/office/ui";
 import {
@@ -47,6 +48,8 @@ export function CustomerList() {
 }
 
 function CustomerFilterFields({ values, setValues }: { values: CustomerFilters; setValues: (next: CustomerFilters) => void }) {
+  const { officeId } = useOffice();
+  const team = useOfficeAdvisors(officeId);
   function set<K extends keyof CustomerFilters>(key: K, value: string) {
     setValues({ ...values, [key]: value });
   }
@@ -79,7 +82,15 @@ function CustomerFilterFields({ values, setValues }: { values: CustomerFilters; 
       <Text label="Maks Yatırım Bütçesi" value={values.investment_budget_max} onChange={(value) => set("investment_budget_max", value)} />
       <Text label="Min Kiralama Bütçesi" value={values.rent_budget_min} onChange={(value) => set("rent_budget_min", value)} />
       <Text label="Maks Kiralama Bütçesi" value={values.rent_budget_max} onChange={(value) => set("rent_budget_max", value)} />
-      <Text label="Danışman" value={values.assigned_to} onChange={(value) => set("assigned_to", value)} />
+      <AdvisorSelect
+        className={styles.field}
+        label="Danışman"
+        value={values.assigned_to}
+        placeholder="Danışman seçin"
+        advisors={team.advisors}
+        empty={team.empty}
+        onChange={(value) => set("assigned_to", value)}
+      />
       <Select label="Cinsiyet" value={values.gender} onChange={(value) => set("gender", value)} options={GENDERS} />
       <Text label="Yaş en az" value={values.age_min} onChange={(value) => set("age_min", value)} />
       <Text label="Yaş en çok" value={values.age_max} onChange={(value) => set("age_max", value)} />

@@ -854,23 +854,32 @@ function useClampPage(page: number, pagination: DeskPagination | null, setPage: 
   }, [page, pagination, setPage]);
 }
 
-function useOfficeOptions(): OfficeOption[] {
+export function useOfficeOptions(): OfficeOption[] {
+  return useDeskOffices().offices;
+}
+
+export function useDeskOffices(): { offices: OfficeOption[]; ready: boolean } {
   const [offices, setOffices] = useState<OfficeOption[]>([]);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/v1/portal/desk/offices", { credentials: "include", headers: { Accept: "application/json" } })
       .then(async (response) => (await response.json().catch(() => ({}))) as JsonBody)
       .then((body) => {
-        if (!cancelled) setOffices(Array.isArray(body.data) ? mapOffices(body.data) : []);
+        if (cancelled) return;
+        setOffices(Array.isArray(body.data) ? mapOffices(body.data) : []);
+        setReady(true);
       })
       .catch(() => {
-        if (!cancelled) setOffices([]);
+        if (cancelled) return;
+        setOffices([]);
+        setReady(true);
       });
     return () => {
       cancelled = true;
     };
   }, []);
-  return offices;
+  return { offices, ready };
 }
 
 function useDeskPage<T>(url: string, mapRows: (rows: unknown[]) => T[]) {
