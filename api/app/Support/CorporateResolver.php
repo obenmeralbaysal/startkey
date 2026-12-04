@@ -16,6 +16,7 @@ use App\Models\CmsPersonTranslation;
 use App\Models\LookupItem;
 use App\Services\ReonixCatalogue;
 use App\Services\ReonixContent;
+use App\Services\ReonixSiteRecords;
 use App\Support\TurkishFold;
 
 /**
@@ -112,7 +113,72 @@ class CorporateResolver
         return '/'.$targetLocale;
     }
 
+    /**
+     * Corporate static pages are read from Reonix (#3040). The seeded local
+     * rows are read only while Reonix has no page yet or cannot be read; this
+     * resolver never writes them.
+     */
     private function cmsPage(string $locale, string $path): ?array
+    {
+        $remote = app(ReonixSiteRecords::class)->pages();
+        if (is_array($remote) && $remote !== []) {
+            return $this->remoteCmsPage($remote, $locale, $path);
+        }
+
+        return $this->localCmsPage($locale, $path);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $pages
+     */
+    private function remoteCmsPage(array $pages, string $locale, string $path): ?array
+    {
+        $match = null;
+        $matchedLocale = null;
+        foreach ($pages as $page) {
+            foreach ($page['locales'] as $pageLocale => $row) {
+                if (is_array($row) && ($row['url_path'] ?? null) === $path) {
+                    $match = $page;
+                    $matchedLocale = (string) $pageLocale;
+                    break 2;
+                }
+            }
+        }
+        if ($match === null) {
+            $key = $this->aliasKey($locale, $path);
+            if ($key !== null) {
+                foreach ($pages as $page) {
+                    if (($page['key'] ?? null) === $key && is_array($page['locales'][$locale] ?? null)) {
+                        $match = $page;
+                        $matchedLocale = $locale;
+                        break;
+                    }
+                }
+            }
+        }
+        if ($match === null) {
+            return null;
+        }
+
+        $row = $match['locales'][$locale] ?? $match['locales'][$matchedLocale];
+        $alternates = [];
+        foreach ($match['locales'] as $pageLocale => $localeRow) {
+            if (is_array($localeRow) && is_string($localeRow['url_path'] ?? null) && $localeRow['url_path'] !== '') {
+                $alternates[(string) $pageLocale] = $localeRow['url_path'];
+            }
+        }
+
+        return $this->pagePayload((string) ($match['key'] ?? ''), [
+            'url_path' => (string) ($row['url_path'] ?? ''),
+            'heading' => (string) ($row['heading'] ?? ''),
+            'body_html' => $row['body_html'] ?? null,
+            'breadcrumb' => is_array($row['breadcrumb'] ?? null) ? $row['breadcrumb'] : null,
+            'meta' => is_array($row['meta'] ?? null) ? $row['meta'] : null,
+            'payload' => is_array($row['payload'] ?? null) ? $row['payload'] : null,
+        ], $alternates);
+    }
+
+    private function localCmsPage(string $locale, string $path): ?array
     {
         $translation = CmsPageTranslation::query()
             ->where('url_path', $path)
@@ -131,35 +197,55 @@ class CorporateResolver
         $page = $translation->page;
         $local = $page->translations()->where('locale', $locale)->first() ?? $translation;
 
-        if ($page->key === 'contact') {
-            return $this->contactPayload($page, $local);
+        return $this->pagePayload($page->key, [
+            'url_path' => $local->url_path,
+            'heading' => $local->heading,
+            'body_html' => $local->body_html,
+            'breadcrumb' => $local->breadcrumb,
+            'meta' => $local->meta,
+            'payload' => $local->payload,
+        ], $this->pageAlternates($page->id));
+    }
+
+    /**
+     * @param  array{url_path: string, heading: string, body_html: ?string, breadcrumb: ?array, meta: ?array, payload: ?array}  $local
+     * @param  array<string, string>  $alternates
+     */
+    private function pagePayload(string $key, array $local, array $alternates): array
+    {
+        if ($key === 'contact') {
+            return $this->contactPayload($local, $alternates);
         }
 
-        if ($page->key === 'franchise') {
-            return $this->franchisePayload($page, $local);
+        if ($key === 'franchise') {
+            return $this->franchisePayload($local, $alternates);
         }
 
         return [
             'kind' => 'cms-page',
-            'key' => $page->key,
-            'heading' => $local->heading,
-            'bodyHtml' => $local->body_html,
-            'breadcrumb' => $local->breadcrumb ?? ['heading' => $local->heading, 'trail' => []],
-            'meta' => $local->meta ?? [],
-            'alternates' => $this->pageAlternates($page->id),
+            'key' => $key,
+            'heading' => $local['heading'],
+            'bodyHtml' => $local['body_html'],
+            'breadcrumb' => $local['breadcrumb'] ?? ['heading' => $local['heading'], 'trail' => []],
+            'meta' => $local['meta'] ?? [],
+            'alternates' => $alternates,
         ];
     }
 
-    private function contactPayload(CmsPage $page, CmsPageTranslation $local): array
+    /**
+     * @param  array{url_path: string, heading: string, body_html: ?string, breadcrumb: ?array, meta: ?array, payload: ?array}  $local
+     * @param  array<string, string>  $alternates
+     */
+    private function contactPayload(array $local, array $alternates): array
     {
-        $payload = $local->payload ?? [];
+        $payload = $local['payload'] ?? [];
 
         return [
             'kind' => 'contact',
             'key' => 'contact',
-            'heading' => $local->heading,
-            'breadcrumb' => $local->breadcrumb ?? ['heading' => $local->heading, 'trail' => []],
-            'meta' => $local->meta ?? [],
+            'heading' => $local['heading'],
+            'breadcrumb' => $local['breadcrumb'] ?? ['heading' => $local['heading'], 'trail' => []],
+            'meta' => $local['meta'] ?? [],
             'items' => $payload['items'] ?? [],
             'kicker' => $payload['kicker'] ?? '',
             'pageHeading' => $payload['heading'] ?? '',
@@ -175,19 +261,23 @@ class CorporateResolver
             'mapHref' => html_entity_decode((string) ($payload['mapHref'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'mapSrc' => html_entity_decode((string) ($payload['mapSrc'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'mapTitle' => $payload['mapTitle'] ?? '',
-            'alternates' => $this->pageAlternates($page->id),
+            'alternates' => $alternates,
         ];
     }
 
-    private function franchisePayload(CmsPage $page, CmsPageTranslation $local): array
+    /**
+     * @param  array{url_path: string, heading: string, body_html: ?string, breadcrumb: ?array, meta: ?array, payload: ?array}  $local
+     * @param  array<string, string>  $alternates
+     */
+    private function franchisePayload(array $local, array $alternates): array
     {
-        $payload = $local->payload ?? [];
+        $payload = $local['payload'] ?? [];
 
         return [
             'kind' => 'franchise',
             'key' => 'franchise',
-            'heading' => $local->heading,
-            'urlPath' => $local->url_path,
+            'heading' => $local['heading'],
+            'urlPath' => $local['url_path'],
             'formHeading' => $payload['formHeading'] ?? '',
             'placeholders' => $payload['placeholders'] ?? [],
             'required' => $payload['required'] ?? [],
@@ -196,26 +286,33 @@ class CorporateResolver
             'submitLabel' => $payload['submitLabel'] ?? '',
             'captchaError' => $payload['captchaError'] ?? '',
             'widgetCss' => $payload['widgetCss'] ?? '',
-            'bodyHtml' => $local->body_html,
-            'breadcrumb' => $local->breadcrumb ?? ['heading' => $local->heading, 'trail' => []],
-            'meta' => $local->meta ?? [],
-            'alternates' => $this->pageAlternates($page->id),
+            'bodyHtml' => $local['body_html'],
+            'breadcrumb' => $local['breadcrumb'] ?? ['heading' => $local['heading'], 'trail' => []],
+            'meta' => $local['meta'] ?? [],
+            'alternates' => $alternates,
         ];
     }
 
-    private function cmsPageByAlias(string $locale, string $path): ?CmsPage
+    private function aliasKey(string $locale, string $path): ?string
     {
         foreach (['contact', 'franchise', 'terms', 'kvkk'] as $key) {
-            if (! $this->pathMatches($path, config('site.corporate.'.$key.'.lists.'.$locale, []))) {
-                continue;
+            if ($this->pathMatches($path, config('site.corporate.'.$key.'.lists.'.$locale, []))) {
+                return $key;
             }
-
-            return CmsPage::query()->where('key', $key)->where('published', true)->first();
         }
 
         return null;
     }
 
+    private function cmsPageByAlias(string $locale, string $path): ?CmsPage
+    {
+        $key = $this->aliasKey($locale, $path);
+        if ($key === null) {
+            return null;
+        }
+
+        return CmsPage::query()->where('key', $key)->where('published', true)->first();
+    }
 
     private function peopleList(string $locale, string $path): ?array
     {
@@ -2235,6 +2332,21 @@ class CorporateResolver
         };
 
         if ($groups !== []) {
+            $records = app(ReonixSiteRecords::class);
+            $remoteKnown = false;
+            foreach ($groups as $group) {
+                $remote = $records->lookupLabel($group, $value, $locale);
+                if ($remote === null) {
+                    continue;
+                }
+                $remoteKnown = true;
+                if ($remote !== '') {
+                    return $remote;
+                }
+            }
+        }
+
+        if ($groups !== [] && ! ($remoteKnown ?? false)) {
             $item = LookupItem::query()
                 ->whereIn('group', $groups)
                 ->where('external_id', $value)

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\LookupItem;
 use App\Services\ReonixCatalogue;
+use App\Services\ReonixSiteRecords;
 use App\Support\Locale;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,7 +13,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class LookupController extends Controller
 {
-    public function __construct(private readonly ReonixCatalogue $catalogue) {}
+    public function __construct(
+        private readonly ReonixCatalogue $catalogue,
+        private readonly ReonixSiteRecords $records,
+    ) {}
 
     /**
      * Options for one homepage search bar dropdown.
@@ -53,6 +57,20 @@ class LookupController extends Controller
         $remote = $this->catalogueOptions($definition, $request);
         if (is_array($remote)) {
             return $remote;
+        }
+
+        $parents = $definition['parent'] !== null
+            ? $this->parentIds($request->query($definition['parent']), $definition['parent_fallback'])
+            : null;
+        if ($parents === []) {
+            return [];
+        }
+
+        // Dropdown options are stored in Reonix (#3040). The seeded local rows
+        // are read only while Reonix has no options for the group.
+        $stored = $this->records->lookupOptions((string) $definition['group'], $locale, $parents);
+        if (is_array($stored)) {
+            return $stored;
         }
 
         $query = LookupItem::query()

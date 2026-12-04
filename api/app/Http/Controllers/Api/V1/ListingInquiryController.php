@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ListingInquiryRequest;
-use App\Models\CmsListing;
-use App\Models\ListingInquiry;
 use App\Services\CaptchaVerifier;
 use App\Services\ReonixCatalogue;
 use App\Services\ReonixClient;
@@ -24,47 +22,16 @@ class ListingInquiryController extends Controller
     }
 
     /**
-     * A public listing inquiry is a Reonix demand when the portal is configured.
-     * The local row remains only for a site that has no portal connection.
+     * A public listing inquiry is a Reonix demand, sent at once (#3040).
+     * Without a portal connection the form answers 503; no local row is stored.
      */
     public function store(ListingInquiryRequest $request, int $externalId): JsonResponse
     {
-        if ($this->catalogue->configured()) {
-            return $this->storeRemote($request, $externalId);
+        if (! $this->catalogue->configured()) {
+            return response()->json(['message' => __('messages.portal.unavailable')], 503);
         }
 
-        $listing = CmsListing::query()->published()->where('external_id', $externalId)->first();
-        if ($listing === null) {
-            throw new NotFoundHttpException;
-        }
-
-        if (! $this->captcha->verify($request->input('captcha_token'), $request->ip(), null, 'listing')) {
-            $message = __('messages.captcha_failed');
-
-            return response()->json([
-                'message' => $message,
-                'errors' => ['captcha_token' => [$message]],
-            ], 422);
-        }
-
-        $record = ListingInquiry::query()->create([
-            'cms_listing_id' => $listing->id,
-            'locale' => $request->string('locale')->value(),
-            'subject' => trim($request->string('subject')->value()),
-            'full_name' => trim($request->string('full_name')->value()),
-            'email' => mb_strtolower(trim($request->string('email')->value())),
-            'phone' => trim($request->string('phone')->value()),
-            'message' => trim($request->string('message')->value()),
-            'ip_address' => $request->ip(),
-        ]);
-
-        Log::info('Listing inquiry stored.', [
-            'listing_inquiry_id' => $record->id,
-            'listing_external_id' => $listing->external_id,
-            'locale' => $record->locale,
-        ]);
-
-        return response()->json(['data' => ['id' => $record->id]], 201);
+        return $this->storeRemote($request, $externalId);
     }
 
     private function storeRemote(ListingInquiryRequest $request, int $externalId): JsonResponse

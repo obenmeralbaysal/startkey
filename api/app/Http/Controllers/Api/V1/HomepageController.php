@@ -7,6 +7,7 @@ use App\Models\PopularCity;
 use App\Models\PropertyTranslation;
 use App\Models\SiteStat;
 use App\Services\ReonixCatalogue;
+use App\Services\ReonixSiteRecords;
 use App\Support\Locale;
 use App\Support\MediaPath;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +16,10 @@ use Illuminate\Support\Facades\Cache;
 
 class HomepageController extends Controller
 {
-    public function __construct(private readonly ReonixCatalogue $catalogue) {}
+    public function __construct(
+        private readonly ReonixCatalogue $catalogue,
+        private readonly ReonixSiteRecords $records,
+    ) {}
 
     /**
      * The homepage sections that are backed by data rather than page copy: the counter
@@ -54,29 +58,49 @@ class HomepageController extends Controller
     /** Seeded counter keys that must show live Reonix numbers instead of static text. */
     private const LIVE_STATS = ['stat-1' => 'offices', 'stat-2' => 'portfolios', 'stat-3' => 'consultants'];
 
+    /**
+     * Counter labels are stored in Reonix (`stats` site block, #3040). The seeded
+     * local rows are read only while Reonix has no counters.
+     */
     private function stats(string $locale): array
     {
         $live = $this->liveCounts();
+        $stored = $this->records->block('stats', $locale);
+        $rows = is_array($stored['items'] ?? null) && $stored['items'] !== []
+            ? array_values(array_filter($stored['items'], 'is_array'))
+            : $this->localStats($locale);
 
+        return array_values(array_filter(array_map(function (array $stat) use ($live) {
+            $kind = self::LIVE_STATS[(string) ($stat['key'] ?? '')] ?? null;
+            if ($kind !== null && ! isset($live[$kind])) {
+                return null; // no live number: hide the counter rather than show a stale one
+            }
+
+            return [
+                'icon' => (string) ($stat['icon'] ?? ''),
+                'value' => $kind !== null ? $live[$kind] : ($stat['value'] ?? 0),
+                'suffix' => $kind !== null ? '' : (string) ($stat['suffix'] ?? ''),
+                'label' => (string) ($stat['label'] ?? ''),
+            ];
+        }, $rows)));
+    }
+
+    /**
+     * @return list<array{key: string, icon: string, value: mixed, suffix: string, label: string}>
+     */
+    private function localStats(string $locale): array
+    {
         return SiteStat::query()
             ->with(['translations' => fn ($query) => $query->where('locale', $locale)])
             ->orderBy('position')
             ->get()
-            ->map(function (SiteStat $stat) use ($live) {
-                $kind = self::LIVE_STATS[$stat->key] ?? null;
-                if ($kind !== null && ! isset($live[$kind])) {
-                    return null; // no live number: hide the counter rather than show a stale one
-                }
-
-                return [
-                    'icon' => $stat->icon,
-                    'value' => $kind !== null ? $live[$kind] : $stat->value,
-                    'suffix' => $kind !== null ? '' : $stat->suffix,
-                    'label' => $stat->translations->first()?->label ?? '',
-                ];
-            })
-            ->filter()
-            ->values()
+            ->map(fn (SiteStat $stat) => [
+                'key' => (string) $stat->key,
+                'icon' => (string) $stat->icon,
+                'value' => $stat->value,
+                'suffix' => (string) $stat->suffix,
+                'label' => $stat->translations->first()?->label ?? '',
+            ])
             ->all();
     }
 
@@ -232,15 +256,12 @@ class HomepageController extends Controller
         });
 
         $plates = array_values(array_filter(array_column($cities, 'plate'), fn ($plate) => $plate !== ''));
-        $photos = $plates === []
-            ? collect()
-            : PopularCity::query()->whereIn('city_code', $plates)->get()->keyBy('city_code');
+        $photos = $plates === [] ? [] : $this->cityPhotos($plates);
         $paths = config('site.corporate.listings.lists.'.$locale, []);
         $base = is_array($paths) && isset($paths[0]) && is_string($paths[0]) ? $paths[0] : '/'.$locale.'/portfoy';
 
         return array_map(function (array $city) use ($photos, $base) {
-            $photo = $city['plate'] !== '' ? $photos->get($city['plate']) : null;
-            $stored = is_string($photo?->image) ? $photo->image : '';
+            $stored = $city['plate'] !== '' ? ($photos[$city['plate']] ?? '') : '';
             $image = $stored !== '' ? MediaPath::absolute($stored, 'micrositecontent') : $city['image'];
 
             return [
@@ -252,8 +273,51 @@ class HomepageController extends Controller
         }, array_slice($cities, 0, 12));
     }
 
+    /**
+     * City photos by plate code from the Reonix `cities` site block (#3040),
+     * or the seeded local rows while Reonix has none.
+     *
+     * @param  list<string>  $plates
+     * @return array<string, string>
+     */
+    private function cityPhotos(array $plates): array
+    {
+        $stored = $this->records->block('cities', 'tr');
+        if (is_array($stored['items'] ?? null) && $stored['items'] !== []) {
+            $photos = [];
+            foreach ($stored['items'] as $item) {
+                if (is_array($item) && in_array((string) ($item['plate'] ?? ''), $plates, true) && is_string($item['image'] ?? null)) {
+                    $photos[(string) $item['plate']] = $item['image'];
+                }
+            }
+
+            return $photos;
+        }
+
+        return PopularCity::query()
+            ->whereIn('city_code', $plates)
+            ->get()
+            ->mapWithKeys(fn (PopularCity $city) => [(string) $city->city_code => is_string($city->image) ? $city->image : ''])
+            ->all();
+    }
+
     private function popularCities(string $locale): array
     {
+        $stored = $this->records->block('cities', $locale);
+        if (is_array($stored['items'] ?? null) && $stored['items'] !== []) {
+            $paths = config('site.corporate.listings.lists.'.$locale, []);
+            $base = is_array($paths) && isset($paths[0]) && is_string($paths[0]) ? $paths[0] : '/'.$locale.'/portfoy';
+            $rows = array_values(array_filter($stored['items'], 'is_array'));
+            usort($rows, fn (array $a, array $b) => ((int) ($a['position'] ?? 0)) <=> ((int) ($b['position'] ?? 0)));
+
+            return array_map(fn (array $city) => [
+                'cityCode' => (string) ($city['plate'] ?? ''),
+                'image' => MediaPath::absolute((string) ($city['image'] ?? ''), 'micrositecontent'),
+                'name' => (string) ($city['names'][$locale] ?? ($city['names']['tr'] ?? '')),
+                'urlPath' => $base.'?FilterDTO.CityId='.(string) ($city['plate'] ?? ''),
+            ], $rows);
+        }
+
         return PopularCity::query()
             ->with(['translations' => fn ($query) => $query->where('locale', $locale)])
             ->orderBy('position')

@@ -4,13 +4,11 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FranchiseApplicationRequest;
-use App\Models\FranchiseApplication;
 use App\Services\CaptchaVerifier;
 use App\Services\LookupLabel;
 use App\Services\ReonixClient;
 use App\Services\ReonixException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Log;
 
 class FranchiseApplicationController extends Controller
 {
@@ -22,8 +20,7 @@ class FranchiseApplicationController extends Controller
     }
 
     /**
-     * Stores a public Franchise application. The live site posts to the page URL;
-     * this API keeps the same fields and does not invent a private CRM workflow.
+     * Sends a public Franchise application to Reonix at once. No local row is stored.
      */
     public function store(FranchiseApplicationRequest $request): JsonResponse
     {
@@ -61,25 +58,10 @@ class FranchiseApplicationController extends Controller
             return response()->json(['message' => $this->message($e->error)], 422);
         }
 
-        $record = FranchiseApplication::query()->create([
-            'external_id' => $remote['data']['id'] ?? null,
-            'locale' => $locale,
-            'first_name' => $first,
-            'last_name' => $last,
-            'email' => mb_strtolower(trim($request->string('email')->value())),
-            'phone' => trim($request->string('phone')->value()),
-            'city_id' => $request->integer('city_id'),
-            'county_id' => $request->integer('county_id'),
-            'notes' => $request->input('notes') ?: null,
-            'ip_address' => $request->ip(),
-        ]);
+        // Reonix is the only store (#3040). StartKey keeps no local copy.
+        $id = is_array($remote['data'] ?? null) ? ($remote['data']['id'] ?? null) : null;
 
-        Log::info('Franchise application stored.', [
-            'franchise_application_id' => $record->id,
-            'locale' => $record->locale,
-        ]);
-
-        return response()->json(['data' => ['id' => $record->id]], 201);
+        return response()->json(['data' => (is_int($id) || is_string($id)) ? ['id' => $id] : new \stdClass], 201);
     }
 
     private function message(string $error): string

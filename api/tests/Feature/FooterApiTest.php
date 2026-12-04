@@ -99,14 +99,10 @@ class FooterApiTest extends TestCase
             'locale' => 'tr',
         ])
             ->assertCreated()
-            ->assertJsonPath('data.id', 1);
+            ->assertJsonPath('data.id', 9);
 
-        $this->assertDatabaseHas('franchise_applications', [
-            'email' => 'ayse@example.com',
-            'city_id' => 35,
-            'county_id' => 1,
-            'external_id' => 9,
-        ]);
+        // Reonix keeps the application; StartKey writes no local copy (#3040).
+        $this->assertDatabaseCount('franchise_applications', 0);
         Http::assertSent(fn ($request) => str_contains($request->url(), '/integrations/portal/applications')
             && $request['district'] === 'Konak');
     }
@@ -152,7 +148,8 @@ class FooterApiTest extends TestCase
             'locale' => 'tr',
         ])->assertStatus(429);
 
-        $this->assertSame(5, FranchiseApplication::query()->count());
+        $this->assertSame(0, FranchiseApplication::query()->count());
+        Http::assertSentCount(6); // five applications plus one cached lookup read
     }
 
     private function fakeReonix(): void
@@ -164,7 +161,10 @@ class FooterApiTest extends TestCase
         $county->translations()->create(['locale' => 'tr', 'label' => 'Konak']);
         $reonixId = 8;
         Http::fake([
-            'http://reonix.test/*' => function () use (&$reonixId) {
+            'http://reonix.test/*' => function ($request) use (&$reonixId) {
+                if (str_contains($request->url(), '/integrations/portal/site/')) {
+                    return Http::response(['data' => ['items' => null, 'version' => 0]]);
+                }
                 $reonixId++;
 
                 return Http::response(['data' => ['id' => $reonixId]], 201);

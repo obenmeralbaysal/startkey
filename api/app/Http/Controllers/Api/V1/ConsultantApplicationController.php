@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConsultantApplicationRequest;
-use App\Models\ConsultantApplication;
 use App\Services\CaptchaVerifier;
 use App\Services\LookupLabel;
 use App\Services\ReonixClient;
@@ -66,22 +65,10 @@ class ConsultantApplicationController extends Controller
             return response()->json(['message' => $this->message($e->error)], 422);
         }
 
-        $record = ConsultantApplication::query()->create([
-            'external_id' => $remote['data']['id'] ?? null,
-            'locale' => $locale,
-            'first_name' => trim($request->string('first_name')->value()),
-            'last_name' => trim($request->string('last_name')->value()),
-            'email' => mb_strtolower(trim($request->string('email')->value())),
-            'phone' => trim($request->string('phone')->value()),
-            'city_id' => $request->integer('city_id'),
-            'county_id' => $request->filled('county_id') ? $request->integer('county_id') : null,
-            'office_id' => $request->integer('office_id'),
-            'position' => $request->integer('position'),
-            'notes' => $request->input('notes') ?: null,
-            'ip_address' => $request->ip(),
-        ]);
+        // Reonix is the only store (#3040). StartKey keeps no local copy.
+        $id = is_array($remote['data'] ?? null) ? ($remote['data']['id'] ?? null) : null;
 
-        return response()->json(['data' => ['id' => $record->id]], 201);
+        return response()->json(['data' => (is_int($id) || is_string($id)) ? ['id' => $id] : new \stdClass], 201);
     }
 
     private function message(string $error): string

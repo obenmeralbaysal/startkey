@@ -106,7 +106,7 @@ class OfficesApiTest extends TestCase
             ->assertJsonPath('data.officeName', 'Zeta 2')
             ->assertJsonPath('data.ratingLabel', 'Yıldız');
 
-        $this->postJson('/api/v1/consultants/41507/comments', [
+        $form = [
             'first_name' => 'Test',
             'last_name' => 'User',
             'email' => 'test@example.com',
@@ -114,19 +114,35 @@ class OfficesApiTest extends TestCase
             'rating' => 5,
             'comment' => 'Merhaba',
             'locale' => 'tr',
-        ])->assertCreated();
+        ];
 
-        $this->assertSame(1, ConsultantComment::query()->count());
-        $this->assertSame(41507, ConsultantComment::query()->first()?->consultant?->external_id);
+        // Without Reonix nothing is stored locally (#3040).
+        $this->postJson('/api/v1/consultants/41507/comments', $form)->assertStatus(503);
+        $this->assertSame(0, ConsultantComment::query()->count());
+    }
 
-        $this->postJson('/api/v1/consultants/1/comments', [
+    public function test_a_consultant_comment_is_sent_to_reonix_only(): void
+    {
+        config(['reonix.base_url' => 'https://portal.test', 'reonix.portal_key' => 'test-key']);
+        \Illuminate\Support\Facades\Http::fake([
+            'https://portal.test/api/v1/integrations/portal/catalogue/consultants/41507/reviews' => \Illuminate\Support\Facades\Http::response(['data' => ['id' => 5]], 201),
+            'https://portal.test/api/v1/integrations/portal/catalogue/consultants/1/reviews' => \Illuminate\Support\Facades\Http::response(['error' => 'not_found'], 404),
+        ]);
+        $form = [
             'first_name' => 'Test',
             'last_name' => 'User',
             'email' => 'test@example.com',
             'phone' => '5551112233',
+            'rating' => 5,
             'comment' => 'Merhaba',
             'locale' => 'tr',
-        ])->assertNotFound();
+        ];
+
+        $this->postJson('/api/v1/consultants/41507/comments', $form)->assertCreated();
+        $this->postJson('/api/v1/consultants/1/comments', $form)->assertNotFound();
+        $this->assertSame(0, ConsultantComment::query()->count());
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => str_ends_with($request->url(), '/consultants/41507/reviews')
+            && $request['text'] === 'Merhaba' && $request['rating'] === 5);
     }
 
     public function test_cities_lookup_is_available(): void
