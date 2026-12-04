@@ -7,7 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { OfficeError, officeCall } from "@/components/portal/office/api";
 import { useOfficeList } from "@/components/portal/office/screens/p11-data";
 import { P11Table } from "@/components/portal/office/screens/p11-table";
-import { PageFrame, useOffice } from "@/components/portal/office/ui";
+import { ConfirmButton, PageFrame, useOffice } from "@/components/portal/office/ui";
 import { EmptyState, ErrorNote, ExportButton, FilterBar, usePersistentFilters } from "@/components/portal/common";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import {
@@ -251,7 +251,7 @@ export function Meetings() {
                   textOf(row.notes),
                   typeof row.met_at === "string" ? formatStamp(row.met_at) : "",
                   lookupLabel(staff, textOf(row.user_id)),
-                  <button key="d" className="glass-btn-danger" type="button" style={tap} onClick={() => void remove(id)}>Sil</button>,
+                  <ConfirmButton key="d" label="Sil" message="Kayıt kalıcı olarak silinir." onConfirm={() => void remove(id)} />,
                 ],
               };
             })}

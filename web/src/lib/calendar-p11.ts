@@ -10,7 +10,7 @@ export type EventType = (typeof EVENT_TYPES)[number];
 
 export const EDITABLE_TYPES = ["task", "meeting", "appointment"] as const;
 
-export const DEFAULT_EVENT_TYPES = "task,meeting,appointment";
+export const DEFAULT_EVENT_TYPES = "task,meeting,appointment,lease_renewal";
 
 export const CELL_CAP = 3;
 

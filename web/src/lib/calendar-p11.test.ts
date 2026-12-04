@@ -8,6 +8,7 @@ import {
   calendarEventsPath,
   cappedEvents,
   dateKey,
+  DEFAULT_EVENT_TYPES,
   defaultCalendarView,
   eventsOnDay,
   expenseLabel,
@@ -27,7 +28,6 @@ import {
   taskCounts,
   taskListPath,
   taskRangeLabel,
-  toggleEventType,
   viewBounds,
   type CalendarEvent,
 } from "./calendar-p11.ts";
@@ -109,8 +109,11 @@ test("a move keeps the original duration", () => {
 });
 
 test("type and privacy filters become the calendar query", () => {
+  assert.equal(DEFAULT_EVENT_TYPES, "task,meeting,appointment,lease_renewal");
+  assert.equal(DEFAULT_EVENT_TYPES.includes("birthday"), false);
+  assert.equal(DEFAULT_EVENT_TYPES.includes("training"), false);
   const path = calendarEventsPath("2026-12-01", "2026-12-31", {
-    types: toggleEventType("task,meeting,appointment", "lease_renewal", true),
+    types: DEFAULT_EVENT_TYPES,
     visibility: "public",
     include_team: "1",
     user_ids: "10,x",
