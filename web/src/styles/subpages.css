@@ -1584,6 +1584,19 @@ article ol li {
   font-weight: 700;
 }
 
+.property-publish-badge {
+  display: inline-block;
+  margin: 0 0 calc(8px * var(--sk-scale, 1));
+  color: #002172;
+  font-size: calc(12px * var(--sk-scale, 1));
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.property-status-wrap .property-publish-badge {
+  margin: 0;
+}
+
 .listing-detail-title {
   margin: calc(14px * var(--sk-scale, 1)) 0 calc(8px * var(--sk-scale, 1));
 }

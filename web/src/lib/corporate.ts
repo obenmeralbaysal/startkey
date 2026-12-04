@@ -313,6 +313,7 @@ export type CorporatePayload =
       breadcrumb: CorporateBreadcrumb;
       meta: CorporateMeta;
       alternates: Record<string, string>;
+      publishBadge?: string | null;
     }
   | {
       kind: "office-list";
@@ -505,6 +506,7 @@ export interface ListingCardData {
   style?: string;
   images?: string[];
   has_watermarked_media?: boolean;
+  publishBadge?: string | null;
 }
 
 export interface ListingGallerySlide {

@@ -33,6 +33,7 @@ export function ListingCard({ item }: { item: ListingCardData }) {
           {item.style !== "style6" && item.badgeImage ? (
             <img src={item.badgeImage} title="EIDS" alt="EIDS_Logo" width={60} height={60} />
           ) : null}
+          {item.publishBadge ? <span className="property-publish-badge">{item.publishBadge}</span> : null}
           <p className="property-price">{item.price}</p>
         </div>
         <h3 className="prop-title">
