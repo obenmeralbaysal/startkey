@@ -9,6 +9,7 @@ import {
 import { PORTAL_UX_COPY } from "../content/portal-ux.ts";
 import type { Locale } from "./locales.ts";
 import { deskPath } from "./desk-routes.ts";
+import { canSendOfficeBulk } from "./p12-bulk.ts";
 import { NETWORK_MENU, networkWriteControls, showNetworkPortal } from "./portal-network.ts";
 
 export const SECTION_DENIED_TEXT = "Bu sekmeye erişiminiz yok.";
@@ -124,6 +125,8 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   }
   work.push(item("collaborations", "/portal/office/collaborations", copy.collaborations, "work", "swap"));
   work.push(item("lease", "/portal/office/lease", copy.lease, "work", "key"));
+  work.push(item("mesajlar", "/portal/office/mesajlar", "Mesajlar", "work", "people"));
+  work.push(item("eposta", "/portal/office/eposta", "E-Posta", "work", "tag"));
 
   const manage: OfficeMenuItem[] = [];
   if (settingsAllowed("office", role, office)) {
@@ -140,6 +143,9 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   }
   if (role === "owner" || role === "manager" || role === "office_manager") {
     manage.push(item("aidat", "/portal/office/aidat", copy.dues, "manage", "wallet"));
+  }
+  if (canSendOfficeBulk(role)) {
+    manage.push(item("toplu-bildirim", "/portal/office/toplu-bildirim", "Toplu Bildirim", "manage", "bell"));
   }
   if (settingsAllowed("notifications", role, office)) {
     manage.push(item("notifications", "/portal/office/settings/notifications", copy.notifications, "manage", "bell"));
@@ -162,6 +168,7 @@ export function officeSectionDenied(parts: readonly string[], role: OfficeRole, 
   if (head === "branches") return !(canManageOffice(role, office) || canWriteBranches(role));
   if (head === "turnover") return role !== "owner" && role !== "office_manager";
   if (head === "aidat") return role !== "owner" && role !== "manager" && role !== "office_manager";
+  if (head === "toplu-bildirim") return !canSendOfficeBulk(role);
   if (head === "settings") {
     const page = parts[1];
     if (!page) return false;
@@ -234,6 +241,9 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
     branches: copy.branches,
     turnover: copy.turnoverInvoice,
     aidat: copy.dues,
+    mesajlar: "Mesajlar",
+    eposta: "E-Posta",
+    "toplu-bildirim": "Toplu Bildirim",
   };
   return titles[head] ?? copy.summary;
 }

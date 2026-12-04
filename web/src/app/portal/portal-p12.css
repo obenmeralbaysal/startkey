@@ -1,0 +1,177 @@
+.p12-screen,
+.p12-form,
+.p12-list,
+.p12-history,
+.p12-chat,
+.p12-thread,
+.p12-picker,
+.p12-matrix {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.p12-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.p12-form,
+.p12-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.p12-form label,
+.p12-history label,
+.p12-list-pane label,
+.p12-thread label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.p12-screen input,
+.p12-screen select,
+.p12-screen textarea,
+.p12-screen button,
+.p12-bell button,
+.p12-bell a {
+  max-width: 100%;
+  min-height: var(--tap);
+}
+
+.p12-screen textarea {
+  min-height: calc(var(--tap) * 2);
+}
+
+.p12-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: var(--tap);
+}
+
+.p12-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 16rem;
+  overflow: auto;
+}
+
+.p12-preview h3,
+.p12-form h2,
+.p12-thread h2,
+.p12-picker h2,
+.p12-prefs h2 {
+  margin: 0;
+}
+
+.p12-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.p12-list button {
+  width: 100%;
+  text-align: left;
+}
+
+.p12-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.p12-tabs button[aria-selected="true"] {
+  background: var(--accent, var(--ux-navy));
+  color: #fff;
+}
+
+.p12-chat {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.p12-messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 24rem;
+  overflow: auto;
+}
+
+.p12-messages li {
+  border-radius: var(--r-sm, 12px);
+  padding: 8px 12px;
+  background: var(--material, transparent);
+}
+
+.p12-messages li[data-mine="true"] {
+  margin-left: 12%;
+}
+
+.p12-unread {
+  display: inline-flex;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r, 16px);
+  background: var(--ux-red, var(--accent));
+  color: #fff;
+}
+
+.p12-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+
+.p12-matrix {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.p12-matrix th,
+.p12-matrix td {
+  word-break: break-word;
+  vertical-align: middle;
+}
+
+.p12-bell .ux-note {
+  max-width: min(22rem, calc(100vw - 24px));
+  box-sizing: border-box;
+}
+
+.p12-bell .ux-note button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+}
+
+@media (max-width: 768px) {
+  .p12-chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .p12-chat[data-pane="list"] .p12-thread,
+  .p12-chat[data-pane="thread"] .p12-list-pane {
+    display: none;
+  }
+}

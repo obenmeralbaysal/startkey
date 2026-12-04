@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { NotificationBell } from "@/components/portal/common/NotificationBell";
 import { officeCall } from "@/components/portal/office/api";
 import { OfficeProvider } from "@/components/portal/office/ui";
 import { AppShell, Icon, initials, ToastProvider, useToast } from "@/components/portal/shell";
@@ -148,6 +149,7 @@ function HqDeskChrome({
       <AppShell
         links={links}
         homeHref={withLang(deskPath("panel"), lang)}
+        header={<NotificationBell listHref={withLang(`${deskPath("eposta")}#tercihler`, lang)} />}
         footer={
           <div className="glass-side-group">
             <div className="glass-who">
