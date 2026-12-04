@@ -109,6 +109,34 @@ export function dateInput(value: unknown): string {
   return "";
 }
 
+/** Legacy `GET portfolios/{id}` hides another consultant's EİDS fields. */
+export function eidsHidden(portfolio: Record<string, unknown> | null): boolean {
+  return portfolio?.eids_hidden === true;
+}
+
+/**
+ * Legacy `PUT portfolios/{id}` keys for Hızlı Yayın.
+ * Hidden portfolios send nothing. Empty or unchanged code/date are omitted so a past end date is not re-sent.
+ */
+export function completionEidsBody(
+  form: { code: string; expiry: string },
+  portfolio: Record<string, unknown> | null,
+): Record<string, unknown> {
+  if (eidsHidden(portfolio)) return {};
+  const body: Record<string, unknown> = {};
+  const code = form.code.trim();
+  const storedCode = text(portfolio?.eids_code).trim();
+  if (code !== "" && code !== storedCode) {
+    body.eids_code = code;
+  }
+  const expiry = dateInput(form.expiry);
+  const storedExpiry = dateInput(portfolio?.eids_expires_at);
+  if (expiry !== "" && expiry !== storedExpiry) {
+    body.eids_expires_at = expiry;
+  }
+  return body;
+}
+
 export function formatEidsDate(value: unknown): string {
   const iso = dateInput(value);
   if (iso === "") return "—";

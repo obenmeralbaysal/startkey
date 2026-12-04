@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   EIDS_SECTION_BANNER,
   UAVT_HELPER,
   blockRecord,
+  completionEidsBody,
   draftFromBlock,
   draftMissing,
   eidsAccessMessage,
   eidsExportFields,
+  eidsHidden,
   eidsPutBody,
   eidsRowView,
   eidsWarningCount,
@@ -136,4 +141,23 @@ test("dates, warning window, row badges and restart visibility", () => {
   assert.equal(refusalMessage(422, "Muaf portföyün EİDS süreci yeniden başlatılamaz."), "Muaf portföyün EİDS süreci yeniden başlatılamaz.");
   assert.equal(EIDS_SECTION_BANNER.includes("EİDS Yetkilendirmesine"), true);
   assert.equal(UAVT_HELPER, "Elle girilen kod; otomatik sorgulanmaz.");
+});
+
+test("legacy completion form hides another consultant's EİDS and skips unchanged values", () => {
+  assert.equal(eidsHidden({ eids_hidden: true }), true);
+  assert.equal(eidsHidden({ eids_hidden: false }), false);
+  assert.equal(eidsHidden(null), false);
+  const stored = { eids_code: "TKN-1", eids_expires_at: "2026-12-04T00:00:00.000000Z" };
+  assert.deepEqual(completionEidsBody({ code: "TKN-9", expiry: "2027-01-02" }, { eids_hidden: true, ...stored }), {});
+  assert.deepEqual(completionEidsBody({ code: "TKN-1", expiry: "2026-12-04" }, stored), {});
+  assert.deepEqual(completionEidsBody({ code: "TKN-1", expiry: "2027-06-01" }, stored), { eids_expires_at: "2027-06-01" });
+  assert.deepEqual(completionEidsBody({ code: " TKN-9 ", expiry: "2026-12-04" }, stored), { eids_code: "TKN-9" });
+  assert.deepEqual(completionEidsBody({ code: "", expiry: "" }, stored), {});
+});
+
+test("PortfolioCompletion uses the hidden-aware EİDS body", () => {
+  const dir = dirname(fileURLToPath(import.meta.url));
+  const work = readFileSync(join(dir, "../office/work.tsx"), "utf8");
+  assert.equal(work.includes("completionEidsBody("), true);
+  assert.equal(work.includes("eidsHidden("), true);
 });
