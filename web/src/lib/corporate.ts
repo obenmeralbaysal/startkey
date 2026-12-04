@@ -259,6 +259,27 @@ export type CorporatePayload =
       alternates: Record<string, string>;
     }
   | {
+      kind: "documents";
+      key: string;
+      heading: string;
+      breadcrumb: CorporateBreadcrumb;
+      meta: CorporateMeta;
+      alternates: Record<string, string>;
+    }
+  | {
+      kind: "career" | "appraisal";
+      key: string;
+      heading: string;
+      urlPath: string;
+      captchaError: string;
+      submitLabel: string;
+      kvkkLabel: string;
+      kvkkHref: string;
+      breadcrumb: CorporateBreadcrumb;
+      meta: CorporateMeta;
+      alternates: Record<string, string>;
+    }
+  | {
       kind: "listing-list";
       heading: string;
       breadcrumb: CorporateBreadcrumb;

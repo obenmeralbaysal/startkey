@@ -1,20 +1,10 @@
 import { notFound } from "next/navigation";
 
-import { AboutBrand } from "@/components/home/AboutBrand";
-import { AboutOwnOffice, AboutWhyFranchise } from "@/components/home/AboutFranchise";
-import { AddListing } from "@/components/home/AddListing";
-import { Counters } from "@/components/home/Counters";
-import { Faq } from "@/components/home/Faq";
-import { FeaturedProperties } from "@/components/home/FeaturedProperties";
-import { HeroSearch } from "@/components/home/HeroSearch";
-import { OfficeMapSection } from "@/components/home/OfficeMapSection";
-import { HowItWorks } from "@/components/home/HowItWorks";
-import { Newsletter } from "@/components/home/Newsletter";
-import { PopularCities } from "@/components/home/PopularCities";
-import { VideoPromo } from "@/components/home/VideoPromo";
+import { HomeSections } from "@/components/home/HomeSections";
 import { getHomepageContent } from "@/content/homepage";
 import { fetchHomepageData } from "@/lib/api";
 import { isLocale, type Locale } from "@/lib/locales";
+import { fetchSiteCms, mergeHomepage, type CmsSuccessList, type CmsTestimonial } from "@/lib/site-cms";
 
 /**
  * Rendered per request, like the reference website: the CRM-backed sections come from
@@ -29,27 +19,11 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
     notFound();
   }
   const locale = lang as Locale;
-  const content = getHomepageContent(locale);
+  const cms = await fetchSiteCms(locale);
+  const content = mergeHomepage(getHomepageContent(locale), cms);
   const data = await fetchHomepageData(locale);
+  const testimonials = (cms.testimonials?.items ?? []).filter((item): item is CmsTestimonial => !!item && typeof item.id === "number");
+  const successLists = (cms.successLists?.items ?? []).filter((item): item is CmsSuccessList => !!item && typeof item.id === "number");
 
-  return (
-    <>
-      <HeroSearch content={content.heroSearch} locale={locale} />
-      <Counters stats={data.stats} />
-      <OfficeMapSection offices={data.offices} locale={locale} />
-      <FeaturedProperties
-        titleHtml={content.featured.titleHtml}
-        properties={data.featuredProperties}
-      />
-      <AboutBrand content={content.about1} />
-      <AboutOwnOffice content={content.about2} />
-      <AboutWhyFranchise content={content.about3} />
-      <HowItWorks content={content.howItWorks} />
-      <AddListing content={content.addListing} />
-      <VideoPromo content={content.videoPromo} />
-      <PopularCities content={content.cities} cities={data.popularCities} />
-      <Faq content={content.faq} />
-      <Newsletter content={content.newsletter} locale={locale} />
-    </>
-  );
+  return <HomeSections content={content} data={data} locale={locale} testimonials={testimonials} successLists={successLists} />;
 }

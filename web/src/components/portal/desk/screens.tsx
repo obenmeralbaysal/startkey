@@ -8,6 +8,7 @@ import { BasvurularScreen } from "@/components/portal/desk/applications";
 import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
 import { InboxScreen } from "@/components/portal/desk/p4/InboxScreen";
 import { ReviewsScreen } from "@/components/portal/desk/p4/ReviewsScreen";
+import { WebsiteScreen } from "@/components/portal/desk/website/WebsiteScreen";
 import { DeskDenied, PanelScreen } from "@/components/portal/desk/panel";
 import { DuesApp } from "@/components/portal/dues";
 import { useOffice } from "@/components/portal/office/ui";
@@ -37,6 +38,7 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
   "gelen-kutusu": ({ canWrite }) => (canWrite ? <InboxScreen /> : <DeskDenied />),
   yorumlar: ({ canWrite }) => (canWrite ? <ReviewsScreen /> : <DeskDenied />),
+  website: ({ canWrite, namedTab, lang, user }) => (canWrite ? <WebsiteScreen tab={namedTab} lang={lang} isSuperAdmin={user.is_admin} user={user} /> : <DeskDenied />),
 };
 
 export function DeskScreen({
