@@ -230,9 +230,11 @@ test("OptionalAttributes renders a date input and work.tsx mounts it", () => {
     true,
   );
   assert.equal(
-    work.includes('<OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />'),
+    work.includes('<OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => {'),
     true,
   );
+  assert.equal(work.includes("setEidsRefresh("), true);
+  assert.equal(work.includes("refreshKey={eidsRefresh}"), true);
 });
 
 test("optional attribute save reports no change without announcing success", () => {
