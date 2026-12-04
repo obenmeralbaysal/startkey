@@ -74,6 +74,10 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(menuCurrent("portfolios", ["listings"]), true);
   assert.equal(menuCurrent("portfolios", ["portfolios", "9"]), true);
   assert.equal(owner.find((entry) => entry.id === "lease")?.label, PORTAL_UX_COPY.tr.lease);
+  assert.equal(owner.find((entry) => entry.id === "rebit")?.label, "ReBit");
+  assert.equal(owner.find((entry) => entry.id === "rebit")?.href, "/portal/office/rebit");
+  assert.equal(officeMenu("agent", office("agent"), "tr").some((entry) => entry.id === "rebit"), true);
+  assert.equal(portalDocumentTitle(["rebit"], "tr"), "ReBit - StartKey Emlak Sistemi");
   assert.equal(countText(PORTAL_UX_COPY.tr, "Kira takvimi"), 1);
   assert.equal(countText(PORTAL_UX_COPY.en, "Lease calendar"), 1);
   assert.equal(countText(PORTAL_UX_COPY.de, "Mietkalender"), 1);

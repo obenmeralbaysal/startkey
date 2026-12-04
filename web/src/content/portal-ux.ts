@@ -20,6 +20,7 @@ export type PortalUxCopy = {
   collaborationOut: string;
   summaryClosed: string;
   lease: string;
+  rebit: string;
   leaseDescription: string;
   leaseEmpty: string;
   officeSettings: string;
@@ -223,6 +224,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     collaborationOut: "Giden",
     summaryClosed: "Bu kart rolünüz için kapalı.",
     lease: "Kira takvimi",
+    rebit: "ReBit",
     leaseDescription: "Kiralanan portföyün kira yıldönümünden 90, 60 ve 30 gün önce bildirim gönderilir.",
     leaseEmpty: "Kiralanan portföyünüz olduğunda kayıtlar burada görünür.",
     officeSettings: "Ofis ayarları",
@@ -429,6 +431,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     collaborationOut: "Outgoing",
     summaryClosed: "This card is closed for your role.",
     lease: "Lease calendar",
+    rebit: "ReBit",
     leaseDescription: "A notification is sent 90, 60 and 30 days before the rent anniversary of a leased portfolio.",
     leaseEmpty: "Records appear here when you have a leased portfolio.",
     officeSettings: "Office settings",
@@ -635,6 +638,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     collaborationOut: "Ausgehend",
     summaryClosed: "Diese Karte ist für Ihre Rolle geschlossen.",
     lease: "Mietkalender",
+    rebit: "ReBit",
     leaseDescription: "90, 60 und 30 Tage vor dem Mietjubiläum eines vermieteten Portfolios wird eine Benachrichtigung gesendet.",
     leaseEmpty: "Einträge erscheinen hier, sobald ein vermietetes Portfolio vorliegt.",
     officeSettings: "Büroeinstellungen",

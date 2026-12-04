@@ -54,3 +54,144 @@
   margin: 0;
   color: var(--ux-red, var(--red));
 }
+
+.sk-ai,
+.sk-ai-layout,
+.sk-ai-form,
+.sk-ai-preview,
+.sk-rebit-balance,
+.sk-rebit-cards,
+.sk-rebit-card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sk-ai {
+  overflow-x: clip;
+}
+
+.sk-ai-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.sk-ai-form,
+.sk-ai-preview {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.sk-ai-tabs,
+.sk-ai-picker,
+.sk-rebit-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sk-ai-picker {
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--material);
+}
+
+.sk-ai-picker label,
+.sk-ai-tabs button,
+.sk-ai .glass-actions button,
+.sk-rebit-card a,
+.sk-rebit-refresh,
+.sk-rebit-balance + .glass-notice {
+  min-height: var(--tap);
+}
+
+.sk-ai-picker label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sk-rebit-refresh {
+  width: auto;
+}
+
+.sk-ai input,
+.sk-ai textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.sk-ai-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  background: var(--material-thick);
+  color: var(--ux-navy, #002172);
+  font-weight: 700;
+}
+
+.sk-rebit-balance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.sk-rebit-balance div,
+.sk-rebit-card {
+  padding: 12px;
+  border-radius: var(--r-sm);
+  background: var(--material);
+}
+
+.sk-rebit-balance dt {
+  color: var(--label-2, #6e6e73);
+  font-size: 13px;
+}
+
+.sk-rebit-balance dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sk-rebit-cards {
+  display: none;
+}
+
+.sk-rebit-card {
+  display: grid;
+  gap: 4px;
+}
+
+.sk-rebit-card a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+}
+
+@media (min-width: 901px) {
+  .sk-ai-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+@media (max-width: 900px) {
+  .sk-rebit-desktop {
+    display: none;
+  }
+
+  .sk-rebit-cards {
+    display: grid;
+  }
+}

@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -985,6 +986,66 @@ class OfficeProxyTest extends TestCase
                 && $request['stage'] === 'activate'
                 && ($request['items']['4']['value'] ?? null) === '2026-11-29';
         });
+    }
+
+    public function test_ai_rebit_and_listing_translations_are_forwarded_without_logging_bodies(): void
+    {
+        $cookie = $this->login();
+        Http::fake([
+            'http://reonix.test/api/v1/*' => Http::response(['data' => ['ok' => true]]),
+        ]);
+        $lines = [];
+        Log::listen(function ($message) use (&$lines): void {
+            $context = is_object($message) && isset($message->context) ? $message->context : [];
+            $text = is_object($message) && isset($message->message) ? (string) $message->message : '';
+            $lines[] = $text.' '.json_encode($context);
+        });
+
+        $calls = [
+            ['post', '/api/v1/portal/office/ai/listing-text', ['portfolio_id' => 15, 'locale' => 'tr', 'fields' => ['title' => 'taslak-baslik-3036', 'price' => 100]]],
+            ['post', '/api/v1/portal/office/ai/valuation', ['portfolio_id' => 15, 'fields' => ['price' => 100, 'title' => 'taslak-baslik-3036']]],
+            ['get', '/api/v1/portal/office/rebit/wallet', null],
+            ['get', '/api/v1/portal/office/rebit/usages', null],
+            ['get', '/api/v1/portal/office/portfolios/15/listing-translations', null],
+            ['put', '/api/v1/portal/office/portfolios/15/listing-translations', ['translations' => ['en' => ['title' => 'taslak-baslik-3036', 'description' => 'Metin']]]],
+        ];
+        foreach ($calls as [$method, $url, $body]) {
+            $request = $this->withCredentials()
+                ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+                ->withHeader('X-Portal-Office', '7');
+            $response = $body === null ? $request->{$method.'Json'}($url) : $request->{$method.'Json'}($url, $body);
+            $response->assertOk();
+        }
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'POST'
+                && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/ai/listing-text'
+                && $request->hasHeader('Authorization', 'Bearer secret-token')
+                && $request->hasHeader('X-Office-Id', '7')
+                && ($request['fields']['title'] ?? null) === 'taslak-baslik-3036';
+        });
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/ai/valuation'
+            && $request->hasHeader('Authorization', 'Bearer secret-token')
+            && $request->hasHeader('X-Office-Id', '7'));
+        Http::assertSent(fn ($request) => $request->method() === 'GET'
+            && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/rebit/wallet'
+            && $request->hasHeader('Authorization', 'Bearer secret-token')
+            && $request->hasHeader('X-Office-Id', '7'));
+        Http::assertSent(fn ($request) => $request->method() === 'GET'
+            && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/rebit/usages'
+            && $request->hasHeader('Authorization', 'Bearer secret-token')
+            && $request->hasHeader('X-Office-Id', '7'));
+        Http::assertSent(fn ($request) => $request->method() === 'GET'
+            && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/portfolios/15/listing-translations'
+            && $request->hasHeader('Authorization', 'Bearer secret-token')
+            && $request->hasHeader('X-Office-Id', '7'));
+        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+            && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/portfolios/15/listing-translations'
+            && $request->hasHeader('Authorization', 'Bearer secret-token')
+            && $request->hasHeader('X-Office-Id', '7')
+            && ($request['translations']['en']['title'] ?? null) === 'taslak-baslik-3036');
+        $this->assertStringNotContainsString('taslak-baslik-3036', implode("\n", $lines));
     }
 
     private function login(array $office = [], array $extraOffices = []): \Symfony\Component\HttpFoundation\Cookie

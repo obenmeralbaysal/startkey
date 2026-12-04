@@ -136,10 +136,11 @@ export function RecordTable({
             const label = text(row, typeof row.title === "string" && row.title ? ["title"] : ["first_name", "name", "applicant_name", "office_name", "status"]);
             const extra = displayCell(text(row, ["status", "price", "phone", "email", "type"]));
             const title = label || id;
+            const to = href ? href(row) : "";
             return (
               <tr key={id}>
                 <td data-label={recordLabel}>
-                  {href ? <Link href={href(row)}>{title}</Link> : <strong>{title}</strong>}
+                  {to ? <Link href={to}>{title}</Link> : <strong>{title}</strong>}
                   <WatermarkBadge flagged={hasWatermarkedMedia(row)} compact />
                 </td>
                 <td data-label={summaryLabel}>{extra === title ? "" : extra}</td>

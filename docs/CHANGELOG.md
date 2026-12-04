@@ -1,3 +1,7 @@
+## [2026-12-04]
+
+- **[Portal]**: Ofis portföyünde «Açıklamalar» bölümünden ilan başlığı ve açıklaması önerilir, çevrilir ve değerlenir. Öneri kayda yazılmaz; «Kaydet» ayrıca onaylar. ReBit ekranı bakiyeyi ve kullanım geçmişini gösterir. Satın alma kapalıdır. #3036
+
 ## [2026-12-03]
 
 - **[Bugfix]**: İsteğe bağlı portföy alanı temizlenince boş değer kaydolur. Koşul kapanınca üst alanın güncel değeri gider; kayıtlı değerle aynıysa istek atılmaz ve «Değişiklik yok» denir. #3027
