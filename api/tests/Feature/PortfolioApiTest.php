@@ -108,8 +108,9 @@ class PortfolioApiTest extends TestCase
             ->assertJsonCount(0, 'data.items');
     }
 
-    public function test_it_stores_a_listing_inquiry(): void
+    public function test_a_listing_inquiry_needs_reonix(): void
     {
+        // Inquiries are sent to Reonix only (#3040); without it nothing is stored.
         $this->postJson('/api/v1/listings/482754/inquiries', [
             'subject' => 'Bilgi',
             'full_name' => 'Test User',
@@ -117,18 +118,9 @@ class PortfolioApiTest extends TestCase
             'phone' => '5551112233',
             'message' => 'Merhaba',
             'locale' => 'tr',
-        ])->assertCreated();
+        ])->assertStatus(503);
 
-        $this->assertSame(1, ListingInquiry::query()->count());
-        $this->assertSame(482754, ListingInquiry::query()->first()?->listing?->external_id);
-
-        $this->postJson('/api/v1/listings/1/inquiries', [
-            'full_name' => 'Test User',
-            'email' => 'test@example.com',
-            'phone' => '5551112233',
-            'message' => 'Merhaba',
-            'locale' => 'tr',
-        ])->assertNotFound();
+        $this->assertSame(0, ListingInquiry::query()->count());
     }
 
     public function test_office_lookup_is_available_for_the_filter(): void

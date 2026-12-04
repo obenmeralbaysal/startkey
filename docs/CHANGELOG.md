@@ -1,3 +1,7 @@
+## [2026-12-04]
+
+- **[Portal]**: StartKey kendi veritabanına içerik yazmaz. Kurumsal sayfalar, içerik masası (sayfa, haber, görsel), ana sayfa sayaçları, popüler şehirler ve açılır listeler Reonix'ten okunur; yazmalar anında Reonix'e gider. Franchise/danışman başvurusu, ilan sorusu ve danışman yorumu yerel kopya tutmaz; Reonix yoksa `503`. Okuma önbelleği varsayılan olarak Redis. Yerel kayıtları Reonix'e taşımak için `php artisan startkey:export-reonix-bundle`. #3040
+
 ## [2026-12-03]
 
 - **[Bugfix]**: Ofise Döndür onayı sayfa gövdesinde açılır. Kartın filtre ve yükseliş animasyonu sabit pencereyi görünümün dışına itmez. #3025
