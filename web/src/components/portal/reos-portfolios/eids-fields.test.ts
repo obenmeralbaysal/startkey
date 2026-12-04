@@ -27,9 +27,9 @@ import {
   showRestart,
 } from "./eids-fields.ts";
 
-test("tapu tipi hint names the publish checklist section", () => {
-  assert.equal(TAPU_TIPI_HINT.includes("Yayın için eksikler"), true);
-  assert.equal(TAPU_TIPI_HINT.includes("Ek bilgiler"), false);
+test("tapu tipi hint names the extra information section", () => {
+  assert.equal(TAPU_TIPI_HINT.includes("Ek bilgiler"), true);
+  assert.equal(TAPU_TIPI_HINT.includes("Yayın için eksikler"), false);
 });
 
 test("section payload keeps false answers and drops blanks", () => {
