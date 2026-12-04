@@ -45,6 +45,7 @@ export function PropertyDetail({
                   ))}
                 </ul>
               ) : null}
+              {data.publishBadge ? <p className="property-publish-badge">{data.publishBadge}</p> : null}
               <h2 className="listing-detail-title">{data.title}</h2>
               {data.locationLinks.length > 0 ? (
                 <p className="listing-location">

@@ -1,3 +1,7 @@
+## [2026-12-04]
+
+- **[Portal]**: Dış yayın kararı ofis portföyünde gösterilir. Rozet yalnız `exempt` («Muaf») ve `eids_approved` («EİDS onaylı») için basılır. Karar yayımlanabilir değilse «Yayına al» kapalıdır; portföy ofiste aktif kalır. Sahip ve yönetici yayın bilgisi ile ofis belgesi veya yerel inceleme kontrolü kaydeder. Kişi formunda «Yabancı uyruklu» vardır.
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.

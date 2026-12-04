@@ -946,4 +946,98 @@ class ReonixCatalogueTest extends TestCase
             ->assertJsonPath('data.rankBadges.0.label', 'Ciro 13')
             ->assertJsonCount(1, 'data.rankBadges');
     }
+
+    public function test_catalogue_badge_is_only_exempt_or_approved_and_drops_private_fields(): void
+    {
+        Http::fake([
+            'https://portal.test/api/v1/integrations/portal/catalogue/portfolios' => Http::response(['data' => [
+                [
+                    'id' => 9,
+                    'title' => 'Onaylı daire',
+                    'type' => 'sale',
+                    'publish_badge' => 'eids_approved',
+                    'eids_status' => 'exempt',
+                    'parcel_number' => 'PARCEL-SECRET-88',
+                    'document_path' => 'secret/deed.pdf',
+                    'internal_note' => 'NOTE-SECRET-77',
+                    'owner_name' => 'OWNER-SECRET-NAME',
+                    'publish_decision' => ['reasons' => [['label' => 'REASON-SECRET']]],
+                ],
+                [
+                    'id' => 10,
+                    'title' => 'Muaf arsa',
+                    'type' => 'sale',
+                    'publish_badge' => 'exempt',
+                    'eids_status' => 'active',
+                ],
+                [
+                    'id' => 11,
+                    'title' => 'Rozetsiz',
+                    'type' => 'sale',
+                    'publish_badge' => null,
+                    'eids_status' => 'exempt',
+                ],
+                [
+                    'id' => 12,
+                    'title' => 'Bilinmeyen',
+                    'type' => 'sale',
+                    'publish_badge' => 'office_entry',
+                    'eids_status' => 'active',
+                ],
+            ]]),
+            'https://portal.test/api/v1/integrations/portal/catalogue/portfolios/9' => Http::response(['data' => [
+                'portfolio' => [
+                    'id' => 9,
+                    'title' => 'Onaylı daire',
+                    'type' => 'sale',
+                    'publish_badge' => 'eids_approved',
+                    'eids_status' => 'exempt',
+                    'parcel_number' => 'PARCEL-SECRET-88',
+                    'document_path' => 'secret/deed.pdf',
+                    'internal_note' => 'NOTE-SECRET-77',
+                    'owner_name' => 'OWNER-SECRET-NAME',
+                    'eids_code' => 'EIDS-SECRET-CODE',
+                ],
+                'office' => ['id' => 1, 'name' => 'Ofis'],
+                'agent' => ['id' => 2, 'name' => 'Danışman'],
+            ]]),
+            'https://portal.test/api/v1/integrations/portal/catalogue/portfolios/11' => Http::response(['data' => [
+                'portfolio' => [
+                    'id' => 11,
+                    'title' => 'Rozetsiz',
+                    'type' => 'sale',
+                    'publish_badge' => 'EİDS onaylı',
+                    'eids_status' => 'exempt',
+                ],
+                'office' => [],
+                'agent' => [],
+            ]]),
+        ]);
+
+        $list = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/portfoy')->assertOk();
+        $list->assertJsonPath('data.items.0.publishBadge', 'EİDS onaylı');
+        $list->assertJsonPath('data.items.1.publishBadge', 'Muaf');
+        $list->assertJsonPath('data.items.2.publishBadge', null);
+        $list->assertJsonPath('data.items.3.publishBadge', null);
+        $body = $list->getContent();
+        $this->assertStringNotContainsString('PARCEL-SECRET-88', $body);
+        $this->assertStringNotContainsString('secret/deed.pdf', $body);
+        $this->assertStringNotContainsString('NOTE-SECRET-77', $body);
+        $this->assertStringNotContainsString('OWNER-SECRET-NAME', $body);
+        $this->assertStringNotContainsString('REASON-SECRET', $body);
+        $this->assertStringNotContainsString('EIDS-SECRET-CODE', $body);
+
+        $detail = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/portfoy/9/satilik')->assertOk();
+        $detail->assertJsonPath('data.publishBadge', 'EİDS onaylı');
+        $detailBody = $detail->getContent();
+        $this->assertStringNotContainsString('PARCEL-SECRET-88', $detailBody);
+        $this->assertStringNotContainsString('secret/deed.pdf', $detailBody);
+        $this->assertStringNotContainsString('NOTE-SECRET-77', $detailBody);
+        $this->assertStringNotContainsString('OWNER-SECRET-NAME', $detailBody);
+        $this->assertStringNotContainsString('EIDS-SECRET-CODE', $detailBody);
+
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/portfoy/11/satilik')
+            ->assertOk()
+            ->assertJsonPath('data.publishBadge', null);
+    }
 }

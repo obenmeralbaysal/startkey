@@ -518,7 +518,7 @@ class CorporateResolver
             ];
         }
 
-        return [
+        return PublishBadge::scrub([
             'kind' => 'listing-detail',
             'externalId' => $listing->external_id,
             'urlPath' => $translation->url_path,
@@ -530,6 +530,7 @@ class CorporateResolver
             'descriptionHeading' => $detail['descriptionHeading'] ?? '',
             'descriptionHtml' => $detail['descriptionHtml'] ?? '',
             'eids' => $detail['eids'] ?? null,
+            'publishBadge' => PublishBadge::label($detail['publish_badge'] ?? ($card['publish_badge'] ?? null)),
             'featureGroups' => $detail['featureGroups'] ?? [],
             'map' => $detail['map'] ?? [],
             'agent' => $agent,
@@ -539,7 +540,7 @@ class CorporateResolver
             'breadcrumb' => $translation->breadcrumb ?? ['heading' => $translation->title, 'trail' => []],
             'meta' => $translation->meta ?? [],
             'alternates' => $this->listingAlternates($listing->id),
-        ];
+        ]);
     }
 
     /**
@@ -596,7 +597,7 @@ class CorporateResolver
 
         $card = $translation->card ?? [];
 
-        return [
+        $payload = [
             'externalId' => $listing->external_id,
             'urlPath' => $card['urlPath'] ?? $translation->url_path,
             'image' => $this->publicImage($card['image'] ?? '', 'property'),
@@ -613,7 +614,10 @@ class CorporateResolver
             'features' => $card['features'] ?? [],
             'detailLabel' => $card['detailLabel'] ?? '',
             'style' => $style,
+            'publishBadge' => PublishBadge::label($card['publish_badge'] ?? null),
         ];
+
+        return PublishBadge::scrub($payload);
     }
 
     private function applyListingFilters($query, string $locale, array $filters): void
