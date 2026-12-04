@@ -63,7 +63,7 @@ test("role badges stay Turkish labels and never raw slugs", () => {
 
 test("office menu follows role access and the mobile bar is the four work items", () => {
   const owner = officeMenu("owner", office("owner"), "tr");
-  assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "branches", "turnover", "aidat", "notifications", "settings"]);
+  assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "branches", "turnover", "aidat", "toplu-bildirim", "notifications", "settings"]);
   assert.equal(owner.find((entry) => entry.id === "reports")?.label, "Raporlar");
   assert.equal(owner.some((entry) => entry.id === "earnings"), false);
   const portfolios = owner.find((entry) => entry.id === "portfolios");
@@ -86,6 +86,9 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(agent.includes("office"), false);
   assert.equal(agent.includes("branches"), false);
   assert.equal(agent.includes("notifications"), true);
+  assert.equal(agent.includes("mesajlar"), true);
+  assert.equal(agent.includes("eposta"), true);
+  assert.equal(agent.includes("toplu-bildirim"), false);
   assert.equal(agent.includes("earnings"), false);
   assert.equal(officeMenu("agent", office("agent"), "tr").find((entry) => entry.id === "reports")?.label, "Performansım");
 
@@ -106,6 +109,9 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(officeSectionDenied(["aidat"], "office_manager", office("office_manager")), false);
   assert.equal(officeSectionDenied(["aidat"], "agent", office("agent")), true);
   assert.equal(officeMenu("agent", office("agent"), "tr").some((entry) => entry.id === "aidat"), false);
+  assert.equal(officeSectionDenied(["toplu-bildirim"], "agent", office("agent")), true);
+  assert.equal(officeSectionDenied(["toplu-bildirim"], "office_manager", office("office_manager")), false);
+  assert.equal(officeSectionDenied(["mesajlar"], "agent", office("agent")), false);
   assert.equal(officeSectionDenied(["earnings"], "manager", office("manager")), true);
   assert.equal(officeSectionDenied(["reports", "earnings"], "manager", office("manager")), true);
   assert.equal(officeSectionDenied(["reports"], "manager", office("manager")), false);

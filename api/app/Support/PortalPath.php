@@ -73,6 +73,12 @@ final class PortalPath
         'team',
         'visits',
         'whatsapp',
+        'bulk-notifications',
+        'conversations',
+        'messaging',
+        'outbound-emails',
+        'email-settings',
+        'notification-preferences',
     ];
 
     public static function office(string $path): ?string
@@ -97,6 +103,30 @@ final class PortalPath
         }
 
         return null;
+    }
+
+    /** Message text and SMTP passwords must not be written to logs. */
+    public static function quiet(string $path): bool
+    {
+        $path = self::clean($path);
+        if ($path === null) {
+            return false;
+        }
+        foreach ([
+            'notifications',
+            'bulk-notifications',
+            'conversations',
+            'messaging',
+            'outbound-emails',
+            'email-settings',
+            'notification-preferences',
+        ] as $prefix) {
+            if ($path === $prefix || str_starts_with($path, $prefix.'/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function customer(string $path): ?string

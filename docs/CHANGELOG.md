@@ -1,3 +1,7 @@
+## [2026-12-04]
+
+- **[Portal]**: Genel Merkez ve ofis portalına bildirim zili, toplu bildirim, iç mesaj ve e-posta ekranları eklendi. Kayıtlar StartKey tablosuna yazılmaz; istekler mevcut ofis vekiliyle Reonix’e gider. #3033
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.

@@ -4,6 +4,9 @@ import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
+import { BulkScreen } from "@/components/portal/desk/p12/bulk";
+import { EmailScreen } from "@/components/portal/desk/p12/email";
+import { MessagesScreen } from "@/components/portal/desk/p12/messages";
 import { DeskApplications } from "@/components/portal/desk/applications";
 import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
 import { DeskDenied, PanelScreen } from "@/components/portal/desk/panel";
@@ -30,6 +33,9 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   danismanlar: ({ canWrite }) => (canWrite ? <DeskConsultants /> : <DeskDenied />),
   portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolios /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
+  bildirimler: ({ canWrite }) => (canWrite ? <BulkScreen mode="hq" /> : <DeskDenied />),
+  mesajlar: () => <MessagesScreen />,
+  eposta: () => <EmailScreen />,
 };
 
 export function DeskScreen({
