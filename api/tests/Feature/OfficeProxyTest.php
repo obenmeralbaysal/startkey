@@ -1007,6 +1007,7 @@ class OfficeProxyTest extends TestCase
             ['get', '/api/v1/portal/office/rebit/wallet', null],
             ['get', '/api/v1/portal/office/rebit/usages', null],
             ['get', '/api/v1/portal/office/portfolios/15/listing-translations', null],
+            ['put', '/api/v1/portal/office/portfolios/15/listing-translations', ['translations' => ['en' => ['title' => 'taslak-baslik-3036', 'description' => 'Metin']]]],
         ];
         foreach ($calls as [$method, $url, $body]) {
             $request = $this->withCredentials()
@@ -1033,11 +1034,17 @@ class OfficeProxyTest extends TestCase
             && $request->hasHeader('X-Office-Id', '7'));
         Http::assertSent(fn ($request) => $request->method() === 'GET'
             && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/rebit/usages'
+            && $request->hasHeader('Authorization', 'Bearer secret-token')
             && $request->hasHeader('X-Office-Id', '7'));
         Http::assertSent(fn ($request) => $request->method() === 'GET'
             && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/portfolios/15/listing-translations'
             && $request->hasHeader('Authorization', 'Bearer secret-token')
             && $request->hasHeader('X-Office-Id', '7'));
+        Http::assertSent(fn ($request) => $request->method() === 'PUT'
+            && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/portfolios/15/listing-translations'
+            && $request->hasHeader('Authorization', 'Bearer secret-token')
+            && $request->hasHeader('X-Office-Id', '7')
+            && ($request['translations']['en']['title'] ?? null) === 'taslak-baslik-3036');
         $this->assertStringNotContainsString('taslak-baslik-3036', implode("\n", $lines));
     }
 

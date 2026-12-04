@@ -61,9 +61,15 @@ export function ListingDescriptions({ id, portfolio, onSaved }: { id: string; po
   useEffect(() => {
     if (seeded || !portfolio || stored.data === undefined) return;
     const translations = storedTranslations(stored.data);
-    setDrafts({
-      tr: { title: asText(portfolio.title), description: asText(portfolio.description) },
-      ...translations,
+    setDrafts((current) => {
+      const next: Record<string, LocaleText> = {
+        tr: filled(current.tr) ? current.tr : { title: asText(portfolio.title), description: asText(portfolio.description) },
+        ...translations,
+      };
+      for (const [code, value] of Object.entries(current)) {
+        if (code !== "tr" && filled(value)) next[code] = value;
+      }
+      return next;
     });
     setSeeded(true);
   }, [id, portfolio, seeded, stored.data]);
@@ -265,4 +271,8 @@ export function ListingDescriptions({ id, portfolio, onSaved }: { id: string; po
 
 function asText(value: unknown): string {
   return typeof value === "string" ? value : "";
+}
+
+function filled(value: LocaleText | undefined): boolean {
+  return Boolean(value && (value.title !== "" || value.description !== ""));
 }

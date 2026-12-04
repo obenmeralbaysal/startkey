@@ -66,6 +66,10 @@
   max-width: 100%;
 }
 
+.sk-ai {
+  overflow-x: clip;
+}
+
 .sk-ai-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -99,8 +103,19 @@
 .sk-ai-tabs button,
 .sk-ai .glass-actions button,
 .sk-rebit-card a,
+.sk-rebit-refresh,
 .sk-rebit-balance + .glass-notice {
   min-height: var(--tap);
+}
+
+.sk-ai-picker label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sk-rebit-refresh {
+  width: auto;
 }
 
 .sk-ai input,

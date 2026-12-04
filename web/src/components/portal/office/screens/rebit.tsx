@@ -33,7 +33,7 @@ export function RebitScreen({ parts, tab }: { parts: string[]; tab: string }) {
       title="ReBit"
       description="Satın alma henüz açık değil."
       action={
-        <button className="glass-btn" type="button" onClick={() => { wallet.reload(); list.reload(); }}>
+        <button className="glass-btn sk-rebit-refresh" type="button" onClick={() => { wallet.reload(); list.reload(); }}>
           Bakiye Yenile
         </button>
       }
@@ -51,13 +51,13 @@ export function RebitScreen({ parts, tab }: { parts: string[]; tab: string }) {
       {card?.notice ? <p className="glass-notice">{card.notice}</p> : null}
       <h2>Kullanım Geçmişi</h2>
       {loading ? <Skeleton label="Kullanım geçmişi yükleniyor" /> : null}
-      {!loading && views.length === 0 ? <EmptyState message="Kullanım kaydı yok." /> : null}
+      {!loading && !failed && views.length === 0 ? <EmptyState message="Kullanım kaydı yok." /> : null}
       {views.length > 0 ? (
         <>
           <div className="sk-rebit-desktop">
             <RecordTable
               rows={tableRows}
-              href={(row) => (typeof row.portfolio_href === "string" && row.portfolio_href ? row.portfolio_href : "/portal/office/rebit")}
+              href={(row) => (typeof row.portfolio_href === "string" ? row.portfolio_href : "")}
               recordLabel="İşlem"
               summaryLabel="Ayrıntı"
               empty="Kullanım kaydı yok."
