@@ -201,6 +201,21 @@ test("inline row controls use the 44px p4 tap class", () => {
   assert.equal([...inbox.matchAll(/p4-tap/g)].length >= 4, true);
 });
 
+test("convert-to-office confirm is portaled with one inner heading", () => {
+  const dir = dirname(fileURLToPath(import.meta.url));
+  const applicants = readFileSync(join(dir, "ApplicantsScreen.tsx"), "utf8");
+  const sheet = readFileSync(join(dir, "P4Sheet.tsx"), "utf8");
+  const convert = applicants.slice(applicants.indexOf("function ConvertToOffice"));
+  assert.match(convert, /<P4Sheet\b/);
+  assert.equal(convert.includes("<Sheet "), false);
+  assert.match(convert, /title=""/);
+  assert.match(convert, /className="glass-confirm"/);
+  assert.equal(convert.includes("title=\"Emin misiniz?\""), false);
+  assert.equal([...applicants.matchAll(/Emin misiniz\?/g)].length, 1);
+  assert.match(sheet, /createPortal\(/);
+  assert.match(sheet, /document\.body/);
+});
+
 test("hq desk shell mounts one notification bell without an all-notifications link", () => {
   const desk = join(dirname(fileURLToPath(import.meta.url)), "..");
   const shell = readFileSync(join(desk, "HqDeskShell.tsx"), "utf8");
