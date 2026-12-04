@@ -124,6 +124,7 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   }
   work.push(item("collaborations", "/portal/office/collaborations", copy.collaborations, "work", "swap"));
   work.push(item("lease", "/portal/office/lease", copy.lease, "work", "key"));
+  work.push(item("rebit", "/portal/office/rebit", copy.rebit, "work", "wallet"));
 
   const manage: OfficeMenuItem[] = [];
   if (settingsAllowed("office", role, office)) {
@@ -231,6 +232,7 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
     earnings: copy.earnings,
     collaborations: copy.collaborations,
     lease: copy.lease,
+    rebit: copy.rebit,
     branches: copy.branches,
     turnover: copy.turnoverInvoice,
     aidat: copy.dues,
