@@ -8,6 +8,9 @@ export type PortalUxCopy = {
   demands: string;
   matches: string;
   calendar: string;
+  tasks: string;
+  meetings: string;
+  activities: string;
   reports: string;
   reportsAndEarnings: string;
   performance: string;
@@ -210,7 +213,10 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     contacts: "Kişiler",
     demands: "Talepler",
     matches: "Eşleşmeler",
-    calendar: "Takvim",
+    calendar: "Etkinlik Takvimi",
+    tasks: "Görevler",
+    meetings: "Görüşmeler",
+    activities: "Tamamlanmış Aktiviteler",
     reports: "Raporlar",
     reportsAndEarnings: "Raporlar",
     performance: "Performansım",
@@ -416,7 +422,10 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     contacts: "Contacts",
     demands: "Demands",
     matches: "Matches",
-    calendar: "Calendar",
+    calendar: "Event calendar",
+    tasks: "Tasks",
+    meetings: "Meetings",
+    activities: "Completed activities",
     reports: "Reports",
     reportsAndEarnings: "Reports",
     performance: "My performance",
@@ -622,7 +631,10 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     contacts: "Kontakte",
     demands: "Anfragen",
     matches: "Treffer",
-    calendar: "Kalender",
+    calendar: "Aktivitätskalender",
+    tasks: "Aufgaben",
+    meetings: "Gespräche",
+    activities: "Abgeschlossene Aktivitäten",
     reports: "Berichte",
     reportsAndEarnings: "Berichte",
     performance: "Meine Leistung",

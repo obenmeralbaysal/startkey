@@ -74,6 +74,15 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(menuCurrent("portfolios", ["listings"]), true);
   assert.equal(menuCurrent("portfolios", ["portfolios", "9"]), true);
   assert.equal(owner.find((entry) => entry.id === "lease")?.label, PORTAL_UX_COPY.tr.lease);
+  assert.equal(owner.find((entry) => entry.id === "calendar")?.label, "Etkinlik Takvimi");
+  assert.equal(owner.findIndex((entry) => entry.id === "tasks"), owner.findIndex((entry) => entry.id === "calendar") + 1);
+  assert.equal(owner.find((entry) => entry.id === "tasks")?.label, "Görevler");
+  assert.equal(owner.find((entry) => entry.id === "tasks")?.href, "/portal/office/tasks");
+  assert.equal(owner.find((entry) => entry.id === "meetings")?.label, "Görüşmeler");
+  assert.equal(owner.find((entry) => entry.id === "meetings")?.href, "/portal/office/meetings");
+  assert.equal(owner.find((entry) => entry.id === "activities")?.label, "Tamamlanmış Aktiviteler");
+  assert.equal(owner.find((entry) => entry.id === "activities")?.href, "/portal/office/activities");
+  assert.equal(owner.find((entry) => entry.id === "activities")?.icon, "chart");
   assert.equal(countText(PORTAL_UX_COPY.tr, "Kira takvimi"), 1);
   assert.equal(countText(PORTAL_UX_COPY.en, "Lease calendar"), 1);
   assert.equal(countText(PORTAL_UX_COPY.de, "Mietkalender"), 1);
@@ -86,6 +95,9 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(agent.includes("office"), false);
   assert.equal(agent.includes("branches"), false);
   assert.equal(agent.includes("notifications"), true);
+  assert.equal(agent.includes("tasks"), true);
+  assert.equal(agent.includes("meetings"), true);
+  assert.equal(agent.includes("activities"), true);
   assert.equal(agent.includes("earnings"), false);
   assert.equal(officeMenu("agent", office("agent"), "tr").find((entry) => entry.id === "reports")?.label, "Performansım");
 
@@ -297,6 +309,9 @@ test("summary figures use numbers only and hide manager earnings without the fla
   assert.equal(portalDocumentTitle(["portfolios"], "tr"), "Portföyler - StartKey Emlak Sistemi");
   assert.equal(portalDocumentTitle(["listings", "1"], "tr"), "Portföyler - StartKey Emlak Sistemi");
   assert.equal(portalDocumentTitle(["demands"], "tr"), "Talepler - StartKey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["tasks"], "tr"), "Görevler - StartKey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["meetings"], "en"), "Meetings - StartKey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["activities"], "de"), "Abgeschlossene Aktivitäten - StartKey Emlak Sistemi");
   assert.equal(portalDocumentTitle(["settings", "office"], "en"), "Office settings - StartKey Emlak Sistemi");
   assert.equal(portalDocumentTitle(["earnings"], "de").startsWith("Giriş"), false);
   assert.equal(collaborationPath("in"), "collaboration-requests?direction=in");
