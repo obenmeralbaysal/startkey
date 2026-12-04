@@ -1055,7 +1055,7 @@ function PortfolioDetail({ id }: { id: string }) {
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
       <PortfolioSummary portfolio={portfolio} primary={primary} onPrimary={runPrimary} />
       <PortfolioGallery portfolio={portfolio} />
-      <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
+      <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); }} />
       <OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); }} />
       <EidsOptions id={id} refreshKey={eidsRefresh} onSaved={() => item.reload()} />
       <div className="glass-actions">

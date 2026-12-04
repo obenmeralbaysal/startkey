@@ -235,6 +235,11 @@ test("OptionalAttributes renders a date input and work.tsx mounts it", () => {
   );
   assert.equal(work.includes("setEidsRefresh("), true);
   assert.equal(work.includes("refreshKey={eidsRefresh}"), true);
+  const completionStart = work.indexOf("<PortfolioCompletion");
+  const optionalStart = work.indexOf("<OptionalAttributes");
+  const completion = work.slice(completionStart, optionalStart);
+  assert.equal(completion.includes("onSaved="), true);
+  assert.equal(completion.includes("setEidsRefresh("), true);
 });
 
 test("optional attribute save reports no change without announcing success", () => {

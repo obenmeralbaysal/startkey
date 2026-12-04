@@ -1,5 +1,6 @@
 ## [2026-12-04]
 
+- **[Portal]**: «Yayın için eksikler» kaydından sonra Tapu Tipi EİDS bölümünde yeniden okunur. İpucu bu bölümü adlandırır. #3030
 - **[Portal]**: «Yayın için eksikler» başka danışmanın EİDS kodunu ve bitiş tarihini göstermez. Gizli kayıtta alanlar basılmaz ve `PUT portfolios/{id}` atılmaz; değişmeyen bitiş tarihi yeniden gönderilmez. #3030
 - **[Portal]**: Değişmeyen EİDS bitiş tarihi gönderilmez; 422 yanıtında ilk alan hatası gösterilir. Ek bilgiler kaydından sonra Tapu Tipi EİDS bölümünde yeniden okunur. #3030
 

@@ -7,7 +7,7 @@ export const EIDS_SECTION_BANNER =
 
 export const UAVT_HELPER = "Elle girilen kod; otomatik sorgulanmaz.";
 
-export const TAPU_TIPI_HINT = "Tapu Tipi, Ek bilgiler bölümündeki Tapu Tipi alanından seçilir.";
+export const TAPU_TIPI_HINT = "Tapu Tipi, Yayın için eksikler bölümündeki Tapu Tipi alanından seçilir.";
 
 export const RESTART_CONFIRM = "EİDS süreci yeniden başlatılsın mı?";
 

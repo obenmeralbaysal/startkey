@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   EIDS_SECTION_BANNER,
+  TAPU_TIPI_HINT,
   UAVT_HELPER,
   blockRecord,
   completionEidsBody,
@@ -25,6 +26,11 @@ import {
   sectionMissing,
   showRestart,
 } from "./eids-fields.ts";
+
+test("tapu tipi hint names the publish checklist section", () => {
+  assert.equal(TAPU_TIPI_HINT.includes("Yayın için eksikler"), true);
+  assert.equal(TAPU_TIPI_HINT.includes("Ek bilgiler"), false);
+});
 
 test("section payload keeps false answers and drops blanks", () => {
   const draft = emptyEidsDraft();
