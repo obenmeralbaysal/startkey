@@ -67,6 +67,7 @@ final class PortalPath
         'offices',
         'portfolio-attributes',
         'portfolio-definitions',
+        'portfolio-extras',
         'portfolios',
         'profile',
         'reports',
