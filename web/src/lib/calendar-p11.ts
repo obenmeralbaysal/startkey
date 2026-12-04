@@ -275,9 +275,9 @@ export function retarget(startsAt: string, endsAt: string | null, targetStart: D
   const start = new Date(startsAt);
   const end = endsAt ? new Date(endsAt) : null;
   const duration = end && !Number.isNaN(end.getTime()) && !Number.isNaN(start.getTime()) ? end.getTime() - start.getTime() : null;
-  const starts_at = targetStart.toISOString();
+  const starts_at = localDateTime(targetStart);
   if (duration != null && duration > 0) {
-    return { starts_at, ends_at: new Date(targetStart.getTime() + duration).toISOString() };
+    return { starts_at, ends_at: localDateTime(new Date(targetStart.getTime() + duration)) };
   }
   return { starts_at };
 }
@@ -349,10 +349,15 @@ export function nowLocalInput(now = new Date()): string {
   return `${dateKey(now)}T${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
 }
 
+/** Wall-clock local time, no offset and no UTC conversion. */
+export function localDateTime(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+}
+
 export function localInputToApi(value: string): string {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toISOString();
+  return localDateTime(parsed);
 }
 
 export function taskRangeLabel(range: TaskRange): string {
@@ -495,7 +500,23 @@ export function readShare(payload: unknown): { shareWithOffice: boolean; userIds
   };
 }
 
-export function lookupLabel(options: readonly NamedOption[], id: string): string {
+export function rowName(row: Record<string, unknown>): string {
+  for (const key of ["user_name", "owner_name", "name"]) {
+    const value = textOf(row[key]).trim();
+    if (value) return value;
+  }
+  for (const key of ["user", "owner"]) {
+    if (!isRecord(row[key])) continue;
+    const named = personLabel(row[key], "").trim();
+    if (named) return named;
+  }
+  return "";
+}
+
+export function lookupLabel(options: readonly NamedOption[], id: string, fallback = ""): string {
   if (!id) return "";
-  return options.find((option) => option.id === id)?.label ?? id;
+  const label = options.find((option) => option.id === id)?.label;
+  if (label) return label;
+  const name = fallback.trim();
+  return name || "—";
 }

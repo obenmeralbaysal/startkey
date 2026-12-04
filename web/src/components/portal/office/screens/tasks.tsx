@@ -41,12 +41,13 @@ export function Tasks() {
 
   async function quick(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const title = String(new FormData(event.currentTarget).get("title") ?? "").trim();
+    const form = event.currentTarget;
+    const title = String(new FormData(form).get("title") ?? "").trim();
     if (!title) return;
     setError("");
     try {
       await officeCall("tasks", officeId, { method: "POST", body: { title } });
-      event.currentTarget.reset();
+      form.reset();
       notice("Görev kaydedildi.");
       list.reload();
     } catch (caught) {
@@ -56,7 +57,8 @@ export function Tasks() {
 
   async function detailed(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const title = String(form.get("title") ?? "").trim();
     if (!title) return;
     setError("");
@@ -74,7 +76,7 @@ export function Tasks() {
           visibility: form.get("visibility") || "private",
         },
       });
-      event.currentTarget.reset();
+      formElement.reset();
       notice("Görev kaydedildi.");
       setDetail(false);
       list.reload();

@@ -16,6 +16,7 @@ import {
   localInputToApi,
   lookupLabel,
   mapMeetingImport,
+  rowName,
   meetingImportTemplate,
   meetingListPath,
   namedOptions,
@@ -136,7 +137,7 @@ export function Meetings() {
     detail: textOf(row.detail),
     notes: textOf(row.notes),
     met_at: typeof row.met_at === "string" ? formatStamp(row.met_at) : "",
-    user: lookupLabel(staff, textOf(row.user_id)),
+    user: lookupLabel(staff, textOf(row.user_id), rowName(row)),
   }));
 
   return (
@@ -185,13 +186,13 @@ export function Meetings() {
           <textarea name="notes" placeholder="Görüşme Notları" />
           <input name="met_at" type="datetime-local" style={tap} defaultValue={nowLocalInput()} />
           <label style={tap}>İlişkili kişi
-            <select name="contact_id" defaultValue={presetContact} style={tap}>
+            <select key={`contact-${presetContact}-${people.length}`} name="contact_id" defaultValue={presetContact} style={tap}>
               <option value="">Seçin</option>
               {people.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>
           </label>
           <label style={tap}>İlişkili portföy
-            <select name="portfolio_id" defaultValue={presetPortfolio} style={tap}>
+            <select key={`portfolio-${presetPortfolio}-${homes.length}`} name="portfolio_id" defaultValue={presetPortfolio} style={tap}>
               <option value="">Seçin</option>
               {homes.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
             </select>
@@ -250,7 +251,7 @@ export function Meetings() {
                   textOf(row.detail),
                   textOf(row.notes),
                   typeof row.met_at === "string" ? formatStamp(row.met_at) : "",
-                  lookupLabel(staff, textOf(row.user_id)),
+                  lookupLabel(staff, textOf(row.user_id), rowName(row)),
                   <ConfirmButton key="d" label="Sil" message="Kayıt kalıcı olarak silinir." onConfirm={() => void remove(id)} />,
                 ],
               };

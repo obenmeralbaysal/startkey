@@ -34,12 +34,13 @@ export function TasksCard() {
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const title = String(new FormData(event.currentTarget).get("title") ?? "").trim();
+    const form = event.currentTarget;
+    const title = String(new FormData(form).get("title") ?? "").trim();
     if (!title) return;
     setError("");
     try {
       await officeCall("tasks", officeId, { method: "POST", body: { title } });
-      event.currentTarget.reset();
+      form.reset();
       notice("Görev kaydedildi.");
       list.reload();
       summary.reload();

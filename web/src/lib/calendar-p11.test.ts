@@ -18,9 +18,13 @@ import {
   monthGrid,
   moreLabel,
   moveErrorText,
+  localDateTime,
+  localInputToApi,
+  lookupLabel,
   parseEvents,
   readShare,
   retarget,
+  rowName,
   shiftAnchor,
   spanRange,
   startOfWeek,
@@ -91,11 +95,14 @@ test("events sit on the local day and extra rows become +N daha", () => {
 });
 
 test("a move keeps the original duration", () => {
-  const target = new Date("2026-12-04T11:00:00.000Z");
-  const moved = retarget("2026-12-03T07:00:00.000Z", "2026-12-03T08:30:00.000Z", target);
-  assert.equal(moved.starts_at, target.toISOString());
-  assert.equal(new Date(moved.ends_at ?? "").getTime() - target.getTime(), 90 * 60 * 1000);
-  const open = retarget("2026-12-03T07:00:00.000Z", null, target);
+  const target = new Date(2026, 11, 7, 15, 0);
+  assert.equal(localDateTime(target), "2026-12-07T15:00:00");
+  assert.equal(localInputToApi("2026-12-07T15:00"), "2026-12-07T15:00:00");
+  const moved = retarget("2026-12-03T07:00:00", "2026-12-03T08:30:00", target);
+  assert.equal(moved.starts_at, "2026-12-07T15:00:00");
+  assert.equal(moved.ends_at, "2026-12-07T16:30:00");
+  const open = retarget("2026-12-03T07:00:00", null, target);
+  assert.equal(open.starts_at, "2026-12-07T15:00:00");
   assert.equal(open.ends_at, undefined);
   const landed = targetOnDay("2026-12-03T07:30:00.000Z", new Date(2026, 11, 4), 15);
   assert.equal(landed.getFullYear(), 2026);
@@ -186,4 +193,10 @@ test("meeting import keeps every error row", () => {
   assert.equal(expenseLabel("12.5", "TRY").includes("12,50"), true);
   assert.equal(expenseLabel("12.5", "TRY").endsWith("TRY"), true);
   assert.deepEqual(readShare({ data: { share_with_office: false, shared_with_user_ids: [11] } }), { shareWithOffice: false, userIds: ["11"] });
+  assert.equal(lookupLabel([{ id: "3", label: "Ada" }], "3"), "Ada");
+  assert.equal(lookupLabel([], "3", "Test Danışman"), "Test Danışman");
+  assert.equal(lookupLabel([], "3", rowName({ user_name: "Test Danışman" })), "Test Danışman");
+  assert.equal(lookupLabel([], "3", rowName({ user: { first_name: "Test", last_name: "Danışman" } })), "Test Danışman");
+  assert.equal(lookupLabel([], "3"), "—");
+  assert.equal(lookupLabel([], ""), "");
 });

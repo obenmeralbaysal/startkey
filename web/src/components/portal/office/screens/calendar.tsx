@@ -257,6 +257,15 @@ export function Calendar() {
   );
 }
 
+function sourceText(payload: unknown, key: string): string {
+  if (!payload || typeof payload !== "object") return "";
+  const root = payload as Record<string, unknown>;
+  const data = root.data;
+  const row = data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : root;
+  const value = row[key];
+  return typeof value === "string" ? value : "";
+}
+
 function toLocalInput(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
@@ -270,6 +279,12 @@ function EventDetail({ event, narrow, onClose, onChanged }: { event: CalendarEve
   const [when, setWhen] = useState(toLocalInput(new Date(event.startsAt)));
   const path = recordPath(event.type, event.sourceId) ?? "";
   const editable = event.editable && path !== "";
+  const needsBody = event.type === "task" || event.type === "meeting";
+  const source = useOfficeList(editing && needsBody ? path : "");
+  const description = sourceText(source.data, "description");
+  const detail = sourceText(source.data, "detail");
+  const notes = sourceText(source.data, "notes");
+  const bodyReady = !needsBody || (source.data != null && source.error === "");
 
   useEffect(() => {
     const node = titleRef.current;
@@ -330,8 +345,10 @@ function EventDetail({ event, narrow, onClose, onChanged }: { event: CalendarEve
           <button className="glass-btn-lite" type="button" style={{ minHeight: 44, minWidth: 44 }} onClick={onClose}>Kapat</button>
         </div>
       ) : <button className="glass-btn-lite" type="button" style={{ minHeight: 44, minWidth: 44 }} onClick={onClose}>Kapat</button>}
-      {editing && editable ? (
-        <form className="glass-form" onSubmit={(native) => {
+      {editing && editable && needsBody && !bodyReady && !source.error ? <p className="glass-muted">Yükleniyor</p> : null}
+      {editing && needsBody && source.error ? <ErrorNote message={source.error} onRetry={source.reload} /> : null}
+      {editing && editable && bodyReady ? (
+        <form key={`${event.id}:${description}:${detail}:${notes}`} className="glass-form" onSubmit={(native) => {
           native.preventDefault();
           const form = new FormData(native.currentTarget);
           const title = String(form.get("title") ?? "").trim();
@@ -341,9 +358,9 @@ function EventDetail({ event, narrow, onClose, onChanged }: { event: CalendarEve
         }}>
           <input name="title" defaultValue={event.title} required style={tap} />
           <input name="due_at" type="datetime-local" required style={tap} defaultValue={toLocalInput(new Date(event.startsAt))} />
-          {event.type === "task" ? <textarea name="description" placeholder="Açıklama" /> : null}
-          {event.type === "meeting" ? <textarea name="detail" placeholder="Görüşme Detayı" /> : null}
-          {event.type === "meeting" ? <textarea name="notes" placeholder="Görüşme Notları" /> : null}
+          {event.type === "task" ? <textarea name="description" defaultValue={description} placeholder="Açıklama" /> : null}
+          {event.type === "meeting" ? <textarea name="detail" defaultValue={detail} placeholder="Görüşme Detayı" /> : null}
+          {event.type === "meeting" ? <textarea name="notes" defaultValue={notes} placeholder="Görüşme Notları" /> : null}
           <select name="visibility" defaultValue={event.visibility} aria-label="Gizlilik">
             <option value="private">Bana özel</option>
             <option value="public">Herkese açık</option>
