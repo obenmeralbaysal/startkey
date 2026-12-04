@@ -124,6 +124,7 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   }
   work.push(item("collaborations", "/portal/office/collaborations", copy.collaborations, "work", "swap"));
   work.push(item("lease", "/portal/office/lease", copy.lease, "work", "key"));
+  work.push(item("entegrasyon", "/portal/office/entegrasyon", "Entegrasyon Takip", "work", "grid"));
 
   const manage: OfficeMenuItem[] = [];
   if (settingsAllowed("office", role, office)) {
@@ -234,6 +235,7 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
     branches: copy.branches,
     turnover: copy.turnoverInvoice,
     aidat: copy.dues,
+    entegrasyon: "Entegrasyon Takip",
   };
   return titles[head] ?? copy.summary;
 }
