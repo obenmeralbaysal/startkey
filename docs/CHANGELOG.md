@@ -1,3 +1,7 @@
+## [2026-12-04]
+
+- **[Portal]**: Entegrasyon Takip matrisi Genel Merkez ve ofis portalında açılır. Durumlar Reonix portal yayın uçlarından okunur; hatalı hücre «Tekrar Dene», satır «Portallara gönder» kullanır. Portföy sayfasındaki panel, donmuş portföy bloğu yüzünden satır ayrıntısına alındı. Ofis entegrasyon ayarı hesap bilgisini salt okur. #3029
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.

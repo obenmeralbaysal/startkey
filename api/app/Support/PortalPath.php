@@ -73,6 +73,8 @@ final class PortalPath
         'team',
         'visits',
         'whatsapp',
+        'portal-channels',
+        'portal-publications',
     ];
 
     public static function office(string $path): ?string
