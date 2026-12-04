@@ -1008,6 +1008,7 @@ function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
 function PortfolioDetail({ id }: { id: string }) {
   const { officeId, office, locale, notice } = useOffice();
   const item = useData(`portfolios/${id}`);
+  const [eidsRefresh, setEidsRefresh] = useState(0);
   const role = roleOf(office);
   async function act(path: string, body?: unknown) {
     try {
@@ -1048,8 +1049,8 @@ function PortfolioDetail({ id }: { id: string }) {
       <PortfolioSummary portfolio={portfolio} primary={primary} onPrimary={runPrimary} />
       <PortfolioGallery portfolio={portfolio} />
       <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
-      <OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
-      <EidsOptions id={id} onSaved={() => item.reload()} />
+      <OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); }} />
+      <EidsOptions id={id} refreshKey={eidsRefresh} onSaved={() => item.reload()} />
       <div className="glass-actions">
         {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
         <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/generate-showcase-link`)}>Vitrin bağlantısı</button>

@@ -1,12 +1,15 @@
 import { OfficeError, officeCall } from "@/components/portal/office/api";
+import { fieldErrors } from "@/components/portal/office/api-error";
 
 export class ReosError extends Error {
   readonly status: number;
+  readonly fields: Record<string, string>;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, fields: Record<string, string> = {}) {
     super(message);
     this.name = "ReosError";
     this.status = status;
+    this.fields = fields;
   }
 }
 
@@ -44,7 +47,7 @@ export async function reosCall(request: ReosRequest): Promise<unknown> {
         form: request.form,
       });
     } catch (error) {
-      if (error instanceof OfficeError) throw new ReosError(error.message, error.status);
+      if (error instanceof OfficeError) throw new ReosError(error.message, error.status, error.fields);
       throw error;
     }
   }
@@ -64,6 +67,11 @@ export async function reosCall(request: ReosRequest): Promise<unknown> {
     body,
   });
   const payload: unknown = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ReosError(messageOf(payload), response.status);
+  if (!response.ok) throw new ReosError(messageOf(payload), response.status, fieldsOf(payload));
   return payload;
+}
+
+function fieldsOf(payload: unknown): Record<string, string> {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return {};
+  return fieldErrors(payload as Record<string, unknown>);
 }

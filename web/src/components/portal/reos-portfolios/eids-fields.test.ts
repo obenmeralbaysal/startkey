@@ -30,7 +30,7 @@ test("section payload keeps false answers and drops blanks", () => {
   draft.eids_code = " TKN-1 ";
   draft.eids_expires_at = "2027-01-02";
   draft.uavt_code = " 55 ";
-  const body = eidsPutBody(draft);
+  const body = eidsPutBody(draft, emptyEidsDraft());
   assert.equal(body.eids_tapu_durumu, "var");
   assert.equal(body.eids_owner_edevlet_access, "yok");
   assert.equal(body.eids_brand_site_publish, false);
@@ -39,7 +39,7 @@ test("section payload keeps false answers and drops blanks", () => {
   assert.equal(body.eids_expires_at, "2027-01-02");
   assert.equal(body.uavt_code, "55");
   assert.equal(body.zemin_sistem_no, null);
-  assert.equal(eidsPutBody(emptyEidsDraft()).eids_expires_at, null);
+  assert.equal("eids_expires_at" in eidsPutBody(emptyEidsDraft(), emptyEidsDraft()), false);
   assert.equal("eids_status" in body, false);
 });
 
@@ -64,9 +64,39 @@ test("end date is on the dedicated body and missing text follows the API", () =>
   const edited = { ...loaded, eids_code: "" };
   assert.equal(sectionMissing(edited, loaded, apiMissing).includes("Taşınmaz Kimlik No girilmelidir."), true);
   assert.equal(missingSummary(draftMissing(emptyEidsDraft())).includes("Tapu Durumu (EİDS) seçilmelidir."), true);
-  assert.equal(eidsPutBody(loaded).eids_expires_at, "2026-12-31");
-  assert.equal(eidsPutBody({ ...loaded, eids_expires_at: "" }).eids_expires_at, null);
-  assert.equal(eidsPutBody({ ...loaded, eids_expires_at: " 2027-01-02 " }).eids_expires_at, "2027-01-02");
+  assert.equal("eids_expires_at" in eidsPutBody(loaded, loaded), false);
+  assert.equal(eidsPutBody({ ...loaded, eids_expires_at: "" }, loaded).eids_expires_at, null);
+  assert.equal(eidsPutBody({ ...loaded, eids_expires_at: " 2027-01-02 " }, loaded).eids_expires_at, "2027-01-02");
+});
+
+test("expiry is omitted unless it changed, and a cleared date is null", () => {
+  const loaded = emptyEidsDraft();
+  loaded.eids_tapu_durumu = "var";
+  loaded.eids_code = "TKN-1";
+  loaded.eids_expires_at = "2020-01-01";
+  const unchanged = eidsPutBody({ ...loaded }, loaded);
+  assert.equal("eids_expires_at" in unchanged, false);
+  assert.equal(unchanged.eids_tapu_durumu, "var");
+  assert.equal(unchanged.eids_code, "TKN-1");
+  assert.equal(eidsPutBody({ ...loaded, eids_expires_at: "2027-06-01" }, loaded).eids_expires_at, "2027-06-01");
+  assert.equal(eidsPutBody({ ...loaded, eids_expires_at: "" }, loaded).eids_expires_at, null);
+  const blank = emptyEidsDraft();
+  assert.equal("eids_expires_at" in eidsPutBody(blank, blank), false);
+  assert.equal(eidsPutBody(blank, blank).eids_brand_site_publish, null);
+});
+
+test("422 shows the first field error; 409 stays the API sentence", () => {
+  const field = "EİDS bitiş tarihi bugünden ileri bir tarih olmalıdır.";
+  assert.equal(refusalMessage(422, "Gönderilen bilgiler geçersiz.", { eids_expires_at: field }), field);
+  assert.equal(refusalMessage(422, "Gönderilen bilgiler geçersiz."), "Gönderilen bilgiler geçersiz.");
+  assert.equal(refusalMessage(422, "Gönderilen bilgiler geçersiz.", {}), "Gönderilen bilgiler geçersiz.");
+  assert.equal(refusalMessage(409, "EİDS süreci zaten sürüyor.", { eids_expires_at: field }), "EİDS süreci zaten sürüyor.");
+});
+
+test("tapu tipi comes from the EİDS block", () => {
+  const draft = draftFromBlock({ tapu_tipi: "Kat irtifakı", eids_code: "1" });
+  assert.equal(draft.tapu_tipi, "Kat irtifakı");
+  assert.equal(draftFromBlock({ eids_code: "1" }).tapu_tipi, "");
 });
 
 test("dates, warning window, row badges and restart visibility", () => {

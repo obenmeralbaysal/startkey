@@ -133,20 +133,24 @@ function nullableDate(value: string): string | null {
   return iso === "" ? null : iso;
 }
 
-/** Dedicated `PUT .../eids` body. The entered end date goes in the same request as Y-m-d or null. */
-export function eidsPutBody(draft: EidsDraft): Record<string, unknown> {
-  return {
+/** Dedicated `PUT .../eids` body. `eids_expires_at` is included only when it changed (Y-m-d, or null when cleared). */
+export function eidsPutBody(draft: EidsDraft, loaded: EidsDraft): Record<string, unknown> {
+  const body: Record<string, unknown> = {
     eids_tapu_durumu: draft.eids_tapu_durumu || null,
     eids_owner_edevlet_access: draft.eids_owner_edevlet_access || null,
     eids_brand_site_publish: nullableYes(draft.eids_brand_site_publish),
     eids_authority_contract_upload: nullableYes(draft.eids_authority_contract_upload),
     eids_code: nullableText(draft.eids_code),
-    eids_expires_at: nullableDate(draft.eids_expires_at),
     zemin_sistem_no: nullableText(draft.zemin_sistem_no),
     yevmiye_no: nullableText(draft.yevmiye_no),
     yapi_kayit_belge_no: nullableText(draft.yapi_kayit_belge_no),
     uavt_code: nullableText(draft.uavt_code),
   };
+  const nextExpires = nullableDate(draft.eids_expires_at);
+  if (nextExpires !== nullableDate(loaded.eids_expires_at)) {
+    body.eids_expires_at = nextExpires;
+  }
+  return body;
 }
 
 export function draftMissing(draft: EidsDraft): MissingField[] {
@@ -193,8 +197,14 @@ export function eidsAccessMessage(status: number, message: string): string {
   return text || "EİDS bilgisi alınamadı.";
 }
 
-/** 422 and 409 stay verbatim. Other failures still show the API sentence when it exists. */
-export function refusalMessage(status: number, message: string): string {
+/** 422 with field errors shows the first field text. Otherwise 422 and 409 stay verbatim. */
+export function refusalMessage(status: number, message: string, fields?: Record<string, string>): string {
+  if (status === 422 && fields) {
+    for (const value of Object.values(fields)) {
+      const fieldText = value.trim();
+      if (fieldText !== "") return fieldText;
+    }
+  }
   const text = message.trim();
   if (text !== "") return text;
   if (status === 422 || status === 409) return "İşlem reddedildi.";

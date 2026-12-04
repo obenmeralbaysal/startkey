@@ -1,3 +1,7 @@
+## [2026-12-04]
+
+- **[Portal]**: Değişmeyen EİDS bitiş tarihi gönderilmez; 422 yanıtında ilk alan hatası gösterilir. Ek bilgiler kaydından sonra Tapu Tipi EİDS bölümünde yeniden okunur. #3030
+
 ## [2026-12-03]
 
 - **[Portal]**: Yetkinin biteceği tarih aynı `PUT .../eids` isteğinde kaydolur. #3030

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useOffice } from "@/components/portal/office/ui";
 
@@ -36,7 +36,7 @@ const YES_NO = [
   { value: "hayir", label: "Hayır" },
 ] as const;
 
-export function EidsOptions({ id, onSaved }: { id: string; onSaved: () => void }) {
+export function EidsOptions({ id, onSaved, refreshKey = 0 }: { id: string; onSaved: () => void; refreshKey?: number }) {
   const { officeId, notice } = useOffice();
   const [draft, setDraft] = useState<EidsDraft>(emptyEidsDraft);
   const [loaded, setLoaded] = useState<EidsDraft>(emptyEidsDraft);
@@ -48,11 +48,16 @@ export function EidsOptions({ id, onSaved }: { id: string; onSaved: () => void }
   const [confirm, setConfirm] = useState(false);
   const [reason, setReason] = useState("");
   const [ready, setReady] = useState(false);
+  const shownFor = useRef("");
 
   useEffect(() => {
     let cancelled = false;
-    setReady(false);
-    setAccess("");
+    const portfolioKey = `${officeId ?? ""}:${id}`;
+    const keepForm = shownFor.current === portfolioKey;
+    if (!keepForm) {
+      setReady(false);
+      setAccess("");
+    }
     setError("");
     reosCall({ apiBase: API, officeId, path: `portfolios/${id}/eids` })
       .then((payload) => {
@@ -63,6 +68,7 @@ export function EidsOptions({ id, onSaved }: { id: string; onSaved: () => void }
           return;
         }
         const next = draftFromBlock(row);
+        setAccess("");
         setBlock(row);
         setDraft(next);
         setLoaded(next);
@@ -76,12 +82,15 @@ export function EidsOptions({ id, onSaved }: { id: string; onSaved: () => void }
         setBlock(null);
       })
       .finally(() => {
-        if (!cancelled) setReady(true);
+        if (!cancelled) {
+          shownFor.current = portfolioKey;
+          setReady(true);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [id, officeId]);
+  }, [id, officeId, refreshKey]);
 
   function patch(partial: Partial<EidsDraft>) {
     setDraft((current) => ({ ...current, ...partial }));
@@ -97,10 +106,10 @@ export function EidsOptions({ id, onSaved }: { id: string; onSaved: () => void }
         officeId,
         method: "PUT",
         path: `portfolios/${id}/eids`,
-        body: eidsPutBody(draft),
+        body: eidsPutBody(draft, loaded),
       });
       const row = blockRecord(payload) ?? {};
-      const next = draftFromBlock({ ...row, tapu_tipi: draft.tapu_tipi });
+      const next = draftFromBlock(row);
       setBlock(row);
       setDraft(next);
       setLoaded(next);
@@ -110,7 +119,8 @@ export function EidsOptions({ id, onSaved }: { id: string; onSaved: () => void }
     } catch (reason) {
       const status = reason instanceof ReosError ? reason.status : reason instanceof Error && "status" in reason ? Number((reason as { status: number }).status) : 0;
       const message = reason instanceof Error ? reason.message : "";
-      setError(refusalMessage(status, message));
+      const fields = reason instanceof ReosError ? reason.fields : undefined;
+      setError(refusalMessage(status, message, fields));
     } finally {
       setPending(false);
     }
@@ -130,7 +140,7 @@ export function EidsOptions({ id, onSaved }: { id: string; onSaved: () => void }
       });
       const row = blockRecord(payload);
       if (row) {
-        const next = draftFromBlock({ ...row, tapu_tipi: draft.tapu_tipi });
+        const next = draftFromBlock(row);
         setBlock(row);
         setDraft(next);
         setLoaded(next);
@@ -143,7 +153,8 @@ export function EidsOptions({ id, onSaved }: { id: string; onSaved: () => void }
     } catch (reason) {
       const status = reason instanceof ReosError ? reason.status : 0;
       const message = reason instanceof Error ? reason.message : "";
-      setError(refusalMessage(status, message));
+      const fields = reason instanceof ReosError ? reason.fields : undefined;
+      setError(refusalMessage(status, message, fields));
     } finally {
       setPending(false);
     }
