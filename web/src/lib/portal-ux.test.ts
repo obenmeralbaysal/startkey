@@ -83,6 +83,17 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(owner.find((entry) => entry.id === "activities")?.label, "Tamamlanmış Aktiviteler");
   assert.equal(owner.find((entry) => entry.id === "activities")?.href, "/portal/office/activities");
   assert.equal(owner.find((entry) => entry.id === "activities")?.icon, "chart");
+  assert.equal(owner.findIndex((entry) => entry.id === "projects"), owner.findIndex((entry) => entry.id === "activities") + 1);
+  assert.equal(owner.find((entry) => entry.id === "projects")?.label, "Projeler");
+  assert.equal(owner.find((entry) => entry.id === "projects")?.href, "/portal/office/projects");
+  assert.equal(owner.find((entry) => entry.id === "additional-services")?.label, "Ek Hizmetler");
+  assert.equal(owner.find((entry) => entry.id === "additional-services")?.href, "/portal/office/additional-services");
+  assert.equal(owner.find((entry) => entry.id === "presentations")?.label, "Portföy TV Sunumu");
+  assert.equal(owner.find((entry) => entry.id === "presentations")?.href, "/portal/office/presentations");
+  assert.equal(owner.find((entry) => entry.id === "portfolio-tasks")?.label, "Portföy Görevleri");
+  assert.equal(owner.find((entry) => entry.id === "portfolio-tasks")?.href, "/portal/office/portfolio-tasks");
+  assert.equal(officeMenu("owner", office("owner"), "en").find((entry) => entry.id === "projects")?.label, "Projeler");
+  assert.equal(officeMenu("manager", office("manager"), "de").find((entry) => entry.id === "presentations")?.label, "Portföy TV Sunumu");
   assert.equal(countText(PORTAL_UX_COPY.tr, "Kira takvimi"), 1);
   assert.equal(countText(PORTAL_UX_COPY.en, "Lease calendar"), 1);
   assert.equal(countText(PORTAL_UX_COPY.de, "Mietkalender"), 1);
@@ -98,6 +109,10 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(agent.includes("tasks"), true);
   assert.equal(agent.includes("meetings"), true);
   assert.equal(agent.includes("activities"), true);
+  assert.equal(agent.includes("projects"), true);
+  assert.equal(agent.includes("additional-services"), true);
+  assert.equal(agent.includes("presentations"), true);
+  assert.equal(agent.includes("portfolio-tasks"), true);
   assert.equal(agent.includes("earnings"), false);
   assert.equal(officeMenu("agent", office("agent"), "tr").find((entry) => entry.id === "reports")?.label, "Performansım");
 
@@ -109,6 +124,14 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(branched.includes("office"), true);
   assert.equal(branched.includes("branches"), true);
   assert.equal(branched.includes("team"), true);
+  assert.equal(branched.includes("projects"), true);
+  assert.equal(branched.includes("portfolio-tasks"), true);
+  assert.equal(officeSectionDenied(["projects"], "agent", office("agent")), false);
+  assert.equal(officeSectionDenied(["additional-services"], "agent", office("agent")), false);
+  assert.equal(officeSectionDenied(["presentations"], "manager", office("manager")), false);
+  assert.equal(officeSectionDenied(["portfolio-tasks"], "office_manager", office("office_manager")), false);
+  assert.equal(menuCurrent("projects", ["projects", "4"]), true);
+  assert.equal(portalDocumentTitle(["presentations"], "tr"), "Portföy TV Sunumu - StartKey Emlak Sistemi");
 
   assert.equal(officeSectionDenied(["turnover"], "owner", office("owner")), false);
   assert.equal(officeSectionDenied(["turnover"], "office_manager", office("office_manager")), false);

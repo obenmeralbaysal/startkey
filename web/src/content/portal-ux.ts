@@ -11,6 +11,10 @@ export type PortalUxCopy = {
   tasks: string;
   meetings: string;
   activities: string;
+  projects: string;
+  additionalServices: string;
+  presentations: string;
+  portfolioTasks: string;
   reports: string;
   reportsAndEarnings: string;
   performance: string;
@@ -217,6 +221,10 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     tasks: "Görevler",
     meetings: "Görüşmeler",
     activities: "Tamamlanmış Aktiviteler",
+    projects: "Projeler",
+    additionalServices: "Ek Hizmetler",
+    presentations: "Portföy TV Sunumu",
+    portfolioTasks: "Portföy Görevleri",
     reports: "Raporlar",
     reportsAndEarnings: "Raporlar",
     performance: "Performansım",
@@ -426,6 +434,10 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     tasks: "Tasks",
     meetings: "Meetings",
     activities: "Completed activities",
+    projects: "Projeler",
+    additionalServices: "Ek Hizmetler",
+    presentations: "Portföy TV Sunumu",
+    portfolioTasks: "Portföy Görevleri",
     reports: "Reports",
     reportsAndEarnings: "Reports",
     performance: "My performance",
@@ -635,6 +647,10 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     tasks: "Aufgaben",
     meetings: "Gespräche",
     activities: "Abgeschlossene Aktivitäten",
+    projects: "Projeler",
+    additionalServices: "Ek Hizmetler",
+    presentations: "Portföy TV Sunumu",
+    portfolioTasks: "Portföy Görevleri",
     reports: "Berichte",
     reportsAndEarnings: "Berichte",
     performance: "Meine Leistung",

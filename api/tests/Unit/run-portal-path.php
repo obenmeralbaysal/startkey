@@ -24,9 +24,11 @@ expect(PortalPath::office('hq-requests/18/photos/../secret') === null, 'traversa
 expect(PortalPath::office('activities') === 'activities', 'activities is allowed');
 expect(PortalPath::office('meetings') === 'meetings', 'meetings is allowed');
 expect(PortalPath::office('tasks') === 'tasks', 'tasks is allowed');
+expect(PortalPath::office('portfolio-extras') === 'portfolio-extras', 'portfolio-extras is allowed');
+expect(PortalPath::office('portfolio-extras/projects') === 'portfolio-extras/projects', 'portfolio-extras child is allowed');
 
 if ($fail > 0) {
     fwrite(STDERR, "{$fail} assertion(s) failed\n");
     exit(1);
 }
-echo "PortalPath: 11/11\n";
+echo "PortalPath: 13/13\n";

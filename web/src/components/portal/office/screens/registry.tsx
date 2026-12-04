@@ -2,6 +2,10 @@ import type { ReactNode } from "react";
 
 import { Activities } from "./activities";
 import { Meetings } from "./meetings";
+import { PortfolioTasksScreen } from "./p7-portfolio-tasks";
+import { AdditionalServicesScreen } from "./p7-services";
+import { PresentationsScreen } from "./p7-presentations";
+import { ProjectsScreen } from "./p7-projects";
 import { Tasks } from "./tasks";
 
 export type OfficeScreenProps = { parts: string[]; tab: string };
@@ -11,6 +15,10 @@ export const OFFICE_SCREENS: Readonly<Record<string, (props: OfficeScreenProps) 
   tasks: Tasks,
   meetings: Meetings,
   activities: Activities,
+  projects: ProjectsScreen,
+  "additional-services": AdditionalServicesScreen,
+  presentations: PresentationsScreen,
+  "portfolio-tasks": PortfolioTasksScreen,
 };
 
 /**
