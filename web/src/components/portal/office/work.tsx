@@ -71,6 +71,8 @@ import { DemandScreen } from "@/components/portal/office/screens/demands";
 import { OFFICE_SCREENS } from "@/components/portal/office/screens/registry";
 import { ReportsHub } from "@/components/portal/office/screens/reports";
 import { BranchList, Settings } from "@/components/portal/office/screens/settings";
+import { EidsOptions } from "@/components/portal/reos-portfolios/EidsOptions";
+import { completionEidsBody, eidsHidden } from "@/components/portal/reos-portfolios/eids-fields";
 import { OptionalAttributes } from "@/components/portal/reos-portfolios/OptionalAttributes";
 
 export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string }) {
@@ -839,15 +841,17 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
         body: { portfolio_id: Number(id), attributes },
       });
     }
-    const eidsCode = String(form.get("eids_code") ?? "");
-    const eidsExpiry = String(form.get("eids_expires_at") ?? "");
-    if (eidsCode !== "" || eidsExpiry !== "") {
+    const eidsBody = completionEidsBody(
+      {
+        code: String(form.get("eids_code") ?? ""),
+        expiry: String(form.get("eids_expires_at") ?? ""),
+      },
+      portfolio,
+    );
+    if (Object.keys(eidsBody).length > 0) {
       await officeCall(`portfolios/${id}`, officeId, {
         method: "PUT",
-        body: {
-          ...(eidsCode !== "" ? { eids_code: eidsCode } : {}),
-          ...(eidsExpiry !== "" ? { eids_expires_at: eidsExpiry } : {}),
-        },
+        body: eidsBody,
       });
     }
   }
@@ -974,8 +978,12 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
           />
         );
       })}
-      <input name="eids_code" placeholder="EİDS yetki kodu" defaultValue={typeof portfolio.eids_code === "string" ? portfolio.eids_code : ""} />
-      <input name="eids_expires_at" type="date" defaultValue={typeof portfolio.eids_expires_at === "string" ? portfolio.eids_expires_at.slice(0, 10) : ""} />
+      {eidsHidden(portfolio) ? null : (
+        <>
+          <input name="eids_code" placeholder="EİDS yetki kodu" defaultValue={typeof portfolio.eids_code === "string" ? portfolio.eids_code : ""} />
+          <input name="eids_expires_at" type="date" defaultValue={typeof portfolio.eids_expires_at === "string" ? portfolio.eids_expires_at.slice(0, 10) : ""} />
+        </>
+      )}
       <div className="glass-actions">
         <button className="glass-btn-lite" type="submit">Kaydet</button>
         <button className="glass-btn" id="portfolio-publish" name="publish" type="submit">{status === "active" ? "Sitede yayınla" : "Aktife al"}</button>
@@ -1007,6 +1015,7 @@ function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
 function PortfolioDetail({ id }: { id: string }) {
   const { officeId, office, locale, notice } = useOffice();
   const item = useData(`portfolios/${id}`);
+  const [eidsRefresh, setEidsRefresh] = useState(0);
   const role = roleOf(office);
   async function act(path: string, body?: unknown) {
     try {
@@ -1046,8 +1055,9 @@ function PortfolioDetail({ id }: { id: string }) {
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
       <PortfolioSummary portfolio={portfolio} primary={primary} onPrimary={runPrimary} />
       <PortfolioGallery portfolio={portfolio} />
-      <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
-      <OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
+      <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); }} />
+      <OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); }} />
+      <EidsOptions id={id} refreshKey={eidsRefresh} onSaved={() => item.reload()} />
       <div className="glass-actions">
         {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
         <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/generate-showcase-link`)}>Vitrin bağlantısı</button>

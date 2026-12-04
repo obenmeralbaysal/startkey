@@ -20,7 +20,8 @@ class PortalReosPortfolioController extends Controller
         'owner_contact_id', 'country_id', 'city_id', 'district_id', 'neighborhood_id', 'street',
         'site_name', 'floor', 'building_age_min', 'building_age_max', 'rooms', 'area_min', 'area_max',
         'price_min', 'price_max', 'currency', 'installment', 'swap', 'luxury', 'has_tenant',
-        'office_id', 'user_id', 'eids_authorized', 'contract_type', 'wet_signed', 'stale',
+        'office_id', 'user_id', 'eids_authorized', 'eids_expiring', 'eids_expires_before',
+        'eids_expires_after', 'contract_type', 'wet_signed', 'stale',
         'auto_passived', 'sort', 'page', 'per_page', 'export',
     ];
 
@@ -30,9 +31,21 @@ class PortalReosPortfolioController extends Controller
         'owner_contact_id', 'country_id', 'city_id', 'district_id', 'neighborhood_id', 'street',
         'site_name', 'floor', 'building_age_min', 'building_age_max', 'rooms', 'area_min', 'area_max',
         'price_min', 'price_max', 'currency', 'installment', 'swap', 'luxury', 'has_tenant',
-        'office_id', 'user_id', 'eids_authorized', 'contract_type', 'wet_signed', 'stale',
+        'office_id', 'user_id', 'eids_authorized', 'eids_expiring', 'eids_expires_before',
+        'eids_expires_after', 'contract_type', 'wet_signed', 'stale',
         'auto_passived', 'sort', 'page', 'per_page', 'export', 'limit',
     ];
+
+    /** @var list<string> */
+    private const EIDS_BODY = [
+        'eids_tapu_durumu', 'eids_owner_edevlet_access', 'eids_brand_site_publish',
+        'eids_authority_contract_upload', 'eids_code', 'tasinmaz_kimlik_no',
+        'zemin_sistem_no', 'yevmiye_no', 'yapi_kayit_belge_no', 'uavt_code',
+        'eids_expires_at',
+    ];
+
+    /** @var list<string> */
+    private const RESTART_BODY = ['reason'];
 
     /** @var list<string> */
     private const CONTRACT_KEYS = [
@@ -95,6 +108,21 @@ class PortalReosPortfolioController extends Controller
     public function reactivate(Request $request, int $id): JsonResponse
     {
         return $this->send($request, 'post', 'portfolios/'.$id.'/reactivate', []);
+    }
+
+    public function showEids(Request $request, int $id): JsonResponse
+    {
+        return $this->read($request, 'portfolios/'.$id.'/eids', []);
+    }
+
+    public function updateEids(Request $request, int $id): JsonResponse
+    {
+        return $this->send($request, 'put', 'portfolios/'.$id.'/eids', $this->body($request, self::EIDS_BODY));
+    }
+
+    public function restartEids(Request $request, int $id): JsonResponse
+    {
+        return $this->send($request, 'post', 'portfolios/'.$id.'/eids/restart', $this->body($request, self::RESTART_BODY));
     }
 
     public function updateContract(Request $request, string $contractId): JsonResponse

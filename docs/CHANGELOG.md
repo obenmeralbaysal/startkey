@@ -1,5 +1,13 @@
+## [2026-12-04]
+
+- **[Portal]**: «Yayın için eksikler» kaydından sonra Tapu Tipi EİDS bölümünde yeniden okunur. #3030
+- **[Portal]**: «Yayın için eksikler» başka danışmanın EİDS kodunu ve bitiş tarihini göstermez. Gizli kayıtta alanlar basılmaz ve `PUT portfolios/{id}` atılmaz; değişmeyen bitiş tarihi yeniden gönderilmez. #3030
+- **[Portal]**: Değişmeyen EİDS bitiş tarihi gönderilmez; 422 yanıtında ilk alan hatası gösterilir. Ek bilgiler kaydından sonra Tapu Tipi EİDS bölümünde yeniden okunur. #3030
+
 ## [2026-12-03]
 
+- **[Portal]**: Yetkinin biteceği tarih aynı `PUT .../eids` isteğinde kaydolur. #3030
+- **[Portal]**: Portföy formuna EİDS Seçenekleri eklendi. Genel Merkez vekili `GET/PUT .../eids` ve `POST .../eids/restart` çağrılarını Reonix P9 sözleşmesine iletir. Listede 30 günlük yetki uyarısı, bitiş tarihi ve yetki işareti görünür. Resmi EİDS, TKGM veya UAVT sorgusu yoktur; faz 2 uygulanmadı. #3030
 - **[Bugfix]**: İsteğe bağlı portföy alanı temizlenince boş değer kaydolur. Koşul kapanınca üst alanın güncel değeri gider; kayıtlı değerle aynıysa istek atılmaz ve «Değişiklik yok» denir. #3027
 - **[Portal]**: «Sözleşmesiz» süzgeci `contract_type=none` olarak sunucuya gider. HQ danışman seçici tüm sayfaları yükler. Portföyler yazma yetkisi `is_admin` veya `franchise_admin` içindir. Ülke süzgeci kaldırıldı. #3027
 - **[Portal]**: REOS portföy araçları mevcut Portföyler ve Portföylerim ekranlarının sekmelerine alındı. Panellerin süzgeçleri birbirine karışmaz; Excel, harita, sözleşme ve güncel olmayan liste telefon ve salt okur kullanımda düzeltildi. İsteğe bağlı alan başlığı «Ek bilgiler (isteğe bağlı)». #3027
