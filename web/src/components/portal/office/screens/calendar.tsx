@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { OfficeError, officeCall } from "@/components/portal/office/api";
-import { PageFrame, useOffice } from "@/components/portal/office/ui";
+import { ConfirmButton, PageFrame, useOffice } from "@/components/portal/office/ui";
+import { Sheet } from "@/components/portal/shell";
 import { useOfficeList } from "@/components/portal/office/screens/p11-data";
 import { CalendarGrid } from "@/components/portal/office/screens/calendar/grid";
 import { EmptyState, ErrorNote, FilterBar, usePersistentFilters } from "@/components/portal/common";
@@ -133,7 +134,8 @@ export function Calendar() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     try {
-      await officeCall("appointments", officeId, { method: "POST", body: { title: form.get("title"), starts_at: form.get("starts_at") } });
+      const visibility = form.get("visibility") === "public" ? "public" : "private";
+      await officeCall("appointments", officeId, { method: "POST", body: { title: form.get("title"), starts_at: form.get("starts_at"), visibility } });
       notice("Randevu kaydedildi.");
       setComposer(null);
       list.reload();
@@ -216,6 +218,10 @@ export function Calendar() {
           <h3>Yeni Randevu</h3>
           <input name="title" placeholder="Başlık" required style={tap} />
           <input name="starts_at" type="datetime-local" required style={tap} defaultValue={quickDue || nowLocalInput()} />
+          <select name="visibility" defaultValue="private" style={tap} aria-label="Gizlilik">
+            <option value="private">Bana özel</option>
+            <option value="public">Herkese açık</option>
+          </select>
           <button className="glass-btn" type="submit" style={tap}>Kaydet</button>
         </form>
       ) : null}
@@ -258,17 +264,25 @@ function toLocalInput(date: Date): string {
 
 function EventDetail({ event, narrow, onClose, onChanged }: { event: CalendarEvent; narrow: boolean; onClose: () => void; onChanged: () => void }) {
   const { officeId, notice, locale } = useOffice();
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [when, setWhen] = useState(toLocalInput(new Date(event.startsAt)));
   const path = recordPath(event.type, event.sourceId) ?? "";
   const editable = event.editable && path !== "";
 
-  async function save(body: Record<string, unknown>) {
+  useEffect(() => {
+    const node = titleRef.current;
+    if (!node) return;
+    const frame = window.requestAnimationFrame(() => node.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [event.id]);
+
+  async function save(body: Record<string, unknown>, method: "PATCH" | "PUT" = "PATCH") {
     if (!path) return;
     setError("");
     try {
-      await officeCall(path, officeId, { method: "PATCH", body });
+      await officeCall(path, officeId, { method, body });
       notice("Kayıt güncellendi.");
       onChanged();
     } catch (caught) {
@@ -294,8 +308,8 @@ function EventDetail({ event, narrow, onClose, onChanged }: { event: CalendarEve
   }
 
   return (
-    <section className="glass-card">
-      <h3>{event.title}</h3>
+    <Sheet open onClose={onClose}>
+      <h3 ref={titleRef} tabIndex={-1}>{event.title}</h3>
       <p>Tür: {typeLabel(event.type)}</p>
       <p>Tarih: {formatStamp(event.startsAt)}</p>
       <p>Sahip: {event.ownerName || "—"}</p>
@@ -312,10 +326,10 @@ function EventDetail({ event, narrow, onClose, onChanged }: { event: CalendarEve
           {event.type === "appointment" && event.status !== "completed" ? (
             <button className="glass-btn" type="button" style={tap} onClick={() => void save({ status: "completed" })}>Tamamla</button>
           ) : null}
-          <button className="glass-btn-danger" type="button" style={tap} onClick={() => void officeCall(path, officeId, { method: "DELETE" }).then(() => { notice("Kayıt silindi."); onChanged(); }).catch((caught: unknown) => setError(caught instanceof OfficeError ? caught.message : "Kayıt silinemedi. Tekrar deneyin."))}>Sil</button>
-          <button className="glass-btn-lite" type="button" style={tap} onClick={onClose}>Kapat</button>
+          <ConfirmButton label="Sil" message="Kayıt kalıcı olarak silinir." onConfirm={() => void officeCall(path, officeId, { method: "DELETE" }).then(() => { notice("Kayıt silindi."); onChanged(); }).catch((caught: unknown) => setError(caught instanceof OfficeError ? caught.message : "Kayıt silinemedi. Tekrar deneyin."))} />
+          <button className="glass-btn-lite" type="button" style={{ minHeight: 44, minWidth: 44 }} onClick={onClose}>Kapat</button>
         </div>
-      ) : <button className="glass-btn-lite" type="button" style={tap} onClick={onClose}>Kapat</button>}
+      ) : <button className="glass-btn-lite" type="button" style={{ minHeight: 44, minWidth: 44 }} onClick={onClose}>Kapat</button>}
       {editing && editable ? (
         <form className="glass-form" onSubmit={(native) => {
           native.preventDefault();
@@ -323,19 +337,17 @@ function EventDetail({ event, narrow, onClose, onChanged }: { event: CalendarEve
           const title = String(form.get("title") ?? "").trim();
           if (event.type === "task") void save({ title, description: form.get("description"), due_at: localInputToApi(String(form.get("due_at") ?? "")), visibility: form.get("visibility") });
           else if (event.type === "meeting") void save({ title, detail: form.get("detail"), notes: form.get("notes"), met_at: localInputToApi(String(form.get("due_at") ?? "")), visibility: form.get("visibility") });
-          else void save({ title, starts_at: form.get("due_at") });
+          else void save({ title, starts_at: form.get("due_at"), visibility: form.get("visibility") === "public" ? "public" : "private" }, "PUT");
         }}>
           <input name="title" defaultValue={event.title} required style={tap} />
           <input name="due_at" type="datetime-local" required style={tap} defaultValue={toLocalInput(new Date(event.startsAt))} />
           {event.type === "task" ? <textarea name="description" placeholder="Açıklama" /> : null}
           {event.type === "meeting" ? <textarea name="detail" placeholder="Görüşme Detayı" /> : null}
           {event.type === "meeting" ? <textarea name="notes" placeholder="Görüşme Notları" /> : null}
-          {event.type !== "appointment" ? (
-            <select name="visibility" defaultValue={event.visibility}>
-              <option value="private">Bana özel</option>
-              <option value="public">Herkese açık</option>
-            </select>
-          ) : null}
+          <select name="visibility" defaultValue={event.visibility} aria-label="Gizlilik">
+            <option value="private">Bana özel</option>
+            <option value="public">Herkese açık</option>
+          </select>
           <button className="glass-btn" type="submit" style={tap}>Kaydet</button>
         </form>
       ) : null}
@@ -346,7 +358,7 @@ function EventDetail({ event, narrow, onClose, onChanged }: { event: CalendarEve
           <button className="glass-btn" type="submit" style={tap}>Taşı</button>
         </form>
       ) : null}
-    </section>
+    </Sheet>
   );
 }
 

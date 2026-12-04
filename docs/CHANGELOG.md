@@ -1,3 +1,7 @@
+## [2026-12-04]
+
+- **[Bugfix]**: Takvim olay detayı ızgaranın üstünde açılır. Silme onay ister. Randevu gizliliği Bana özel veya Herkese açık olarak kaydedilir. Varsayılan takvim türlerine Kira Radarı eklendi. #3032
+
 ## [2026-12-03]
 
 - **[Portal]**: Görüşme listesi satırdaki kişi ve portföy adını kullanır. Excel içe aktarma şablonu tarayıcıda indirilir. Ofis aktivitesi kategorisi aktivite türü listesinden seçilir. Ofis yolu `activities`, `meetings` ve `tasks` uçlarına izin verir.
