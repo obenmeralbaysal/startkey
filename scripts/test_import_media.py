@@ -79,6 +79,8 @@ class ImportMediaTests(unittest.TestCase):
             return "https://example.invalid"
         if name == "REONIX_PORTAL_KEY":
             return "test-key"
+        if name == "REONIX_USER_AGENT":
+            return ""
         raise AssertionError(name)
 
     def write_seed(self, offices: list, consultants: list) -> None:

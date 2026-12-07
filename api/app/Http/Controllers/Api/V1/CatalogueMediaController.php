@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\ReonixClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -25,10 +26,11 @@ class CatalogueMediaController extends Controller
         }
 
         try {
-            $upstream = Http::withHeaders([
-                'X-Portal-Key' => $key,
-                'Accept' => 'image/*',
-            ])->timeout(20)->withoutRedirecting()->get($base.'/api/v1/integrations/portal/catalogue/media/'.$kind.'/'.$id.'/'.$index);
+            $upstream = Http::withUserAgent(ReonixClient::userAgent())
+                ->withHeaders([
+                    'X-Portal-Key' => $key,
+                    'Accept' => 'image/*',
+                ])->timeout(20)->withoutRedirecting()->get($base.'/api/v1/integrations/portal/catalogue/media/'.$kind.'/'.$id.'/'.$index);
         } catch (\Throwable) {
             return $this->staleOrMissing($request, $cached);
         }
