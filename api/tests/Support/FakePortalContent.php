@@ -174,6 +174,36 @@ class FakePortalContent
         ];
     }
 
+    public static function setTrainingStatus(int $externalId, string $status): void
+    {
+        foreach (self::$trainings as $index => $training) {
+            if ((int) $training['external_key'] === $externalId) {
+                self::$trainings[$index]['status'] = $status;
+            }
+        }
+    }
+
+    public static function setTrainingStartsAt(int $externalId, ?string $iso): void
+    {
+        foreach (self::$trainings as $index => $training) {
+            if ((int) $training['external_key'] === $externalId) {
+                self::$trainings[$index]['starts_at'] = $iso;
+            }
+        }
+    }
+
+    public static function setTrainingDateValue(int $externalId, string $value): void
+    {
+        foreach (self::$trainings as $index => $training) {
+            if ((int) $training['external_key'] !== $externalId) {
+                continue;
+            }
+            foreach ($training['locales'] as $locale => $row) {
+                self::$trainings[$index]['locales'][$locale]['document']['date_value'] = $value;
+            }
+        }
+    }
+
     public static function setTrainingGroup(int $externalId, string $group): void
     {
         foreach (self::$trainings as $index => $training) {
@@ -281,7 +311,7 @@ class FakePortalContent
     {
         $rows = [];
         foreach (self::$trainings as $training) {
-            if (($training['status'] ?? '') !== 'published' || ! isset($training['locales'][$locale])) {
+            if (! isset($training['locales'][$locale])) {
                 continue;
             }
             $rows[] = self::project($training, $locale);
@@ -369,7 +399,7 @@ class FakePortalContent
     {
         $local = $row['locales'][$locale];
 
-        return [
+        $projected = [
             'external_key' => $row['external_key'],
             'kind' => $row['kind'],
             'status' => $row['status'] ?? 'published',
@@ -377,6 +407,11 @@ class FakePortalContent
             'group' => $row['group'] ?? null,
             'locale' => $local,
         ];
+        if (array_key_exists('starts_at', $row)) {
+            $projected['starts_at'] = $row['starts_at'];
+        }
+
+        return $projected;
     }
 
     /**

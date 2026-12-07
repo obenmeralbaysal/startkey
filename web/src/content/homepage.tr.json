@@ -173,9 +173,9 @@
     }
   ],
   "seminarBar": {
-    "prefix": "Yaklaşan",
-    "count": 6,
-    "suffix": "Eğitim/Seminer Bulunuyor - Detaylar İçin Tıklayınız",
+    "prefix": "yaklaşan",
+    "count": 0,
+    "suffix": "eğitim/seminer bulunuyor detaylar için tıklayınız.",
     "href": "/tr/egitimlerimiz"
   },
   "nav": [

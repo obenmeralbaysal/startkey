@@ -173,9 +173,9 @@
     }
   ],
   "seminarBar": {
-    "prefix": "Approaching",
-    "count": 6,
-    "suffix": "Training/Seminar Available - Click for Details",
+    "prefix": "upcoming",
+    "count": 0,
+    "suffix": "training/seminar available. click for details.",
     "href": "/en/our-educations"
   },
   "nav": [
