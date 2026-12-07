@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\CmsPageTranslation;
+use App\Support\AboutCaption;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\SeedsCorporateFixtures;
 use Tests\TestCase;
@@ -25,6 +27,33 @@ class CorporateApiTest extends TestCase
             ->assertJsonPath('data.key', 'about')
             ->assertJsonPath('data.heading', 'Hakkımızda')
             ->assertJsonPath('data.alternates.en', '/en/page/about-us');
+    }
+
+    public function test_the_about_photo_caption_becomes_a_solid_white_box(): void
+    {
+        $broken = '<div class="relative z-[1] '.AboutCaption::MARKER.'"><span>Startkey Akademi</span><h2>Hep Yanınızda</h2></div>';
+        CmsPageTranslation::query()->where('url_path', '/tr/sayfa/hakkimizda')->update(['body_html' => $broken]);
+        CmsPageTranslation::query()->where('url_path', '/en/page/about-us')->update([
+            'body_html' => '<div class="'.AboutCaption::MARKER.'"><span>Startkey Academy</span><h2>always with you</h2></div>',
+        ]);
+        CmsPageTranslation::query()->where('locale', 'de')->whereHas('page', fn ($query) => $query->where('key', 'about'))->update([
+            'body_html' => '<div class="'.AboutCaption::MARKER.'"><span>Startkey Akademie</span><h2>immer an Ihrer Seite</h2></div>',
+        ]);
+
+        $turkish = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/sayfa/hakkimizda')
+            ->assertOk()
+            ->json('data.bodyHtml');
+        $this->assertStringContainsString('sk-about-caption', $turkish);
+        $this->assertStringNotContainsString('after:hidden', $turkish);
+        $this->assertStringContainsString('Hep Yanınızda', $turkish);
+
+        $english = $this->getJson('/api/v1/corporate?locale=en&path=/en/page/about-us')->assertOk()->json('data.bodyHtml');
+        $this->assertStringContainsString('sk-about-caption', $english);
+        $this->assertStringContainsString('Startkey Academy', $english);
+
+        $german = $this->getJson('/api/v1/corporate?locale=de&path=/de/page/uber-uns')->assertOk()->json('data.bodyHtml');
+        $this->assertStringContainsString('sk-about-caption', $german);
+        $this->assertStringContainsString('Startkey Akademie', $german);
     }
 
     public function test_it_lists_news_and_resolves_english_pager_alias(): void

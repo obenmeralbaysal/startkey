@@ -139,7 +139,7 @@ class CorporateResolver
             'kind' => 'cms-page',
             'key' => $page->key,
             'heading' => $local->heading,
-            'bodyHtml' => $local->body_html,
+            'bodyHtml' => AboutCaption::present((string) $local->body_html),
             'breadcrumb' => $local->breadcrumb ?? ['heading' => $local->heading, 'trail' => []],
             'meta' => $local->meta ?? [],
             'alternates' => $this->pageAlternates($page->id),
@@ -334,8 +334,8 @@ class CorporateResolver
     }
 
     /**
-     * Items in the first section of the training list. That section is the upcoming
-     * seminars block ("Devam Eden Eğitimler" on the Turkish page).
+     * Published, not-yet-past items in the first section of the training list.
+     * That section is the upcoming seminars block ("Devam Eden Eğitimler").
      */
     public function upcomingSeminarCount(string $locale): int
     {

@@ -1,3 +1,8 @@
+## [2026-12-07]
+
+- **[Bugfix]**: Üst şerit yalnız yayımlanmış ve tarihi geçmemiş eğitimleri sayar; metin «yaklaşan N eğitim/seminer bulunuyor detaylar için tıklayınız.» olur ve sayı sıfırsa gizlenir. #2486
+- **[Bugfix]**: Franchise başvurusunda aynı e-posta 422 ve `duplicate_email` döner; başarıda formun yerini büyük «Başvurunuz alındı» paneli alır. Danışman formunda il/ilçe/ofis/pozisyon ve metin alanları tek state'te durur, ofis isteğe bağlıdır. Hakkımızda fotoğrafındaki başlık düz beyaz kutu içinde okunur. #2486
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.
