@@ -1,19 +1,19 @@
 {
   "trainings": [
     {
-      "externalId": 381,
+      "externalId": 387,
       "group": "ongoing",
       "translations": {
         "tr": {
           "title": "Piksel'den Portföy'e",
           "pageHeading": "Eğitim Detay",
           "datePrefix": "Eğitim Tarihi :",
-          "dateValue": "28.10.2026",
+          "dateValue": "23.12.2026",
           "timePrefix": "Eğitim Saati :",
           "timeValue": "13:30 - 16:00",
           "pricePrefix": "Fiyat :",
           "priceValue": "Ücretsiz",
-          "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "image": "/media/content/5eec5946-5308-4287-930b-cb88f4275632.jpg",
           "locationHeading": "Konum",
           "locationValue": "Startkey Akademi",
           "descriptionHeading": "Eğitim Açıklaması",
@@ -51,28 +51,10 @@
               "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
             },
             {
-              "externalId": 383,
-              "urlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+              "externalId": 387,
+              "urlPath": "/tr/egitim-detay/387/pikselden-portfoye",
               "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+              "image": "/media/content/5eec5946-5308-4287-930b-cb88f4275632-80x80.jpg"
             }
           ],
           "meta": {
@@ -94,14 +76,14 @@
               }
             ]
           },
-          "urlPath": "/tr/egitim-detay/381/pikselden-portfoye",
-          "cardUrlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+          "urlPath": "/tr/egitim-detay/387/pikselden-portfoye",
+          "cardUrlPath": "/tr/egitim-detay/387/pikselden-portfoye",
           "listTitle": "Piksel'den Portföy'e",
-          "listImage": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "listImage": "/media/content/5eec5946-5308-4287-930b-cb88f4275632.jpg",
           "infoLines": [
             {
               "icon": "flaticon-calendar",
-              "text": "Eğitim Tarihi : 28.10.2026"
+              "text": "Eğitim Tarihi : 23.12.2026"
             },
             {
               "icon": "flaticon-time",
@@ -118,12 +100,12 @@
           "title": "Piksel'den Portföy'e",
           "pageHeading": "Training Detail",
           "datePrefix": "Education History :",
-          "dateValue": "28.10.2026",
+          "dateValue": "23.12.2026",
           "timePrefix": "Training Hour :",
           "timeValue": "13:30 - 16:00",
           "pricePrefix": "Fiyat :",
           "priceValue": "Ücretsiz",
-          "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "image": "/media/content/5eec5946-5308-4287-930b-cb88f4275632.jpg",
           "locationHeading": "Location",
           "locationValue": "Startkey Akademi",
           "descriptionHeading": "Education Description",
@@ -161,28 +143,10 @@
               "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
             },
             {
-              "externalId": 383,
-              "urlPath": "/en/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/en/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/en/education-detail/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/en/education-detail/381/pikselden-portfoye",
+              "externalId": 387,
+              "urlPath": "/en/education-detail/387/pikselden-portfoye",
               "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+              "image": "/media/content/5eec5946-5308-4287-930b-cb88f4275632-80x80.jpg"
             }
           ],
           "meta": {
@@ -204,14 +168,14 @@
               }
             ]
           },
-          "urlPath": "/en/education-detail/381/pikselden-portfoye",
-          "cardUrlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+          "urlPath": "/en/education-detail/387/pikselden-portfoye",
+          "cardUrlPath": "/tr/egitim-detay/387/pikselden-portfoye",
           "listTitle": "Piksel'den Portföy'e",
-          "listImage": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "listImage": "/media/content/5eec5946-5308-4287-930b-cb88f4275632.jpg",
           "infoLines": [
             {
               "icon": "flaticon-calendar",
-              "text": "Education History : 28.10.2026"
+              "text": "Education History : 23.12.2026"
             },
             {
               "icon": "flaticon-time",
@@ -228,12 +192,12 @@
           "title": "Piksel'den Portföy'e",
           "pageHeading": "Schulungsdetails",
           "datePrefix": "Bildungsgeschichte :",
-          "dateValue": "28.10.2026",
+          "dateValue": "23.12.2026",
           "timePrefix": "Trainingsstunde :",
           "timeValue": "13:30 - 16:00",
           "pricePrefix": "Fiyat :",
           "priceValue": "Ücretsiz",
-          "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "image": "/media/content/5eec5946-5308-4287-930b-cb88f4275632.jpg",
           "locationHeading": "Ort",
           "locationValue": "Startkey Akademi",
           "descriptionHeading": "Bildungsbeschreibung",
@@ -271,28 +235,10 @@
               "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
             },
             {
-              "externalId": 383,
-              "urlPath": "/de/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/de/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/de/education-detail/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/de/education-detail/381/pikselden-portfoye",
+              "externalId": 387,
+              "urlPath": "/de/education-detail/387/pikselden-portfoye",
               "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+              "image": "/media/content/5eec5946-5308-4287-930b-cb88f4275632-80x80.jpg"
             }
           ],
           "meta": {
@@ -314,14 +260,14 @@
               }
             ]
           },
-          "urlPath": "/de/education-detail/381/pikselden-portfoye",
-          "cardUrlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+          "urlPath": "/de/education-detail/387/pikselden-portfoye",
+          "cardUrlPath": "/tr/egitim-detay/387/pikselden-portfoye",
           "listTitle": "Piksel'den Portföy'e",
-          "listImage": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "listImage": "/media/content/5eec5946-5308-4287-930b-cb88f4275632.jpg",
           "infoLines": [
             {
               "icon": "flaticon-calendar",
-              "text": "Bildungsgeschichte : 28.10.2026"
+              "text": "Bildungsgeschichte : 23.12.2026"
             },
             {
               "icon": "flaticon-time",
@@ -330,1014 +276,6 @@
             {
               "icon": "flaticon-price-tag",
               "text": "Frei"
-            }
-          ],
-          "detailLabel": "Detail"
-        }
-      }
-    },
-    {
-      "externalId": 384,
-      "group": "ongoing",
-      "translations": {
-        "tr": {
-          "title": "Eğitimcinin Eğitimi",
-          "pageHeading": "Eğitim Detay",
-          "datePrefix": "Eğitim Tarihi :",
-          "dateValue": "11.11.2026",
-          "timePrefix": "Eğitim Saati :",
-          "timeValue": "10:00 - 16:00",
-          "pricePrefix": "Fiyat :",
-          "priceValue": "₺ 3.600 - K.D.V. Dahil",
-          "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
-          "locationHeading": "Konum",
-          "locationValue": "Startkey Akademi",
-          "descriptionHeading": "Eğitim Açıklaması",
-          "descriptionHtml": "<p><p>Her profesyonel, deneyim ve bilgilerini başkalarıyla buluşturmayı arzu eder. Bu arzuyu gerçekleştirirken kimi tekniklere uyarak aktarım ve akılda kalıcılık konusundaki verimini artırabilir. Bu modül, bilgi ve deneyimlerini paylaşmak isteyen profesyonellere yönelik tasarlanmıştır.</p>\r\n<ul>\r\n<li>Eğitim ve Öğrenme</li>\r\n<li>Organizasyonda Eğitim</li>\r\n<li>Eğitimde Temel İfadeler</li>\r\n<li>Duyuların Ulaşım Mesafeleri</li>\r\n<li>Eğitimde Oturma Düzeni</li>\r\n<li>Eğitmenin Temel Özellikleri</li>\r\n<li>Eğitmenin Temel Görevi</li>\r\n<li>Yetişkin Eğitminin İşleyiş İlkeleri</li>\r\n<li>Yetişkin Eğitiminde Katılımcıların Beklentileri</li>\r\n<li>Yetişkin Eğitiminin Yöntemleri</li>\r\n<li>Vazgeçilecek Ön Yargılar</li>\r\n</ul></p>",
-          "formHeading": "Ön Başvuru Formu",
-          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>Ba&#x15F;vuru formunu doldurup, &#xF6;deme dekontunuzu <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> adresine iletmeniz sonras&#x131;nda ba&#x15F;vurunuz tamamlanacakt&#x131;r.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
-          "placeholders": {
-            "firstName": "Ad",
-            "lastName": "Soyad",
-            "email": "Email"
-          },
-          "required": {
-            "Email": "The Email field is required.",
-            "PhoneNew": "The Phone field is required.",
-            "GenderId": "The GenderId field is required."
-          },
-          "genders": [
-            {
-              "value": 1,
-              "label": "Erkek"
-            },
-            {
-              "value": 2,
-              "label": "Kadın"
-            }
-          ],
-          "submitLabel": "Başvuruyu Gönder",
-          "captchaError": "Captcha boş bırakılamaz!",
-          "relatedHeading": "Diğer Aktif Seminerler",
-          "related": [
-            {
-              "externalId": 355,
-              "urlPath": "/tr/egitim-detay/355/zihin-haritasi",
-              "title": "Zihin Haritası",
-              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
-            },
-            {
-              "externalId": 383,
-              "urlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/tr/egitim-detay/381/pikselden-portfoye",
-              "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
-            }
-          ],
-          "meta": {
-            "title": "Startkey Türkiye | Eğitim Detay",
-            "description": null,
-            "ogTitle": null,
-            "ogImage": ""
-          },
-          "breadcrumb": {
-            "heading": "Eğitim Detay",
-            "trail": [
-              {
-                "href": "/",
-                "label": "Anasayfa"
-              },
-              {
-                "href": null,
-                "label": "Eğitimlerimiz"
-              }
-            ]
-          },
-          "urlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
-          "cardUrlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
-          "listTitle": "Eğitimcinin Eğitimi",
-          "listImage": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
-          "infoLines": [
-            {
-              "icon": "flaticon-calendar",
-              "text": "Eğitim Tarihi : 11.11.2026"
-            },
-            {
-              "icon": "flaticon-time",
-              "text": "Eğitim Saati : 10:00 - 16:00"
-            },
-            {
-              "icon": "flaticon-price-tag",
-              "text": "Fiyat : \r\n ₺ 3.600 - K.D.V. Dahil"
-            }
-          ],
-          "detailLabel": "Detay"
-        },
-        "en": {
-          "title": "Eğitimcinin Eğitimi",
-          "pageHeading": "Training Detail",
-          "datePrefix": "Education History :",
-          "dateValue": "11.11.2026",
-          "timePrefix": "Training Hour :",
-          "timeValue": "10:00 - 16:00",
-          "pricePrefix": "Price :",
-          "priceValue": "$ 73 - K.D.V. Dahil",
-          "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
-          "locationHeading": "Location",
-          "locationValue": "Startkey Akademi",
-          "descriptionHeading": "Education Description",
-          "descriptionHtml": "<p><p>Her profesyonel, deneyim ve bilgilerini başkalarıyla buluşturmayı arzu eder. Bu arzuyu gerçekleştirirken kimi tekniklere uyarak aktarım ve akılda kalıcılık konusundaki verimini artırabilir. Bu modül, bilgi ve deneyimlerini paylaşmak isteyen profesyonellere yönelik tasarlanmıştır.</p>\r\n<ul>\r\n<li>Eğitim ve Öğrenme</li>\r\n<li>Organizasyonda Eğitim</li>\r\n<li>Eğitimde Temel İfadeler</li>\r\n<li>Duyuların Ulaşım Mesafeleri</li>\r\n<li>Eğitimde Oturma Düzeni</li>\r\n<li>Eğitmenin Temel Özellikleri</li>\r\n<li>Eğitmenin Temel Görevi</li>\r\n<li>Yetişkin Eğitminin İşleyiş İlkeleri</li>\r\n<li>Yetişkin Eğitiminde Katılımcıların Beklentileri</li>\r\n<li>Yetişkin Eğitiminin Yöntemleri</li>\r\n<li>Vazgeçilecek Ön Yargılar</li>\r\n</ul></p>",
-          "formHeading": "Preliminary Application Form",
-          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>Fill out the application form and submit your payment receipt. <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> Your application will be completed after you send it to the address.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
-          "placeholders": {
-            "firstName": "Name",
-            "lastName": "Surname",
-            "email": "Email"
-          },
-          "required": {
-            "Email": "The Email field is required.",
-            "PhoneNew": "The Phone field is required.",
-            "GenderId": "The GenderId field is required."
-          },
-          "genders": [
-            {
-              "value": 1,
-              "label": "Erkek"
-            },
-            {
-              "value": 2,
-              "label": "Kadın"
-            }
-          ],
-          "submitLabel": "Send Application",
-          "captchaError": "Captcha boş bırakılamaz!",
-          "relatedHeading": "Other Active Seminars",
-          "related": [
-            {
-              "externalId": 355,
-              "urlPath": "/en/education-detail/355/zihin-haritasi",
-              "title": "Zihin Haritası",
-              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
-            },
-            {
-              "externalId": 383,
-              "urlPath": "/en/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/en/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/en/education-detail/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/en/education-detail/381/pikselden-portfoye",
-              "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
-            }
-          ],
-          "meta": {
-            "title": "| Training Detail",
-            "description": null,
-            "ogTitle": null,
-            "ogImage": ""
-          },
-          "breadcrumb": {
-            "heading": "Training Detail",
-            "trail": [
-              {
-                "href": "/en",
-                "label": "Home"
-              },
-              {
-                "href": null,
-                "label": "Eğitimlerimiz"
-              }
-            ]
-          },
-          "urlPath": "/en/education-detail/384/egitimcinin-egitimi",
-          "cardUrlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
-          "listTitle": "Eğitimcinin Eğitimi",
-          "listImage": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
-          "infoLines": [
-            {
-              "icon": "flaticon-calendar",
-              "text": "Education History : 11.11.2026"
-            },
-            {
-              "icon": "flaticon-time",
-              "text": "Training Hour : 10:00 - 16:00"
-            },
-            {
-              "icon": "flaticon-price-tag",
-              "text": "Price : \r\n $ 73 - K.D.V. Dahil"
-            }
-          ],
-          "detailLabel": "Detail"
-        },
-        "de": {
-          "title": "Eğitimcinin Eğitimi",
-          "pageHeading": "Schulungsdetails",
-          "datePrefix": "Bildungsgeschichte :",
-          "dateValue": "11.11.2026",
-          "timePrefix": "Trainingsstunde :",
-          "timeValue": "10:00 - 16:00",
-          "pricePrefix": "Preis :",
-          "priceValue": "€ 65 - K.D.V. Dahil",
-          "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
-          "locationHeading": "Ort",
-          "locationValue": "Startkey Akademi",
-          "descriptionHeading": "Bildungsbeschreibung",
-          "descriptionHtml": "<p><p>Her profesyonel, deneyim ve bilgilerini başkalarıyla buluşturmayı arzu eder. Bu arzuyu gerçekleştirirken kimi tekniklere uyarak aktarım ve akılda kalıcılık konusundaki verimini artırabilir. Bu modül, bilgi ve deneyimlerini paylaşmak isteyen profesyonellere yönelik tasarlanmıştır.</p>\r\n<ul>\r\n<li>Eğitim ve Öğrenme</li>\r\n<li>Organizasyonda Eğitim</li>\r\n<li>Eğitimde Temel İfadeler</li>\r\n<li>Duyuların Ulaşım Mesafeleri</li>\r\n<li>Eğitimde Oturma Düzeni</li>\r\n<li>Eğitmenin Temel Özellikleri</li>\r\n<li>Eğitmenin Temel Görevi</li>\r\n<li>Yetişkin Eğitminin İşleyiş İlkeleri</li>\r\n<li>Yetişkin Eğitiminde Katılımcıların Beklentileri</li>\r\n<li>Yetişkin Eğitiminin Yöntemleri</li>\r\n<li>Vazgeçilecek Ön Yargılar</li>\r\n</ul></p>",
-          "formHeading": "Vorläufiges Bewerbungsformular",
-          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>F&#xFC;llen Sie das Antragsformular aus und reichen Sie Ihren Zahlungsbeleg ein. <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> Ihre Bewerbung ist abgeschlossen, nachdem Sie sie an die angegebene Adresse gesendet haben.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
-          "placeholders": {
-            "firstName": "Name",
-            "lastName": "Familien-oder Nachname",
-            "email": "Email"
-          },
-          "required": {
-            "Email": "The Email field is required.",
-            "PhoneNew": "The Phone field is required.",
-            "GenderId": "The GenderId field is required."
-          },
-          "genders": [
-            {
-              "value": 1,
-              "label": "Erkek"
-            },
-            {
-              "value": 2,
-              "label": "Kadın"
-            }
-          ],
-          "submitLabel": "Senden Sie die Bewerbung",
-          "captchaError": "Captcha boş bırakılamaz!",
-          "relatedHeading": "Andere aktive Seminare",
-          "related": [
-            {
-              "externalId": 355,
-              "urlPath": "/de/education-detail/355/zihin-haritasi",
-              "title": "Zihin Haritası",
-              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
-            },
-            {
-              "externalId": 383,
-              "urlPath": "/de/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/de/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/de/education-detail/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/de/education-detail/381/pikselden-portfoye",
-              "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
-            }
-          ],
-          "meta": {
-            "title": "| Schulungsdetails",
-            "description": null,
-            "ogTitle": null,
-            "ogImage": ""
-          },
-          "breadcrumb": {
-            "heading": "Schulungsdetails",
-            "trail": [
-              {
-                "href": "/de",
-                "label": "Startseite"
-              },
-              {
-                "href": null,
-                "label": "Eğitimlerimiz"
-              }
-            ]
-          },
-          "urlPath": "/de/education-detail/384/egitimcinin-egitimi",
-          "cardUrlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
-          "listTitle": "Eğitimcinin Eğitimi",
-          "listImage": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
-          "infoLines": [
-            {
-              "icon": "flaticon-calendar",
-              "text": "Bildungsgeschichte : 11.11.2026"
-            },
-            {
-              "icon": "flaticon-time",
-              "text": "Trainingsstunde : 10:00 - 16:00"
-            },
-            {
-              "icon": "flaticon-price-tag",
-              "text": "Preis : \r\n € 65 - K.D.V. Dahil"
-            }
-          ],
-          "detailLabel": "Detail"
-        }
-      }
-    },
-    {
-      "externalId": 386,
-      "group": "ongoing",
-      "translations": {
-        "tr": {
-          "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-          "pageHeading": "Eğitim Detay",
-          "datePrefix": "Eğitim Tarihi :",
-          "dateValue": "12.11.2026",
-          "timePrefix": "Eğitim Saati :",
-          "timeValue": "14:00 - 16:00",
-          "pricePrefix": "Fiyat :",
-          "priceValue": "Ücretsiz",
-          "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
-          "locationHeading": "Konum",
-          "locationValue": "Startkey Akademi",
-          "descriptionHeading": "Eğitim Açıklaması",
-          "descriptionHtml": "<p><p data-path-to-node=\"3\"><strong data-path-to-node=\"3\" data-index-in-node=\"3\">EMLAKTA OYUN DEĞİŞİYOR!</strong></p>\r\n<p data-path-to-node=\"4\"><em data-path-to-node=\"4\" data-index-in-node=\"0\">2026 Güncel Hukuki Gelişmeler ve Emlakçıların Bilmesi Gereken Kritik Riskler</em></p>\r\n<p data-path-to-node=\"5\"><strong data-path-to-node=\"5\" data-index-in-node=\"3\">DANIŞMANLARIN EN PAHALI HATALARI</strong></p>\r\n<p data-path-to-node=\"6\"><em data-path-to-node=\"6\" data-index-in-node=\"0\">İşinizi, komisyonunuzu ve itibarınızı riske atan hukuki yanlışlar.</em></p>\r\n<p data-path-to-node=\"7\"><strong data-path-to-node=\"7\" data-index-in-node=\"3\">PİYASA DEĞİŞİYOR, HUKUK NE DİYOR?</strong></p>\r\n<p data-path-to-node=\"8\"><em data-path-to-node=\"8\" data-index-in-node=\"0\">Gayrimenkul sektöründeki güncel gelişmeler ve mesleki yükümlülükler.</em></p>\r\n<p data-path-to-node=\"10\">Gayrimenkul sektöründe değişen piyasa koşulları ve güncel hukuki düzenlemeler, mesleki süreçlerimizde çok daha dikkatli ve bilinçli hareket etmemizi gerektiriyor. Sözleşmelerden yetkilendirme belgelerine, taraflar arasındaki yükümlülüklerden hukuki sorumluluklara kadar pek çok detay, gözden kaçırıldığında telafisi güç sonuçlar doğurabiliyor.</p>\r\n<p data-path-to-node=\"11\">Sahada karşılaşabileceğiniz riskleri en aza indirmek, kazancınızı ve itibarınızı güvence altına almak için düzenlenen bu özel semineri kaçırmayın!</p>\r\n<p data-path-to-node=\"11\"><em><strong>NOT: Seminer yalnızca Startkey Profesyonellerine özeldir.</strong></em></p></p>",
-          "formHeading": "Ön Başvuru Formu",
-          "paymentHtml": "",
-          "placeholders": {
-            "firstName": "Ad",
-            "lastName": "Soyad",
-            "email": "Email"
-          },
-          "required": {
-            "Email": "The Email field is required.",
-            "PhoneNew": "The Phone field is required.",
-            "GenderId": "The GenderId field is required."
-          },
-          "genders": [
-            {
-              "value": 1,
-              "label": "Erkek"
-            },
-            {
-              "value": 2,
-              "label": "Kadın"
-            }
-          ],
-          "submitLabel": "Başvuruyu Gönder",
-          "captchaError": "Captcha boş bırakılamaz!",
-          "relatedHeading": "Diğer Aktif Seminerler",
-          "related": [
-            {
-              "externalId": 355,
-              "urlPath": "/tr/egitim-detay/355/zihin-haritasi",
-              "title": "Zihin Haritası",
-              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
-            },
-            {
-              "externalId": 383,
-              "urlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/tr/egitim-detay/381/pikselden-portfoye",
-              "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
-            }
-          ],
-          "meta": {
-            "title": "Startkey Türkiye | Eğitim Detay",
-            "description": null,
-            "ogTitle": null,
-            "ogImage": ""
-          },
-          "breadcrumb": {
-            "heading": "Eğitim Detay",
-            "trail": [
-              {
-                "href": "/",
-                "label": "Anasayfa"
-              },
-              {
-                "href": null,
-                "label": "Eğitimlerimiz"
-              }
-            ]
-          },
-          "urlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
-          "cardUrlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
-          "listTitle": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-          "listImage": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
-          "infoLines": [
-            {
-              "icon": "flaticon-calendar",
-              "text": "Eğitim Tarihi : 12.11.2026"
-            },
-            {
-              "icon": "flaticon-time",
-              "text": "Eğitim Saati : 14:00 - 16:00"
-            },
-            {
-              "icon": "flaticon-price-tag",
-              "text": "Ücretsiz"
-            }
-          ],
-          "detailLabel": "Detay"
-        },
-        "en": {
-          "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-          "pageHeading": "Training Detail",
-          "datePrefix": "Education History :",
-          "dateValue": "12.11.2026",
-          "timePrefix": "Training Hour :",
-          "timeValue": "14:00 - 16:00",
-          "pricePrefix": "Fiyat :",
-          "priceValue": "Ücretsiz",
-          "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
-          "locationHeading": "Location",
-          "locationValue": "Startkey Akademi",
-          "descriptionHeading": "Education Description",
-          "descriptionHtml": "<p><p data-path-to-node=\"3\"><strong data-path-to-node=\"3\" data-index-in-node=\"3\">EMLAKTA OYUN DEĞİŞİYOR!</strong></p>\r\n<p data-path-to-node=\"4\"><em data-path-to-node=\"4\" data-index-in-node=\"0\">2026 Güncel Hukuki Gelişmeler ve Emlakçıların Bilmesi Gereken Kritik Riskler</em></p>\r\n<p data-path-to-node=\"5\"><strong data-path-to-node=\"5\" data-index-in-node=\"3\">DANIŞMANLARIN EN PAHALI HATALARI</strong></p>\r\n<p data-path-to-node=\"6\"><em data-path-to-node=\"6\" data-index-in-node=\"0\">İşinizi, komisyonunuzu ve itibarınızı riske atan hukuki yanlışlar.</em></p>\r\n<p data-path-to-node=\"7\"><strong data-path-to-node=\"7\" data-index-in-node=\"3\">PİYASA DEĞİŞİYOR, HUKUK NE DİYOR?</strong></p>\r\n<p data-path-to-node=\"8\"><em data-path-to-node=\"8\" data-index-in-node=\"0\">Gayrimenkul sektöründeki güncel gelişmeler ve mesleki yükümlülükler.</em></p>\r\n<p data-path-to-node=\"10\">Gayrimenkul sektöründe değişen piyasa koşulları ve güncel hukuki düzenlemeler, mesleki süreçlerimizde çok daha dikkatli ve bilinçli hareket etmemizi gerektiriyor. Sözleşmelerden yetkilendirme belgelerine, taraflar arasındaki yükümlülüklerden hukuki sorumluluklara kadar pek çok detay, gözden kaçırıldığında telafisi güç sonuçlar doğurabiliyor.</p>\r\n<p data-path-to-node=\"11\">Sahada karşılaşabileceğiniz riskleri en aza indirmek, kazancınızı ve itibarınızı güvence altına almak için düzenlenen bu özel semineri kaçırmayın!</p>\r\n<p data-path-to-node=\"11\"><em><strong>NOT: Seminer yalnızca Startkey Profesyonellerine özeldir.</strong></em></p></p>",
-          "formHeading": "Preliminary Application Form",
-          "paymentHtml": "",
-          "placeholders": {
-            "firstName": "Name",
-            "lastName": "Surname",
-            "email": "Email"
-          },
-          "required": {
-            "Email": "The Email field is required.",
-            "PhoneNew": "The Phone field is required.",
-            "GenderId": "The GenderId field is required."
-          },
-          "genders": [
-            {
-              "value": 1,
-              "label": "Erkek"
-            },
-            {
-              "value": 2,
-              "label": "Kadın"
-            }
-          ],
-          "submitLabel": "Send Application",
-          "captchaError": "Captcha boş bırakılamaz!",
-          "relatedHeading": "Other Active Seminars",
-          "related": [
-            {
-              "externalId": 355,
-              "urlPath": "/en/education-detail/355/zihin-haritasi",
-              "title": "Zihin Haritası",
-              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
-            },
-            {
-              "externalId": 383,
-              "urlPath": "/en/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/en/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/en/education-detail/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/en/education-detail/381/pikselden-portfoye",
-              "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
-            }
-          ],
-          "meta": {
-            "title": "| Training Detail",
-            "description": null,
-            "ogTitle": null,
-            "ogImage": ""
-          },
-          "breadcrumb": {
-            "heading": "Training Detail",
-            "trail": [
-              {
-                "href": "/en",
-                "label": "Home"
-              },
-              {
-                "href": null,
-                "label": "Eğitimlerimiz"
-              }
-            ]
-          },
-          "urlPath": "/en/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
-          "cardUrlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
-          "listTitle": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-          "listImage": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
-          "infoLines": [
-            {
-              "icon": "flaticon-calendar",
-              "text": "Education History : 12.11.2026"
-            },
-            {
-              "icon": "flaticon-time",
-              "text": "Training Hour : 14:00 - 16:00"
-            },
-            {
-              "icon": "flaticon-price-tag",
-              "text": "Free"
-            }
-          ],
-          "detailLabel": "Detail"
-        },
-        "de": {
-          "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-          "pageHeading": "Schulungsdetails",
-          "datePrefix": "Bildungsgeschichte :",
-          "dateValue": "12.11.2026",
-          "timePrefix": "Trainingsstunde :",
-          "timeValue": "14:00 - 16:00",
-          "pricePrefix": "Fiyat :",
-          "priceValue": "Ücretsiz",
-          "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
-          "locationHeading": "Ort",
-          "locationValue": "Startkey Akademi",
-          "descriptionHeading": "Bildungsbeschreibung",
-          "descriptionHtml": "<p><p data-path-to-node=\"3\"><strong data-path-to-node=\"3\" data-index-in-node=\"3\">EMLAKTA OYUN DEĞİŞİYOR!</strong></p>\r\n<p data-path-to-node=\"4\"><em data-path-to-node=\"4\" data-index-in-node=\"0\">2026 Güncel Hukuki Gelişmeler ve Emlakçıların Bilmesi Gereken Kritik Riskler</em></p>\r\n<p data-path-to-node=\"5\"><strong data-path-to-node=\"5\" data-index-in-node=\"3\">DANIŞMANLARIN EN PAHALI HATALARI</strong></p>\r\n<p data-path-to-node=\"6\"><em data-path-to-node=\"6\" data-index-in-node=\"0\">İşinizi, komisyonunuzu ve itibarınızı riske atan hukuki yanlışlar.</em></p>\r\n<p data-path-to-node=\"7\"><strong data-path-to-node=\"7\" data-index-in-node=\"3\">PİYASA DEĞİŞİYOR, HUKUK NE DİYOR?</strong></p>\r\n<p data-path-to-node=\"8\"><em data-path-to-node=\"8\" data-index-in-node=\"0\">Gayrimenkul sektöründeki güncel gelişmeler ve mesleki yükümlülükler.</em></p>\r\n<p data-path-to-node=\"10\">Gayrimenkul sektöründe değişen piyasa koşulları ve güncel hukuki düzenlemeler, mesleki süreçlerimizde çok daha dikkatli ve bilinçli hareket etmemizi gerektiriyor. Sözleşmelerden yetkilendirme belgelerine, taraflar arasındaki yükümlülüklerden hukuki sorumluluklara kadar pek çok detay, gözden kaçırıldığında telafisi güç sonuçlar doğurabiliyor.</p>\r\n<p data-path-to-node=\"11\">Sahada karşılaşabileceğiniz riskleri en aza indirmek, kazancınızı ve itibarınızı güvence altına almak için düzenlenen bu özel semineri kaçırmayın!</p>\r\n<p data-path-to-node=\"11\"><em><strong>NOT: Seminer yalnızca Startkey Profesyonellerine özeldir.</strong></em></p></p>",
-          "formHeading": "Vorläufiges Bewerbungsformular",
-          "paymentHtml": "",
-          "placeholders": {
-            "firstName": "Name",
-            "lastName": "Familien-oder Nachname",
-            "email": "Email"
-          },
-          "required": {
-            "Email": "The Email field is required.",
-            "PhoneNew": "The Phone field is required.",
-            "GenderId": "The GenderId field is required."
-          },
-          "genders": [
-            {
-              "value": 1,
-              "label": "Erkek"
-            },
-            {
-              "value": 2,
-              "label": "Kadın"
-            }
-          ],
-          "submitLabel": "Senden Sie die Bewerbung",
-          "captchaError": "Captcha boş bırakılamaz!",
-          "relatedHeading": "Andere aktive Seminare",
-          "related": [
-            {
-              "externalId": 355,
-              "urlPath": "/de/education-detail/355/zihin-haritasi",
-              "title": "Zihin Haritası",
-              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
-            },
-            {
-              "externalId": 383,
-              "urlPath": "/de/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/de/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/de/education-detail/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/de/education-detail/381/pikselden-portfoye",
-              "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
-            }
-          ],
-          "meta": {
-            "title": "| Schulungsdetails",
-            "description": null,
-            "ogTitle": null,
-            "ogImage": ""
-          },
-          "breadcrumb": {
-            "heading": "Schulungsdetails",
-            "trail": [
-              {
-                "href": "/de",
-                "label": "Startseite"
-              },
-              {
-                "href": null,
-                "label": "Eğitimlerimiz"
-              }
-            ]
-          },
-          "urlPath": "/de/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
-          "cardUrlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
-          "listTitle": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-          "listImage": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
-          "infoLines": [
-            {
-              "icon": "flaticon-calendar",
-              "text": "Bildungsgeschichte : 12.11.2026"
-            },
-            {
-              "icon": "flaticon-time",
-              "text": "Trainingsstunde : 14:00 - 16:00"
-            },
-            {
-              "icon": "flaticon-price-tag",
-              "text": "Frei"
-            }
-          ],
-          "detailLabel": "Detail"
-        }
-      }
-    },
-    {
-      "externalId": 383,
-      "group": "ongoing",
-      "translations": {
-        "tr": {
-          "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-          "pageHeading": "Eğitim Detay",
-          "datePrefix": "Eğitim Tarihi :",
-          "dateValue": "25.11.2026",
-          "timePrefix": "Eğitim Saati :",
-          "timeValue": "10:00 - 13:00",
-          "pricePrefix": "Fiyat :",
-          "priceValue": "₺ 1.800 - K.D.V. Dahil",
-          "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
-          "locationHeading": "Konum",
-          "locationValue": "Startkey Akademi",
-          "descriptionHeading": "Eğitim Açıklaması",
-          "descriptionHtml": "<p><p class=\"p1\"><strong>Eğitim Amacı: </strong>Profesyonel bir kimlik inşa etmenin nörolojik ve davranışsal haritasını oluşturmak.</p>\r\n<ul>\r\n<li class=\"p1\"><strong>Acaba gayrimenkul danışmanlığını bir iş mi bir meslek mi olarak görüyorsunuz?</strong></li>\r\n<li class=\"p1\"><strong>Dogru davranış şekillerini bilmenize rağmen bazen uygulamakta zorluk çekiyor musunuz?</strong></li>\r\n<li><strong>Ne yapacağınıza karar veremediğiniz anlar oluyor mu?</strong></li>\r\n</ul>\r\n<p>Belki de çözüm nasıl davranacağınız değil nasıl bir tutum oluşturmanız gerektiğidir. Bu eğitim, bir gayrimenkul danışmanının, mesleki bir tutum oluşturmasına katkı sağlamayı hedefliyor.</p>\r\n<p class=\"p1\"><em><strong>Meslek, her gün ne yaptığınız değil her gün ne düşündüğünüzdür.</strong></em></p></p>",
-          "formHeading": "Ön Başvuru Formu",
-          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>Ba&#x15F;vuru formunu doldurup, &#xF6;deme dekontunuzu <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> adresine iletmeniz sonras&#x131;nda ba&#x15F;vurunuz tamamlanacakt&#x131;r.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
-          "placeholders": {
-            "firstName": "Ad",
-            "lastName": "Soyad",
-            "email": "Email"
-          },
-          "required": {
-            "Email": "The Email field is required.",
-            "PhoneNew": "The Phone field is required.",
-            "GenderId": "The GenderId field is required."
-          },
-          "genders": [
-            {
-              "value": 1,
-              "label": "Erkek"
-            },
-            {
-              "value": 2,
-              "label": "Kadın"
-            }
-          ],
-          "submitLabel": "Başvuruyu Gönder",
-          "captchaError": "Captcha boş bırakılamaz!",
-          "relatedHeading": "Diğer Aktif Seminerler",
-          "related": [
-            {
-              "externalId": 355,
-              "urlPath": "/tr/egitim-detay/355/zihin-haritasi",
-              "title": "Zihin Haritası",
-              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
-            },
-            {
-              "externalId": 383,
-              "urlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/tr/egitim-detay/381/pikselden-portfoye",
-              "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
-            }
-          ],
-          "meta": {
-            "title": "Startkey Türkiye | Eğitim Detay",
-            "description": null,
-            "ogTitle": null,
-            "ogImage": ""
-          },
-          "breadcrumb": {
-            "heading": "Eğitim Detay",
-            "trail": [
-              {
-                "href": "/",
-                "label": "Anasayfa"
-              },
-              {
-                "href": null,
-                "label": "Eğitimlerimiz"
-              }
-            ]
-          },
-          "urlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
-          "cardUrlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
-          "listTitle": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-          "listImage": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
-          "infoLines": [
-            {
-              "icon": "flaticon-calendar",
-              "text": "Eğitim Tarihi : 25.11.2026"
-            },
-            {
-              "icon": "flaticon-time",
-              "text": "Eğitim Saati : 10:00 - 13:00"
-            },
-            {
-              "icon": "flaticon-price-tag",
-              "text": "Fiyat : \r\n ₺ 1.800 - K.D.V. Dahil"
-            }
-          ],
-          "detailLabel": "Detay"
-        },
-        "en": {
-          "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-          "pageHeading": "Training Detail",
-          "datePrefix": "Education History :",
-          "dateValue": "25.11.2026",
-          "timePrefix": "Training Hour :",
-          "timeValue": "10:00 - 13:00",
-          "pricePrefix": "Price :",
-          "priceValue": "$ 36 - K.D.V. Dahil",
-          "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
-          "locationHeading": "Location",
-          "locationValue": "Startkey Akademi",
-          "descriptionHeading": "Education Description",
-          "descriptionHtml": "<p><p class=\"p1\"><strong>Eğitim Amacı: </strong>Profesyonel bir kimlik inşa etmenin nörolojik ve davranışsal haritasını oluşturmak.</p>\r\n<ul>\r\n<li class=\"p1\"><strong>Acaba gayrimenkul danışmanlığını bir iş mi bir meslek mi olarak görüyorsunuz?</strong></li>\r\n<li class=\"p1\"><strong>Dogru davranış şekillerini bilmenize rağmen bazen uygulamakta zorluk çekiyor musunuz?</strong></li>\r\n<li><strong>Ne yapacağınıza karar veremediğiniz anlar oluyor mu?</strong></li>\r\n</ul>\r\n<p>Belki de çözüm nasıl davranacağınız değil nasıl bir tutum oluşturmanız gerektiğidir. Bu eğitim, bir gayrimenkul danışmanının, mesleki bir tutum oluşturmasına katkı sağlamayı hedefliyor.</p>\r\n<p class=\"p1\"><em><strong>Meslek, her gün ne yaptığınız değil her gün ne düşündüğünüzdür.</strong></em></p></p>",
-          "formHeading": "Preliminary Application Form",
-          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>Fill out the application form and submit your payment receipt. <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> Your application will be completed after you send it to the address.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
-          "placeholders": {
-            "firstName": "Name",
-            "lastName": "Surname",
-            "email": "Email"
-          },
-          "required": {
-            "Email": "The Email field is required.",
-            "PhoneNew": "The Phone field is required.",
-            "GenderId": "The GenderId field is required."
-          },
-          "genders": [
-            {
-              "value": 1,
-              "label": "Erkek"
-            },
-            {
-              "value": 2,
-              "label": "Kadın"
-            }
-          ],
-          "submitLabel": "Send Application",
-          "captchaError": "Captcha boş bırakılamaz!",
-          "relatedHeading": "Other Active Seminars",
-          "related": [
-            {
-              "externalId": 355,
-              "urlPath": "/en/education-detail/355/zihin-haritasi",
-              "title": "Zihin Haritası",
-              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
-            },
-            {
-              "externalId": 383,
-              "urlPath": "/en/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/en/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/en/education-detail/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/en/education-detail/381/pikselden-portfoye",
-              "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
-            }
-          ],
-          "meta": {
-            "title": "| Training Detail",
-            "description": null,
-            "ogTitle": null,
-            "ogImage": ""
-          },
-          "breadcrumb": {
-            "heading": "Training Detail",
-            "trail": [
-              {
-                "href": "/en",
-                "label": "Home"
-              },
-              {
-                "href": null,
-                "label": "Eğitimlerimiz"
-              }
-            ]
-          },
-          "urlPath": "/en/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
-          "cardUrlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
-          "listTitle": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-          "listImage": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
-          "infoLines": [
-            {
-              "icon": "flaticon-calendar",
-              "text": "Education History : 25.11.2026"
-            },
-            {
-              "icon": "flaticon-time",
-              "text": "Training Hour : 10:00 - 13:00"
-            },
-            {
-              "icon": "flaticon-price-tag",
-              "text": "Price : \r\n $ 36 - K.D.V. Dahil"
-            }
-          ],
-          "detailLabel": "Detail"
-        },
-        "de": {
-          "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-          "pageHeading": "Schulungsdetails",
-          "datePrefix": "Bildungsgeschichte :",
-          "dateValue": "25.11.2026",
-          "timePrefix": "Trainingsstunde :",
-          "timeValue": "10:00 - 13:00",
-          "pricePrefix": "Preis :",
-          "priceValue": "€ 32 - K.D.V. Dahil",
-          "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
-          "locationHeading": "Ort",
-          "locationValue": "Startkey Akademi",
-          "descriptionHeading": "Bildungsbeschreibung",
-          "descriptionHtml": "<p><p class=\"p1\"><strong>Eğitim Amacı: </strong>Profesyonel bir kimlik inşa etmenin nörolojik ve davranışsal haritasını oluşturmak.</p>\r\n<ul>\r\n<li class=\"p1\"><strong>Acaba gayrimenkul danışmanlığını bir iş mi bir meslek mi olarak görüyorsunuz?</strong></li>\r\n<li class=\"p1\"><strong>Dogru davranış şekillerini bilmenize rağmen bazen uygulamakta zorluk çekiyor musunuz?</strong></li>\r\n<li><strong>Ne yapacağınıza karar veremediğiniz anlar oluyor mu?</strong></li>\r\n</ul>\r\n<p>Belki de çözüm nasıl davranacağınız değil nasıl bir tutum oluşturmanız gerektiğidir. Bu eğitim, bir gayrimenkul danışmanının, mesleki bir tutum oluşturmasına katkı sağlamayı hedefliyor.</p>\r\n<p class=\"p1\"><em><strong>Meslek, her gün ne yaptığınız değil her gün ne düşündüğünüzdür.</strong></em></p></p>",
-          "formHeading": "Vorläufiges Bewerbungsformular",
-          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>F&#xFC;llen Sie das Antragsformular aus und reichen Sie Ihren Zahlungsbeleg ein. <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> Ihre Bewerbung ist abgeschlossen, nachdem Sie sie an die angegebene Adresse gesendet haben.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
-          "placeholders": {
-            "firstName": "Name",
-            "lastName": "Familien-oder Nachname",
-            "email": "Email"
-          },
-          "required": {
-            "Email": "The Email field is required.",
-            "PhoneNew": "The Phone field is required.",
-            "GenderId": "The GenderId field is required."
-          },
-          "genders": [
-            {
-              "value": 1,
-              "label": "Erkek"
-            },
-            {
-              "value": 2,
-              "label": "Kadın"
-            }
-          ],
-          "submitLabel": "Senden Sie die Bewerbung",
-          "captchaError": "Captcha boş bırakılamaz!",
-          "relatedHeading": "Andere aktive Seminare",
-          "related": [
-            {
-              "externalId": 355,
-              "urlPath": "/de/education-detail/355/zihin-haritasi",
-              "title": "Zihin Haritası",
-              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
-            },
-            {
-              "externalId": 383,
-              "urlPath": "/de/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
-              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
-            },
-            {
-              "externalId": 386,
-              "urlPath": "/de/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
-              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
-              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
-            },
-            {
-              "externalId": 384,
-              "urlPath": "/de/education-detail/384/egitimcinin-egitimi",
-              "title": "Eğitimcinin Eğitimi",
-              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
-            },
-            {
-              "externalId": 381,
-              "urlPath": "/de/education-detail/381/pikselden-portfoye",
-              "title": "Piksel'den Portföy'e",
-              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
-            }
-          ],
-          "meta": {
-            "title": "| Schulungsdetails",
-            "description": null,
-            "ogTitle": null,
-            "ogImage": ""
-          },
-          "breadcrumb": {
-            "heading": "Schulungsdetails",
-            "trail": [
-              {
-                "href": "/de",
-                "label": "Startseite"
-              },
-              {
-                "href": null,
-                "label": "Eğitimlerimiz"
-              }
-            ]
-          },
-          "urlPath": "/de/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
-          "cardUrlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
-          "listTitle": "Gayrimenkul Danışmanlığını Meslek Edinmek",
-          "listImage": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
-          "infoLines": [
-            {
-              "icon": "flaticon-calendar",
-              "text": "Bildungsgeschichte : 25.11.2026"
-            },
-            {
-              "icon": "flaticon-time",
-              "text": "Trainingsstunde : 10:00 - 13:00"
-            },
-            {
-              "icon": "flaticon-price-tag",
-              "text": "Preis : \r\n € 32 - K.D.V. Dahil"
             }
           ],
           "detailLabel": "Detail"
@@ -1674,6 +612,1350 @@
             {
               "icon": "flaticon-price-tag",
               "text": "Preis : \r\n € 32 - K.D.V. Dahil"
+            }
+          ],
+          "detailLabel": "Detail"
+        }
+      }
+    },
+    {
+      "externalId": 383,
+      "group": "completed",
+      "translations": {
+        "tr": {
+          "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+          "pageHeading": "Eğitim Detay",
+          "datePrefix": "Eğitim Tarihi :",
+          "dateValue": "25.11.2026",
+          "timePrefix": "Eğitim Saati :",
+          "timeValue": "10:00 - 13:00",
+          "pricePrefix": "Fiyat :",
+          "priceValue": "₺ 1.800 - K.D.V. Dahil",
+          "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
+          "locationHeading": "Konum",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Eğitim Açıklaması",
+          "descriptionHtml": "<p><p class=\"p1\"><strong>Eğitim Amacı: </strong>Profesyonel bir kimlik inşa etmenin nörolojik ve davranışsal haritasını oluşturmak.</p>\r\n<ul>\r\n<li class=\"p1\"><strong>Acaba gayrimenkul danışmanlığını bir iş mi bir meslek mi olarak görüyorsunuz?</strong></li>\r\n<li class=\"p1\"><strong>Dogru davranış şekillerini bilmenize rağmen bazen uygulamakta zorluk çekiyor musunuz?</strong></li>\r\n<li><strong>Ne yapacağınıza karar veremediğiniz anlar oluyor mu?</strong></li>\r\n</ul>\r\n<p>Belki de çözüm nasıl davranacağınız değil nasıl bir tutum oluşturmanız gerektiğidir. Bu eğitim, bir gayrimenkul danışmanının, mesleki bir tutum oluşturmasına katkı sağlamayı hedefliyor.</p>\r\n<p class=\"p1\"><em><strong>Meslek, her gün ne yaptığınız değil her gün ne düşündüğünüzdür.</strong></em></p></p>",
+          "formHeading": "Ön Başvuru Formu",
+          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>Ba&#x15F;vuru formunu doldurup, &#xF6;deme dekontunuzu <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> adresine iletmeniz sonras&#x131;nda ba&#x15F;vurunuz tamamlanacakt&#x131;r.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
+          "placeholders": {
+            "firstName": "Ad",
+            "lastName": "Soyad",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Başvuruyu Gönder",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Diğer Aktif Seminerler",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/tr/egitim-detay/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "Startkey Türkiye | Eğitim Detay",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Eğitim Detay",
+            "trail": [
+              {
+                "href": "/",
+                "label": "Anasayfa"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
+          "cardUrlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
+          "listTitle": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+          "listImage": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Eğitim Tarihi : 25.11.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Eğitim Saati : 10:00 - 13:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Fiyat : \r\n ₺ 1.800 - K.D.V. Dahil"
+            }
+          ],
+          "detailLabel": "Detay"
+        },
+        "en": {
+          "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+          "pageHeading": "Training Detail",
+          "datePrefix": "Education History :",
+          "dateValue": "25.11.2026",
+          "timePrefix": "Training Hour :",
+          "timeValue": "10:00 - 13:00",
+          "pricePrefix": "Price :",
+          "priceValue": "$ 36 - K.D.V. Dahil",
+          "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
+          "locationHeading": "Location",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Education Description",
+          "descriptionHtml": "<p><p class=\"p1\"><strong>Eğitim Amacı: </strong>Profesyonel bir kimlik inşa etmenin nörolojik ve davranışsal haritasını oluşturmak.</p>\r\n<ul>\r\n<li class=\"p1\"><strong>Acaba gayrimenkul danışmanlığını bir iş mi bir meslek mi olarak görüyorsunuz?</strong></li>\r\n<li class=\"p1\"><strong>Dogru davranış şekillerini bilmenize rağmen bazen uygulamakta zorluk çekiyor musunuz?</strong></li>\r\n<li><strong>Ne yapacağınıza karar veremediğiniz anlar oluyor mu?</strong></li>\r\n</ul>\r\n<p>Belki de çözüm nasıl davranacağınız değil nasıl bir tutum oluşturmanız gerektiğidir. Bu eğitim, bir gayrimenkul danışmanının, mesleki bir tutum oluşturmasına katkı sağlamayı hedefliyor.</p>\r\n<p class=\"p1\"><em><strong>Meslek, her gün ne yaptığınız değil her gün ne düşündüğünüzdür.</strong></em></p></p>",
+          "formHeading": "Preliminary Application Form",
+          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>Fill out the application form and submit your payment receipt. <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> Your application will be completed after you send it to the address.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
+          "placeholders": {
+            "firstName": "Name",
+            "lastName": "Surname",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Send Application",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Other Active Seminars",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/en/education-detail/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/en/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/en/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/en/education-detail/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/en/education-detail/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "| Training Detail",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Training Detail",
+            "trail": [
+              {
+                "href": "/en",
+                "label": "Home"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/en/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
+          "cardUrlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
+          "listTitle": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+          "listImage": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Education History : 25.11.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Training Hour : 10:00 - 13:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Price : \r\n $ 36 - K.D.V. Dahil"
+            }
+          ],
+          "detailLabel": "Detail"
+        },
+        "de": {
+          "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+          "pageHeading": "Schulungsdetails",
+          "datePrefix": "Bildungsgeschichte :",
+          "dateValue": "25.11.2026",
+          "timePrefix": "Trainingsstunde :",
+          "timeValue": "10:00 - 13:00",
+          "pricePrefix": "Preis :",
+          "priceValue": "€ 32 - K.D.V. Dahil",
+          "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
+          "locationHeading": "Ort",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Bildungsbeschreibung",
+          "descriptionHtml": "<p><p class=\"p1\"><strong>Eğitim Amacı: </strong>Profesyonel bir kimlik inşa etmenin nörolojik ve davranışsal haritasını oluşturmak.</p>\r\n<ul>\r\n<li class=\"p1\"><strong>Acaba gayrimenkul danışmanlığını bir iş mi bir meslek mi olarak görüyorsunuz?</strong></li>\r\n<li class=\"p1\"><strong>Dogru davranış şekillerini bilmenize rağmen bazen uygulamakta zorluk çekiyor musunuz?</strong></li>\r\n<li><strong>Ne yapacağınıza karar veremediğiniz anlar oluyor mu?</strong></li>\r\n</ul>\r\n<p>Belki de çözüm nasıl davranacağınız değil nasıl bir tutum oluşturmanız gerektiğidir. Bu eğitim, bir gayrimenkul danışmanının, mesleki bir tutum oluşturmasına katkı sağlamayı hedefliyor.</p>\r\n<p class=\"p1\"><em><strong>Meslek, her gün ne yaptığınız değil her gün ne düşündüğünüzdür.</strong></em></p></p>",
+          "formHeading": "Vorläufiges Bewerbungsformular",
+          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>F&#xFC;llen Sie das Antragsformular aus und reichen Sie Ihren Zahlungsbeleg ein. <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> Ihre Bewerbung ist abgeschlossen, nachdem Sie sie an die angegebene Adresse gesendet haben.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
+          "placeholders": {
+            "firstName": "Name",
+            "lastName": "Familien-oder Nachname",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Senden Sie die Bewerbung",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Andere aktive Seminare",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/de/education-detail/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/de/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/de/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/de/education-detail/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/de/education-detail/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "| Schulungsdetails",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Schulungsdetails",
+            "trail": [
+              {
+                "href": "/de",
+                "label": "Startseite"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/de/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
+          "cardUrlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
+          "listTitle": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+          "listImage": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Bildungsgeschichte : 25.11.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Trainingsstunde : 10:00 - 13:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Preis : \r\n € 32 - K.D.V. Dahil"
+            }
+          ],
+          "detailLabel": "Detail"
+        }
+      }
+    },
+    {
+      "externalId": 386,
+      "group": "completed",
+      "translations": {
+        "tr": {
+          "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+          "pageHeading": "Eğitim Detay",
+          "datePrefix": "Eğitim Tarihi :",
+          "dateValue": "12.11.2026",
+          "timePrefix": "Eğitim Saati :",
+          "timeValue": "14:00 - 16:00",
+          "pricePrefix": "Fiyat :",
+          "priceValue": "Ücretsiz",
+          "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
+          "locationHeading": "Konum",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Eğitim Açıklaması",
+          "descriptionHtml": "<p><p data-path-to-node=\"3\"><strong data-path-to-node=\"3\" data-index-in-node=\"3\">EMLAKTA OYUN DEĞİŞİYOR!</strong></p>\r\n<p data-path-to-node=\"4\"><em data-path-to-node=\"4\" data-index-in-node=\"0\">2026 Güncel Hukuki Gelişmeler ve Emlakçıların Bilmesi Gereken Kritik Riskler</em></p>\r\n<p data-path-to-node=\"5\"><strong data-path-to-node=\"5\" data-index-in-node=\"3\">DANIŞMANLARIN EN PAHALI HATALARI</strong></p>\r\n<p data-path-to-node=\"6\"><em data-path-to-node=\"6\" data-index-in-node=\"0\">İşinizi, komisyonunuzu ve itibarınızı riske atan hukuki yanlışlar.</em></p>\r\n<p data-path-to-node=\"7\"><strong data-path-to-node=\"7\" data-index-in-node=\"3\">PİYASA DEĞİŞİYOR, HUKUK NE DİYOR?</strong></p>\r\n<p data-path-to-node=\"8\"><em data-path-to-node=\"8\" data-index-in-node=\"0\">Gayrimenkul sektöründeki güncel gelişmeler ve mesleki yükümlülükler.</em></p>\r\n<p data-path-to-node=\"10\">Gayrimenkul sektöründe değişen piyasa koşulları ve güncel hukuki düzenlemeler, mesleki süreçlerimizde çok daha dikkatli ve bilinçli hareket etmemizi gerektiriyor. Sözleşmelerden yetkilendirme belgelerine, taraflar arasındaki yükümlülüklerden hukuki sorumluluklara kadar pek çok detay, gözden kaçırıldığında telafisi güç sonuçlar doğurabiliyor.</p>\r\n<p data-path-to-node=\"11\">Sahada karşılaşabileceğiniz riskleri en aza indirmek, kazancınızı ve itibarınızı güvence altına almak için düzenlenen bu özel semineri kaçırmayın!</p>\r\n<p data-path-to-node=\"11\"><em><strong>NOT: Seminer yalnızca Startkey Profesyonellerine özeldir.</strong></em></p></p>",
+          "formHeading": "Ön Başvuru Formu",
+          "paymentHtml": "",
+          "placeholders": {
+            "firstName": "Ad",
+            "lastName": "Soyad",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Başvuruyu Gönder",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Diğer Aktif Seminerler",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/tr/egitim-detay/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "Startkey Türkiye | Eğitim Detay",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Eğitim Detay",
+            "trail": [
+              {
+                "href": "/",
+                "label": "Anasayfa"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
+          "cardUrlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
+          "listTitle": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+          "listImage": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Eğitim Tarihi : 12.11.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Eğitim Saati : 14:00 - 16:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Ücretsiz"
+            }
+          ],
+          "detailLabel": "Detay"
+        },
+        "en": {
+          "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+          "pageHeading": "Training Detail",
+          "datePrefix": "Education History :",
+          "dateValue": "12.11.2026",
+          "timePrefix": "Training Hour :",
+          "timeValue": "14:00 - 16:00",
+          "pricePrefix": "Fiyat :",
+          "priceValue": "Ücretsiz",
+          "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
+          "locationHeading": "Location",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Education Description",
+          "descriptionHtml": "<p><p data-path-to-node=\"3\"><strong data-path-to-node=\"3\" data-index-in-node=\"3\">EMLAKTA OYUN DEĞİŞİYOR!</strong></p>\r\n<p data-path-to-node=\"4\"><em data-path-to-node=\"4\" data-index-in-node=\"0\">2026 Güncel Hukuki Gelişmeler ve Emlakçıların Bilmesi Gereken Kritik Riskler</em></p>\r\n<p data-path-to-node=\"5\"><strong data-path-to-node=\"5\" data-index-in-node=\"3\">DANIŞMANLARIN EN PAHALI HATALARI</strong></p>\r\n<p data-path-to-node=\"6\"><em data-path-to-node=\"6\" data-index-in-node=\"0\">İşinizi, komisyonunuzu ve itibarınızı riske atan hukuki yanlışlar.</em></p>\r\n<p data-path-to-node=\"7\"><strong data-path-to-node=\"7\" data-index-in-node=\"3\">PİYASA DEĞİŞİYOR, HUKUK NE DİYOR?</strong></p>\r\n<p data-path-to-node=\"8\"><em data-path-to-node=\"8\" data-index-in-node=\"0\">Gayrimenkul sektöründeki güncel gelişmeler ve mesleki yükümlülükler.</em></p>\r\n<p data-path-to-node=\"10\">Gayrimenkul sektöründe değişen piyasa koşulları ve güncel hukuki düzenlemeler, mesleki süreçlerimizde çok daha dikkatli ve bilinçli hareket etmemizi gerektiriyor. Sözleşmelerden yetkilendirme belgelerine, taraflar arasındaki yükümlülüklerden hukuki sorumluluklara kadar pek çok detay, gözden kaçırıldığında telafisi güç sonuçlar doğurabiliyor.</p>\r\n<p data-path-to-node=\"11\">Sahada karşılaşabileceğiniz riskleri en aza indirmek, kazancınızı ve itibarınızı güvence altına almak için düzenlenen bu özel semineri kaçırmayın!</p>\r\n<p data-path-to-node=\"11\"><em><strong>NOT: Seminer yalnızca Startkey Profesyonellerine özeldir.</strong></em></p></p>",
+          "formHeading": "Preliminary Application Form",
+          "paymentHtml": "",
+          "placeholders": {
+            "firstName": "Name",
+            "lastName": "Surname",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Send Application",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Other Active Seminars",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/en/education-detail/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/en/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/en/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/en/education-detail/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/en/education-detail/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "| Training Detail",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Training Detail",
+            "trail": [
+              {
+                "href": "/en",
+                "label": "Home"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/en/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
+          "cardUrlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
+          "listTitle": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+          "listImage": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Education History : 12.11.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Training Hour : 14:00 - 16:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Free"
+            }
+          ],
+          "detailLabel": "Detail"
+        },
+        "de": {
+          "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+          "pageHeading": "Schulungsdetails",
+          "datePrefix": "Bildungsgeschichte :",
+          "dateValue": "12.11.2026",
+          "timePrefix": "Trainingsstunde :",
+          "timeValue": "14:00 - 16:00",
+          "pricePrefix": "Fiyat :",
+          "priceValue": "Ücretsiz",
+          "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
+          "locationHeading": "Ort",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Bildungsbeschreibung",
+          "descriptionHtml": "<p><p data-path-to-node=\"3\"><strong data-path-to-node=\"3\" data-index-in-node=\"3\">EMLAKTA OYUN DEĞİŞİYOR!</strong></p>\r\n<p data-path-to-node=\"4\"><em data-path-to-node=\"4\" data-index-in-node=\"0\">2026 Güncel Hukuki Gelişmeler ve Emlakçıların Bilmesi Gereken Kritik Riskler</em></p>\r\n<p data-path-to-node=\"5\"><strong data-path-to-node=\"5\" data-index-in-node=\"3\">DANIŞMANLARIN EN PAHALI HATALARI</strong></p>\r\n<p data-path-to-node=\"6\"><em data-path-to-node=\"6\" data-index-in-node=\"0\">İşinizi, komisyonunuzu ve itibarınızı riske atan hukuki yanlışlar.</em></p>\r\n<p data-path-to-node=\"7\"><strong data-path-to-node=\"7\" data-index-in-node=\"3\">PİYASA DEĞİŞİYOR, HUKUK NE DİYOR?</strong></p>\r\n<p data-path-to-node=\"8\"><em data-path-to-node=\"8\" data-index-in-node=\"0\">Gayrimenkul sektöründeki güncel gelişmeler ve mesleki yükümlülükler.</em></p>\r\n<p data-path-to-node=\"10\">Gayrimenkul sektöründe değişen piyasa koşulları ve güncel hukuki düzenlemeler, mesleki süreçlerimizde çok daha dikkatli ve bilinçli hareket etmemizi gerektiriyor. Sözleşmelerden yetkilendirme belgelerine, taraflar arasındaki yükümlülüklerden hukuki sorumluluklara kadar pek çok detay, gözden kaçırıldığında telafisi güç sonuçlar doğurabiliyor.</p>\r\n<p data-path-to-node=\"11\">Sahada karşılaşabileceğiniz riskleri en aza indirmek, kazancınızı ve itibarınızı güvence altına almak için düzenlenen bu özel semineri kaçırmayın!</p>\r\n<p data-path-to-node=\"11\"><em><strong>NOT: Seminer yalnızca Startkey Profesyonellerine özeldir.</strong></em></p></p>",
+          "formHeading": "Vorläufiges Bewerbungsformular",
+          "paymentHtml": "",
+          "placeholders": {
+            "firstName": "Name",
+            "lastName": "Familien-oder Nachname",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Senden Sie die Bewerbung",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Andere aktive Seminare",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/de/education-detail/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/de/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/de/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/de/education-detail/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/de/education-detail/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "| Schulungsdetails",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Schulungsdetails",
+            "trail": [
+              {
+                "href": "/de",
+                "label": "Startseite"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/de/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
+          "cardUrlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
+          "listTitle": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+          "listImage": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Bildungsgeschichte : 12.11.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Trainingsstunde : 14:00 - 16:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Frei"
+            }
+          ],
+          "detailLabel": "Detail"
+        }
+      }
+    },
+    {
+      "externalId": 384,
+      "group": "completed",
+      "translations": {
+        "tr": {
+          "title": "Eğitimcinin Eğitimi",
+          "pageHeading": "Eğitim Detay",
+          "datePrefix": "Eğitim Tarihi :",
+          "dateValue": "11.11.2026",
+          "timePrefix": "Eğitim Saati :",
+          "timeValue": "10:00 - 16:00",
+          "pricePrefix": "Fiyat :",
+          "priceValue": "₺ 3.600 - K.D.V. Dahil",
+          "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
+          "locationHeading": "Konum",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Eğitim Açıklaması",
+          "descriptionHtml": "<p><p>Her profesyonel, deneyim ve bilgilerini başkalarıyla buluşturmayı arzu eder. Bu arzuyu gerçekleştirirken kimi tekniklere uyarak aktarım ve akılda kalıcılık konusundaki verimini artırabilir. Bu modül, bilgi ve deneyimlerini paylaşmak isteyen profesyonellere yönelik tasarlanmıştır.</p>\r\n<ul>\r\n<li>Eğitim ve Öğrenme</li>\r\n<li>Organizasyonda Eğitim</li>\r\n<li>Eğitimde Temel İfadeler</li>\r\n<li>Duyuların Ulaşım Mesafeleri</li>\r\n<li>Eğitimde Oturma Düzeni</li>\r\n<li>Eğitmenin Temel Özellikleri</li>\r\n<li>Eğitmenin Temel Görevi</li>\r\n<li>Yetişkin Eğitminin İşleyiş İlkeleri</li>\r\n<li>Yetişkin Eğitiminde Katılımcıların Beklentileri</li>\r\n<li>Yetişkin Eğitiminin Yöntemleri</li>\r\n<li>Vazgeçilecek Ön Yargılar</li>\r\n</ul></p>",
+          "formHeading": "Ön Başvuru Formu",
+          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>Ba&#x15F;vuru formunu doldurup, &#xF6;deme dekontunuzu <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> adresine iletmeniz sonras&#x131;nda ba&#x15F;vurunuz tamamlanacakt&#x131;r.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
+          "placeholders": {
+            "firstName": "Ad",
+            "lastName": "Soyad",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Başvuruyu Gönder",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Diğer Aktif Seminerler",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/tr/egitim-detay/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "Startkey Türkiye | Eğitim Detay",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Eğitim Detay",
+            "trail": [
+              {
+                "href": "/",
+                "label": "Anasayfa"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
+          "cardUrlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
+          "listTitle": "Eğitimcinin Eğitimi",
+          "listImage": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Eğitim Tarihi : 11.11.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Eğitim Saati : 10:00 - 16:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Fiyat : \r\n ₺ 3.600 - K.D.V. Dahil"
+            }
+          ],
+          "detailLabel": "Detay"
+        },
+        "en": {
+          "title": "Eğitimcinin Eğitimi",
+          "pageHeading": "Training Detail",
+          "datePrefix": "Education History :",
+          "dateValue": "11.11.2026",
+          "timePrefix": "Training Hour :",
+          "timeValue": "10:00 - 16:00",
+          "pricePrefix": "Price :",
+          "priceValue": "$ 73 - K.D.V. Dahil",
+          "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
+          "locationHeading": "Location",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Education Description",
+          "descriptionHtml": "<p><p>Her profesyonel, deneyim ve bilgilerini başkalarıyla buluşturmayı arzu eder. Bu arzuyu gerçekleştirirken kimi tekniklere uyarak aktarım ve akılda kalıcılık konusundaki verimini artırabilir. Bu modül, bilgi ve deneyimlerini paylaşmak isteyen profesyonellere yönelik tasarlanmıştır.</p>\r\n<ul>\r\n<li>Eğitim ve Öğrenme</li>\r\n<li>Organizasyonda Eğitim</li>\r\n<li>Eğitimde Temel İfadeler</li>\r\n<li>Duyuların Ulaşım Mesafeleri</li>\r\n<li>Eğitimde Oturma Düzeni</li>\r\n<li>Eğitmenin Temel Özellikleri</li>\r\n<li>Eğitmenin Temel Görevi</li>\r\n<li>Yetişkin Eğitminin İşleyiş İlkeleri</li>\r\n<li>Yetişkin Eğitiminde Katılımcıların Beklentileri</li>\r\n<li>Yetişkin Eğitiminin Yöntemleri</li>\r\n<li>Vazgeçilecek Ön Yargılar</li>\r\n</ul></p>",
+          "formHeading": "Preliminary Application Form",
+          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>Fill out the application form and submit your payment receipt. <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> Your application will be completed after you send it to the address.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
+          "placeholders": {
+            "firstName": "Name",
+            "lastName": "Surname",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Send Application",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Other Active Seminars",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/en/education-detail/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/en/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/en/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/en/education-detail/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/en/education-detail/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "| Training Detail",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Training Detail",
+            "trail": [
+              {
+                "href": "/en",
+                "label": "Home"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/en/education-detail/384/egitimcinin-egitimi",
+          "cardUrlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
+          "listTitle": "Eğitimcinin Eğitimi",
+          "listImage": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Education History : 11.11.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Training Hour : 10:00 - 16:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Price : \r\n $ 73 - K.D.V. Dahil"
+            }
+          ],
+          "detailLabel": "Detail"
+        },
+        "de": {
+          "title": "Eğitimcinin Eğitimi",
+          "pageHeading": "Schulungsdetails",
+          "datePrefix": "Bildungsgeschichte :",
+          "dateValue": "11.11.2026",
+          "timePrefix": "Trainingsstunde :",
+          "timeValue": "10:00 - 16:00",
+          "pricePrefix": "Preis :",
+          "priceValue": "€ 65 - K.D.V. Dahil",
+          "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
+          "locationHeading": "Ort",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Bildungsbeschreibung",
+          "descriptionHtml": "<p><p>Her profesyonel, deneyim ve bilgilerini başkalarıyla buluşturmayı arzu eder. Bu arzuyu gerçekleştirirken kimi tekniklere uyarak aktarım ve akılda kalıcılık konusundaki verimini artırabilir. Bu modül, bilgi ve deneyimlerini paylaşmak isteyen profesyonellere yönelik tasarlanmıştır.</p>\r\n<ul>\r\n<li>Eğitim ve Öğrenme</li>\r\n<li>Organizasyonda Eğitim</li>\r\n<li>Eğitimde Temel İfadeler</li>\r\n<li>Duyuların Ulaşım Mesafeleri</li>\r\n<li>Eğitimde Oturma Düzeni</li>\r\n<li>Eğitmenin Temel Özellikleri</li>\r\n<li>Eğitmenin Temel Görevi</li>\r\n<li>Yetişkin Eğitminin İşleyiş İlkeleri</li>\r\n<li>Yetişkin Eğitiminde Katılımcıların Beklentileri</li>\r\n<li>Yetişkin Eğitiminin Yöntemleri</li>\r\n<li>Vazgeçilecek Ön Yargılar</li>\r\n</ul></p>",
+          "formHeading": "Vorläufiges Bewerbungsformular",
+          "paymentHtml": "<h4>Ödeme Bilgileri</h4>\r\n                                <ul class=\"m-0 list-none p-0\">\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Banka:</h6>\r\n                                            <span>Türkiye İş Bankası </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Ünvan:</h6>\r\n                                            <span> Startkey Gayrimenkul Eğitim Danışmanlık Sanayi Ticaret A.Ş.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Şube:</h6>\r\n                                            <span>Yeşilova / İzmir</span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                            <h6>Iban:</h6>\r\n                                            <span>TR69 0006 4000 0013 3760 1189 88  </span>\r\n                                        </div>\r\n                                    </li>\r\n                                    <li>\r\n                                        <div class=\"flex [margin-bottom:calc(8px_*_var(--sk-scale,_1))]\">\r\n                                                <span>F&#xFC;llen Sie das Antragsformular aus und reichen Sie Ihren Zahlungsbeleg ein. <a href=\"mailto:akademi@startkey.com.tr\">akademi@startkey.com.tr</a> Ihre Bewerbung ist abgeschlossen, nachdem Sie sie an die angegebene Adresse gesendet haben.</span>\r\n                                        </div>\r\n                                    </li>\r\n                                </ul>\r\n                                    <hr>",
+          "placeholders": {
+            "firstName": "Name",
+            "lastName": "Familien-oder Nachname",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Senden Sie die Bewerbung",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Andere aktive Seminare",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/de/education-detail/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/de/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/de/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/de/education-detail/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/de/education-detail/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "| Schulungsdetails",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Schulungsdetails",
+            "trail": [
+              {
+                "href": "/de",
+                "label": "Startseite"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/de/education-detail/384/egitimcinin-egitimi",
+          "cardUrlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
+          "listTitle": "Eğitimcinin Eğitimi",
+          "listImage": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Bildungsgeschichte : 11.11.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Trainingsstunde : 10:00 - 16:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Preis : \r\n € 65 - K.D.V. Dahil"
+            }
+          ],
+          "detailLabel": "Detail"
+        }
+      }
+    },
+    {
+      "externalId": 381,
+      "group": "completed",
+      "translations": {
+        "tr": {
+          "title": "Piksel'den Portföy'e",
+          "pageHeading": "Eğitim Detay",
+          "datePrefix": "Eğitim Tarihi :",
+          "dateValue": "28.10.2026",
+          "timePrefix": "Eğitim Saati :",
+          "timeValue": "13:30 - 16:00",
+          "pricePrefix": "Fiyat :",
+          "priceValue": "Ücretsiz",
+          "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "locationHeading": "Konum",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Eğitim Açıklaması",
+          "descriptionHtml": "<p><p>Gayrimenkul sektöründe öne çıkmak, doğru görseller ve etkili dijital stratejilerle mümkün!<br />Bu eğitimde, mülklerinizi en iyi şekilde fotoğraflamanın tekniklerini öğrenirken, sosyal medyayı doğru kullanmanın faydalarını öğreneceksiniz.</p>\r\n<p><strong>Eğitim İçeriğimiz:</strong></p>\r\n<ul>\r\n<li>Profesyonel gayrimenkul fotoğrafçılığı teknikleri</li>\r\n<li>Işık, açı ve kompozisyon kullanımı</li>\r\n<li>Sosyal medyada içerik stratejileri</li>\r\n<li>Sponsorlu içerikleri etkili kullanma</li>\r\n</ul></p>",
+          "formHeading": "Ön Başvuru Formu",
+          "paymentHtml": "",
+          "placeholders": {
+            "firstName": "Ad",
+            "lastName": "Soyad",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Başvuruyu Gönder",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Diğer Aktif Seminerler",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/tr/egitim-detay/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/tr/egitim-detay/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/tr/egitim-detay/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/tr/egitim-detay/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "Startkey Türkiye | Eğitim Detay",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Eğitim Detay",
+            "trail": [
+              {
+                "href": "/",
+                "label": "Anasayfa"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+          "cardUrlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+          "listTitle": "Piksel'den Portföy'e",
+          "listImage": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Eğitim Tarihi : 28.10.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Eğitim Saati : 13:30 - 16:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Ücretsiz"
+            }
+          ],
+          "detailLabel": "Detay"
+        },
+        "en": {
+          "title": "Piksel'den Portföy'e",
+          "pageHeading": "Training Detail",
+          "datePrefix": "Education History :",
+          "dateValue": "28.10.2026",
+          "timePrefix": "Training Hour :",
+          "timeValue": "13:30 - 16:00",
+          "pricePrefix": "Fiyat :",
+          "priceValue": "Ücretsiz",
+          "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "locationHeading": "Location",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Education Description",
+          "descriptionHtml": "<p><p>Gayrimenkul sektöründe öne çıkmak, doğru görseller ve etkili dijital stratejilerle mümkün!<br />Bu eğitimde, mülklerinizi en iyi şekilde fotoğraflamanın tekniklerini öğrenirken, sosyal medyayı doğru kullanmanın faydalarını öğreneceksiniz.</p>\r\n<p><strong>Eğitim İçeriğimiz:</strong></p>\r\n<ul>\r\n<li>Profesyonel gayrimenkul fotoğrafçılığı teknikleri</li>\r\n<li>Işık, açı ve kompozisyon kullanımı</li>\r\n<li>Sosyal medyada içerik stratejileri</li>\r\n<li>Sponsorlu içerikleri etkili kullanma</li>\r\n</ul></p>",
+          "formHeading": "Preliminary Application Form",
+          "paymentHtml": "",
+          "placeholders": {
+            "firstName": "Name",
+            "lastName": "Surname",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Send Application",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Other Active Seminars",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/en/education-detail/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/en/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/en/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/en/education-detail/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/en/education-detail/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "| Training Detail",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Training Detail",
+            "trail": [
+              {
+                "href": "/en",
+                "label": "Home"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/en/education-detail/381/pikselden-portfoye",
+          "cardUrlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+          "listTitle": "Piksel'den Portföy'e",
+          "listImage": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Education History : 28.10.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Training Hour : 13:30 - 16:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Free"
+            }
+          ],
+          "detailLabel": "Detail"
+        },
+        "de": {
+          "title": "Piksel'den Portföy'e",
+          "pageHeading": "Schulungsdetails",
+          "datePrefix": "Bildungsgeschichte :",
+          "dateValue": "28.10.2026",
+          "timePrefix": "Trainingsstunde :",
+          "timeValue": "13:30 - 16:00",
+          "pricePrefix": "Fiyat :",
+          "priceValue": "Ücretsiz",
+          "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "locationHeading": "Ort",
+          "locationValue": "Startkey Akademi",
+          "descriptionHeading": "Bildungsbeschreibung",
+          "descriptionHtml": "<p><p>Gayrimenkul sektöründe öne çıkmak, doğru görseller ve etkili dijital stratejilerle mümkün!<br />Bu eğitimde, mülklerinizi en iyi şekilde fotoğraflamanın tekniklerini öğrenirken, sosyal medyayı doğru kullanmanın faydalarını öğreneceksiniz.</p>\r\n<p><strong>Eğitim İçeriğimiz:</strong></p>\r\n<ul>\r\n<li>Profesyonel gayrimenkul fotoğrafçılığı teknikleri</li>\r\n<li>Işık, açı ve kompozisyon kullanımı</li>\r\n<li>Sosyal medyada içerik stratejileri</li>\r\n<li>Sponsorlu içerikleri etkili kullanma</li>\r\n</ul></p>",
+          "formHeading": "Vorläufiges Bewerbungsformular",
+          "paymentHtml": "",
+          "placeholders": {
+            "firstName": "Name",
+            "lastName": "Familien-oder Nachname",
+            "email": "Email"
+          },
+          "required": {
+            "Email": "The Email field is required.",
+            "PhoneNew": "The Phone field is required.",
+            "GenderId": "The GenderId field is required."
+          },
+          "genders": [
+            {
+              "value": 1,
+              "label": "Erkek"
+            },
+            {
+              "value": 2,
+              "label": "Kadın"
+            }
+          ],
+          "submitLabel": "Senden Sie die Bewerbung",
+          "captchaError": "Captcha boş bırakılamaz!",
+          "relatedHeading": "Andere aktive Seminare",
+          "related": [
+            {
+              "externalId": 355,
+              "urlPath": "/de/education-detail/355/zihin-haritasi",
+              "title": "Zihin Haritası",
+              "image": "/media/content/9b8f117a-655a-4430-b82e-af0335dec0c8-80x80.jpg"
+            },
+            {
+              "externalId": 383,
+              "urlPath": "/de/education-detail/383/gayrimenkul-danismanligini-meslek-edinmek",
+              "title": "Gayrimenkul Danışmanlığını Meslek Edinmek",
+              "image": "/media/content/c7c14162-f3f6-4d6d-8252-1f688f2557f1-80x80.jpg"
+            },
+            {
+              "externalId": 386,
+              "urlPath": "/de/education-detail/386/piyasa-degisiyor-hukuk-ne-diyor",
+              "title": "Piyasa Değişiyor, Hukuk Ne Diyor?",
+              "image": "/media/content/07391d21-da5a-41c1-b7de-e50c58329d1a-80x80.jpg"
+            },
+            {
+              "externalId": 384,
+              "urlPath": "/de/education-detail/384/egitimcinin-egitimi",
+              "title": "Eğitimcinin Eğitimi",
+              "image": "/media/content/fe1008d0-62b6-40da-a298-797f129c0b1c-80x80.jpg"
+            },
+            {
+              "externalId": 381,
+              "urlPath": "/de/education-detail/381/pikselden-portfoye",
+              "title": "Piksel'den Portföy'e",
+              "image": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7-80x80.jpg"
+            }
+          ],
+          "meta": {
+            "title": "| Schulungsdetails",
+            "description": null,
+            "ogTitle": null,
+            "ogImage": ""
+          },
+          "breadcrumb": {
+            "heading": "Schulungsdetails",
+            "trail": [
+              {
+                "href": "/de",
+                "label": "Startseite"
+              },
+              {
+                "href": null,
+                "label": "Eğitimlerimiz"
+              }
+            ]
+          },
+          "urlPath": "/de/education-detail/381/pikselden-portfoye",
+          "cardUrlPath": "/tr/egitim-detay/381/pikselden-portfoye",
+          "listTitle": "Piksel'den Portföy'e",
+          "listImage": "/media/content/6d11b614-267a-4a3b-9bde-e3c49d8e4ee7.jpg",
+          "infoLines": [
+            {
+              "icon": "flaticon-calendar",
+              "text": "Bildungsgeschichte : 28.10.2026"
+            },
+            {
+              "icon": "flaticon-time",
+              "text": "Trainingsstunde : 13:30 - 16:00"
+            },
+            {
+              "icon": "flaticon-price-tag",
+              "text": "Frei"
             }
           ],
           "detailLabel": "Detail"
@@ -5146,8 +5428,8 @@
           "icon": "ri-facebook-fill"
         },
         {
-          "href": "https://twitter.com/startkeyemlak",
-          "icon": "ri-twitter-fill"
+          "href": "https://x.com/startkeyemlak",
+          "icon": "ri-twitter-x-fill"
         },
         {
           "href": "https://www.instagram.com/startkeyturkiye/",
@@ -5250,8 +5532,8 @@
           "icon": "ri-facebook-fill"
         },
         {
-          "href": "https://twitter.com/startkeyemlak",
-          "icon": "ri-twitter-fill"
+          "href": "https://x.com/startkeyemlak",
+          "icon": "ri-twitter-x-fill"
         },
         {
           "href": "https://www.instagram.com/startkeyturkiye/",
@@ -5355,8 +5637,8 @@
           "icon": "ri-facebook-fill"
         },
         {
-          "href": "https://twitter.com/startkeyemlak",
-          "icon": "ri-twitter-fill"
+          "href": "https://x.com/startkeyemlak",
+          "icon": "ri-twitter-x-fill"
         },
         {
           "href": "https://www.instagram.com/startkeyturkiye/",

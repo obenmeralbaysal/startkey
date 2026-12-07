@@ -1,3 +1,13 @@
+## [2026-12-07]
+
+- **[Content]**: Site X ikonu `https://x.com/startkeyemlak` adresine gider. #2495
+- **[Bugfix]**: Danışman başvurusunda aynı e-posta 422 ve `duplicate_email` döner; mesaj formun üstünde ve E-posta alanındadır. Ofis listesi `portal_presence` veya `active` taşıyan satırlarda yalnız açık ofisleri gösterir. `office_outside_network` ofis alanında görünür. Ofis seçimindeki «Tüm Türkiye» `nationwide: true` ve boş `office_id` gönderir; boş seçim `nationwide: false` gönderir. #2495
+- **[Content]**: 2490 yayından kaldırma listesinden üç test hesabı çıkarıldı. Danışman sayısı 87. #2495
+- **[Bugfix]**: Footer’daki «CRM & MLS Servis Sağlayıcısı» satırı kalktı. İletişim çalışma saatleri beyaz. Portföy başlığı diğer sayfalarla aynı koyu görselde. Şampiyon fotoğrafları üç eşit sütunda tam genişlikte. Sosyal ikon X. Haber listesinin TR başlığı «Medyada Biz». #2490
+- **[Content]**: Yönetim kadrosuna Melisa Aracı eklendi. Şampiyonlar Ekim ve III. çeyrek. Yeni duyurular, blog 40. sayı ve eğitim 387 seed’e alındı. Danışman ve ofis fark listesi yazıldı. TEST adımları `docs/data-sync/2490-content.md` ve `docs/data-sync/2490-consultants-offices.md`. #2490
+- **[Bugfix]**: Üst şerit yalnız yayımlanmış ve tarihi geçmemiş eğitimleri sayar; metin «yaklaşan N eğitim/seminer bulunuyor detaylar için tıklayınız.» olur ve sayı sıfırsa gizlenir. #2486
+- **[Bugfix]**: Franchise başvurusunda aynı e-posta 422 ve `duplicate_email` döner; başarıda formun yerini büyük «Başvurunuz alındı» paneli alır. Danışman formunda il/ilçe/ofis/pozisyon ve metin alanları tek state'te durur, ofis isteğe bağlıdır. Hakkımızda fotoğrafındaki başlık düz beyaz kutu içinde okunur. #2486
+
 ## [2026-12-01]
 
 - **[Architecture]**: Ofis ekranları, Genel Merkez sekmeleri ve masa bölümleri paket kaydına ayrıldı. P1–P15 her biri tek satır ekler. Raporlar listesine «Excel'e Aktar» eklendi. Ayrıntı `docs/reos-paketleri.md`.

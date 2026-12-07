@@ -310,9 +310,13 @@ class ReonixContent
                 continue;
             }
             $group = (string) ($section['group'] ?? '');
+            $upcoming = $sections === [];
             $items = [];
             foreach ($body['data'] ?? [] as $row) {
                 if (! is_array($row) || ($row['group'] ?? '') !== $group) {
+                    continue;
+                }
+                if (! $this->trainingIsListed($row, $upcoming)) {
                     continue;
                 }
                 $locale = is_array($row['locale'] ?? null) ? $row['locale'] : [];
@@ -488,6 +492,104 @@ class ReonixContent
         } catch (ReonixException) {
             return null;
         }
+    }
+
+    /**
+     * Upcoming items are the first training section. A machine-readable date on
+     * the row or its document drops a past last day. Info-line display strings
+     * are left to Reonix.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function trainingIsListed(array $row, bool $upcoming): bool
+    {
+        $status = $row['status'] ?? null;
+        if (is_string($status) && $status !== '' && $status !== 'published') {
+            return false;
+        }
+        if (! $upcoming) {
+            return true;
+        }
+        $lastDay = $this->trainingLastDay($row);
+        if ($lastDay === null) {
+            return true;
+        }
+
+        return $lastDay->greaterThanOrEqualTo(now()->startOfDay());
+    }
+
+    /**
+     * Last calendar day of a training. End fields win, then `date_value`, then
+     * an ISO start field. Dotted dates and same-month ranges count; month-name
+     * prose does not.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function trainingLastDay(array $row): ?\Illuminate\Support\Carbon
+    {
+        $locale = is_array($row['locale'] ?? null) ? $row['locale'] : [];
+        $document = is_array($locale['document'] ?? null) ? $locale['document'] : [];
+        $keys = ['ends_at', 'end_at', 'end_date', 'date_end', 'ends_on', 'date_value', 'starts_at', 'start_at', 'event_at', 'event_date', 'occurs_at', 'occurs_on'];
+        foreach ($keys as $key) {
+            foreach ([$document, $row] as $source) {
+                $day = $this->lastCalendarDay($source[$key] ?? null);
+                if ($day !== null) {
+                    return $day;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private function lastCalendarDay(mixed $value): ?\Illuminate\Support\Carbon
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        $found = [];
+        if (preg_match_all('/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/', $value, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $match) {
+                $day = $this->calendarDay((int) $match[1], (int) $match[2], (int) $match[3]);
+                if ($day !== null) {
+                    $found[] = $day;
+                }
+            }
+        }
+        if (preg_match_all('/(?<!\d)(\d{1,2})\s*[-–—]\s*(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)/u', $value, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $match) {
+                $day = $this->calendarDay((int) $match[4], (int) $match[3], (int) $match[2]);
+                if ($day !== null) {
+                    $found[] = $day;
+                }
+            }
+        }
+        if (preg_match_all('/(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)/', $value, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $match) {
+                $day = $this->calendarDay((int) $match[3], (int) $match[2], (int) $match[1]);
+                if ($day !== null) {
+                    $found[] = $day;
+                }
+            }
+        }
+        if ($found === []) {
+            return null;
+        }
+        usort($found, fn (\Illuminate\Support\Carbon $left, \Illuminate\Support\Carbon $right) => $left->getTimestamp() <=> $right->getTimestamp());
+
+        return $found[array_key_last($found)];
+    }
+
+    private function calendarDay(int $year, int $month, int $day): ?\Illuminate\Support\Carbon
+    {
+        if (! checkdate($month, $day, $year)) {
+            return null;
+        }
+
+        $day = \Illuminate\Support\Carbon::create($year, $month, $day, 0, 0, 0, config('app.timezone'));
+
+        return $day instanceof \Illuminate\Support\Carbon ? $day : null;
     }
 
     private function contentImage(mixed $value): string

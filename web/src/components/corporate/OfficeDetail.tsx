@@ -25,7 +25,7 @@ const SOCIAL_ICONS: Record<string, string> = {
   instagram: "ri-instagram-line",
   facebook: "ri-facebook-fill",
   linkedin: "ri-linkedin-fill",
-  twitter: "ri-twitter-fill",
+  twitter: "ri-twitter-x-fill",
   youtube: "ri-youtube-fill",
   tiktok: "ri-tiktok-fill",
   whatsapp: "ri-whatsapp-line",

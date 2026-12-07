@@ -21,7 +21,7 @@ function ShareLinks({ url, label }: { url: string; label: string }) {
                   rel="noopener noreferrer"
                   href={`https://twitter.com/share?via=${encoded}&text=${encoded}`}
                 >
-                  <i className="ri-twitter-fill" />
+                  <i className="ri-twitter-x-fill" />
                 </a>
               </li>
               <li>
