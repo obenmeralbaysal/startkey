@@ -40,6 +40,7 @@ class ConsultantApplicationRequest extends FormRequest
             'city_id' => ['required', 'integer'],
             'county_id' => ['nullable', 'integer'],
             'office_id' => ['nullable', 'integer'],
+            'nationwide' => ['sometimes', 'boolean'],
             'position' => ['required', 'integer', Rule::in([2, 4, 5])],
             'notes' => ['nullable', 'string', 'max:5000'],
             'locale' => ['required', 'string', Rule::in(config('site.locales'))],

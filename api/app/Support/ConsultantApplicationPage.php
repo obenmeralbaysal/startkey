@@ -23,6 +23,7 @@ class ConsultantApplicationPage
             'required' => $copy['required'],
             'positions' => $copy['positions'],
             'officeOptional' => $copy['officeOptional'],
+            'nationwide' => $copy['nationwide'],
             'submitLabel' => $copy['submitLabel'],
             'captchaError' => $copy['captchaError'],
             'bodyHtml' => $copy['bodyHtml'],
@@ -60,6 +61,7 @@ class ConsultantApplicationPage
                 'metaTitle' => 'Startkey Türkiye | Danışman Başvuru Formu',
                 'home' => 'Anasayfa',
                 'officeOptional' => 'Seçiniz (isteğe bağlı)',
+                'nationwide' => 'Tüm Türkiye',
                 'submitLabel' => 'Başvuruyu Gönder',
                 'captchaError' => 'Doğrulama zorunludur.',
                 'placeholders' => [
@@ -81,6 +83,7 @@ class ConsultantApplicationPage
                 'metaTitle' => '| Consultant Application Form',
                 'home' => 'Home',
                 'officeOptional' => 'Select (optional)',
+                'nationwide' => 'All of Turkey',
                 'submitLabel' => 'Send Application',
                 'captchaError' => 'Verification is required.',
                 'placeholders' => [
@@ -102,6 +105,7 @@ class ConsultantApplicationPage
                 'metaTitle' => '| Beraterantragsformular',
                 'home' => 'Startseite',
                 'officeOptional' => 'Auswählen (optional)',
+                'nationwide' => 'Ganz Türkei',
                 'submitLabel' => 'Senden Sie die Bewerbung',
                 'captchaError' => 'Verifizierung ist erforderlich.',
                 'placeholders' => [

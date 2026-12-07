@@ -234,6 +234,7 @@ export type CorporatePayload =
       required: Record<string, string>;
       positions: { value: string; label: string }[];
       officeOptional: string;
+      nationwide: string;
       submitLabel: string;
       captchaError: string;
       bodyHtml: string;

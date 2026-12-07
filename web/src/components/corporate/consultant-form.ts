@@ -11,6 +11,9 @@ export type ConsultantField =
 
 export type ConsultantValues = Record<ConsultantField, string>;
 
+/** Office-select sentinel. It is not an office id. */
+export const NATIONWIDE_OFFICE = "nationwide";
+
 /** Office is optional. The other fields stay required. */
 export const CONSULTANT_REQUIRED: ConsultantField[] = [
   "FirstName",
@@ -83,6 +86,7 @@ export function consultantRequestBody(
   city_id: number;
   county_id: number | null;
   office_id: number | null;
+  nationwide: boolean;
   position: number;
   notes: string | null;
   locale: string;
@@ -90,6 +94,7 @@ export function consultantRequestBody(
 } {
   const county = values.OfficeCountyId.trim();
   const office = values.OfficeId.trim();
+  const nationwide = office === NATIONWIDE_OFFICE;
   const notes = values.Notes.trim();
   return {
     first_name: values.FirstName.trim(),
@@ -98,7 +103,8 @@ export function consultantRequestBody(
     phone: values.Phone.trim(),
     city_id: Number(values.OfficeCityId),
     county_id: county ? Number(county) : null,
-    office_id: office ? Number(office) : null,
+    office_id: office && !nationwide ? Number(office) : null,
+    nationwide,
     position: Number(values.AppealTypeId),
     notes: notes || null,
     locale,
@@ -108,14 +114,19 @@ export function consultantRequestBody(
 
 export function applicationErrorMessage(
   status: number,
-  body: { message?: string; code?: string; errors?: { email?: string[] } },
+  body: { message?: string; code?: string; errors?: { email?: string[]; office_id?: string[] } },
   messages: { invalid: string; throttled: string; failed: string; duplicate: string },
-): { message: string; email: string } {
-  if (status === 429) return { message: messages.throttled, email: "" };
+): { message: string; email: string; office: string } {
+  if (status === 429) return { message: messages.throttled, email: "", office: "" };
   if (status === 422) {
     const email = body.errors?.email?.[0] ?? "";
+    const office = body.errors?.office_id?.[0] ?? "";
     const message = body.message || (body.code === "duplicate_email" ? messages.duplicate : messages.invalid);
-    return { message, email: email || (body.code === "duplicate_email" ? message : "") };
+    return {
+      message,
+      email: email || (body.code === "duplicate_email" ? message : ""),
+      office: office || (body.code === "office_outside_network" ? message : ""),
+    };
   }
-  return { message: body.message || messages.failed, email: "" };
+  return { message: body.message || messages.failed, email: "", office: "" };
 }

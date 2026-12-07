@@ -10,6 +10,7 @@ import {
   consultantFieldErrors,
   consultantRequestBody,
   emptyConsultantValues,
+  NATIONWIDE_OFFICE,
   patchConsultantValue,
 } from "@/components/corporate/consultant-form";
 import { Breadcrumb } from "@/components/corporate/Breadcrumb";
@@ -151,7 +152,10 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
       const body = await response.json().catch(() => ({}));
       const error = applicationErrorMessage(response.status, body, messages);
       setStatus(error.message);
-      if (error.email) setFieldErrors({ Email: error.email });
+      setFieldErrors({
+        ...(error.email ? { Email: error.email } : {}),
+        ...(error.office ? { OfficeId: error.office } : {}),
+      });
     } catch {
       setStatus(messages.failed);
     } finally {
@@ -196,10 +200,12 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
         <div className="mb-[calc(20px*var(--sk-scale,1))] w-full md:w-1/3">
           <select id="OfficeId" name="OfficeId" className="sk-field" value={values.OfficeId} onChange={(event) => setField("OfficeId", event.target.value)}>
             <option value="">{data.officeOptional}</option>
+            <option value={NATIONWIDE_OFFICE}>{data.nationwide}</option>
             {offices.map((office) => (
               <option key={office.id} value={office.id}>{office.name}</option>
             ))}
           </select>
+          <span className="text-brand">{fieldErrors.OfficeId}</span>
         </div>
         <div className="mb-[calc(20px*var(--sk-scale,1))] w-full md:w-1/3">
           <select id="AppealTypeId" name="AppealTypeId" className="sk-field" value={values.AppealTypeId} onChange={(event) => setField("AppealTypeId", event.target.value)}>

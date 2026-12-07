@@ -52,10 +52,45 @@ test("office is optional and an empty office is sent as null", () => {
     null,
   );
   assert.equal(body.office_id, null);
+  assert.equal(body.nationwide, false);
   assert.equal(body.county_id, 7);
   assert.equal(body.position, 4);
   assert.equal(body.city_id, 35);
   assert.equal(body.notes, null);
+});
+
+test("a nationwide choice sends a null office and the flag", () => {
+  const body = consultantRequestBody(
+    {
+      ...emptyConsultantValues(),
+      FirstName: "Ada",
+      LastName: "Yilmaz",
+      Email: "ada@example.com",
+      Phone: "+905550000000",
+      OfficeCityId: "35",
+      OfficeId: "nationwide",
+      AppealTypeId: "2",
+    },
+    "tr",
+    null,
+  );
+  assert.equal(body.office_id, null);
+  assert.equal(body.nationwide, true);
+});
+
+test("a chosen office sends the id and nationwide false", () => {
+  const body = consultantRequestBody(
+    {
+      ...emptyConsultantValues(),
+      OfficeCityId: "35",
+      OfficeId: "9",
+      AppealTypeId: "2",
+    },
+    "en",
+    null,
+  );
+  assert.equal(body.office_id, 9);
+  assert.equal(body.nationwide, false);
 });
 
 test("changing city clears only the district and drops that field error", () => {
@@ -107,5 +142,26 @@ test("an unknown 422 without a message falls back to the generic invalid text", 
     duplicate: "dup",
   });
   assert.equal(result.message, "Lütfen form alanlarını kontrol edin.");
+  assert.equal(result.email, "");
+  assert.equal(result.office, "");
+});
+
+test("an inactive office uses the server message above the form and on the office field", () => {
+  const result = applicationErrorMessage(
+    422,
+    {
+      message: "Seçilen ofis başvuruya açık değil.",
+      code: "office_outside_network",
+      errors: { office_id: ["Seçilen ofis başvuruya açık değil."] },
+    },
+    {
+      invalid: "Lütfen form alanlarını kontrol edin.",
+      throttled: "slow",
+      failed: "fail",
+      duplicate: "dup",
+    },
+  );
+  assert.equal(result.message, "Seçilen ofis başvuruya açık değil.");
+  assert.equal(result.office, "Seçilen ofis başvuruya açık değil.");
   assert.equal(result.email, "");
 });

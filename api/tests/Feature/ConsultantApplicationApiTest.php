@@ -80,7 +80,112 @@ class ConsultantApplicationApiTest extends TestCase
 
         $this->getJson('/api/v1/corporate?locale=de&path=/de/consultant-form')
             ->assertOk()
-            ->assertJsonPath('data.officeOptional', 'Auswählen (optional)');
+            ->assertJsonPath('data.officeOptional', 'Auswählen (optional)')
+            ->assertJsonPath('data.nationwide', 'Ganz Türkei');
+
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danisman-basvuru')
+            ->assertOk()
+            ->assertJsonPath('data.nationwide', 'Tüm Türkiye');
+
+        $this->getJson('/api/v1/corporate?locale=en&path=/en/consultant-form')
+            ->assertOk()
+            ->assertJsonPath('data.nationwide', 'All of Turkey');
+    }
+
+    public function test_a_mirrored_consultant_email_is_rejected_before_another_post(): void
+    {
+        Http::fake([
+            'http://reonix.test/*' => Http::response(['data' => ['id' => 8]], 201),
+        ]);
+
+        $this->postJson('/api/v1/consultant-applications', $this->payload())
+            ->assertCreated();
+
+        $this->postJson('/api/v1/consultant-applications', $this->payload(['email' => 'Ada@Example.com']))
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'duplicate_email')
+            ->assertJsonPath('message', 'Bu e-posta adresiyle daha önce başvuru yapılmış.')
+            ->assertJsonPath('errors.email.0', 'Bu e-posta adresiyle daha önce başvuru yapılmış.');
+
+        $this->assertSame(1, ConsultantApplication::query()->count());
+        Http::assertSentCount(1);
+    }
+
+    public function test_nationwide_true_and_false_are_forwarded(): void
+    {
+        $remoteId = 10;
+        Http::fake([
+            'http://reonix.test/*' => function () use (&$remoteId) {
+                $remoteId++;
+
+                return Http::response(['data' => ['id' => $remoteId]], 201);
+            },
+        ]);
+
+        $this->postJson('/api/v1/consultant-applications', $this->payload(['nationwide' => true]))
+            ->assertCreated();
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/consultant-applications')
+            && $request['nationwide'] === true
+            && $request['office_id'] === null);
+
+        $this->postJson('/api/v1/consultant-applications', $this->payload([
+            'email' => 'ada2@example.com',
+            'office_id' => 9,
+            'nationwide' => false,
+        ]))->assertCreated();
+
+        Http::assertSent(fn ($request) => $request['email'] === 'ada2@example.com'
+            && $request['nationwide'] === false
+            && $request['office_id'] === 9);
+    }
+
+    public function test_an_absent_nationwide_flag_is_not_sent(): void
+    {
+        Http::fake([
+            'http://reonix.test/*' => Http::response(['data' => ['id' => 12]], 201),
+        ]);
+
+        $this->postJson('/api/v1/consultant-applications', $this->payload())
+            ->assertCreated();
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/consultant-applications')
+            && ! array_key_exists('nationwide', $request->data()));
+    }
+
+    public function test_office_outside_network_is_a_visible_turkish_422(): void
+    {
+        Http::fake([
+            'http://reonix.test/*' => Http::response(['error' => 'office_outside_network'], 422),
+        ]);
+
+        $this->postJson('/api/v1/consultant-applications', $this->payload(['office_id' => 9]))
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'office_outside_network')
+            ->assertJsonPath('message', 'Seçilen ofis başvuruya açık değil.')
+            ->assertJsonPath('errors.office_id.0', 'Seçilen ofis başvuruya açık değil.');
+
+        $this->assertDatabaseCount('consultant_applications', 0);
+    }
+
+    public function test_the_office_list_drops_rows_marked_closed_and_keeps_rows_without_a_flag(): void
+    {
+        Http::fake([
+            'http://reonix.test/*' => Http::response(['data' => [
+                ['id' => 1, 'name' => 'Open'],
+                ['id' => 2, 'name' => 'Passive', 'portal_presence' => 'passive'],
+                ['id' => 3, 'name' => 'Active', 'portal_presence' => 'active'],
+                ['id' => 4, 'name' => 'Off', 'active' => false],
+                ['id' => 5, 'name' => 'On', 'active' => true],
+            ]]),
+        ]);
+
+        $ids = array_column(
+            $this->getJson('/api/v1/consultant-applications/offices')->assertOk()->json('data'),
+            'id',
+        );
+
+        $this->assertSame([1, 3, 5], $ids);
     }
 
     /**
