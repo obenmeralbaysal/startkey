@@ -23,6 +23,11 @@ class ConsultantApplicationRequest extends FormRequest
         if ($county === '' || $county === null) {
             $this->merge(['county_id' => null]);
         }
+
+        $office = $this->input('office_id');
+        if ($office === '' || $office === null) {
+            $this->merge(['office_id' => null]);
+        }
     }
 
     public function rules(): array
@@ -34,7 +39,7 @@ class ConsultantApplicationRequest extends FormRequest
             'phone' => ['required', 'string', 'max:40'],
             'city_id' => ['required', 'integer'],
             'county_id' => ['nullable', 'integer'],
-            'office_id' => ['required', 'integer'],
+            'office_id' => ['nullable', 'integer'],
             'position' => ['required', 'integer', Rule::in([2, 4, 5])],
             'notes' => ['nullable', 'string', 'max:5000'],
             'locale' => ['required', 'string', Rule::in(config('site.locales'))],

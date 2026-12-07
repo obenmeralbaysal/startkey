@@ -1,15 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { ApplicationError, ApplicationReceived } from "@/components/corporate/ApplicationReceived";
+import {
+  type ConsultantField,
+  applicationErrorMessage,
+  clearConsultantError,
+  consultantFieldErrors,
+  consultantRequestBody,
+  emptyConsultantValues,
+  patchConsultantValue,
+} from "@/components/corporate/consultant-form";
 import { Breadcrumb } from "@/components/corporate/Breadcrumb";
 import { CaptchaNotice } from "@/components/forms/CaptchaNotice";
+import { bindIntlPhones, destroyIntlPhone, readPhoneNumber } from "@/components/forms/bindIntlPhones";
 import { publicFormStatus } from "@/content/public-form-status";
 import type { CorporatePayload } from "@/lib/corporate";
 import { executeRecaptchaV3Action } from "@/lib/recaptcha-v3";
 import type { Locale } from "@/lib/locales";
 
 type ConsultantData = Extract<CorporatePayload, { kind: "consultant-application" }>;
+
+const chooseLabel: Record<Locale, string> = {
+  tr: "Seçiniz",
+  en: "Select",
+  de: "Wählen",
+};
 
 export function ConsultantApplicationPage({ data, locale }: { data: ConsultantData; locale: Locale }) {
   useEffect(() => {
@@ -28,7 +45,6 @@ export function ConsultantApplicationPage({ data, locale }: { data: ConsultantDa
       }
     });
 
-    // Reference `scrollToForm()`: the form lands 230px below the top of the window.
     const scrollToForm = () => {
       const form = document.getElementById("form");
       if (!form) return;
@@ -58,14 +74,16 @@ export function ConsultantApplicationPage({ data, locale }: { data: ConsultantDa
 }
 
 function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale }) {
-  const messages = publicFormStatus[locale].franchise;
-  const choose = "Seçiniz";
+  const messages = publicFormStatus[locale].consultant;
+  const choose = chooseLabel[locale];
+  const phoneRef = useRef<HTMLInputElement>(null);
   const [cities, setCities] = useState<{ id: string; text: string }[]>([]);
   const [counties, setCounties] = useState<{ id: string; text: string }[]>([]);
   const [offices, setOffices] = useState<{ id: number; name: string }[]>([]);
-  const [cityId, setCityId] = useState("");
+  const [values, setValues] = useState(emptyConsultantValues);
   const [submitting, setSubmitting] = useState(false);
-  const [status, setStatus] = useState<{ kind: "success" | "error"; message: string } | null>(null);
+  const [accepted, setAccepted] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [captchaError, setCaptchaError] = useState("");
 
@@ -81,28 +99,32 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
   }, [locale]);
 
   useEffect(() => {
-    if (!cityId) {
+    if (!values.OfficeCityId) {
       setCounties([]);
       return;
     }
-    fetch(`/api/v1/lookups/counties?locale=${locale}&cityId=${encodeURIComponent(cityId)}`)
+    fetch(`/api/v1/lookups/counties?locale=${locale}&cityId=${encodeURIComponent(values.OfficeCityId)}`)
       .then((response) => response.json())
       .then((body) => setCounties((body.items ?? []).filter((item: { id: string }) => item.id !== "")))
       .catch(() => setCounties([]));
-  }, [cityId, locale]);
+  }, [values.OfficeCityId, locale]);
+
+  function setField(field: ConsultantField, value: string) {
+    setValues((current) => patchConsultantValue(current, field, value));
+    setFieldErrors((current) => {
+      const next = clearConsultantError(current, field);
+      return field === "OfficeCityId" ? clearConsultantError(next, "OfficeCountyId") : next;
+    });
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const nextErrors: Record<string, string> = {};
-    for (const field of ["FirstName", "LastName", "Email", "Phone", "OfficeCityId", "OfficeId", "AppealTypeId"]) {
-      if (!String(formData.get(field) ?? "").trim()) {
-        nextErrors[field] = data.required[field] ?? "";
-      }
-    }
+    const phone = readPhoneNumber(phoneRef.current) || values.Phone;
+    const nextValues = { ...values, Phone: phone };
+    const nextErrors = consultantFieldErrors(nextValues, data.required);
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
+      setStatus(messages.invalid);
       return;
     }
     let captchaToken: string | null = null;
@@ -113,58 +135,48 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
       return;
     }
     setCaptchaError("");
-
     setSubmitting(true);
     setStatus(null);
+    setFieldErrors({});
     try {
       const response = await fetch("/api/v1/consultant-applications", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          first_name: formData.get("FirstName"),
-          last_name: formData.get("LastName"),
-          email: formData.get("Email"),
-          phone: formData.get("Phone"),
-          city_id: Number(formData.get("OfficeCityId")),
-          county_id: formData.get("OfficeCountyId") ? Number(formData.get("OfficeCountyId")) : null,
-          office_id: Number(formData.get("OfficeId")),
-          position: Number(formData.get("AppealTypeId")),
-          notes: formData.get("Notes"),
-          locale,
-          captcha_token: captchaToken,
-        }),
+        body: JSON.stringify(consultantRequestBody(nextValues, locale, captchaToken)),
       });
       if (response.status === 201) {
-        setStatus({ kind: "success", message: messages.success });
-        form.reset();
+        setAccepted(true);
         return;
       }
       const body = await response.json().catch(() => ({}));
-      setStatus({
-        kind: "error",
-        message: response.status === 429 ? messages.throttled : body.message || messages.failed,
-      });
+      const error = applicationErrorMessage(response.status, body, messages);
+      setStatus(error.message);
+      if (error.email) setFieldErrors({ Email: error.email });
+    } catch {
+      setStatus(messages.failed);
     } finally {
       setSubmitting(false);
     }
   }
 
+  if (accepted) {
+    return <ApplicationReceived message={messages.success} />;
+  }
+
   return (
-    <form className="block sk-filter-form" id="form" noValidate onSubmit={handleSubmit}>
-      {status ? <p className={status.kind === "success" ? "text-success" : "text-danger"}>{status.message}</p> : null}
+    <form className="block sk-filter-form" id="form" data-consultant-form="" noValidate onSubmit={handleSubmit}>
+      {status ? <ApplicationError message={status} /> : null}
       <div className="flex flex-wrap mx-[calc(-12px*var(--sk-scale,1))] [&>div]:box-border [&>div]:px-[calc(12px*var(--sk-scale,1))]">
-        <Field id="FirstName" name="FirstName" placeholder={data.placeholders.FirstName} error={fieldErrors.FirstName} required={data.required.FirstName} />
-        <Field id="LastName" name="LastName" placeholder={data.placeholders.LastName} error={fieldErrors.LastName} required={data.required.LastName} />
-        <Field id="Email" name="Email" type="email" placeholder={data.placeholders.Email} error={fieldErrors.Email} required={data.required.Email} />
-        <Field id="Phone" name="Phone" type="tel" error={fieldErrors.Phone} required={data.required.Phone} />
+        <Field id="FirstName" name="FirstName" placeholder={data.placeholders.FirstName} error={fieldErrors.FirstName} required={data.required.FirstName} value={values.FirstName} onChange={(value) => setField("FirstName", value)} />
+        <Field id="LastName" name="LastName" placeholder={data.placeholders.LastName} error={fieldErrors.LastName} required={data.required.LastName} value={values.LastName} onChange={(value) => setField("LastName", value)} />
+        <Field id="Email" name="Email" type="email" placeholder={data.placeholders.Email} error={fieldErrors.Email} required={data.required.Email} value={values.Email} onChange={(value) => setField("Email", value)} />
+        <PhoneField
+          error={fieldErrors.Phone}
+          inputRef={phoneRef}
+          placeholder={data.placeholders.Phone}
+        />
         <div className="mb-[calc(20px*var(--sk-scale,1))] w-full md:w-1/3">
-          <select
-            id="OfficeCityId"
-            name="OfficeCityId"
-            className=""
-            value={cityId}
-            onChange={(event) => setCityId(event.target.value)}
-          >
+          <select id="OfficeCityId" name="OfficeCityId" className="sk-field" value={values.OfficeCityId} onChange={(event) => setField("OfficeCityId", event.target.value)}>
             <option value="">{choose}</option>
             {cities.filter((city) => city.id !== "").map((city) => (
               <option key={city.id} value={city.id}>{city.text}</option>
@@ -173,24 +185,24 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
           <span className="text-brand">{fieldErrors.OfficeCityId}</span>
         </div>
         <div className="mb-[calc(20px*var(--sk-scale,1))] w-full md:w-1/3">
-          <select id="OfficeCountyId" name="OfficeCountyId" key={cityId} defaultValue="">
+          <select id="OfficeCountyId" name="OfficeCountyId" className="sk-field" value={values.OfficeCountyId} onChange={(event) => setField("OfficeCountyId", event.target.value)}>
             <option value="">{choose}</option>
             {counties.map((county) => (
               <option key={county.id} value={county.id}>{county.text}</option>
             ))}
           </select>
+          <span className="text-brand">{fieldErrors.OfficeCountyId}</span>
         </div>
         <div className="mb-[calc(20px*var(--sk-scale,1))] w-full md:w-1/3">
-          <select id="OfficeId" name="OfficeId" className="" defaultValue="">
-            <option value="">{choose}</option>
+          <select id="OfficeId" name="OfficeId" className="sk-field" value={values.OfficeId} onChange={(event) => setField("OfficeId", event.target.value)}>
+            <option value="">{data.officeOptional}</option>
             {offices.map((office) => (
               <option key={office.id} value={office.id}>{office.name}</option>
             ))}
           </select>
-          <span className="text-brand">{fieldErrors.OfficeId}</span>
         </div>
         <div className="mb-[calc(20px*var(--sk-scale,1))] w-full md:w-1/3">
-          <select id="AppealTypeId" name="AppealTypeId" className="" defaultValue="">
+          <select id="AppealTypeId" name="AppealTypeId" className="sk-field" value={values.AppealTypeId} onChange={(event) => setField("AppealTypeId", event.target.value)}>
             <option value="">{choose}</option>
             {data.positions.map((position) => (
               <option key={position.value} value={position.value}>{position.label}</option>
@@ -199,7 +211,7 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
           <span className="text-brand">{fieldErrors.AppealTypeId}</span>
         </div>
         <div className="mb-[calc(20px*var(--sk-scale,1))] w-full">
-          <textarea id="Notes" name="Notes" rows={3} placeholder={data.placeholders.Notes} />
+          <textarea id="Notes" name="Notes" rows={3} placeholder={data.placeholders.Notes} value={values.Notes} onChange={(event) => setField("Notes", event.target.value)} />
         </div>
       </div>
       {captchaError ? (
@@ -213,24 +225,74 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
   );
 }
 
+function PhoneField({
+  error,
+  placeholder,
+  inputRef,
+}: {
+  error?: string;
+  placeholder?: string;
+  inputRef: React.MutableRefObject<HTMLInputElement | null>;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const input = document.createElement("input");
+    input.type = "tel";
+    input.id = "Phone";
+    input.name = "Phone";
+    input.placeholder = placeholder ?? "";
+    input.dataset.skOwnedPhone = "1";
+    host.appendChild(input);
+    inputRef.current = input;
+    bindIntlPhones(host);
+    return () => {
+      destroyIntlPhone(input);
+      inputRef.current = null;
+      host.replaceChildren();
+    };
+  }, [inputRef, placeholder]);
+
+  return (
+    <div className="mb-[calc(20px*var(--sk-scale,1))] w-full md:w-1/3">
+      <div ref={hostRef} />
+      <span className="text-brand">{error}</span>
+    </div>
+  );
+}
+
 function Field({
   id,
   name,
   placeholder,
   error,
   required,
+  value,
+  onChange,
   type = "text",
 }: {
   id: string;
   name: string;
   placeholder?: string;
   error?: string;
-  required: string;
+  required?: string;
+  value: string;
+  onChange: (value: string) => void;
   type?: string;
 }) {
   return (
     <div className="mb-[calc(20px*var(--sk-scale,1))] w-full md:w-1/3">
-      <input id={id} name={name} type={type} placeholder={placeholder} data-val-required={required} defaultValue="" />
+      <input
+        id={id}
+        name={name}
+        type={type}
+        placeholder={placeholder}
+        data-val-required={required}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
       <span className="text-brand">{error}</span>
     </div>
   );

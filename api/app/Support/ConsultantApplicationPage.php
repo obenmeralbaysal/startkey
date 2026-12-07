@@ -22,6 +22,7 @@ class ConsultantApplicationPage
             'placeholders' => $copy['placeholders'],
             'required' => $copy['required'],
             'positions' => $copy['positions'],
+            'officeOptional' => $copy['officeOptional'],
             'submitLabel' => $copy['submitLabel'],
             'captchaError' => $copy['captchaError'],
             'bodyHtml' => $copy['bodyHtml'],
@@ -49,7 +50,6 @@ class ConsultantApplicationPage
             'Email' => 'E-posta zorunludur.',
             'Phone' => 'Telefon zorunludur.',
             'OfficeCityId' => 'Çalışmak istediğiniz il zorunludur.',
-            'OfficeId' => 'Ofis zorunludur.',
             'AppealTypeId' => 'Çalışmak istediğiniz pozisyon zorunludur.',
         ];
 
@@ -59,6 +59,7 @@ class ConsultantApplicationPage
                 'formHeading' => 'Danışman Başvurusu',
                 'metaTitle' => 'Startkey Türkiye | Danışman Başvuru Formu',
                 'home' => 'Anasayfa',
+                'officeOptional' => 'Seçiniz (isteğe bağlı)',
                 'submitLabel' => 'Başvuruyu Gönder',
                 'captchaError' => 'Doğrulama zorunludur.',
                 'placeholders' => [
@@ -79,6 +80,7 @@ class ConsultantApplicationPage
                 'formHeading' => 'Consultant Application',
                 'metaTitle' => '| Consultant Application Form',
                 'home' => 'Home',
+                'officeOptional' => 'Select (optional)',
                 'submitLabel' => 'Send Application',
                 'captchaError' => 'Verification is required.',
                 'placeholders' => [
@@ -99,6 +101,7 @@ class ConsultantApplicationPage
                 'formHeading' => 'Beraterbewerbung',
                 'metaTitle' => '| Beraterantragsformular',
                 'home' => 'Startseite',
+                'officeOptional' => 'Auswählen (optional)',
                 'submitLabel' => 'Senden Sie die Bewerbung',
                 'captchaError' => 'Verifizierung ist erforderlich.',
                 'placeholders' => [

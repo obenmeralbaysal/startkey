@@ -155,13 +155,68 @@ class FooterApiTest extends TestCase
         $this->assertSame(5, FranchiseApplication::query()->count());
     }
 
+    public function test_franchise_duplicate_email_from_reonix_is_a_turkish_422(): void
+    {
+        $this->seedFranchiseLookups();
+        Http::fake([
+            'http://reonix.test/*' => Http::response(['error' => 'duplicate_email'], 422),
+        ]);
+
+        $this->postJson('/api/v1/franchise/applications', $this->franchisePayload('ada@example.com'))
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'duplicate_email')
+            ->assertJsonPath('message', 'Bu e-posta adresiyle daha önce başvuru yapılmış.')
+            ->assertJsonPath('errors.email.0', 'Bu e-posta adresiyle daha önce başvuru yapılmış.');
+
+        $this->assertDatabaseCount('franchise_applications', 0);
+    }
+
+    public function test_franchise_unknown_reonix_error_falls_back_to_the_generic_message(): void
+    {
+        $this->seedFranchiseLookups();
+        Http::fake([
+            'http://reonix.test/*' => Http::response(['error' => 'not_a_known_code'], 422),
+        ]);
+
+        $this->postJson('/api/v1/franchise/applications', $this->franchisePayload('ada@example.com'))
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.')
+            ->assertJsonPath('code', 'not_a_known_code');
+    }
+
+    public function test_a_mirrored_franchise_email_is_rejected_before_another_post(): void
+    {
+        $this->fakeReonix();
+        $this->postJson('/api/v1/franchise/applications', $this->franchisePayload('ada@example.com'))
+            ->assertCreated();
+
+        $this->postJson('/api/v1/franchise/applications', $this->franchisePayload('Ada@Example.com'))
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'duplicate_email')
+            ->assertJsonPath('message', 'Bu e-posta adresiyle daha önce başvuru yapılmış.');
+
+        $this->assertSame(1, FranchiseApplication::query()->count());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function franchisePayload(string $email): array
+    {
+        return [
+            'first_name' => 'Ada',
+            'last_name' => 'Yilmaz',
+            'email' => $email,
+            'phone' => '+905550000000',
+            'city_id' => 35,
+            'county_id' => 1,
+            'locale' => 'tr',
+        ];
+    }
+
     private function fakeReonix(): void
     {
-        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
-        $city = LookupItem::query()->create(['group' => 'cities', 'external_id' => '35', 'position' => 1]);
-        $city->translations()->create(['locale' => 'tr', 'label' => 'İzmir']);
-        $county = LookupItem::query()->create(['group' => 'counties', 'external_id' => '1', 'position' => 1]);
-        $county->translations()->create(['locale' => 'tr', 'label' => 'Konak']);
+        $this->seedFranchiseLookups();
         $reonixId = 8;
         Http::fake([
             'http://reonix.test/*' => function () use (&$reonixId) {
@@ -170,5 +225,14 @@ class FooterApiTest extends TestCase
                 return Http::response(['data' => ['id' => $reonixId]], 201);
             },
         ]);
+    }
+
+    private function seedFranchiseLookups(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        $city = LookupItem::query()->create(['group' => 'cities', 'external_id' => '35', 'position' => 1]);
+        $city->translations()->create(['locale' => 'tr', 'label' => 'İzmir']);
+        $county = LookupItem::query()->create(['group' => 'counties', 'external_id' => '1', 'position' => 1]);
+        $county->translations()->create(['locale' => 'tr', 'label' => 'Konak']);
     }
 }

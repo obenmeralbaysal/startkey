@@ -68,5 +68,6 @@ return [
         'office_open_failed' => 'The office could not be opened. Please try again.',
         'owner_incomplete' => 'To add an owner, enter first name, last name and email.',
         'limit_pending' => 'A request for this limit is already waiting.',
+        'duplicate_email' => 'An application has already been submitted with this email address.',
     ],
 ];

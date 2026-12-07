@@ -47,18 +47,23 @@ class FranchiseApplicationController extends Controller
 
         $first = trim($request->string('first_name')->value());
         $last = trim($request->string('last_name')->value());
+        $email = mb_strtolower(trim($request->string('email')->value()));
+
+        if (FranchiseApplication::query()->whereRaw('lower(email) = ?', [$email])->exists()) {
+            return $this->rejected('duplicate_email');
+        }
 
         try {
             $remote = $this->reonix->post('applications', [
                 'applicant_name' => trim($first.' '.$last),
                 'phone' => trim($request->string('phone')->value()),
-                'email' => mb_strtolower(trim($request->string('email')->value())),
+                'email' => $email,
                 'city' => $city,
                 'district' => $district,
                 'notes' => $request->input('notes') ?: null,
             ]);
         } catch (ReonixException $e) {
-            return response()->json(['message' => $this->message($e->error)], 422);
+            return $this->rejected($e->error);
         }
 
         $record = FranchiseApplication::query()->create([
@@ -66,7 +71,7 @@ class FranchiseApplicationController extends Controller
             'locale' => $locale,
             'first_name' => $first,
             'last_name' => $last,
-            'email' => mb_strtolower(trim($request->string('email')->value())),
+            'email' => $email,
             'phone' => trim($request->string('phone')->value()),
             'city_id' => $request->integer('city_id'),
             'county_id' => $request->integer('county_id'),
@@ -80,6 +85,17 @@ class FranchiseApplicationController extends Controller
         ]);
 
         return response()->json(['data' => ['id' => $record->id]], 201);
+    }
+
+    private function rejected(string $error): JsonResponse
+    {
+        $message = $this->message($error);
+        $body = ['message' => $message, 'code' => $error];
+        if ($error === 'duplicate_email') {
+            $body['errors'] = ['email' => [$message]];
+        }
+
+        return response()->json($body, 422);
     }
 
     private function message(string $error): string

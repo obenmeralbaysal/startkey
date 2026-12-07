@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { ApplicationError, ApplicationReceived } from "@/components/corporate/ApplicationReceived";
+import { applicationErrorMessage } from "@/components/corporate/consultant-form";
 import { Breadcrumb } from "@/components/corporate/Breadcrumb";
 import { CaptchaNotice } from "@/components/forms/CaptchaNotice";
 import { publicFormStatus } from "@/content/public-form-status";
@@ -65,14 +67,14 @@ export function FranchisePage({ data, locale }: { data: FranchiseData; locale: L
 function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }) {
   const messages = publicFormStatus[locale].franchise;
   const [submitting, setSubmitting] = useState(false);
-  const [status, setStatus] = useState<{ kind: "success" | "error"; message: string } | null>(null);
+  const [accepted, setAccepted] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [captchaError, setCaptchaError] = useState("");
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const formData = new FormData(form);
+    const formData = new FormData(event.currentTarget);
 
     let captchaToken: string | null = null;
     try {
@@ -92,6 +94,7 @@ function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }
     }
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
+      setStatus(messages.invalid);
       return;
     }
 
@@ -117,27 +120,27 @@ function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }
       });
 
       if (response.status === 201) {
-        setStatus({ kind: "success", message: messages.success });
-        form.reset();
+        setAccepted(true);
         return;
       }
-      if (response.status === 422) {
-        setStatus({ kind: "error", message: messages.invalid });
-        return;
-      }
-      if (response.status === 429) {
-        setStatus({ kind: "error", message: messages.throttled });
-        return;
-      }
-      setStatus({ kind: "error", message: messages.failed });
+      const body = await response.json().catch(() => ({}));
+      const error = applicationErrorMessage(response.status, body, messages);
+      setStatus(error.message);
+      if (error.email) setFieldErrors({ Email: error.email });
     } catch {
-      setStatus({ kind: "error", message: messages.failed });
+      setStatus(messages.failed);
     } finally {
       setSubmitting(false);
     }
   }
 
+  if (accepted) {
+    return <ApplicationReceived message={messages.success} />;
+  }
+
   return (
+    <>
+      {status ? <ApplicationError message={status} /> : null}
     <form method="post" id="form" className="block sk-filter-form" action={data.urlPath} onSubmit={handleSubmit}>
       <div className="sk-form-row flex flex-wrap">
         <div className="w-full md:w-1/3 mb-[calc(15px*var(--sk-scale,1))]">
@@ -262,11 +265,7 @@ function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }
           </div>
         </div>
       </div>
-      {status ? (
-        <div className={`mt-20 ${status.kind === "success" ? "text-success" : "text-danger"}`} role="status">
-          {status.message}
-        </div>
-      ) : null}
     </form>
+    </>
   );
 }
