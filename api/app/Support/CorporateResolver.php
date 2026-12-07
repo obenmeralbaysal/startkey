@@ -456,10 +456,23 @@ class CorporateResolver
         $formAction = $sidebar['formAction'] ?? $list->pager_base ?: $list->url_path;
         $queryString = $this->listingQueryString($filters);
 
+        $breadcrumb = is_array($list->breadcrumb) ? $list->breadcrumb : ['heading' => $list->heading, 'trail' => []];
+        if (! is_array($breadcrumb['trail'] ?? null) || $breadcrumb['trail'] === []) {
+            $home = $this->listingListDefaults($locale);
+            $heading = (string) ($breadcrumb['heading'] ?? $list->heading);
+            $breadcrumb = [
+                'heading' => $heading,
+                'trail' => [
+                    ['href' => $home['homeHref'], 'label' => $home['homeLabel']],
+                    ['href' => null, 'label' => $heading],
+                ],
+            ];
+        }
+
         return [
             'kind' => 'listing-list',
             'heading' => $list->heading,
-            'breadcrumb' => $list->breadcrumb ?? ['heading' => $list->heading, 'trail' => []],
+            'breadcrumb' => $breadcrumb,
             'meta' => $list->meta ?? [],
             'filter' => [
                 'action' => $formAction,
@@ -1698,6 +1711,18 @@ class CorporateResolver
         };
     }
 
+    /**
+     * @return array{homeHref: string, homeLabel: string}
+     */
+    private function listingListDefaults(string $locale): array
+    {
+        return match ($locale) {
+            'en' => ['homeHref' => '/en', 'homeLabel' => 'Home'],
+            'de' => ['homeHref' => '/de', 'homeLabel' => 'Startseite'],
+            default => ['homeHref' => '/', 'homeLabel' => 'Anasayfa'],
+        };
+    }
+
     private function listingFoundTemplate(string $locale): string
     {
         return match ($locale) {
@@ -1912,11 +1937,18 @@ class CorporateResolver
         };
         $title = $locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading;
         $chrome = $this->listingFilterChrome($locale);
+        $home = $this->listingListDefaults($locale);
 
         return [
             'kind' => 'listing-list',
             'heading' => $heading,
-            'breadcrumb' => ['heading' => $heading, 'trail' => []],
+            'breadcrumb' => [
+                'heading' => $heading,
+                'trail' => [
+                    ['href' => $home['homeHref'], 'label' => $home['homeLabel']],
+                    ['href' => null, 'label' => $heading],
+                ],
+            ],
             'meta' => ['title' => $title],
             'filter' => [
                 'action' => $canonical,

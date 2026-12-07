@@ -110,7 +110,7 @@ export function PersonDetail({ data }: { data: Extract<CorporatePayload, { kind:
                       {data.social.map((item) => (
                         <li key={`${item.network}-${item.href}`}>
                           <a href={item.href} target="_blank" rel="noopener noreferrer" className={item.network}>
-                            <i className={`ri-${item.network}-fill`} />
+                            <i className={item.network === "twitter" ? "ri-twitter-x-fill" : `ri-${item.network}-fill`} />
                           </a>
                         </li>
                       ))}

@@ -25,7 +25,7 @@ export function ChampionsPage({ data }: { data: Extract<CorporatePayload, { kind
             </div>
             <section>
               <div className="container mb-[calc(40px*var(--sk-scale,1))]">
-                <div className="sk-photo-grid">
+                <div className="sk-champions-grid">
                   {group.photos.map((photo) => (
                     <div className="photo" key={photo}>
                       <a data-fslightbox="gallery" data-type="image" href={photo}>

@@ -670,7 +670,7 @@
         ]
       }
     ],
-    "copyrightHtml": "<i class=\"ri-copyright-line\"></i> 2026<span> STARTKEY</span> All rights reserved.&#xD;&#xA; <br /> CRM &amp; MLS Service Provider <a href=\"https://re-os.com\" target=\"_blank\"> <img src=\"/img/logos/reos-logo-white-min.png\" alt=\"Re-os\" style=\"width: 55px; margin-left: 15px; cursor: pointer;\"> </a>",
+    "copyrightHtml": "<i class=\"ri-copyright-line\"></i> 2026<span> STARTKEY</span> All rights reserved.",
     "mapEmbedUrl": "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d199854.60961321724!2d26.760248386718764!3d38.4939115!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x14bbd9ea0dd249b5%3A0x8f08a0dcefd1fc09!2sStartkey%20%7C%20T%C3%BCrkiye'nin%20Gayrimenkul%20Markas%C4%B1!5e0!3m2!1str!2str!4v1705257766039!5m2!1str!2str",
     "mapLink": "https://maps.app.goo.gl/9idmLMGy95nsj4WK8",
     "social": [
@@ -679,7 +679,7 @@
         "href": "https://www.facebook.com/StartkeyEmlak/"
       },
       {
-        "icon": "ri-twitter-fill",
+        "icon": "ri-twitter-x-fill",
         "href": "https://twitter.com/startkeyemlak"
       },
       {

@@ -614,7 +614,7 @@ ri-building-2-fill
 ri-facebook-fill
 ri-instagram-fill
 ri-linkedin-fill
-ri-twitter-fill
+ri-twitter-x-fill
 ri-whatsapp-fill
 right-6
 rounded-[calc(5px*var(--sk-scale,1))]
