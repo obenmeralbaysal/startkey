@@ -9,6 +9,14 @@ use Illuminate\Support\Facades\Http;
 class ReonixClient
 {
     private static ?Client $http = null;
+
+    public static function userAgent(): string
+    {
+        $agent = trim((string) config('reonix.user_agent'));
+
+        return $agent !== '' ? $agent : 'StartKey/1.0';
+    }
+
     public function get(string $path, array $data = [], ?string $token = null): array
     {
         return $this->send('get', $path, $data, $token);
@@ -107,13 +115,17 @@ class ReonixClient
 
     private function pending(int $timeout): PendingRequest
     {
-        $pending = Http::acceptJson()->connectTimeout(3)->timeout($timeout);
+        $pending = Http::acceptJson()
+            ->withUserAgent(self::userAgent())
+            ->connectTimeout(3)
+            ->timeout($timeout);
         if (app()->runningUnitTests()) {
             return $pending;
         }
 
         self::$http ??= new Client([
             'http_errors' => false,
+            'headers' => ['User-Agent' => self::userAgent()],
             'connect_timeout' => 3,
             'curl' => [
                 CURLOPT_TCP_KEEPALIVE => 1,
