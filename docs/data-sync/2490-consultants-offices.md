@@ -167,7 +167,7 @@ Count: 101. Reference id is the id in the original URL `/tr/danismanlar/{id}/`. 
 
 ## Departed consultants
 
-Count: 90. These names are on https://startkey.sinapp.com.tr and not on the original list. The id is the id in the test-site URL. That id is the Reonix user id, not the original external id. Office name is the `location` field on the test-site card.
+Count: 87. These names are on https://startkey.sinapp.com.tr and not on the original list. The id is the id in the test-site URL. That id is the Reonix user id, not the original external id. Office name is the `location` field on the test-site card. Oben Test Broker, Oben Test Danışman, and Portal Test stay published. They are not in this table or in the unpublish body.
 
 | Test-site id | Name | Office |
 | --- | --- | --- |
@@ -221,14 +221,11 @@ Count: 90. These names are on https://startkey.sinapp.com.tr and not on the orig
 | 2738 | Nezih Çarpıkoğlu | Pera |
 | 2741 | Nihan Atmaca | Puzzle |
 | 2749 | Niyazi Saraç | İlke |
-| 3247 | Oben Test Broker | Ref |
-| 3248 | Oben Test Danışman | Ref |
 | 2768 | Onur Öztürk | Yalı 2 |
 | 2772 | Orçun Uluz | Artı |
 | 2780 | Ozan Güncü | Macro |
 | 2761 | Oğulcan Sevim | Premium |
 | 2763 | Oğuzhan Alpay | Sembol |
-| 1075 | Portal Test | 1872 |
 | 2820 | Pınar Barım | Akın |
 | 2825 | Rasim Çavuş | İlke |
 | 2838 | Savaş Aldemir | Casa |
@@ -350,14 +347,11 @@ Portal key, same as the import. Body:
     2738,
     2741,
     2749,
-    3247,
-    3248,
     2768,
     2772,
     2780,
     2761,
     2763,
-    1075,
     2820,
     2825,
     2838,

@@ -1,5 +1,6 @@
 ## [2026-12-07]
 
+- **[Content]**: 2490 yayından kaldırma listesinden üç test hesabı çıkarıldı. Danışman sayısı 87. #2495
 - **[Bugfix]**: Footer’daki «CRM & MLS Servis Sağlayıcısı» satırı kalktı. İletişim çalışma saatleri beyaz. Portföy başlığı diğer sayfalarla aynı koyu görselde. Şampiyon fotoğrafları üç eşit sütunda tam genişlikte. Sosyal ikon X. Haber listesinin TR başlığı «Medyada Biz». #2490
 - **[Content]**: Yönetim kadrosuna Melisa Aracı eklendi. Şampiyonlar Ekim ve III. çeyrek. Yeni duyurular, blog 40. sayı ve eğitim 387 seed’e alındı. Danışman ve ofis fark listesi yazıldı. TEST adımları `docs/data-sync/2490-content.md` ve `docs/data-sync/2490-consultants-offices.md`. #2490
 - **[Bugfix]**: Üst şerit yalnız yayımlanmış ve tarihi geçmemiş eğitimleri sayar; metin «yaklaşan N eğitim/seminer bulunuyor detaylar için tıklayınız.» olur ve sayı sıfırsa gizlenir. #2486
