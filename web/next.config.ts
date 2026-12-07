@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { portfolioRedirects } from "./src/lib/portfolio-redirects";
+
 const apiBaseUrl = process.env.API_BASE_URL ?? "http://nginx";
 
 /**
@@ -42,6 +44,10 @@ const nextConfig: NextConfig = {
   // cannot handle it, so every request is treated that way and the document is
   // rendered in one piece, exactly as the reference serves it.
   htmlLimitedBots: /.*/,
+
+  async redirects() {
+    return portfolioRedirects;
+  },
 
   async rewrites() {
     return [

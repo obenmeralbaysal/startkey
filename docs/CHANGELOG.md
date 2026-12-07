@@ -1,5 +1,6 @@
 ## [2026-12-07]
 
+- **[Bugfix]**: Katalog içe aktarma, dolu süreç ortamını ve dolu `.env` değerlerini boş bir sonraki değerin ezmesine izin vermez. Dosya sırası kök `.env`, sonra `api/.env`; son dolu değer kalır. Reonix çağrıları `StartKey/1.0` User-Agent gönderir; `REONIX_USER_AGENT` ile değiştirilebilir. `/portfoyler` ve `/{tr,en,de}/portfoyler` kalıcı olarak `/portfoy` yoluna gider. Sorgu dizesi durur.
 - **[Content]**: Site X ikonu `https://x.com/startkeyemlak` adresine gider. #2495
 - **[Bugfix]**: Danışman başvurusunda aynı e-posta 422 ve `duplicate_email` döner; mesaj formun üstünde ve E-posta alanındadır. Ofis listesi `portal_presence` veya `active` taşıyan satırlarda yalnız açık ofisleri gösterir. `office_outside_network` ofis alanında görünür. Ofis seçimindeki «Tüm Türkiye» `nationwide: true` ve boş `office_id` gönderir; boş seçim `nationwide: false` gönderir. #2495
 - **[Content]**: 2490 yayından kaldırma listesinden üç test hesabı çıkarıldı. Danışman sayısı 87. #2495
