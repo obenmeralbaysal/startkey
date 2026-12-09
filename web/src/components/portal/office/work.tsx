@@ -47,6 +47,7 @@ import {
   classifySahibindenImportFailure,
   parseSahibindenListing,
   portfolioDraftFromImport,
+  sahibindenApplyBody,
   SAHIBINDEN_IMPORT_ERROR_TEXT,
   type PortfolioImportDraft,
   type SahibindenImportError,
@@ -516,6 +517,26 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
     }
     setPortfolioId(id);
     setInvalid(null);
+    const apply = draft
+      ? sahibindenApplyBody({
+          ...draft,
+          title,
+          contactId,
+          categoryId,
+          type,
+          price,
+          cityId: city,
+          districtId: district,
+          neighborhoodId: neighborhood,
+        })
+      : null;
+    if (apply) {
+      try {
+        await officeCall(`portfolios/${id}/import/sahibinden/apply`, officeId, { method: "POST", body: apply });
+      } catch (error) {
+        notice(`İlan alanları işlenirken hata: ${error instanceof Error ? error.message : manual.missing}`);
+      }
+    }
     return id;
   }
 
