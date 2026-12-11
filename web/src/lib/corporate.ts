@@ -268,6 +268,8 @@ export type CorporatePayload =
       filter: ListingFilterData;
       foundLabel: string;
       emptyLabel?: string;
+      filteredEmpty?: boolean;
+      clearFiltersLabel?: string;
       items: ListingCardData[];
       hasResults: boolean;
       pagination: {
@@ -547,6 +549,9 @@ export interface ListingFilterData {
   sortOptions: { value: string; label: string }[];
   bindUrls: Record<string, string>;
   values: Record<string, string | string[]>;
+  clearLabel?: string;
+  /** False when the catalogue has no neighbourhood text; the Mahalle field stays hidden. */
+  showDistricts?: boolean;
 }
 
 export async function fetchCorporatePage(

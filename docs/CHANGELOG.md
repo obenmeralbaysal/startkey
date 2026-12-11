@@ -1,3 +1,7 @@
+## [2026-12-11]
+
+- **[Bugfix]**: Portföy listesi katalog satırında il, tip, durum, fiyat, m², ilçe, mahalle, ofis, danışman ve para birimi filtrelerini uygular. İl plaka kodundan il adına çözülür; `address_detail` içindeki il de sayılır. Tarih sıralaması `published_at`, `created_at`, `updated_at` sırasını kullanır. Anasayfa şehir kartları plaka ile `/portfoy?FilterDTO.CityId=` üretir. Ofis ve danışman araması anasayfadaki il/ilçe kimliğini ada çevirir. Para birimi listesi katalogdan gelir; mahalle verisi yoksa Mahalle alanı gizlenir. Filtreli boş sonuçta «Aramanızla eşleşen portföy bulunamadı.» ve «Filtreleri temizle» gösterilir. #2523
+
 ## [2026-12-07]
 
 - **[Bugfix]**: Katalog içe aktarma, dolu süreç ortamını ve dolu `.env` değerlerini boş bir sonraki değerin ezmesine izin vermez. Dosya sırası kök `.env`, sonra `api/.env`; son dolu değer kalır. Reonix çağrıları `StartKey/1.0` User-Agent gönderir; `REONIX_USER_AGENT` ile değiştirilebilir. `/portfoyler` ve `/{tr,en,de}/portfoyler` kalıcı olarak `/portfoy` yoluna gider. Sorgu dizesi durur.

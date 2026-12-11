@@ -7,8 +7,10 @@ use App\Models\PopularCity;
 use App\Models\PropertyTranslation;
 use App\Models\SiteStat;
 use App\Services\ReonixCatalogue;
+use App\Support\CatalogueListingFilters;
 use App\Support\Locale;
 use App\Support\MediaPath;
+use App\Support\ProvincePlates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -207,23 +209,28 @@ class HomepageController extends Controller
     {
         $cities = [];
         foreach ($rows as $row) {
-            $id = (int) ($row['city_id'] ?? 0);
-            $name = trim((string) ($row['city'] ?? ''));
-            if ($id < 1 || $name === '') {
+            if (! is_array($row)) {
                 continue;
             }
-            if (! isset($cities[$id])) {
-                $cities[$id] = [
-                    'id' => $id,
-                    'plate' => trim((string) ($row['plate_code'] ?? '')),
-                    'name' => $name,
+            $place = CatalogueListingFilters::province($row);
+            $plate = ltrim($place['plate'], '0');
+            $name = $place['name'];
+            if ($plate === '' || $name === '') {
+                continue;
+            }
+            $canonical = ProvincePlates::name($plate) ?? $name;
+            if (! isset($cities[$plate])) {
+                $cities[$plate] = [
+                    'id' => $plate,
+                    'plate' => $plate,
+                    'name' => $canonical,
                     'count' => 0,
                     'image' => '',
                 ];
             }
-            $cities[$id]['count']++;
-            if ($cities[$id]['image'] === '' && (int) ($row['image_count'] ?? 0) > 0 && (int) ($row['id'] ?? 0) > 0) {
-                $cities[$id]['image'] = '/api/v1/catalogue/media/portfolios/'.(int) $row['id'];
+            $cities[$plate]['count']++;
+            if ($cities[$plate]['image'] === '' && (int) ($row['image_count'] ?? 0) > 0 && (int) ($row['id'] ?? 0) > 0) {
+                $cities[$plate]['image'] = '/api/v1/catalogue/media/portfolios/'.(int) $row['id'];
             }
         }
 
