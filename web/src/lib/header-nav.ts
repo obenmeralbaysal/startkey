@@ -22,7 +22,7 @@ const MEDIA_LABEL: Record<Locale, string> = {
 };
 
 const GROUP_FALLBACK: Record<Locale, [string, string, string, string]> = {
-  tr: ["Kurumsal", "Portföyler", "Ofisler", "Danışmanlar"],
+  tr: ["Kurumsal", "Portföyler", "Ofisler", "Profesyonellerimiz"],
   en: ["Corporate", "Portfolios", "Offices", "Consultants"],
   de: ["Unternehmen", "Portfolios", "Büros", "Berater"],
 };
@@ -55,7 +55,7 @@ export function buildHeaderNav(locale: Locale, nav: readonly NavItem[], tabs: re
     corporate: fallback[0],
     portfolios: tabs[0] || fallback[1],
     offices: tabs[1] || fallback[2],
-    consultants: tabs[2] || fallback[3],
+    consultants: locale === "tr" ? fallback[3] : tabs[2] || fallback[3],
     media: MEDIA_LABEL[locale],
   };
   const corporateChildren: NavItem[] = [];

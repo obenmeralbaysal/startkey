@@ -13,6 +13,7 @@ import { Newsletter } from "@/components/home/Newsletter";
 import { PopularCities } from "@/components/home/PopularCities";
 import { VideoPromo } from "@/components/home/VideoPromo";
 import { getHomepageContent } from "@/content/homepage";
+import { popularCityCards } from "@/content/popular-cities";
 import { fetchHomepageData } from "@/lib/api";
 import { isLocale, type Locale } from "@/lib/locales";
 
@@ -47,7 +48,7 @@ export default async function HomePage({ params }: { params: Promise<{ lang: str
       <HowItWorks content={content.howItWorks} />
       <AddListing content={content.addListing} />
       <VideoPromo content={content.videoPromo} />
-      <PopularCities content={content.cities} cities={data.popularCities} />
+      <PopularCities content={content.cities} cities={popularCityCards(locale, data.popularCities)} />
       <Faq content={content.faq} />
       <Newsletter content={content.newsletter} locale={locale} />
     </>

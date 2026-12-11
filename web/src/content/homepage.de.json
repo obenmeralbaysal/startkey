@@ -523,13 +523,13 @@
         "cityId": "07",
         "image": "383850f4-84fe-4c0b-a7b0-688d286db6eb.png",
         "name": "Antalya",
-        "href": "/de/portfoy?FilterDTO.CityId=07"
+        "href": "/de/portfoy?FilterDTO.CityId=7"
       },
       {
         "cityId": "06",
         "image": "6f6ecba5-42cd-4f5e-a27c-51b65ae387f3.png",
         "name": "Ankara",
-        "href": "/de/portfoy?FilterDTO.CityId=06"
+        "href": "/de/portfoy?FilterDTO.CityId=6"
       },
       {
         "cityId": "41",
@@ -560,7 +560,7 @@
         "collapseClass": "accordion-collapse collapse show",
         "expanded": true,
         "question": "Wie viel Kapital ist für den Erwerb einer Franchise erforderlich?",
-        "answerHtml": "<div class=\"single-product-text\"> <p>Immobilien-Franchise-Investitionen; Sie unterscheiden sich je nach der gewählten Region, der Größe des Büros und der Teamstruktur.<br />Als Startkey ermöglichen wir Ihnen den Aufbau eines professionellen Immobilienbüros mit geringen Startkosten.<br />Unsere Franchisegebühren, Markennutzungsrechte, Corporate-Identity-Dateien, anfängliche Schulungen, digitale Werbematerialien, operative Unterstützung und technologische Infrastrukturdienste werden mit einer transparenten Struktur bereitgestellt.<br />Prüfen Sie unsere <a href=\"de/franchise-form\">Franchise-Angebote</a> für detaillierte Informationen.</p> </div>"
+        "answerHtml": "<div class=\"single-product-text\"> <p>Immobilien-Franchise-Investitionen; Sie unterscheiden sich je nach der gewählten Region, der Größe des Büros und der Teamstruktur.<br />Als Startkey ermöglichen wir Ihnen den Aufbau eines professionellen Immobilienbüros mit geringen Startkosten.<br />Unsere Franchisegebühren, Markennutzungsrechte, Corporate-Identity-Dateien, anfängliche Schulungen, digitale Werbematerialien, operative Unterstützung und technologische Infrastrukturdienste werden mit einer transparenten Struktur bereitgestellt.<br />Prüfen Sie unsere <a href=\"/de/franchise-form\">Franchise-Angebote</a> für detaillierte Informationen.</p> </div>"
       },
       {
         "headingId": "headingTwo",
@@ -569,7 +569,7 @@
         "collapseClass": "accordion-collapse collapse",
         "expanded": false,
         "question": "Welche Schritte sollte ich befolgen, um ein Franchise zu kaufen?",
-        "answerHtml": "<p>Um ein Immobilien-Franchise zu erhalten:</p> <ul> <li>Füllen Sie das Antragsformular für Franchise aus</li> <li>Zuerst findet ein Vorgespräch statt, um Sie kennenzulernen und die Region zu analysieren</li> <li>Der Vertragsprozess wird eingeleitet</li> <li>Ihr Büro wird eröffnet und nimmt den Betrieb auf</li> </ul> <p>Sie erhalten während des gesamten Prozesses eine persönliche Betreuung. Sie werden Schritt für Schritt mit der Unterstützung von Management-Mentoring, regionaler Beratung und operativer Anleitung bei der Büroeröffnung geführt.<br />Bewerben Sie sich jetzt für ein <a href=\"de/franchise-form\">Franchise-Unternehmen.</a></p>"
+        "answerHtml": "<p>Um ein Immobilien-Franchise zu erhalten:</p> <ul> <li>Füllen Sie das Antragsformular für Franchise aus</li> <li>Zuerst findet ein Vorgespräch statt, um Sie kennenzulernen und die Region zu analysieren</li> <li>Der Vertragsprozess wird eingeleitet</li> <li>Ihr Büro wird eröffnet und nimmt den Betrieb auf</li> </ul> <p>Sie erhalten während des gesamten Prozesses eine persönliche Betreuung. Sie werden Schritt für Schritt mit der Unterstützung von Management-Mentoring, regionaler Beratung und operativer Anleitung bei der Büroeröffnung geführt.<br />Bewerben Sie sich jetzt für ein <a href=\"/de/franchise-form\">Franchise-Unternehmen.</a></p>"
       },
       {
         "headingId": "headingThree",
@@ -585,7 +585,7 @@
         "collapseId": "collapsefour",
         "buttonClass": "accordion-button collapsed",
         "collapseClass": "accordion-collapse collapse",
-        "expanded": true,
+        "expanded": false,
         "question": "Welche Genehmigungen und Dokumente sind für das Franchisegeschäft erforderlich?",
         "answerHtml": "<div class=\"single-product-text\"> <p>Rechtliche Dokumente, die für die Eröffnung eines Immobilien-Franchise-Büros erforderlich sind:</p> <ul> <li>Steuerausweis</li> <li>Lizenz zur Eröffnung und zum Betrieb einer Arbeitsstätte</li> <li>Erforderliche berufliche Qualifikationsnachweise für die Immobilienberatung (Level 5 VQA)</li> <li>Immobilien-Gewerbeberechtigungszeugnis (TTBS) </li> </ul> <p>Startkey unterstützt Sie bei der Beschaffung dieser Dokumente und gibt Ihnen die nötige Hilfestellung bei der Antragstellung.<br />Wir sorgen dafür, dass Sie einen sicheren Start im Einklang mit der Gesetzgebung haben.</p> </div>"
       },
@@ -594,7 +594,7 @@
         "collapseId": "collapsefive",
         "buttonClass": "accordion-button collapsed",
         "collapseClass": "accordion-collapse collapse",
-        "expanded": true,
+        "expanded": false,
         "question": "Wie ist der Franchisevertrag aufgebaut?",
         "answerHtml": "<div class=\"single-product-text\"> <p>Der Franchisevertrag ist ein offizielles Dokument, das die Rechte und Pflichten zwischen den Parteien klar definiert.<br />Die von Startkey vorbereiteten Verträge enthalten die folgenden Punkte:</p> <ul> <li>Nutzungsrechte an Markenzeichen</li> <li>Gewährleistung des Gebietsrechts</li> <li>Umfang der Ausbildung und operative Unterstützung</li> <li>Finanzielle Bedingungen und Konditionen</li> </ul> <p>Darüber hinaus werden nach dem Vertrag auch die regionale Wachstumsplanung, die personelle Unterstützung durch Berater und die Entwicklung der Büros im Einklang mit den strategischen Zielen strukturiert.<br />Der gesamte Prozess wird Ihnen auf transparente und verständliche Weise präsentiert. Wir legen ein solides Fundament für eine langfristige Geschäftspartnerschaft.</p> </div>"
       }

@@ -46,8 +46,14 @@ const HEADER_STYLES = `
     padding: 0 24px;
   }
   .sk-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .sk-logo { display: flex; flex-shrink: 0; }
-  .sk-logo img { display: block; height: 40px; width: auto; max-width: 148px; }
+  .sk-logo { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; height: 100%; }
+  .sk-logo img {
+    display: block;
+    height: 56px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+  }
   .sk-burger, .sk-drawer, .sk-overlay { display: none; }
   .sk-nav-desktop {
     display: flex;
@@ -232,6 +238,10 @@ const HEADER_STYLES = `
   .sk-apply-menu a:hover { background: #F6F7FA; }
   .sk-apply-label { display: block; color: #002172; font-weight: 700; font-size: 14px; line-height: 1.3; }
   .sk-apply-desc { display: block; margin-top: 2px; color: #5B6475; font-size: 12px; font-weight: 400; line-height: 1.35; }
+  @media (max-width: 991px) {
+    .sk-bar .sk-logo { max-width: calc(100vw - 168px); }
+    .sk-bar .sk-logo img { height: auto; max-height: 56px; }
+  }
   @media (max-width: 600px) {
     .sk-bar { padding: 0 16px; }
   }

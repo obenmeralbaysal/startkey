@@ -1,3 +1,7 @@
+## [2026-12-11]
+
+- **[UI]**: Üst menü logosu başlık yüksekliği 72px kalacak şekilde 56px yüksekliğe çıktı. Franchise SSS ilk soru açık, tek seferde bir cevap. Şehir kartları boş API listesinde dokuz ilin yerel görseli ve plaka bağlantısıyla durur. Hakkımızda fotoğraf katmanı %75 beyaz. Paylaş bağlantıları sayfanın tam adresini kodlar. Danışman listesinin görünen TR adı Profesyonellerimiz.
+
 ## [2026-12-07]
 
 - **[Bugfix]**: Katalog içe aktarma, dolu süreç ortamını ve dolu `.env` değerlerini boş bir sonraki değerin ezmesine izin vermez. Dosya sırası kök `.env`, sonra `api/.env`; son dolu değer kalır. Reonix çağrıları `StartKey/1.0` User-Agent gönderir; `REONIX_USER_AGENT` ile değiştirilebilir. `/portfoyler` ve `/{tr,en,de}/portfoyler` kalıcı olarak `/portfoy` yoluna gider. Sorgu dizesi durur.
