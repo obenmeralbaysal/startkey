@@ -38,11 +38,11 @@ export function Faq({ content }: { content: HomepageContent["faq"] }) {
                   <div className="sk-faq-item" key={item.collapseId}>
                     <h2 id={item.headingId} className="[margin-bottom:0]">
                       <button
-                        className="accordion-button collapsed"
+                        className={item.expanded ? "accordion-button" : "accordion-button collapsed"}
                         type="button"
                         data-bs-toggle="collapse"
                         data-bs-target={`#${item.collapseId}`}
-                        aria-expanded="false"
+                        aria-expanded={item.expanded}
                         aria-controls={item.collapseId}
                       >
                         {item.question}
@@ -54,7 +54,7 @@ export function Faq({ content }: { content: HomepageContent["faq"] }) {
                     </h2>
                     <div
                       id={item.collapseId}
-                      className="collapse"
+                      className={item.expanded ? "collapse show" : "collapse"}
                       aria-labelledby={item.headingId}
                       data-bs-parent="#accordionExample"
                     >
