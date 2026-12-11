@@ -2180,11 +2180,13 @@ a.btn.style2::after {
 
 /*
  * About-page photo caption. The stored markup hides a translucent overlay
- * (after:hidden). Reading the page adds .sk-about-caption; this paints a solid
- * white, centred box over the photograph so the label and heading stay readable.
+ * (after:hidden). Reading the page adds .sk-about-caption. This rule paints
+ * that box at 75% white over the photograph. Text stays dark. The same caption
+ * class is only on this block (about and the matching Startkey page copy).
  */
 .sk-about-caption {
-  background-color: #fff;
+  background-color: rgba(255, 255, 255, 0.75);
+  color: #1a1a1a;
   text-align: center;
   position: relative;
   z-index: 1;
