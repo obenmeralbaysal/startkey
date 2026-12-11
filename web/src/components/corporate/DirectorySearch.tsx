@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 
-import { directoryHref, sortTurkish, type DirectoryQueryState } from "@/lib/directory-query";
+import { directoryHref, foldTurkish, sortTurkish, type DirectoryQueryState } from "@/lib/directory-query";
 import type { DirectoryPlace, DirectoryUi } from "@/lib/corporate";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -45,11 +45,13 @@ export function DirectorySearch({
   const visibleOffices = officeChoices.filter((office) =>
     office.name.toLocaleLowerCase("tr").includes(officeQuery.trim().toLocaleLowerCase("tr")),
   );
+  const selectedCity = places.find((place) => foldTurkish(place.city) === foldTurkish(query.il))?.city ?? "";
   const districts = sortTurkish(
-    query.il
-      ? (places.find((place) => place.city === query.il)?.districts ?? [])
+    selectedCity
+      ? (places.find((place) => place.city === selectedCity)?.districts ?? [])
       : [...new Set(places.flatMap((place) => place.districts))],
   );
+  const selectedDistrict = districts.find((district) => foldTurkish(district) === foldTurkish(query.ilce)) ?? "";
 
   useEffect(() => {
     setText(query.q);
@@ -105,9 +107,10 @@ export function DirectorySearch({
   }
 
   function apply(il: string, ilce: string, ofis = query.ofis) {
-    const place = places.find((item) => item.city === il);
-    const nextDistrict = il && place && !place.districts.includes(ilce) ? "" : ilce;
-    const href = directoryHref(basePath, { q: query.q, il, ilce: nextDistrict, ofis });
+    const place = places.find((item) => foldTurkish(item.city) === foldTurkish(il));
+    const canonicalCity = place?.city ?? il;
+    const nextDistrict = canonicalCity && place && !place.districts.some((district) => foldTurkish(district) === foldTurkish(ilce)) ? "" : ilce;
+    const href = directoryHref(basePath, { q: query.q, il: canonicalCity, ilce: nextDistrict, ofis });
     startTransition(() => {
       router.push(href, { scroll: false });
     });
@@ -203,7 +206,7 @@ export function DirectorySearch({
             </h2>
             <label className="sk-dir-field" htmlFor="directory-il">
               {ui.cityLabel}
-              <select id="directory-il" value={query.il} onChange={(event) => apply(event.target.value, query.ilce)}>
+              <select id="directory-il" value={selectedCity} onChange={(event) => apply(event.target.value, query.ilce)}>
                 <option value="">{ui.cityChoose}</option>
                 {places.map((place) => (
                   <option key={place.city} value={place.city}>
@@ -214,7 +217,7 @@ export function DirectorySearch({
             </label>
             <label className="sk-dir-field" htmlFor="directory-ilce">
               {ui.districtLabel}
-              <select id="directory-ilce" value={query.ilce} onChange={(event) => apply(query.il, event.target.value)}>
+              <select id="directory-ilce" value={selectedDistrict} onChange={(event) => apply(selectedCity || query.il, event.target.value)}>
                 <option value="">{ui.districtChoose}</option>
                 {districts.map((district) => (
                   <option key={district} value={district}>
@@ -234,7 +237,7 @@ export function DirectorySearch({
                   autoComplete="off"
                   onChange={(event) => setOfficeQuery(event.target.value)}
                 />
-                <select id="directory-ofis" value={query.ofis} onChange={(event) => apply(query.il, query.ilce, event.target.value)}>
+                <select id="directory-ofis" value={query.ofis} onChange={(event) => apply(selectedCity || query.il, selectedDistrict || query.ilce, event.target.value)}>
                   <option value="">{ui.officeChoose}</option>
                   {visibleOffices.map((office) => (
                     <option key={office.id} value={office.id}>
