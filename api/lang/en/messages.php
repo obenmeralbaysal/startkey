@@ -9,6 +9,9 @@ return [
     ],
     'listings' => [
         'empty' => 'No portfolios have been added yet.',
+        'empty_filtered' => 'No portfolios match your search.',
+        'clear_filters' => 'Clear filters',
+        'clear_all' => 'Clear all',
     ],
     'consultants' => [
         'empty' => 'No consultants have been added yet.',

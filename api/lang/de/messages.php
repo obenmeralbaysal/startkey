@@ -9,6 +9,9 @@ return [
     ],
     'listings' => [
         'empty' => 'Es wurden noch keine Portfolios hinzugefügt.',
+        'empty_filtered' => 'Keine Portfolios entsprechen Ihrer Suche.',
+        'clear_filters' => 'Filter zurücksetzen',
+        'clear_all' => 'Alle zurücksetzen',
     ],
     'consultants' => [
         'empty' => 'Es wurden noch keine Berater hinzugefügt.',

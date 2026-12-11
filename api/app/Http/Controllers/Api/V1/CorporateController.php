@@ -60,7 +60,51 @@ class CorporateController extends Controller
     {
         $query = $request->query();
         unset($query['locale'], $query['path'], $query['pageIndex'], $query['page'], $query['searchText']);
+        if (! is_array($query)) {
+            $query = [];
+        }
+        foreach ($this->repeatedQuery($request) as $key => $values) {
+            if (count($values) > 1) {
+                $query[$key] = $values;
+            }
+        }
 
-        return is_array($query) ? $query : [];
+        return $query;
+    }
+
+    /**
+     * PHP keeps only the last value of a repeated query key. The listing form
+     * sends several CountyIds and DistrictIds, so the raw query string is read.
+     *
+     * @return array<string, list<string>>
+     */
+    private function repeatedQuery(Request $request): array
+    {
+        $skip = ['locale', 'path', 'pageIndex', 'page', 'searchText'];
+        $found = [];
+        foreach (explode('&', (string) $request->server('QUERY_STRING', '')) as $pair) {
+            if ($pair === '' || ! str_contains($pair, '=')) {
+                continue;
+            }
+            [$name, $value] = explode('=', $pair, 2);
+            $name = urldecode(str_replace('+', ' ', $name));
+            $name = preg_replace('/\[\]$/', '', $name) ?? $name;
+            if (in_array($name, $skip, true)) {
+                continue;
+            }
+            $value = trim(urldecode(str_replace('+', ' ', $value)));
+            if ($value === '') {
+                continue;
+            }
+            $parts = str_ends_with($name, 'Ids') ? explode(',', $value) : [$value];
+            foreach ($parts as $part) {
+                $part = trim($part);
+                if ($part !== '') {
+                    $found[$name][] = $part;
+                }
+            }
+        }
+
+        return $found;
     }
 }
