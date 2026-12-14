@@ -6,6 +6,7 @@ use GuzzleHttp\Client;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+
 class ReonixClient
 {
     private static ?Client $http = null;
@@ -165,6 +166,7 @@ class ReonixClient
         foreach ($fields as $name => $value) {
             if (is_array($value)) {
                 $out[] = ['name' => (string) $name, 'contents' => json_encode($value) ?: ''];
+
                 continue;
             }
             if ($value === null) {

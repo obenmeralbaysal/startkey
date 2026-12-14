@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -248,7 +249,7 @@ class FakePortalContent
         }
     }
 
-    public static function respond(Request $request): \GuzzleHttp\Promise\PromiseInterface
+    public static function respond(Request $request): PromiseInterface
     {
         $path = parse_url($request->url(), PHP_URL_PATH) ?? '';
         $query = [];
