@@ -1,5 +1,7 @@
 ## [2026-12-14]
 
+- **[Bugfix]**: Site popup'ı iletişim, franchise, danışman başvurusu, kariyer, ekspertiz ve eğitim detayı form sayfalarında açılmaz. Diğer sayfalarda açılmaya devam eder. Form sayfasında gösterilmeyen popup görüldü sayılmaz.
+- **[Bugfix]**: İngilizce ve Almanca sayfa başlıklarına site adı eklenir (`Startkey Türkiye | Home`). Türkçe başlıklar ve dolu CMS SEO başlığı aynı kalır.
 - **[Bugfix]**: Danışman listesi, arama ve danışman seçenekleri ofis profillerini kişi kartı olarak göstermez. Ofis listesi, ofis sayfası ve il/ofis süzgeçleri durur.
 - **[Bugfix]**: Portföy il filtresi `İzmir , Konak` gibi birleşik il metnini ilk parçadan plakaya çevirir; ilçe aynı ayrımdan okunur. `keyword`, `Keyword`, `q`, `searchText` ve `FilterDTO.keyword` anahtar kelime süzgecine girer. Eşleşme başlık, adres, il, ilçe, mahalle ve tipe bakar.
 
