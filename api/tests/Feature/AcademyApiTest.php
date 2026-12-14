@@ -165,6 +165,60 @@ class AcademyApiTest extends TestCase
             ->assertJsonPath('data.heading', 'Contact');
     }
 
+    public function test_upcoming_count_drops_unpublished_and_past_items_and_can_be_zero(): void
+    {
+        $this->getJson('/api/v1/seminars/upcoming-count?locale=tr')
+            ->assertOk()
+            ->assertJsonPath('data.count', 1);
+
+        FakePortalContent::setTrainingDateValue(385, '01.01.2020');
+
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/egitimlerimiz')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.sections.0.items')
+            ->assertJsonPath('data.sections.1.items.0.externalId', 380);
+
+        $this->getJson('/api/v1/seminars/upcoming-count?locale=tr')
+            ->assertOk()
+            ->assertJsonPath('data.count', 0);
+
+        FakePortalContent::setTrainingDateValue(385, '15-16.06.2030');
+
+        $this->getJson('/api/v1/seminars/upcoming-count?locale=tr')
+            ->assertOk()
+            ->assertJsonPath('data.count', 1);
+
+        FakePortalContent::setTrainingDateValue(385, '');
+        FakePortalContent::setTrainingStartsAt(385, now()->subDay()->toDateString());
+
+        $this->getJson('/api/v1/seminars/upcoming-count?locale=tr')
+            ->assertOk()
+            ->assertJsonPath('data.count', 0);
+
+        FakePortalContent::setTrainingStartsAt(385, null);
+        FakePortalContent::setTrainingDateValue(385, '15.6.2030');
+        FakePortalContent::setTrainingStatus(385, 'draft');
+
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/egitimlerimiz')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.sections.0.items');
+
+        $this->getJson('/api/v1/seminars/upcoming-count?locale=tr')
+            ->assertOk()
+            ->assertJsonPath('data.count', 0);
+    }
+
+    public function test_a_display_date_in_the_info_lines_does_not_change_the_count(): void
+    {
+        $this->getJson('/api/v1/seminars/upcoming-count?locale=tr')
+            ->assertOk()
+            ->assertJsonPath('data.count', 1);
+
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/egitimlerimiz')
+            ->assertOk()
+            ->assertJsonPath('data.sections.0.items.0.externalId', 385);
+    }
+
     public function test_language_switch_from_a_training_goes_to_the_same_record(): void
     {
         $this->getJson('/api/v1/corporate/alternate?locale=en&path=/tr/egitim-detay/385/unutuyoruz-neden')

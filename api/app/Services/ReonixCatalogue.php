@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\CatalogueListingFilters;
 use App\Support\MediaPath;
 use App\Support\PublishBadge;
 use App\Support\WatermarkFlags;
@@ -374,9 +375,9 @@ class ReonixCatalogue
             'agent' => [
                 'name' => (string) ($agent['name'] ?? ''),
                 'href' => $agentId > 0 ? $this->detailPath('consultants', $locale, $agentId, (string) ($agent['name'] ?? '')) : '',
-            'image' => $this->catalogueImage('consultants', $agent),
-            'imageWebp' => '',
-            'officeName' => (string) ($office['name'] ?? ''),
+                'image' => $this->catalogueImage('consultants', $agent),
+                'imageWebp' => '',
+                'officeName' => (string) ($office['name'] ?? ''),
                 'officeHref' => $officeId > 0 ? $this->detailPath('offices', $locale, $officeId, (string) ($office['name'] ?? '')) : '',
                 'phones' => isset($agent['phone']) && $agent['phone'] !== '' ? [[
                     'href' => 'tel:'.preg_replace('/\D+/', '', (string) $agent['phone']),
@@ -425,7 +426,7 @@ class ReonixCatalogue
             'phoneHref' => $phone !== '' ? 'tel:'.preg_replace('/\D+/', '', $phone) : '',
             'phoneLabel' => $this->phoneLabel($phone),
             'email' => (string) ($row['email'] ?? ''),
-            'location' => $this->cardLocation((string) ($row['address'] ?? '')) ?: trim((string) ($row['city'] ?? '').(((string) ($row['district'] ?? '')) !== '' ? ' / '.$row['district'] : '')),
+            'location' => $this->cardLocation((string) ($row['address'] ?? '')) ?: $this->cityDistrictLabel($row),
             'variant' => 'office',
             'badges' => $this->badges($row),
             'rankBadges' => $this->rankBadges($row),
@@ -693,6 +694,14 @@ class ReonixCatalogue
     }
 
     /** @param  array<string, mixed>  $row */
+    private function cityDistrictLabel(array $row): string
+    {
+        $place = CatalogueListingFilters::splitCity($row);
+
+        return trim($place['city'].($place['district'] !== '' ? ' / '.$place['district'] : ''));
+    }
+
+    /** @param  array<string, mixed>  $row */
     public function consultantCard(array $row, string $locale): array
     {
         if (($row['type'] ?? '') === 'office') {
@@ -801,6 +810,7 @@ class ReonixCatalogue
                 continue;
             }
             $card = $this->officeCard($row, $locale);
+            $place = CatalogueListingFilters::splitCity($row);
             $pins[] = [
                 'id' => (int) $card['externalId'],
                 'name' => (string) $card['name'],
@@ -808,8 +818,8 @@ class ReonixCatalogue
                 'latitude' => $latitude,
                 'longitude' => $longitude,
                 'locationNeedsReview' => $this->locationNeedsReview($row),
-                'city' => trim((string) ($row['city'] ?? '')),
-                'district' => trim((string) ($row['district'] ?? '')),
+                'city' => $place['city'],
+                'district' => $place['district'],
                 'consultantCount' => $perOffice === null ? null : ($perOffice[(int) $card['externalId']] ?? 0),
             ];
         }
