@@ -16,6 +16,7 @@ import { TrainingDetail } from "@/components/corporate/TrainingDetail";
 import { TrainingList } from "@/components/corporate/TrainingList";
 import type { CorporatePayload } from "@/lib/corporate";
 import { isClassicConsultantLayout } from "@/lib/consultant-layout";
+import { rewriteShareMarkup } from "@/lib/share-url";
 import { CONTENT_OFFSET } from "@/lib/content-offset";
 import type { Locale } from "@/lib/locales";
 
@@ -37,7 +38,7 @@ export function CorporateView({
   let inner = null;
   switch (data.kind) {
     case "cms-page":
-      inner = <CmsPage data={data} />;
+      inner = <CmsPage data={{ ...data, bodyHtml: rewriteShareMarkup(data.bodyHtml, shareUrl) }} />;
       break;
     case "franchise":
       inner = <FranchisePage data={data} locale={locale} />;

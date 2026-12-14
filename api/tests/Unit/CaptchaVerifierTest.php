@@ -8,11 +8,25 @@ use Tests\TestCase;
 
 class CaptchaVerifierTest extends TestCase
 {
-    public function test_it_skips_verification_when_no_secret_is_configured(): void
+    public function test_it_rejects_when_no_secret_is_configured(): void
     {
         config([
             'site.recaptcha_secret' => 'legacy-v2-secret',
             'site.recaptcha_v3_secret' => '',
+            'site.recaptcha_v3_allow_empty' => false,
+        ]);
+        Http::fake();
+
+        $this->assertFalse(app(CaptchaVerifier::class)->verify(null, '127.0.0.1'));
+        $this->assertFalse(app(CaptchaVerifier::class)->verify('any-token', '127.0.0.1'));
+        Http::assertNothingSent();
+    }
+
+    public function test_it_skips_an_empty_secret_only_when_explicitly_allowed(): void
+    {
+        config([
+            'site.recaptcha_v3_secret' => '',
+            'site.recaptcha_v3_allow_empty' => true,
         ]);
 
         $this->assertTrue(app(CaptchaVerifier::class)->verify(null, '127.0.0.1'));
