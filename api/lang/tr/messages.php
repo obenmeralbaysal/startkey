@@ -9,6 +9,9 @@ return [
     ],
     'listings' => [
         'empty' => 'Henüz eklenmiş portföy yok.',
+        'empty_filtered' => 'Aramanızla eşleşen portföy bulunamadı.',
+        'clear_filters' => 'Filtreleri temizle',
+        'clear_all' => 'Tümünü temizle',
     ],
     'consultants' => [
         'empty' => 'Henüz eklenmiş danışman yok.',

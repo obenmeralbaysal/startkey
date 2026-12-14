@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\LookupItem;
 use App\Services\ReonixCatalogue;
+use App\Support\CatalogueListingFilters;
 use App\Support\Locale;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -85,6 +86,18 @@ class LookupController extends Controller
     private function catalogueOptions(array $definition, Request $request): ?array
     {
         $group = (string) ($definition['group'] ?? '');
+        if (in_array($group, ['currencies', 'districts'], true)) {
+            $portfolios = $this->catalogue->collection('portfolios');
+            if (! is_array($portfolios)) {
+                return null;
+            }
+            if ($group === 'currencies') {
+                return CatalogueListingFilters::currencyOptions($portfolios);
+            }
+            $countyIds = $this->repeatedQuery($request, (string) ($definition['parent'] ?? 'countyIds'));
+
+            return CatalogueListingFilters::neighborhoodOptions($portfolios, array_values($this->lookupLabels('counties', $countyIds)));
+        }
         if (! in_array($group, ['offices', 'consultants'], true)) {
             return null;
         }
@@ -154,9 +167,74 @@ class LookupController extends Controller
             $values = [(string) $fallback];
         }
 
-        return array_values(array_filter(
-            array_map(static fn ($value) => is_scalar($value) ? (string) $value : '', $values),
-            static fn (string $value) => $value !== '',
-        ));
+        $ids = [];
+        foreach ($values as $value) {
+            if (! is_scalar($value)) {
+                continue;
+            }
+            foreach (explode(',', (string) $value) as $part) {
+                $part = trim($part);
+                if ($part !== '') {
+                    $ids[] = $part;
+                }
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function repeatedQuery(Request $request, string $key): array
+    {
+        $found = [];
+        foreach (explode('&', (string) $request->server('QUERY_STRING', '')) as $pair) {
+            if ($pair === '' || ! str_contains($pair, '=')) {
+                continue;
+            }
+            [$name, $value] = explode('=', $pair, 2);
+            $name = urldecode(str_replace('+', ' ', $name));
+            $name = preg_replace('/\[\]$/', '', $name) ?? $name;
+            if ($name !== $key) {
+                continue;
+            }
+            foreach (explode(',', urldecode(str_replace('+', ' ', $value))) as $part) {
+                $part = trim($part);
+                if ($part !== '') {
+                    $found[] = $part;
+                }
+            }
+        }
+
+        return $found !== [] ? array_values(array_unique($found)) : $this->parentIds($request->query($key), null);
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, string>
+     */
+    private function lookupLabels(string $group, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $labels = [];
+        $items = LookupItem::query()
+            ->where('group', $group)
+            ->whereIn('external_id', $ids)
+            ->with('translations')
+            ->get();
+        foreach ($items as $item) {
+            $label = $item->translations->firstWhere('locale', 'tr')?->label
+                ?? $item->translations->first()?->label
+                ?? '';
+            $label = trim((string) $label);
+            if ($label !== '') {
+                $labels[(string) $item->external_id] = $label;
+            }
+        }
+
+        return $labels;
     }
 }

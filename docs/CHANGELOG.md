@@ -1,5 +1,6 @@
 ## [2026-12-11]
 
+- **[Bugfix]**: Portföy listesi katalog satırında il, tip, durum, fiyat, m², ilçe, mahalle, ofis, danışman ve para birimi filtrelerini uygular. İl plaka kodundan il adına çözülür; `address_detail` içindeki il de sayılır. Tarih sıralaması `published_at`, `created_at`, `updated_at` sırasını kullanır. Anasayfa şehir kartları plaka ile `/portfoy?FilterDTO.CityId=` üretir. Ofis ve danışman araması anasayfadaki il/ilçe kimliğini ada çevirir. Para birimi listesi katalogdan gelir; mahalle verisi yoksa Mahalle alanı gizlenir. Filtreli boş sonuçta «Aramanızla eşleşen portföy bulunamadı.» ve «Filtreleri temizle» gösterilir. #2523
 - **[UI]**: Üst menü logosu başlık yüksekliği 72px kalacak şekilde 56px yüksekliğe çıktı. Franchise SSS ilk soru açık, tek seferde bir cevap. Şehir kartları boş API listesinde dokuz ilin yerel görseli ve plaka bağlantısıyla durur. Hakkımızda fotoğraf katmanı %75 beyaz. Paylaş bağlantıları sayfanın tam adresini kodlar. Danışman listesinin görünen TR adı Profesyonellerimiz.
 
 ## [2026-12-07]
