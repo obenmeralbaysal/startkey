@@ -1,3 +1,7 @@
+## [2026-12-15]
+
+- **[Bugfix]**: Danışman kataloğunda `type` dizi, null, sayı veya bool gelse de anasayfa ve danışman listesi çökmez. İç içe dizide trim ve küçük harften sonra `office` varsa satır ofistir; boş dizi kişidir. Portföy `type` listesi satış/kiralık etiketi üretmez, isteği de düşürmez. Ofis filtresi `?ofis=` değerini ofis adıyla da seçer; arama kutusu seçili ofisi listeden düşürmez.
+
 ## [2026-12-14]
 
 - **[Bugfix]**: Anasayfa danışman sayacı ofis satırlarını (büyük/küçük harf ve boşluk farkıyla) saymaz ve aynı kişiyi bir kez sayar; liste ile aynı kişi sayısıdır. Danışman listesinin ofis filtresi büyük/küçük harf ile baştaki ve sondaki boşluğa duyarsızdır.

@@ -195,11 +195,13 @@ class HomepageController extends Controller
             $place['city'],
         ], fn (string $part) => $part !== '')));
 
+        $type = CatalogueListingFilters::scalarString($row['type'] ?? '');
+
         return [
             'externalId' => $card['externalId'],
             'urlPath' => $card['urlPath'],
             'image' => $card['image'],
-            'processType' => match ((string) ($row['type'] ?? '')) {
+            'processType' => match ($type) {
                 'sale' => match ($locale) {
                     'en' => 'For Sale',
                     'de' => 'Zum Verkauf',
@@ -210,7 +212,7 @@ class HomepageController extends Controller
                     'de' => 'Vermietung',
                     default => 'Kiralık',
                 },
-                default => (string) ($row['type'] ?? ''),
+                default => $type,
             },
             'adSubType' => (string) ($row['category'] ?? ''),
             'adType' => (string) ($row['property_type'] ?? ''),

@@ -10,10 +10,37 @@ namespace App\Support;
  */
 final class ConsultantPeople
 {
-    /** @param  array<string, mixed>  $row */
+    /**
+     * A catalogue type may be a string, number, bool, null, or a nested list.
+     * The row is an office when any text or number inside it is "office"
+     * after trim and lower case. Null, an empty list, and every other value
+     * are a person. Non-scalars are never cast, so a list cannot raise
+     * "Array to string conversion".
+     *
+     * @param  array<string, mixed>  $row
+     */
     public static function isOfficeRow(array $row): bool
     {
-        return mb_strtolower(trim((string) ($row['type'] ?? '')), 'UTF-8') === 'office';
+        return self::typeMarksOffice($row['type'] ?? null);
+    }
+
+    private static function typeMarksOffice(mixed $type): bool
+    {
+        if (is_array($type)) {
+            foreach ($type as $value) {
+                if (self::typeMarksOffice($value)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (! is_string($type) && ! is_int($type) && ! is_float($type) && ! is_bool($type)) {
+            return false;
+        }
+
+        return mb_strtolower(trim((string) $type), 'UTF-8') === 'office';
     }
 
     /** @param  array<string, mixed>  $row */

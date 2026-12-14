@@ -34,10 +34,20 @@ export function officeNameMatches(name: string, query: string): boolean {
   return officeTermKey(name).includes(needle);
 }
 
-export function selectedOfficeId(offices: readonly { id: string }[], ofis: string): string {
+export function selectedOfficeId(offices: readonly { id: string; name?: string }[], ofis: string): string {
   const key = officeTermKey(ofis);
   if (!key) return "";
-  return offices.find((office) => officeTermKey(office.id) === key)?.id ?? "";
+  const byId = offices.find((office) => officeTermKey(office.id) === key);
+  if (byId) return byId.id;
+  return offices.find((office) => office.name != null && office.name !== "" && officeTermKey(office.name) === key)?.id ?? "";
+}
+
+/** Keep the selected office in the box when the search field has filtered it out. */
+export function officeSelectOptions<T extends { id: string }>(visible: readonly T[], chosen: T | undefined): T[] {
+  if (!chosen || visible.some((office) => office.id === chosen.id)) {
+    return [...visible];
+  }
+  return [chosen, ...visible];
 }
 
 export function directoryHref(basePath: string, query: DirectoryQueryState, page = 1): string {
