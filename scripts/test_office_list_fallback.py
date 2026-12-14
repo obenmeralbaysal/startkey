@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import importlib.util
+import os
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -72,7 +73,10 @@ def test_import_request_sets_user_agent():
         captured.append(req)
         return FakeResponse()
 
-    with patch.object(import_catalogue.urllib.request, "urlopen", fake_urlopen):
+    env = {key: value for key, value in os.environ.items() if key != "REONIX_USER_AGENT"}
+    with patch.dict(os.environ, env, clear=True), patch.object(import_catalogue, "ENV_FILES", ()), patch.object(
+        import_catalogue.urllib.request, "urlopen", fake_urlopen
+    ):
         import_catalogue.request("POST", "https://example.invalid/import", "key", {"offices": []})
         import_catalogue.request(
             "POST",
@@ -84,8 +88,8 @@ def test_import_request_sets_user_agent():
 
     assert len(captured) == 2
     for req in captured:
-        assert req.get_header("User-agent") == import_catalogue.USER_AGENT
-    assert import_catalogue.USER_AGENT == "StartKey-Import/1.0 (+https://startkey.sinapp.com.tr)"
+        assert req.get_header("User-agent") == "StartKey/1.0"
+    assert import_catalogue.USER_AGENT == "StartKey/1.0"
 
 
 if __name__ == "__main__":

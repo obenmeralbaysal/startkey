@@ -9,6 +9,9 @@ return [
     ],
     'listings' => [
         'empty' => 'Es wurden noch keine Portfolios hinzugefügt.',
+        'empty_filtered' => 'Keine Portfolios entsprechen Ihrer Suche.',
+        'clear_filters' => 'Filter zurücksetzen',
+        'clear_all' => 'Alle zurücksetzen',
     ],
     'consultants' => [
         'empty' => 'Es wurden noch keine Berater hinzugefügt.',
@@ -68,5 +71,6 @@ return [
         'office_open_failed' => 'Das Büro konnte nicht eröffnet werden. Bitte erneut versuchen.',
         'owner_incomplete' => 'Für einen Inhaber sind Vorname, Nachname und E-Mail erforderlich.',
         'limit_pending' => 'Für dieses Limit liegt bereits eine Anfrage vor.',
+        'duplicate_email' => 'Mit dieser E-Mail-Adresse wurde bereits ein Antrag gestellt.',
     ],
 ];
