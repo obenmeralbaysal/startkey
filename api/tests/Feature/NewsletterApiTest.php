@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\NewsletterSubscriber;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -16,6 +17,14 @@ class NewsletterApiTest extends TestCase
         parent::setUp();
         // The newsletter limiter is IP-based; clear it so tests do not share a quota.
         \Illuminate\Support\Facades\Cache::flush();
+        config([
+            'reonix.base_url' => 'https://reonix.test',
+            'reonix.portal_key' => 'test-portal-key',
+        ]);
+        Http::fake([
+            'https://reonix.test/api/v1/integrations/portal/inbox/*' => Http::response(['status' => 'success', 'data' => ['id' => 9]], 201),
+        ]);
+        Http::preventStrayRequests();
     }
 
     /**
@@ -36,16 +45,12 @@ class NewsletterApiTest extends TestCase
     {
         $response = $this->postJson('/api/v1/newsletter', $this->validPayload());
 
-        $response->assertCreated()->assertJsonPath('data.id', 1);
+        $response->assertCreated()->assertJsonPath('data.id', 9);
 
-        $this->assertDatabaseHas('newsletter_subscribers', [
-            'email' => 'ayse@example.com',
-            'first_name' => 'Ayşe',
-            'locale' => 'tr',
-        ]);
+        $this->assertSame(0, NewsletterSubscriber::query()->count());
     }
 
-    public function test_re_submitting_the_same_address_is_idempotent(): void
+    public function test_re_submitting_the_same_address_is_sent_again(): void
     {
         $this->postJson('/api/v1/newsletter', $this->validPayload())->assertCreated();
 
@@ -53,8 +58,8 @@ class NewsletterApiTest extends TestCase
             'first_name' => 'Fatma',
         ]))->assertCreated();
 
-        $this->assertSame(1, NewsletterSubscriber::query()->count());
-        $this->assertSame('Fatma', NewsletterSubscriber::query()->first()?->first_name);
+        $this->assertSame(0, NewsletterSubscriber::query()->count());
+        Http::assertSentCount(2);
     }
 
     public function test_it_normalises_the_email_address(): void
@@ -63,7 +68,8 @@ class NewsletterApiTest extends TestCase
             'email' => '  AySe@Example.COM  ',
         ]))->assertCreated();
 
-        $this->assertDatabaseHas('newsletter_subscribers', ['email' => 'ayse@example.com']);
+        $this->assertSame(0, NewsletterSubscriber::query()->count());
+        Http::assertSent(fn (Request $request) => ($request['email'] ?? null) === 'ayse@example.com');
     }
 
     public function test_it_rejects_invalid_input_in_the_requested_locale(): void
@@ -110,6 +116,7 @@ class NewsletterApiTest extends TestCase
                 'score' => 0.9,
                 'action' => 'newsletter',
             ], 200),
+            'https://reonix.test/api/v1/integrations/portal/inbox/*' => Http::response(['status' => 'success', 'data' => ['id' => 9]], 201),
         ]);
 
         $this->postJson('/api/v1/newsletter', $this->validPayload([

@@ -10,9 +10,7 @@ use Illuminate\Http\Request;
 
 class CorporateController extends Controller
 {
-    public function __construct(private readonly CorporateResolver $resolver)
-    {
-    }
+    public function __construct(private readonly CorporateResolver $resolver) {}
 
     /**
      * Resolves a public Kurumsal path to the shared template payload the Next.js
