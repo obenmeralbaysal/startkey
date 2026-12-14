@@ -7,6 +7,7 @@ import { officeCall, one, rows } from "@/components/portal/office/api";
 import { ConfirmButton, PageFrame, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Form, useData } from "@/components/portal/office/work-shared";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { FOREIGN_NATIONAL_HELP } from "@/lib/foreign-national";
 import { withLang } from "@/lib/portal-ux";
 
 export function ContactList() {
@@ -95,7 +96,7 @@ function ForeignNational({ defaultChecked = false }: { defaultChecked?: boolean 
         <input name="is_foreign_national" type="checkbox" value="1" defaultChecked={defaultChecked} />
         Yabancı uyruklu
       </label>
-      <p className="glass-muted">Kişinin özelliğidir; dış yayın için yabancı malik kontrolü ayrıca gerekir.</p>
+      <p className="glass-muted">{FOREIGN_NATIONAL_HELP}</p>
     </>
   );
 }

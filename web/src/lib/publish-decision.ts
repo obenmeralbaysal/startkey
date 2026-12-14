@@ -151,6 +151,42 @@ export function publishActionEnabled(decision: PublishDecisionCode | null): bool
   return decision === null || decision === "publishable";
 }
 
+/** Multi-use showcase stays closed until the decision is loaded and publishable. */
+export function showcaseLinkEnabled(decision: PublishDecisionCode | null): boolean {
+  return decision === "publishable";
+}
+
+export function showcaseLinkReason(decision: PublishDecisionCode | null): string | null {
+  if (decision === "publishable") return null;
+  if (decision === "pending") return "Yayın kararı bekliyor.";
+  if (decision === "blocked") return "Yayın kararı engelli.";
+  return "Yayın kararı yüklenmedi.";
+}
+
+export function showcaseDecisionFromPayload(payload: unknown): PublishDecisionCode | null {
+  const root = asRecord(payload);
+  if (!root) return null;
+  const data = asRecord(root.data);
+  const source = data ?? root;
+  const nested = asRecord(source.publish_decision);
+  const decision = (nested ?? source).decision;
+  if (decision === "publishable" || decision === "pending" || decision === "blocked") return decision;
+  return null;
+}
+
+export const PUBLISH_INFO_DENIED = "Bu ofiste yayın bilgilerini düzenleme yetkiniz yok.";
+
+/** An explicit false closes the form. An explicit true opens it. A missing flag keeps the role default. */
+export function publishInfoFormEnabled(canEdit: unknown, role: string): boolean {
+  if (canEdit === false) return false;
+  if (canEdit === true) return true;
+  return canEditPublishFacts(role);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
 export function exemptListBadge(row: Record<string, unknown>): "Muaf" | null {
   const nested = row.publish_decision;
   const badge = nested && typeof nested === "object" && !Array.isArray(nested)

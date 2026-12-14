@@ -1,5 +1,7 @@
 ## [2026-12-14]
 
+- **[Portal]**: Ofis yetki ayarları, yayın bilgisi yetkisini ofis bazında gösterir. Vitrin bağlantısı yayın kararı yayımlanabilir değilken kapalıdır. Yayın bilgileri formu yetki yokken salt okunurdur. Yabancı uyruklu notu bu işaretin tek başına dış yayını açmadığını söyler.
+
 - **[Bugfix]**: Portföy il filtresi `İzmir , Konak` gibi birleşik il metnini ilk parçadan plakaya çevirir; ilçe aynı ayrımdan okunur. `keyword`, `Keyword`, `q`, `searchText` ve `FilterDTO.keyword` anahtar kelime süzgecine girer. Eşleşme başlık, adres, il, ilçe, mahalle ve tipe bakar.
 
 ## [2026-12-11]

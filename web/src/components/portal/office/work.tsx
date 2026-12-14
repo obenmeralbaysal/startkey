@@ -30,7 +30,7 @@ import {
   rowTab,
   type PortfolioPrimaryKind,
 } from "@/lib/portfolio-list";
-import { publishActionEnabled, readPublishDecision } from "@/lib/publish-decision";
+import { publishActionEnabled, readPublishDecision, showcaseDecisionFromPayload, showcaseLinkEnabled, showcaseLinkReason } from "@/lib/publish-decision";
 import { officeSectionDenied, withLang } from "@/lib/portal-ux";
 import {
   contactCreateBody,
@@ -1034,6 +1034,10 @@ function PortfolioDetail({ id }: { id: string }) {
     }
   }
   const portfolio = one(item.data);
+  const decisionRemote = useData(`portfolios/${id}/publish-decision`);
+  const showcaseDecision = decisionRemote.data === undefined ? null : showcaseDecisionFromPayload(decisionRemote.data);
+  const showcaseOpen = showcaseLinkEnabled(showcaseDecision);
+  const showcaseReason = showcaseLinkReason(showcaseDecision);
   const primary = portfolio ? portfolioPrimaryKind(portfolio, canVerify(office)) : null;
   function runPrimary(kind: PortfolioPrimaryKind) {
     if (kind === "approve") {
@@ -1041,6 +1045,7 @@ function PortfolioDetail({ id }: { id: string }) {
       return;
     }
     if (kind === "showcase") {
+      if (!showcaseOpen) return;
       void act(`portfolios/${id}/generate-showcase-link`);
       return;
     }
@@ -1061,13 +1066,13 @@ function PortfolioDetail({ id }: { id: string }) {
       <h2>Portföy</h2>
       {isUltraQuickDraft(portfolio) ? <p className="glass-muted" data-hint="quick-draft">{PORTAL_UX_COPY[locale].quickPublish.draftHint}</p> : null}
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
-      <PortfolioSummary portfolio={portfolio} primary={primary} onPrimary={runPrimary} />
+      <PortfolioSummary portfolio={portfolio} primary={primary} primaryDisabled={primary === "showcase" && !showcaseOpen} primaryTitle={primary === "showcase" ? showcaseReason : null} onPrimary={runPrimary} />
       <PortfolioGallery portfolio={portfolio} />
-      <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
-      <PublishFactsPanel id={id} onSaved={() => item.reload()} />
+      <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => { item.reload(); decisionRemote.reload(); }} />
+      <PublishFactsPanel id={id} onSaved={() => { item.reload(); decisionRemote.reload(); }} />
       <div className="glass-actions">
         {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
-        <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/generate-showcase-link`)}>Vitrin bağlantısı</button>
+        <button className="glass-btn-lite" type="button" disabled={!showcaseOpen} title={showcaseReason ?? undefined} aria-label={showcaseReason ? `Vitrin bağlantısı. ${showcaseReason}` : "Vitrin bağlantısı"} onClick={() => { if (showcaseOpen) void act(`portfolios/${id}/generate-showcase-link`); }}>Vitrin bağlantısı</button>
         {canDeleteRecords(role) ? <ConfirmButton label="Sil" message="Portföy kalıcı olarak silinir." onConfirm={() => officeCall(`portfolios/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/portfolios"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
       </div>
       <form className="glass-form" onSubmit={(event) => {
@@ -1281,10 +1286,14 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
 function PortfolioSummary({
   portfolio,
   primary,
+  primaryDisabled = false,
+  primaryTitle = null,
   onPrimary,
 }: {
   portfolio: OfficeRecord | null;
   primary: PortfolioPrimaryKind | null;
+  primaryDisabled?: boolean;
+  primaryTitle?: string | null;
   onPrimary: (kind: PortfolioPrimaryKind) => void;
 }) {
   const { locale } = useOffice();
@@ -1305,7 +1314,7 @@ function PortfolioSummary({
         <h3>{portfolioTitle(row)}</h3>
         <p className="ux-port-meta">{[portfolioCode(row), shown, consultant].filter(Boolean).join(" · ")}</p>
         {status ? <span className="ux-port-pill" data-tab={tab ?? "all"}>{status}</span> : null}
-        {primary ? <button className="glass-btn" type="button" onClick={() => onPrimary(primary)}>{primaryLabel(primary, String(row.status ?? ""))}</button> : null}
+        {primary ? <button className="glass-btn" type="button" disabled={primaryDisabled} title={primaryTitle ?? undefined} aria-label={primaryTitle ? `${primaryLabel(primary, String(row.status ?? ""))}. ${primaryTitle}` : undefined} onClick={() => onPrimary(primary)}>{primaryLabel(primary, String(row.status ?? ""))}</button> : null}
       </div>
     </article>
   );

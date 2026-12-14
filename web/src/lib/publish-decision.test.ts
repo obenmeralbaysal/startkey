@@ -9,9 +9,13 @@ import {
   publishBadgeLabel,
   publishCheckBody,
   publishFactsBody,
+  publishInfoFormEnabled,
   readPublishDecision,
   reasonText,
   selectionStaysPending,
+  showcaseDecisionFromPayload,
+  showcaseLinkEnabled,
+  showcaseLinkReason,
 } from "./publish-decision.ts";
 
 test("decision labels are the three upstream outcomes", () => {
@@ -128,4 +132,26 @@ test("publish facts are written by owner and manager", () => {
   assert.equal(canEditPublishFacts("manager"), true);
   assert.equal(canEditPublishFacts("office_manager"), false);
   assert.equal(canEditPublishFacts("agent"), false);
+});
+
+test("showcase link stays closed until the decision is publishable", () => {
+  assert.equal(showcaseLinkEnabled("pending"), false);
+  assert.equal(showcaseLinkEnabled("blocked"), false);
+  assert.equal(showcaseLinkEnabled(null), false);
+  assert.equal(showcaseLinkEnabled("publishable"), true);
+  assert.equal(showcaseLinkReason("pending"), "Yayın kararı bekliyor.");
+  assert.equal(showcaseLinkReason("blocked"), "Yayın kararı engelli.");
+  assert.equal(showcaseLinkReason(null), "Yayın kararı yüklenmedi.");
+  assert.equal(showcaseLinkReason("publishable"), null);
+  assert.equal(showcaseDecisionFromPayload(undefined), null);
+  assert.equal(showcaseDecisionFromPayload({ data: { decision: "pending" } }), "pending");
+  assert.equal(showcaseDecisionFromPayload({ publish_decision: { decision: "publishable" } }), "publishable");
+});
+
+test("publish info form closes when the office flag is false", () => {
+  assert.equal(publishInfoFormEnabled(false, "owner"), false);
+  assert.equal(publishInfoFormEnabled(false, "manager"), false);
+  assert.equal(publishInfoFormEnabled(true, "agent"), true);
+  assert.equal(publishInfoFormEnabled(undefined, "owner"), true);
+  assert.equal(publishInfoFormEnabled(undefined, "agent"), false);
 });

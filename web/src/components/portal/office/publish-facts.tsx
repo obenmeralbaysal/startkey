@@ -7,11 +7,12 @@ import { officeCall, one } from "@/components/portal/office/api";
 import { useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 import {
-  canEditPublishFacts,
   FACT_KEYS,
   prefillFacts,
+  PUBLISH_INFO_DENIED,
   publishCheckBody,
   publishFactsBody,
+  publishInfoFormEnabled,
   selectionStaysPending,
   type FactKey,
 } from "@/lib/publish-decision";
@@ -80,13 +81,11 @@ const SOURCES = [
 const PENDING_NOTE = "Özel kategori seçildi. Karar «Bekliyor» kalır; onaylanana kadar yayımlanmaz.";
 
 export function PublishFactsPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
-  const { office } = useOffice();
-  if (!canEditPublishFacts(roleOf(office))) return null;
   return <PublishFactsFields id={id} onSaved={onSaved} />;
 }
 
 function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }) {
-  const { officeId, notice } = useOffice();
+  const { officeId, office, notice } = useOffice();
   const remote = useData(`portfolios/${id}/publish-decision`);
   const loaded = one(remote.data);
   const facts = loaded && typeof loaded.facts === "object" && loaded.facts && !Array.isArray(loaded.facts)
@@ -105,6 +104,7 @@ function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }
 
   if (!fields) return null;
 
+  const editable = publishInfoFormEnabled(loaded?.can_edit_publish_info, roleOf(office));
   const pending = selectionStaysPending(fields);
   const results = checkType === "standard_owner_permission" ? RESULTS.filter(([value]) => value !== "success") : RESULTS;
 
@@ -115,25 +115,26 @@ function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }
   return (
     <div className="glass-form" data-publish-facts>
       <h3>Yayın bilgileri</h3>
-      <Select label="Tapu durumu" value={fields.deed_status} options={DEED} onChange={(value) => setFact("deed_status", value)} />
-      <Select label="Malik tipi" value={fields.owner_type} options={OWNERS} onChange={(value) => setFact("owner_type", value)} />
+      {editable ? null : <p className="glass-muted">{PUBLISH_INFO_DENIED}</p>}
+      <Select label="Tapu durumu" value={fields.deed_status} options={DEED} disabled={!editable} onChange={(value) => setFact("deed_status", value)} />
+      <Select label="Malik tipi" value={fields.owner_type} options={OWNERS} disabled={!editable} onChange={(value) => setFact("owner_type", value)} />
       <label>
         Malik ülkesi
-        <input value={fields.owner_country} maxLength={2} placeholder="TR" onChange={(event) => setFact("owner_country", event.target.value)} />
+        <input value={fields.owner_country} maxLength={2} placeholder="TR" disabled={!editable} onChange={(event) => setFact("owner_country", event.target.value)} />
       </label>
-      <Select label="Özel işlem" value={fields.special_transaction} options={TRANSACTIONS} onChange={(value) => setFact("special_transaction", value)} />
-      <Select label="İlan sahibi ilişkisi" value={fields.lister_owner_relation} options={RELATIONS} onChange={(value) => setFact("lister_owner_relation", value)} />
-      <Select label="Bölge" value={fields.region} options={REGIONS} onChange={(value) => setFact("region", value)} />
+      <Select label="Özel işlem" value={fields.special_transaction} options={TRANSACTIONS} disabled={!editable} onChange={(value) => setFact("special_transaction", value)} />
+      <Select label="İlan sahibi ilişkisi" value={fields.lister_owner_relation} options={RELATIONS} disabled={!editable} onChange={(value) => setFact("lister_owner_relation", value)} />
+      <Select label="Bölge" value={fields.region} options={REGIONS} disabled={!editable} onChange={(value) => setFact("region", value)} />
       <label>
         Taşınmaz numarası
-        <input value={fields.parcel_number} onChange={(event) => setFact("parcel_number", event.target.value)} />
+        <input value={fields.parcel_number} disabled={!editable} onChange={(event) => setFact("parcel_number", event.target.value)} />
       </label>
       <label>
         Muafiyet gerekçesi
-        <input value={fields.exemption_reason} onChange={(event) => setFact("exemption_reason", event.target.value)} />
+        <input value={fields.exemption_reason} disabled={!editable} onChange={(event) => setFact("exemption_reason", event.target.value)} />
       </label>
       {pending ? <p className="glass-muted">{PENDING_NOTE}</p> : null}
-      <div className="glass-actions">
+      {editable ? <div className="glass-actions">
         <button className="glass-btn" type="button" onClick={() => {
           const body = publishFactsBody(fields);
           officeCall(`portfolios/${id}/publish-facts`, officeId, { method: "PUT", body })
@@ -143,16 +144,16 @@ function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }
             })
             .catch((error: Error) => notice(`Hata: ${error.message}`));
         }}>Kaydet</button>
-      </div>
+      </div> : null}
       <h3>Yayın kontrolü</h3>
-      <Select label="Kontrol" value={checkType} options={CHECKS} onChange={setCheckType} />
-      <Select label="Sonuç" value={results.some(([value]) => value === result) ? result : "review_pending"} options={results} onChange={setResult} />
-      <Select label="Kaynak" value={source} options={SOURCES} onChange={(value) => setSource(value === "local_review" ? "local_review" : "office_document")} />
+      <Select label="Kontrol" value={checkType} options={CHECKS} disabled={!editable} onChange={setCheckType} />
+      <Select label="Sonuç" value={results.some(([value]) => value === result) ? result : "review_pending"} options={results} disabled={!editable} onChange={setResult} />
+      <Select label="Kaynak" value={source} options={SOURCES} disabled={!editable} onChange={(value) => setSource(value === "local_review" ? "local_review" : "office_document")} />
       <label>
         Geçerlilik
-        <input type="date" value={validUntil} onChange={(event) => setValidUntil(event.target.value)} />
+        <input type="date" value={validUntil} disabled={!editable} onChange={(event) => setValidUntil(event.target.value)} />
       </label>
-      <div className="glass-actions">
+      {editable ? <div className="glass-actions">
         <button className="glass-btn-lite" type="button" onClick={() => {
           const body = publishCheckBody({
             check_type: checkType,
@@ -171,16 +172,16 @@ function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }
             })
             .catch((error: Error) => notice(`Hata: ${error.message}`));
         }}>Kontrolü kaydet</button>
-      </div>
+      </div> : null}
     </div>
   );
 }
 
-function Select({ label, value, options, onChange }: { label: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void }) {
+function Select({ label, value, options, disabled, onChange }: { label: string; value: string; options: readonly (readonly [string, string])[]; disabled?: boolean; onChange: (value: string) => void }) {
   return (
     <label>
       {label}
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
+      <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
         <option value="">Seçilmedi</option>
         {options.map(([option, text]) => <option key={option} value={option}>{text}</option>)}
       </select>
