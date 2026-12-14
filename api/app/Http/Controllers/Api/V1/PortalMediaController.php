@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\ReonixClient;
 use App\Support\PortalPath;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -26,7 +27,8 @@ class PortalMediaController extends Controller
         }
 
         try {
-            $upstream = Http::withToken($session['token'])
+            $upstream = Http::withUserAgent(ReonixClient::userAgent())
+                ->withToken($session['token'])
                 ->timeout(20)
                 ->withoutRedirecting()
                 ->get($base.'/'.$media);
