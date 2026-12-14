@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SEED = ROOT / "api" / "database" / "data" / "offices-seed.json"
 ENV_FILES = (ROOT / ".env", ROOT / "api" / ".env")
 PUBLIC = ROOT / "web" / "public"
-USER_AGENT = "StartKey-Import/1.0 (+https://startkey.sinapp.com.tr)"
+USER_AGENT = "StartKey/1.0"
 DEFAULT_MEDIA_STATE = ROOT / "api" / "database" / "data" / ".media-uploaded.json"
 
 
@@ -38,15 +38,43 @@ class ImportHttpError(RuntimeError):
         super().__init__(f"{method} {url} -> {code} {detail}")
 
 
+def _unquote(raw: str) -> str:
+    value = raw.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+        value = value[1:-1]
+    return value.strip()
+
+
 def env_value(name: str) -> str:
+    """Resolve one setting without letting an empty value erase a real one.
+
+    Precedence:
+    1. The process environment, when it is already set and non-empty.
+    2. Non-empty values from ENV_FILES, in order: repository root `.env`,
+       then `api/.env`. The last non-empty file value wins.
+    3. An empty value never replaces a non-empty one, so a blank `api/.env`
+       line cannot clobber the root `.env`.
+    """
+    process = os.environ.get(name)
+    if process is not None and process.strip() != "":
+        return _unquote(process)
+
     found = ""
     for path in ENV_FILES:
         if not path.is_file():
             continue
         for line in path.read_text(encoding="utf-8").splitlines():
-            if line.startswith(name + "="):
-                found = line.split("=", 1)[1].strip().strip('"').strip("'")
+            stripped = line.strip()
+            if not stripped.startswith(name + "="):
+                continue
+            value = _unquote(stripped.split("=", 1)[1])
+            if value != "":
+                found = value
     return found
+
+
+def reonix_user_agent() -> str:
+    return env_value("REONIX_USER_AGENT") or USER_AGENT
 
 
 def request(method: str, url: str, key: str, payload: dict | None = None, file: tuple[str, bytes, str] | None = None) -> dict:
@@ -56,7 +84,7 @@ def request(method: str, url: str, key: str, payload: dict | None = None, file: 
             "Accept": "application/json",
             "Content-Type": "application/json",
             "X-Portal-Key": key,
-            "User-Agent": USER_AGENT,
+            "User-Agent": reonix_user_agent(),
         }
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
     else:
@@ -79,7 +107,7 @@ def request(method: str, url: str, key: str, payload: dict | None = None, file: 
             "Accept": "application/json",
             "Content-Type": f"multipart/form-data; boundary={boundary}",
             "X-Portal-Key": key,
-            "User-Agent": USER_AGENT,
+            "User-Agent": reonix_user_agent(),
         }
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:

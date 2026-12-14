@@ -27,7 +27,9 @@ class ConsultantApplicationController extends Controller
             return response()->json(['data' => []]);
         }
 
-        return response()->json(['data' => $remote['data'] ?? []]);
+        $rows = $remote['data'] ?? [];
+
+        return response()->json(['data' => $this->openOffices(is_array($rows) ? $rows : [])]);
     }
 
     public function store(ConsultantApplicationRequest $request): JsonResponse
@@ -50,20 +52,32 @@ class ConsultantApplicationController extends Controller
             ? $this->labels->find('counties', $request->integer('county_id'), $locale)
             : null;
 
+        $officeId = $request->filled('office_id') ? $request->integer('office_id') : null;
+        $email = mb_strtolower(trim($request->string('email')->value()));
+
+        if (ConsultantApplication::query()->whereRaw('lower(email) = ?', [$email])->exists()) {
+            return $this->rejected('duplicate_email');
+        }
+
+        $remoteBody = [
+            'first_name' => trim($request->string('first_name')->value()),
+            'last_name' => trim($request->string('last_name')->value()),
+            'email' => $email,
+            'phone' => trim($request->string('phone')->value()),
+            'city' => $city,
+            'district' => $district,
+            'office_id' => $officeId,
+            'position' => $request->integer('position'),
+            'notes' => $request->input('notes') ?: null,
+        ];
+        if ($request->exists('nationwide')) {
+            $remoteBody['nationwide'] = $request->boolean('nationwide');
+        }
+
         try {
-            $remote = $this->reonix->post('consultant-applications', [
-                'first_name' => trim($request->string('first_name')->value()),
-                'last_name' => trim($request->string('last_name')->value()),
-                'email' => mb_strtolower(trim($request->string('email')->value())),
-                'phone' => trim($request->string('phone')->value()),
-                'city' => $city,
-                'district' => $district,
-                'office_id' => $request->integer('office_id'),
-                'position' => $request->integer('position'),
-                'notes' => $request->input('notes') ?: null,
-            ]);
+            $remote = $this->reonix->post('consultant-applications', $remoteBody);
         } catch (ReonixException $e) {
-            return response()->json(['message' => $this->message($e->error)], 422);
+            return $this->rejected($e->error);
         }
 
         $record = ConsultantApplication::query()->create([
@@ -71,17 +85,57 @@ class ConsultantApplicationController extends Controller
             'locale' => $locale,
             'first_name' => trim($request->string('first_name')->value()),
             'last_name' => trim($request->string('last_name')->value()),
-            'email' => mb_strtolower(trim($request->string('email')->value())),
+            'email' => $email,
             'phone' => trim($request->string('phone')->value()),
             'city_id' => $request->integer('city_id'),
             'county_id' => $request->filled('county_id') ? $request->integer('county_id') : null,
-            'office_id' => $request->integer('office_id'),
+            'office_id' => $officeId,
             'position' => $request->integer('position'),
             'notes' => $request->input('notes') ?: null,
             'ip_address' => $request->ip(),
         ]);
 
         return response()->json(['data' => ['id' => $record->id]], 201);
+    }
+
+    private function rejected(string $error): JsonResponse
+    {
+        $message = $this->message($error);
+        $body = ['message' => $message, 'code' => $error];
+        if ($error === 'duplicate_email') {
+            $body['errors'] = ['email' => [$message]];
+        }
+        if ($error === 'office_outside_network') {
+            $body['errors'] = ['office_id' => [$message]];
+        }
+
+        return response()->json($body, 422);
+    }
+
+    /**
+     * Reonix already returns active offices. When a row still carries
+     * portal_presence or active, drop the closed ones. A row with neither field stays.
+     *
+     * @param  list<mixed>  $rows
+     * @return list<mixed>
+     */
+    private function openOffices(array $rows): array
+    {
+        $open = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            if (array_key_exists('portal_presence', $row) && $row['portal_presence'] !== 'active') {
+                continue;
+            }
+            if (array_key_exists('active', $row) && $row['active'] !== true && $row['active'] !== 1) {
+                continue;
+            }
+            $open[] = $row;
+        }
+
+        return $open;
     }
 
     private function message(string $error): string
