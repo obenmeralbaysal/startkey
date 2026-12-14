@@ -2,6 +2,7 @@
 
 - **[Portal]**: Ofis yetki ayarları, yayın bilgisi yetkisini ofis bazında gösterir. Vitrin bağlantısı yayın kararı yayımlanabilir değilken kapalıdır. Yayın bilgileri formu yetki yokken salt okunurdur. Yabancı uyruklu notu bu işaretin tek başına dış yayını açmadığını söyler.
 
+- **[Bugfix]**: Danışman listesi, arama ve danışman seçenekleri ofis profillerini kişi kartı olarak göstermez. Ofis listesi, ofis sayfası ve il/ofis süzgeçleri durur.
 - **[Bugfix]**: Portföy il filtresi `İzmir , Konak` gibi birleşik il metnini ilk parçadan plakaya çevirir; ilçe aynı ayrımdan okunur. `keyword`, `Keyword`, `q`, `searchText` ve `FilterDTO.keyword` anahtar kelime süzgecine girer. Eşleşme başlık, adres, il, ilçe, mahalle ve tipe bakar.
 
 ## [2026-12-11]
@@ -23,6 +24,22 @@
 ## [2026-12-04]
 
 - **[Portal]**: Dış yayın kararı ofis portföyünde gösterilir. Rozet yalnız `exempt` («Muaf») ve `eids_approved` («EİDS onaylı») için basılır. Karar yayımlanabilir değilse «Yayına al» kapalıdır; portföy ofiste aktif kalır. Sahip ve yönetici yayın bilgisi ile ofis belgesi veya yerel inceleme kontrolü kaydeder. Kişi formunda «Yabancı uyruklu» vardır.
+
+## [2026-12-03]
+
+- **[Bugfix]**: Ofise Döndür onayı sayfa gövdesinde açılır. Kartın filtre ve yükseliş animasyonu sabit pencereyi görünümün dışına itmez. #3025
+- **[Portal]**: Başvurular tek menüdür. Franchise Müşterileri `/portal/desk/basvurular`, Danışman başvuruları `/portal/desk/basvurular/danisman-basvurulari` adresindedir. Eski `/portal/desk/adaylar` adresi kalıcı olarak yeni adrese gider. Ofise Döndür isteğe bağlı paket seçer. #3025
+- **[Bugfix]**: Genel Merkez bildirim zili 1024px ve üzerinde sayfanın sağ üstünde durur. Dar ekranda aynı tek zil araç çubuğunda kalır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
+- **[Portal]**: Genel Merkez masasının araç çubuğunda bildirim zili vardır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
+- **[Bugfix]**: Mobil gelen kutusu ve yorum ret penceresi sayfa gövdesinde açılır. Masaüstünde ret paneli satırın altında tam genişliktedir. Aday listesinde başvuru durumu kolonu ve filtresi yoktur; olay satırı kalır. Görüşme ve hatırlatma metni olayın `to` ve `note` alanındandır. Eski eğitim değeri listeden seçilemez. Yeni adayda doğum tarihi ve geliş kaynağı detayı isteğe bağlıdır. Bülten sözleşmesi Reonix hız sınırını ve aynı e-postanın `200` cevabını yazar. #3025
+
+## [2026-12-02]
+
+- **[Bugfix]**: Form iletimi ziyaretçi adresini `client_ip` olarak gönderir. Reonix `429` cevabı aynı durum ve Türkçe mesajla döner; yerel kayıt yazılmaz. Kariyer ve ekspertiz hata metni, istekte dil yoksa uygulama dilinden bağımsız Türkçedir. #3025
+- **[Portal]**: İletişim, bülten, eğitim, kariyer ve ekspertiz gönderimleri yerel satır yazmadan Reonix'e iletilir. Eğitim ve geliş kaynağı seçenekleri `hq/p4/options` ucundan gelir. Hatırlatma alanına panel bildirimi notu eklendi. #3025
+- **[Portal]**: Gelen kutusu kopyası portal anahtarıyla `integrations/portal` uçlarına gider; ziyaretçi adresi `client_ip` olur ve ağ kimliği gönderilmez. Satış uzmanı atanabilir listeden seçilir. Kariyer ve ekspertiz rozetleri kutu sayaçlarındandır. Ad, e-posta ve telefon ayrı filtrelenir. #3025
+- **[Portal]**: Genel Merkez masasına Gelen Kutusu, Franchise Müşterileri ve Danışman Müşteri Yorumları eklendi. İletişim, bülten ve eğitim formları yerel kaydı tutup portala iletir. Kariyer ve ekspertiz için public API eklendi. #3025
+
 
 
 ## [2026-12-01]

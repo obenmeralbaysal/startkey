@@ -5,7 +5,7 @@
 ## Genel Merkez bölümü
 
 1. `web/src/lib/desk-registry.ts` içinde `DESK_SECTION_DEFS` sonuna bir nesne.
-   - `sub`: `"none"` (`/portal/desk/<section>`, fazla parça `null`), `"office-id"` veya `"office-id-tab"`.
+   - `sub`: `"none"` (`/portal/desk/<section>`, fazla parça `null`), `"office-id"`, `"office-id-tab"` veya `"id-or-tab"` (sayısal id veya `pathTabs` adı; varsayılan adres bölüm köküdür, ilk sekme değildir).
 2. `web/src/components/portal/desk/screens.tsx` içinde `DESK_SCREENS` sonuna bir satır.
 3. Ekranın kendi dosyaları: `web/src/components/portal/desk/<paket>/`.
 

@@ -405,7 +405,8 @@ class ReonixCatalogueTest extends TestCase
         $names = collect($this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar')->assertOk()->json('data.items'))
             ->pluck('name')->map(fn ($n) => trim((string) $n))->all();
 
-        $this->assertSame(['Ahmet Su', 'Alfa', 'ayşe Tan', 'Burak Kaya', 'Can Bal', 'Çağla Er', 'Ilgın Ak', 'İrem Ok', 'Zeki Ay'], $names);
+        $this->assertSame(['Ahmet Su', 'ayşe Tan', 'Burak Kaya', 'Can Bal', 'Çağla Er', 'Ilgın Ak', 'İrem Ok', 'Zeki Ay'], $names);
+        $this->assertNotContains('Alfa', $names);
     }
 
     public function test_a_listing_inquiry_is_sent_to_the_portal(): void
@@ -635,18 +636,17 @@ class ReonixCatalogueTest extends TestCase
         $this->assertSame('consultant', $items[0]['variant']);
         $this->assertSame('1 Danışman Bulundu', $page->json('data.foundLabel'));
 
-        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar')
+        $list = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar')
             ->assertOk()
-            ->assertJsonPath('data.pagination.total', 3)
-            ->assertJsonCount(3, 'data.items')
-            ->assertJsonPath('data.foundLabel', '3 Danışman Bulundu')
-            ->assertJsonPath('data.items.2.variant', 'office')
-            ->assertJsonPath('data.items.2.name', 'Çapa')
-            ->assertJsonPath('data.items.2.role', 'Gayrimenkul Danışmanı')
-            ->assertJsonPath('data.items.2.image', '/api/v1/catalogue/media/offices/9')
-            ->assertJsonPath('data.items.2.urlPath', '/tr/ofisler/9/capa')
-            ->assertJsonPath('data.items.2.badges.0.title', 'Ayın Ofisi')
+            ->assertJsonPath('data.pagination.total', 2)
+            ->assertJsonCount(2, 'data.items')
+            ->assertJsonPath('data.foundLabel', '2 Danışman Bulundu')
+            ->assertJsonPath('data.items.0.name', 'Adnan Bulu')
+            ->assertJsonPath('data.items.0.variant', 'consultant')
+            ->assertJsonPath('data.items.1.name', 'Cevdet Kömürcüoğlu')
+            ->assertJsonPath('data.items.1.variant', 'consultant')
             ->assertJsonPath('data.filter.offices.0.name', 'Çapa');
+        $this->assertNotContains('Çapa', array_column($list->json('data.items'), 'name'));
 
         Http::fake([
             'https://portal.test/api/v1/integrations/portal/catalogue/consultants*' => Http::response(['data' => []]),
@@ -674,27 +674,24 @@ class ReonixCatalogueTest extends TestCase
 
         $page = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar')->assertOk();
         $items = $page->json('data.items');
-        $this->assertSame(['Ada Yılmaz', 'Burak', 'Çapa', 'Zeki Ay'], array_column($items, 'name'));
-        $this->assertSame(['consultant', 'office', 'office', 'consultant'], array_column($items, 'variant'));
-        $this->assertSame(4, $page->json('data.pagination.total'));
-        $this->assertSame('4 Danışman Bulundu', $page->json('data.foundLabel'));
-        $this->assertSame('Gayrimenkul Danışmanı', $items[1]['role']);
-        $this->assertSame('/api/v1/catalogue/media/offices/4', $items[1]['image']);
-        $this->assertSame('/tr/ofisler/4/burak', $items[1]['urlPath']);
-        $this->assertSame('/tr/ofisler/9/capa', $items[2]['urlPath']);
+        $this->assertSame(['Ada Yılmaz', 'Zeki Ay'], array_column($items, 'name'));
+        $this->assertSame(['consultant', 'consultant'], array_column($items, 'variant'));
+        $this->assertNotContains('Burak', array_column($items, 'name'));
+        $this->assertNotContains('Çapa', array_column($items, 'name'));
+        $this->assertSame(2, $page->json('data.pagination.total'));
+        $this->assertSame('2 Danışman Bulundu', $page->json('data.foundLabel'));
 
         $this->getJson('/api/v1/corporate?locale=en&path=/en/agents')
             ->assertOk()
-            ->assertJsonPath('data.foundLabel', '4 Consultant Found')
-            ->assertJsonPath('data.items.1.role', 'Real Estate Consultant')
-            ->assertJsonPath('data.items.1.urlPath', '/en/offices/4/burak')
-            ->assertJsonPath('data.items.2.urlPath', '/en/offices/9/capa');
+            ->assertJsonPath('data.foundLabel', '2 Consultant Found')
+            ->assertJsonPath('data.items.0.variant', 'consultant')
+            ->assertJsonPath('data.items.1.variant', 'consultant')
+            ->assertJsonCount(2, 'data.items');
 
         $this->getJson('/api/v1/corporate?locale=de&path=/de/immobilienmakleren')
             ->assertOk()
-            ->assertJsonPath('data.foundLabel', '4 Berater gefunden')
-            ->assertJsonPath('data.items.1.role', 'Immobilienberater')
-            ->assertJsonPath('data.items.1.urlPath', '/de/anbieteren/4/burak');
+            ->assertJsonPath('data.foundLabel', '2 Berater gefunden')
+            ->assertJsonCount(2, 'data.items');
     }
 
     public function test_watermark_flags_pass_through_listing_cards_and_gallery(): void
@@ -913,9 +910,8 @@ class ReonixCatalogueTest extends TestCase
 
         $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar')
             ->assertOk()
-            ->assertJsonPath('data.items.0.variant', 'office')
-            ->assertJsonPath('data.items.0.rankBadges.0.rank', 13)
-            ->assertJsonCount(2, 'data.items.0.rankBadges');
+            ->assertJsonCount(0, 'data.items')
+            ->assertJsonPath('data.pagination.total', 0);
     }
 
     public function test_office_rank_badges_read_the_reonix_table_field(): void
@@ -1039,5 +1035,92 @@ class ReonixCatalogueTest extends TestCase
         $this->getJson('/api/v1/corporate?locale=tr&path=/tr/portfoy/11/satilik')
             ->assertOk()
             ->assertJsonPath('data.publishBadge', null);
+    }
+
+    public function test_office_profiles_stay_out_of_the_consultant_directory_search_and_lookup(): void
+    {
+        Http::fake([
+            'https://portal.test/api/v1/integrations/portal/catalogue/consultants*' => Http::response([
+                'data' => [
+                    ['type' => 'consultant', 'id' => '4-9', 'user_id' => 4, 'name' => 'Ada Yılmaz', 'role' => 'agent', 'office_id' => 9, 'office_name' => 'A'],
+                    ['type' => 'office', 'id' => 'office-9', 'office_id' => 9, 'name' => 'Zirve Plaza', 'has_image' => true, 'address' => 'İstanbul / Fatih'],
+                    ['type' => 'consultant', 'id' => '8-1', 'user_id' => 8, 'name' => 'Cevdet Kömürcüoğlu', 'role' => 'agent', 'office_id' => 1, 'office_name' => 'A'],
+                ],
+                'places' => [
+                    ['city' => 'İstanbul', 'districts' => ['Fatih']],
+                ],
+                'offices' => [
+                    ['id' => '9', 'name' => 'Zirve Plaza'],
+                ],
+            ]),
+        ]);
+
+        $page = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar')->assertOk();
+        $this->assertSame(['Ada Yılmaz', 'Cevdet Kömürcüoğlu'], array_column($page->json('data.items'), 'name'));
+        $this->assertSame(['consultant', 'consultant'], array_column($page->json('data.items'), 'variant'));
+        $this->assertSame(2, $page->json('data.pagination.total'));
+        $this->assertSame('İstanbul', $page->json('data.filter.places.0.city'));
+        $this->assertSame('Zirve Plaza', $page->json('data.filter.offices.0.name'));
+
+        $byQuery = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar&q='.rawurlencode('Zirve'))->assertOk();
+        $this->assertSame([], array_column($byQuery->json('data.items'), 'name'));
+        $this->assertSame(0, $byQuery->json('data.pagination.total'));
+        $this->assertSame('İstanbul', $byQuery->json('data.filter.places.0.city'));
+
+        $byPerson = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar&q='.rawurlencode('Ada'))->assertOk();
+        $this->assertSame(['Ada Yılmaz'], array_column($byPerson->json('data.items'), 'name'));
+        $this->assertSame('consultant', $byPerson->json('data.items.0.variant'));
+
+        $byOfficeFirst = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar&FilterDTO.Firstname='.rawurlencode('Zirve'))->assertOk();
+        $this->assertSame([], array_column($byOfficeFirst->json('data.items'), 'name'));
+
+        $byFirst = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar&FilterDTO.Firstname='.rawurlencode('Ada'))->assertOk();
+        $this->assertSame(['Ada Yılmaz'], array_column($byFirst->json('data.items'), 'name'));
+        $this->assertSame('consultant', $byFirst->json('data.items.0.variant'));
+
+        $options = $this->getJson('/api/v1/lookups/users?locale=tr&officeId=9')->assertOk()->json('items');
+        $this->assertSame(['', '4-9'], array_column($options, 'id'));
+        $this->assertSame('Ada Yılmaz', $options[1]['text']);
+        $this->assertNotContains('Zirve Plaza', array_column($options, 'text'));
+    }
+
+    public function test_office_pages_keep_real_consultants_and_the_office_list(): void
+    {
+        Http::fake([
+            'https://portal.test/api/v1/integrations/portal/catalogue/offices/9' => Http::response(['data' => [
+                'office' => ['id' => 9, 'name' => 'Çapa', 'phone' => '', 'address' => 'İstanbul / Fatih'],
+                'consultants' => [
+                    ['type' => 'office', 'id' => 'office-9', 'office_id' => 9, 'name' => 'Çapa'],
+                    ['id' => 4, 'name' => 'Ada Yılmaz', 'role' => 'agent', 'phone' => '', 'email' => 'ada@example.com', 'office_id' => 9, 'office_name' => 'Çapa'],
+                ],
+                'portfolios' => [],
+            ]]),
+            'https://portal.test/api/v1/integrations/portal/catalogue/offices' => Http::response(['data' => [
+                ['id' => 9, 'name' => 'Çapa', 'phone' => '02120000000', 'address' => 'İstanbul / Fatih'],
+                ['id' => 1, 'name' => 'A', 'phone' => '', 'address' => 'İzmir / Konak'],
+            ]]),
+            'https://portal.test/api/v1/integrations/portal/catalogue/consultants*' => Http::response(['data' => [
+                ['type' => 'office', 'id' => 'office-9', 'office_id' => 9, 'name' => 'Çapa', 'has_image' => true],
+            ]]),
+        ]);
+
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/ofisler')
+            ->assertOk()
+            ->assertJsonCount(2, 'data.items')
+            ->assertJsonPath('data.items.0.name', 'A')
+            ->assertJsonPath('data.items.0.variant', 'office')
+            ->assertJsonPath('data.items.1.name', 'Çapa')
+            ->assertJsonPath('data.items.1.variant', 'office');
+
+        $detail = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/ofisler/9/capa')->assertOk()->json('data');
+        $members = [];
+        foreach ($detail['teamGroups'] as $group) {
+            foreach ($group['members'] as $member) {
+                $members[] = $member;
+            }
+        }
+        $this->assertSame(['Ada Yılmaz'], array_column($members, 'name'));
+        $this->assertSame(['consultant'], array_column($members, 'variant'));
+        $this->assertSame('agent', $members[0]['role']);
     }
 }
