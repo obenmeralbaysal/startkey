@@ -50,10 +50,7 @@ final class CatalogueListingFilters
      */
     public static function matches(array $row, array $filters, array $countyLabels = []): bool
     {
-        $keyword = self::scalar($filters, 'FilterDTO.Keyword') ?? '';
-        if ($keyword === '') {
-            $keyword = self::scalar($filters, 'SearchText') ?? '';
-        }
+        $keyword = self::keyword($filters);
         if ($keyword !== '' && ! self::keywordMatches($row, $keyword)) {
             return false;
         }
@@ -217,18 +214,79 @@ final class CatalogueListingFilters
     }
 
     /**
+     * Province, county, and neighbourhood tokens.
+     * Accepts "İl , İlçe", "İl, İlçe", "İl,İlçe", "İl / İlçe", "İl/İlçe/Mahalle", and a bare "İl".
+     * The province name is the first trimmed part.
+     *
+     * @return list<string>
+     */
+    public static function placeParts(string $value): array
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return [];
+        }
+        $parts = preg_split('/\s*[,\/]\s*/u', $value) ?: [];
+        $clean = [];
+        foreach ($parts as $part) {
+            $part = trim((string) $part);
+            if ($part !== '') {
+                $clean[] = $part;
+            }
+        }
+
+        return $clean;
+    }
+
+    /**
+     * City field split into province and county. An explicit district is kept.
+     * plate_code and city_id are not read here.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array{city: string, district: string}
+     */
+    public static function splitCity(array $row): array
+    {
+        $district = trim((string) ($row['district'] ?? ''));
+        $parts = self::placeParts((string) ($row['city'] ?? ''));
+        $city = $parts[0] ?? '';
+        if ($district === '' && isset($parts[1])) {
+            $district = $parts[1];
+        }
+
+        return ['city' => $city, 'district' => $district];
+    }
+
+    /**
+     * Keyword accepted on the listing query. First non-empty value wins.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public static function keyword(array $filters): string
+    {
+        foreach (['FilterDTO.Keyword', 'FilterDTO.keyword', 'SearchText', 'searchText', 'keyword', 'Keyword', 'q'] as $key) {
+            $value = self::scalar($filters, $key);
+            if ($value !== null && $value !== '') {
+                return $value;
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * @param  array<string, mixed>  $row
      * @return array{name: string, plate: string}
      */
     public static function province(array $row): array
     {
-        $name = trim((string) ($row['city'] ?? ''));
         $plate = ltrim(trim((string) ($row['plate_code'] ?? '')), '0');
+        $name = self::splitCity($row)['city'];
         if ($name === '') {
             $name = self::addressParts($row)[0] ?? '';
         }
         if ($name === '') {
-            $name = self::locationProvince($row);
+            $name = self::placeParts((string) ($row['location'] ?? ''))[0] ?? '';
         }
         if ($plate === '' && $name !== '') {
             $plate = ProvincePlates::plate($name) ?? '';
@@ -351,19 +409,41 @@ final class CatalogueListingFilters
     /** @param  array<string, mixed>  $row */
     private static function keywordMatches(array $row, string $keyword): bool
     {
-        $folded = TurkishFold::fold($keyword);
-        $title = TurkishFold::fold((string) ($row['title'] ?? ''));
-        if ($folded !== '' && $title !== '' && str_contains($title, $folded)) {
-            return true;
-        }
+        $trimmed = trim($keyword);
+        $folded = TurkishFold::fold($trimmed);
         foreach (['id', 'listing_no', 'portfolio_no', 'number', 'external_id'] as $key) {
             $value = trim((string) ($row[$key] ?? ''));
-            if ($value !== '' && ($value === trim($keyword) || TurkishFold::fold($value) === $folded)) {
+            if ($value !== '' && ($value === $trimmed || TurkishFold::fold($value) === $folded)) {
                 return true;
             }
         }
+        if ($folded === '') {
+            return false;
+        }
+        $words = preg_split('/\s+/u', $folded, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if ($words === []) {
+            return false;
+        }
+        $haystack = TurkishFold::fold(implode(' ', [
+            (string) ($row['title'] ?? ''),
+            (string) ($row['address_detail'] ?? ''),
+            (string) ($row['address'] ?? ''),
+            (string) ($row['city'] ?? ''),
+            (string) ($row['district'] ?? ''),
+            (string) ($row['neighborhood'] ?? ''),
+            (string) ($row['neighbourhood'] ?? ''),
+            (string) ($row['mahalle'] ?? ''),
+            (string) ($row['location'] ?? ''),
+            (string) ($row['category'] ?? ''),
+            (string) ($row['property_type'] ?? ''),
+        ]));
+        foreach ($words as $word) {
+            if (! str_contains($haystack, $word)) {
+                return false;
+            }
+        }
 
-        return false;
+        return true;
     }
 
     /** @param  array<string, mixed>  $row */
@@ -522,7 +602,7 @@ final class CatalogueListingFilters
     /** @param  array<string, mixed>  $row */
     private static function districtName(array $row): string
     {
-        $name = trim((string) ($row['district'] ?? ''));
+        $name = self::splitCity($row)['district'];
         if ($name !== '') {
             return $name;
         }
@@ -539,6 +619,10 @@ final class CatalogueListingFilters
                 return $name;
             }
         }
+        $fromCity = self::placeParts((string) ($row['city'] ?? ''));
+        if (isset($fromCity[2])) {
+            return $fromCity[2];
+        }
 
         return self::addressParts($row)[2] ?? '';
     }
@@ -549,29 +633,6 @@ final class CatalogueListingFilters
      */
     private static function addressParts(array $row): array
     {
-        $address = (string) ($row['address_detail'] ?? $row['address'] ?? '');
-
-        return array_values(array_filter(
-            array_map('trim', explode('/', $address)),
-            fn (string $part) => $part !== '',
-        ));
-    }
-
-    /** @param  array<string, mixed>  $row */
-    private static function locationProvince(array $row): string
-    {
-        $location = trim((string) ($row['location'] ?? ''));
-        if ($location === '') {
-            return '';
-        }
-        $parts = preg_split('/\s*[,\/]\s*/u', $location) ?: [];
-        foreach ($parts as $part) {
-            $part = trim((string) $part);
-            if ($part !== '' && ProvincePlates::plate($part) !== null) {
-                return $part;
-            }
-        }
-
-        return '';
+        return self::placeParts((string) ($row['address_detail'] ?? $row['address'] ?? ''));
     }
 }
