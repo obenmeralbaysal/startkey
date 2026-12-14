@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   countPendingStatus,
+  deskNamedTabPath,
   deskPath,
   deskPathFromHash,
   deskPathFromNetworkParts,
@@ -14,6 +18,9 @@ import {
 test("desk paths cover panel, applications, office list and detail", () => {
   assert.equal(deskPath("panel"), "/portal/desk/panel");
   assert.equal(deskPath("basvurular"), "/portal/desk/basvurular");
+  assert.equal(deskPath("basvurular", 15), "/portal/desk/basvurular/15");
+  assert.equal(deskPath("basvurular", "danisman-basvurulari"), "/portal/desk/basvurular");
+  assert.equal(deskNamedTabPath("basvurular", "danisman-basvurulari"), "/portal/desk/basvurular/danisman-basvurulari");
   assert.equal(deskPath("ofisler"), "/portal/desk/ofisler");
   assert.equal(deskPath("ofisler", 12), "/portal/desk/ofisler/12");
   assert.equal(deskPath("ofisler", "12"), "/portal/desk/ofisler/12");
@@ -26,6 +33,18 @@ test("desk paths cover panel, applications, office list and detail", () => {
   assert.deepEqual(parseDeskParts([]), { section: "panel", officeId: null, officeTab: null });
   assert.deepEqual(parseDeskParts(["panel"]), { section: "panel", officeId: null, officeTab: null });
   assert.deepEqual(parseDeskParts(["basvurular"]), { section: "basvurular", officeId: null, officeTab: null });
+  assert.deepEqual(parseDeskParts(["basvurular", "15"]), { section: "basvurular", officeId: "15", officeTab: null });
+  assert.deepEqual(parseDeskParts(["basvurular", "danisman-basvurulari"]), {
+    section: "basvurular",
+    officeId: null,
+    officeTab: null,
+    namedTab: "danisman-basvurulari",
+  });
+  assert.equal(parseDeskParts(["basvurular", "15", "ek"]), null);
+  assert.equal(parseDeskParts(["basvurular", "danisman-basvurulari", "ek"]), null);
+  assert.equal(parseDeskParts(["basvurular", "yok"]), null);
+  assert.equal(parseDeskParts(["adaylar"]), null);
+  assert.equal(parseDeskParts(["adaylar", "15"]), null);
   assert.deepEqual(parseDeskParts(["ofisler"]), { section: "ofisler", officeId: null, officeTab: null });
   assert.deepEqual(parseDeskParts(["ofisler", "9"]), { section: "ofisler", officeId: "9", officeTab: "genel" });
   assert.deepEqual(parseDeskParts(["danismanlar"]), { section: "danismanlar", officeId: null, officeTab: null });
@@ -69,6 +88,18 @@ test("old network paths map onto the merged desk", () => {
   assert.equal(deskPathFromNetworkPath("/portal/network/consultants"), "/portal/desk/danismanlar");
   assert.equal(deskPathFromNetworkPath("/portal/network/consultants/"), "/portal/desk/danismanlar");
   assert.equal(deskPathFromNetworkPath("/portal/office"), null);
+});
+
+test("old adaylar desk urls redirect permanently onto basvurular", () => {
+  const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../next.config.ts"), "utf8");
+  const redirects = source.slice(source.indexOf("async redirects()"));
+  assert.match(redirects, /source:\s*"\/portal\/desk\/adaylar"/);
+  assert.match(redirects, /destination:\s*"\/portal\/desk\/basvurular"/);
+  assert.match(redirects, /source:\s*"\/portal\/desk\/adaylar\/:id"/);
+  assert.match(redirects, /destination:\s*"\/portal\/desk\/basvurular\/:id"/);
+  assert.equal((redirects.match(/permanent:\s*true/g) ?? []).length >= 2, true);
+  assert.equal(/status\s*:/.test(source), false);
+  assert.equal(source.includes("308"), false);
 });
 
 test("pending counters add HQ and application queues", () => {
