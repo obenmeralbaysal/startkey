@@ -53,6 +53,12 @@ export function classifySahibindenImportFailure(status: number, message = ""): S
   return "upstream";
 }
 
+export type PortfolioImportSource = {
+  listing_id?: string;
+  url?: string;
+  platform?: string;
+};
+
 export type PortfolioImportDraft = {
   title: string;
   contactId: string;
@@ -62,6 +68,10 @@ export type PortfolioImportDraft = {
   cityId: string;
   districtId: string;
   neighborhoodId: string;
+  attributes: Record<string, string>;
+  imageUrls: string[];
+  listingUrl: string;
+  source: PortfolioImportSource | null;
 };
 
 export function portfolioDraftFromImport(payload: unknown): PortfolioImportDraft {
@@ -70,6 +80,7 @@ export function portfolioDraftFromImport(payload: unknown): PortfolioImportDraft
   const source = record(data.portfolio) ?? record(data.listing) ?? record(data.fields) ?? data;
   const typeRaw = String(source.type ?? source.listing_type ?? source.portfolio_type ?? "").toLocaleLowerCase("tr");
   const priceValue = source.price ?? source.amount;
+  const nestedSource = record(source.source);
   return {
     title: typeof source.title === "string" ? source.title : typeof source.name === "string" ? source.name : "",
     contactId: pickId(source, ["contact_id", "contact"]),
@@ -79,7 +90,37 @@ export function portfolioDraftFromImport(payload: unknown): PortfolioImportDraft
     cityId: pickId(source, ["city_id", "city"]),
     districtId: pickId(source, ["district_id", "district"]),
     neighborhoodId: pickId(source, ["neighborhood_id", "neighborhood"]),
+    attributes: attributesOf(source),
+    imageUrls: imageUrlsOf(source),
+    listingUrl: listingUrlOf(source, nestedSource),
+    source: sourceOf(nestedSource, source),
   };
+}
+
+/** Body for POST portfolios/{id}/import/sahibinden/apply. Null when there is nothing to persist. */
+export function sahibindenApplyBody(draft: PortfolioImportDraft): { url?: string; draft: Record<string, unknown> } | null {
+  if (Object.keys(draft.attributes).length === 0 && draft.imageUrls.length === 0 && draft.listingUrl === "") {
+    return null;
+  }
+  const source = draft.source ?? (draft.listingUrl ? { url: draft.listingUrl } : undefined);
+  const body: { url?: string; draft: Record<string, unknown> } = {
+    draft: {
+      title: draft.title || undefined,
+      price: draft.price ? Number(draft.price) : undefined,
+      portfolio_type: draft.type,
+      category_id: idNumber(draft.categoryId),
+      city_id: idNumber(draft.cityId),
+      district_id: idNumber(draft.districtId),
+      neighborhood_id: idNumber(draft.neighborhoodId),
+      attributes: draft.attributes,
+      image_urls: draft.imageUrls,
+      source,
+    },
+  };
+  if (draft.listingUrl) {
+    body.url = draft.listingUrl;
+  }
+  return body;
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -113,4 +154,77 @@ function priceOf(value: unknown): string {
   }
   const digits = value.replace(/\D/g, "").replace(/^0+/, "");
   return digits;
+}
+
+function attributesOf(source: Record<string, unknown>): Record<string, string> {
+  const raw = source.attributes;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return {};
+  }
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (value == null || value === "") continue;
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      out[key] = String(value);
+    }
+  }
+  return out;
+}
+
+function imageUrlsOf(source: Record<string, unknown>): string[] {
+  const raw = source.image_urls ?? source.imageUrls ?? source.images;
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  const urls: string[] = [];
+  for (const item of raw) {
+    if (typeof item === "string" && item.trim() !== "") {
+      urls.push(item.trim());
+      continue;
+    }
+    const nested = record(item);
+    if (!nested) continue;
+    for (const key of ["url", "src", "imageUrl", "image"]) {
+      const candidate = nested[key];
+      if (typeof candidate === "string" && candidate.trim() !== "") {
+        urls.push(candidate.trim());
+        break;
+      }
+    }
+  }
+  return urls;
+}
+
+function listingUrlOf(source: Record<string, unknown>, nested: Record<string, unknown> | null): string {
+  for (const candidate of [nested?.url, source.url, source.source_url, source.listing_url]) {
+    if (typeof candidate === "string" && /^https?:\/\//i.test(candidate.trim())) {
+      return candidate.trim();
+    }
+  }
+  return "";
+}
+
+function sourceOf(nested: Record<string, unknown> | null, source: Record<string, unknown>): PortfolioImportSource | null {
+  const listingId = typeof nested?.listing_id === "string" ? nested.listing_id.trim()
+    : typeof source.listing_id === "string" ? source.listing_id.trim()
+    : "";
+  const url = listingUrlOf(source, nested);
+  const platform = typeof nested?.platform === "string" ? nested.platform
+    : typeof nested?.name === "string" ? nested.name
+    : undefined;
+  if (!listingId && !url && !platform) {
+    return null;
+  }
+  return {
+    ...(listingId ? { listing_id: listingId } : {}),
+    ...(url ? { url } : {}),
+    ...(platform ? { platform } : {}),
+  };
+}
+
+function idNumber(value: string): number | undefined {
+  if (!/^[1-9]\d*$/.test(value)) {
+    return undefined;
+  }
+  return Number(value);
 }
