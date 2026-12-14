@@ -9,6 +9,9 @@ return [
     ],
     'listings' => [
         'empty' => 'Henüz eklenmiş portföy yok.',
+        'empty_filtered' => 'Aramanızla eşleşen portföy bulunamadı.',
+        'clear_filters' => 'Filtreleri temizle',
+        'clear_all' => 'Tümünü temizle',
     ],
     'consultants' => [
         'empty' => 'Henüz eklenmiş danışman yok.',
@@ -69,5 +72,6 @@ return [
         'office_open_failed' => 'Ofis açılamadı. Lütfen yeniden deneyin.',
         'owner_incomplete' => 'Yetkili eklemek için ad, soyad ve e-posta girin.',
         'limit_pending' => 'Bu limit için bekleyen bir talep var.',
+        'duplicate_email' => 'Bu e-posta adresiyle daha önce başvuru yapılmış.',
     ],
 ];

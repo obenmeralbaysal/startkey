@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { portfolioRedirects } from "./src/lib/portfolio-redirects";
+
 const apiBaseUrl = process.env.API_BASE_URL ?? "http://nginx";
 
 /**
@@ -45,6 +47,7 @@ const nextConfig: NextConfig = {
 
   async redirects() {
     return [
+      ...portfolioRedirects,
       { source: "/portal/desk/adaylar", destination: "/portal/desk/basvurular", permanent: true },
       { source: "/portal/desk/adaylar/:id", destination: "/portal/desk/basvurular/:id", permanent: true },
     ];
