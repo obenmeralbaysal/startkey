@@ -9,6 +9,9 @@ return [
     ],
     'listings' => [
         'empty' => 'No portfolios have been added yet.',
+        'empty_filtered' => 'No portfolios match your search.',
+        'clear_filters' => 'Clear filters',
+        'clear_all' => 'Clear all',
     ],
     'consultants' => [
         'empty' => 'No consultants have been added yet.',
@@ -69,5 +72,6 @@ return [
         'office_open_failed' => 'The office could not be opened. Please try again.',
         'owner_incomplete' => 'To add an owner, enter first name, last name and email.',
         'limit_pending' => 'A request for this limit is already waiting.',
+        'duplicate_email' => 'An application has already been submitted with this email address.',
     ],
 ];
