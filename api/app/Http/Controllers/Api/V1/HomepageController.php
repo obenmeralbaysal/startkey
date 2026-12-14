@@ -164,9 +164,10 @@ class HomepageController extends Controller
     private function featuredFromCatalogue(array $row, string $locale): array
     {
         $card = $this->catalogue->listingCard($row, $locale);
+        $place = CatalogueListingFilters::splitCity($row);
         $location = trim(implode(' / ', array_filter([
-            trim((string) ($row['district'] ?? '')),
-            trim((string) ($row['city'] ?? '')),
+            $place['district'],
+            $place['city'],
         ], fn (string $part) => $part !== '')));
 
         return [

@@ -4,9 +4,9 @@ namespace App\Support;
 
 use App\Models\CmsConsultant;
 use App\Models\CmsConsultantTranslation;
-use App\Models\CmsListPage;
 use App\Models\CmsListing;
 use App\Models\CmsListingTranslation;
+use App\Models\CmsListPage;
 use App\Models\CmsOffice;
 use App\Models\CmsOfficeTranslation;
 use App\Models\CmsPage;
@@ -16,7 +16,7 @@ use App\Models\CmsPersonTranslation;
 use App\Models\LookupItem;
 use App\Services\ReonixCatalogue;
 use App\Services\ReonixContent;
-use App\Support\TurkishFold;
+use Illuminate\Support\Str;
 
 /**
  * Maps a public URL to the shared Kurumsal template payload. Superadmin-created
@@ -59,7 +59,7 @@ class CorporateResolver
             return $person;
         }
 
-        if ($list = $this->listingList($locale, $path, $pageIndex, $filters)) {
+        if ($list = $this->listingList($locale, $path, $pageIndex, $this->withListingSearchText($filters, $searchText))) {
             return $list;
         }
 
@@ -211,7 +211,6 @@ class CorporateResolver
 
         return null;
     }
-
 
     private function peopleList(string $locale, string $path): ?array
     {
@@ -635,7 +634,7 @@ class CorporateResolver
 
     private function applyListingFilters($query, string $locale, array $filters): void
     {
-        $keyword = trim((string) $this->filterScalar($filters, 'FilterDTO.Keyword'));
+        $keyword = CatalogueListingFilters::keyword($filters);
         if ($keyword !== '') {
             $like = '%'.$this->escapeLike($keyword).'%';
             $operator = $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
@@ -768,8 +767,31 @@ class CorporateResolver
                 $values[$key] = $this->filterScalar($filters, $key) ?? '';
             }
         }
+        $values['FilterDTO.Keyword'] = CatalogueListingFilters::keyword($filters);
 
         return $values;
+    }
+
+    /**
+     * The controller drops searchText from the filter bag and passes it beside the bag.
+     * Copy it back so listing keyword priority can see it.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    private function withListingSearchText(array $filters, string $searchText): array
+    {
+        $searchText = trim($searchText);
+        if ($searchText === '') {
+            return $filters;
+        }
+        if ((CatalogueListingFilters::scalar($filters, 'SearchText') ?? '') !== ''
+            || (CatalogueListingFilters::scalar($filters, 'searchText') ?? '') !== '') {
+            return $filters;
+        }
+        $filters['searchText'] = $searchText;
+
+        return $filters;
     }
 
     private function listingQueryString(array $filters): string
@@ -782,6 +804,7 @@ class CorporateResolver
                         $pairs[] = rawurlencode($key).'='.rawurlencode($item);
                     }
                 }
+
                 continue;
             }
             if ($value !== '') {
@@ -1192,7 +1215,7 @@ class CorporateResolver
             return true;
         }
         foreach ($names as $name) {
-            if ($name !== '' && (TurkishFold::fold($name) === $needle || \Illuminate\Support\Str::slug($name) === \Illuminate\Support\Str::slug($ofis))) {
+            if ($name !== '' && (TurkishFold::fold($name) === $needle || Str::slug($name) === Str::slug($ofis))) {
                 return true;
             }
         }
@@ -1230,10 +1253,11 @@ class CorporateResolver
      */
     private function cataloguePlace(array $row): array
     {
-        $city = trim((string) ($row['city'] ?? ''));
-        $district = trim((string) ($row['district'] ?? ''));
+        $place = CatalogueListingFilters::splitCity($row);
+        $city = $place['city'];
+        $district = $place['district'];
         if ($city === '' && $district === '') {
-            $parts = array_values(array_filter(array_map('trim', explode('/', (string) ($row['address'] ?? ''))), fn ($part) => $part !== ''));
+            $parts = CatalogueListingFilters::placeParts((string) ($row['address'] ?? ''));
             $city = $parts[0] ?? '';
             $district = $parts[1] ?? '';
         }
@@ -1453,9 +1477,10 @@ class CorporateResolver
     /** @param  array<string, mixed>  $filters */
     private function listingFiltersActive(array $filters): bool
     {
+        if (CatalogueListingFilters::keyword($filters) !== '') {
+            return true;
+        }
         foreach ([
-            'FilterDTO.Keyword',
-            'SearchText',
             'FilterDTO.AdTypeId',
             'FilterDTO.ProcessTypeId',
             'FilterDTO.MinPrice',

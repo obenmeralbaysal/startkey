@@ -290,4 +290,91 @@ class PortfolioFilterTest extends TestCase
         $districts = $this->getJson('/api/v1/lookups/Districts?locale=tr&countyIds=1')->assertOk()->json('items');
         $this->assertSame([['id' => '', 'text' => 'Seçiniz']], $districts);
     }
+
+    public function test_province_reads_the_first_place_token(): void
+    {
+        $this->assertSame('35', CatalogueListingFilters::province(['city' => 'İzmir , Konak', 'plate_code' => '', 'city_id' => null])['plate']);
+        $this->assertSame('İzmir', CatalogueListingFilters::province(['city' => 'İzmir , Konak'])['name']);
+        $this->assertSame('34', CatalogueListingFilters::province(['city' => 'İSTANBUL, Kadıköy'])['plate']);
+        $this->assertSame('6', CatalogueListingFilters::province(['city' => 'Ankara'])['plate']);
+        $this->assertSame('35', CatalogueListingFilters::province(['city' => 'izmir/Bornova'])['plate']);
+        $this->assertSame('6', CatalogueListingFilters::province(['city' => 'ANKARA , Çankaya'])['plate']);
+        $this->assertSame('', CatalogueListingFilters::province(['city' => ''])['plate']);
+        $this->assertSame('', CatalogueListingFilters::province(['city' => 'Atlantis , Merkez'])['plate']);
+        $this->assertSame('34', CatalogueListingFilters::province(['city' => 'İzmir , Konak', 'plate_code' => '34'])['plate']);
+        $this->assertSame('6', CatalogueListingFilters::province(['city' => '', 'city_id' => '6'])['plate']);
+        $this->assertSame('35', CatalogueListingFilters::province(['address_detail' => 'İzmir / Konak / Alsancak'])['plate']);
+        $this->assertSame('bir', CatalogueListingFilters::keyword([
+            'FilterDTO.Keyword' => 'bir',
+            'FilterDTO.keyword' => 'dto',
+            'SearchText' => 'iki',
+            'keyword' => 'uc',
+            'q' => 'dort',
+        ]));
+        $this->assertSame('dto', CatalogueListingFilters::keyword(['FilterDTO.keyword' => 'dto', 'SearchText' => 'iki']));
+        $this->assertSame('iki', CatalogueListingFilters::keyword(['searchText' => 'iki', 'keyword' => 'uc', 'q' => 'dort']));
+        $this->assertSame('uc', CatalogueListingFilters::keyword(['Keyword' => 'uc', 'q' => 'dort']));
+        $this->assertSame('dort', CatalogueListingFilters::keyword(['q' => 'dort']));
+    }
+
+    public function test_combined_city_and_keyword_aliases_narrow_the_catalogue(): void
+    {
+        foreach (['9001' => 'Konak', '2048' => 'Bornova'] as $id => $label) {
+            $county = LookupItem::query()->create([
+                'group' => 'counties',
+                'external_id' => $id,
+                'parent_external_id' => '35',
+                'position' => 1,
+            ]);
+            LookupItemTranslation::query()->create([
+                'lookup_item_id' => $county->id,
+                'locale' => 'tr',
+                'label' => $label,
+            ]);
+        }
+
+        Http::fake([
+            'https://portal.test/api/v1/integrations/portal/catalogue/portfolios*' => Http::response(['data' => [
+                ['id' => 11, 'title' => 'Sahil', 'city' => 'İzmir , Konak', 'plate_code' => '', 'city_id' => null, 'district' => ''],
+                ['id' => 22, 'title' => 'Moda', 'city' => 'İSTANBUL, Kadıköy', 'plate_code' => '', 'city_id' => null],
+                ['id' => 33, 'title' => 'Cankaya konut', 'city' => 'ANKARA , Çankaya', 'plate_code' => '', 'city_id' => null],
+                ['id' => 44, 'title' => 'Deniz manzara', 'city' => '', 'address_detail' => 'Konak kıyı', 'property_type' => 'Villa', 'category' => 'Konut'],
+                ['id' => 55, 'title' => 'Plaka', 'city' => 'İzmir , Konak', 'plate_code' => '34', 'city_id' => null],
+                ['id' => 77, 'title' => 'Acik ilce', 'city' => 'İzmir , Konak', 'district' => 'Bornova'],
+                ['id' => 88, 'title' => 'Numara', 'city' => 'İzmir'],
+            ]]),
+        ]);
+
+        $ids = function (string $query): array {
+            $response = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/portfoy'.$query)->assertOk();
+
+            return collect($response->json('data.items'))->pluck('externalId')->all();
+        };
+
+        $this->assertSame([11, 77, 88], $ids('&FilterDTO.CityId=35'));
+        $this->assertSame([22, 55], $ids('&FilterDTO.CityId=34'));
+        $this->assertSame([33], $ids('&FilterDTO.CityId=6'));
+        $this->assertSame([11, 55], $ids('&FilterDTO.CountyIds=9001'));
+        $this->assertSame([77], $ids('&FilterDTO.CountyIds=2048'));
+
+        $konak = [11, 44, 55, 77];
+        foreach (['keyword', 'Keyword', 'FilterDTO.Keyword', 'FilterDTO.keyword', 'q', 'searchText'] as $name) {
+            $this->assertSame($konak, $ids('&'.$name.'=konak'), $name);
+        }
+
+        $matched = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/portfoy&keyword=konak')->assertOk();
+        $matched->assertJsonPath('data.filteredEmpty', false);
+        $this->assertSame('konak', $matched->json('data.filter.values')['FilterDTO.Keyword'] ?? null);
+        $this->assertSame('&FilterDTO.Keyword=konak', $matched->json('data.pagination.searchQuery'));
+
+        $this->assertSame([44], $ids('&keyword=konak%20villa'));
+        $this->assertSame([88], $ids('&keyword=88'));
+        $this->assertSame([], $ids('&keyword=8'));
+
+        $empty = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/portfoy&q=yokboylekelime')->assertOk();
+        $empty->assertJsonPath('data.pagination.total', 0)
+            ->assertJsonPath('data.filteredEmpty', true);
+        $this->assertSame('yokboylekelime', $empty->json('data.filter.values')['FilterDTO.Keyword'] ?? null);
+        $this->assertSame('&FilterDTO.Keyword=yokboylekelime', $empty->json('data.pagination.searchQuery'));
+    }
 }

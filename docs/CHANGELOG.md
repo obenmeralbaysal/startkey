@@ -1,3 +1,7 @@
+## [2026-12-14]
+
+- **[Bugfix]**: Portföy il filtresi `İzmir , Konak` gibi birleşik il metnini ilk parçadan plakaya çevirir; ilçe aynı ayrımdan okunur. `keyword`, `Keyword`, `q`, `searchText` ve `FilterDTO.keyword` anahtar kelime süzgecine girer. Eşleşme başlık, adres, il, ilçe, mahalle ve tipe bakar.
+
 ## [2026-12-11]
 
 - **[Bugfix]**: Portföy listesi katalog satırında il, tip, durum, fiyat, m², ilçe, mahalle, ofis, danışman ve para birimi filtrelerini uygular. İl plaka kodundan il adına çözülür; `address_detail` içindeki il de sayılır. Tarih sıralaması `published_at`, `created_at`, `updated_at` sırasını kullanır. Anasayfa şehir kartları plaka ile `/portfoy?FilterDTO.CityId=` üretir. Ofis ve danışman araması anasayfadaki il/ilçe kimliğini ada çevirir. Para birimi listesi katalogdan gelir; mahalle verisi yoksa Mahalle alanı gizlenir. Filtreli boş sonuçta «Aramanızla eşleşen portföy bulunamadı.» ve «Filtreleri temizle» gösterilir. #2523
