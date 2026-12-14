@@ -92,8 +92,18 @@ class ReonixCatalogue
             $places[] = ['city' => $city, 'districts' => array_values(array_unique($districts))];
         }
 
+        $rows = is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [];
+        if ($kind === 'consultants') {
+            // Office profiles can be mixed into the consultant catalogue. This
+            // directory shows people only. Place facets and the office filter stay.
+            $rows = array_values(array_filter(
+                $rows,
+                fn (array $row): bool => ($row['type'] ?? '') !== 'office',
+            ));
+        }
+
         return [
-            'rows' => is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [],
+            'rows' => $rows,
             'places' => $places,
             'offices' => $offices,
         ];
