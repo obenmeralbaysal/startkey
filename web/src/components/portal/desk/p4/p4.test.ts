@@ -233,7 +233,7 @@ test("hq desk shell mounts one notification bell without an all-notifications li
 });
 
 test("p4 desk sections stay at the end and parse an applicant id", () => {
-  assert.deepEqual(DESK_SECTION_DEFS.slice(-3).map((item) => item.section), ["aidat", "gelen-kutusu", "yorumlar"]);
+  assert.deepEqual(DESK_SECTION_DEFS.slice(-4).map((item) => item.section), ["aidat", "gelen-kutusu", "yorumlar", "website"]);
   assert.equal(DESK_SECTION_DEFS.some((item) => item.section === "adaylar"), false);
   assert.equal(DESK_SECTION_DEFS.at(-2)?.adminOnly, true);
   assert.equal(parseDeskPartsWith(DESK_SECTION_DEFS, ["gelen-kutusu", "4"]), null);
