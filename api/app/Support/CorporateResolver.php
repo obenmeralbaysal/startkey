@@ -4,9 +4,9 @@ namespace App\Support;
 
 use App\Models\CmsConsultant;
 use App\Models\CmsConsultantTranslation;
-use App\Models\CmsListPage;
 use App\Models\CmsListing;
 use App\Models\CmsListingTranslation;
+use App\Models\CmsListPage;
 use App\Models\CmsOffice;
 use App\Models\CmsOfficeTranslation;
 use App\Models\CmsPage;
@@ -14,10 +14,11 @@ use App\Models\CmsPageTranslation;
 use App\Models\CmsPerson;
 use App\Models\CmsPersonTranslation;
 use App\Models\LookupItem;
+use App\Services\LookupLabel;
 use App\Services\ReonixCatalogue;
 use App\Services\ReonixContent;
 use App\Services\ReonixSiteRecords;
-use App\Support\TurkishFold;
+use Illuminate\Support\Str;
 
 /**
  * Maps a public URL to the shared Kurumsal template payload. Superadmin-created
@@ -64,7 +65,7 @@ class CorporateResolver
             return $person;
         }
 
-        if ($list = $this->listingList($locale, $path, $pageIndex, $filters)) {
+        if ($list = $this->listingList($locale, $path, $pageIndex, $this->withListingSearchText($filters, $searchText))) {
             return $list;
         }
 
@@ -225,7 +226,7 @@ class CorporateResolver
             'kind' => 'cms-page',
             'key' => $key,
             'heading' => $local['heading'],
-            'bodyHtml' => $local['body_html'],
+            'bodyHtml' => AboutCaption::present((string) ($local['body_html'] ?? '')),
             'breadcrumb' => $local['breadcrumb'] ?? ['heading' => $local['heading'], 'trail' => []],
             'meta' => $local['meta'] ?? [],
             'alternates' => $alternates,
@@ -435,8 +436,8 @@ class CorporateResolver
     }
 
     /**
-     * Items in the first section of the training list. That section is the upcoming
-     * seminars block ("Devam Eden Eğitimler" on the Turkish page).
+     * Published, not-yet-past items in the first section of the training list.
+     * That section is the upcoming seminars block ("Devam Eden Eğitimler").
      */
     public function upcomingSeminarCount(string $locale): int
     {
@@ -556,11 +557,25 @@ class CorporateResolver
         $sidebar = $list->sidebar ?? [];
         $formAction = $sidebar['formAction'] ?? $list->pager_base ?: $list->url_path;
         $queryString = $this->listingQueryString($filters);
+        $emptyState = $this->listingEmptyState($locale, $filters, $total);
+
+        $breadcrumb = is_array($list->breadcrumb) ? $list->breadcrumb : ['heading' => $list->heading, 'trail' => []];
+        if (! is_array($breadcrumb['trail'] ?? null) || $breadcrumb['trail'] === []) {
+            $home = $this->listingListDefaults($locale);
+            $heading = (string) ($breadcrumb['heading'] ?? $list->heading);
+            $breadcrumb = [
+                'heading' => $heading,
+                'trail' => [
+                    ['href' => $home['homeHref'], 'label' => $home['homeLabel']],
+                    ['href' => null, 'label' => $heading],
+                ],
+            ];
+        }
 
         return [
             'kind' => 'listing-list',
             'heading' => $list->heading,
-            'breadcrumb' => $list->breadcrumb ?? ['heading' => $list->heading, 'trail' => []],
+            'breadcrumb' => $breadcrumb,
             'meta' => $list->meta ?? [],
             'filter' => [
                 'action' => $formAction,
@@ -573,9 +588,12 @@ class CorporateResolver
                 'sortOptions' => $this->replaceBareChoose($sidebar['sortOptions'] ?? [], $this->listingFilterChrome($locale)['placeholders']['sort']),
                 'bindUrls' => $sidebar['bindUrls'] ?? [],
                 'values' => $this->listingFilterValues($filters),
+                'clearLabel' => __('messages.listings.clear_all', [], $locale),
             ],
             'foundLabel' => str_replace('{count}', (string) $total, (string) ($sidebar['foundTemplate'] ?? '{count}')),
-            'emptyLabel' => $this->catalogueEmptyLabel('listings', $locale),
+            'emptyLabel' => $emptyState['emptyLabel'],
+            'filteredEmpty' => $emptyState['filteredEmpty'],
+            'clearFiltersLabel' => $emptyState['clearFiltersLabel'],
             'items' => $items,
             'hasResults' => $total > 0,
             'pagination' => [
@@ -719,7 +737,7 @@ class CorporateResolver
 
     private function applyListingFilters($query, string $locale, array $filters): void
     {
-        $keyword = trim((string) $this->filterScalar($filters, 'FilterDTO.Keyword'));
+        $keyword = CatalogueListingFilters::keyword($filters);
         if ($keyword !== '') {
             $like = '%'.$this->escapeLike($keyword).'%';
             $operator = $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
@@ -795,11 +813,20 @@ class CorporateResolver
             return [];
         }
         $items = is_array($value) ? $value : [$value];
+        $flat = [];
+        foreach ($items as $item) {
+            if (! is_scalar($item)) {
+                continue;
+            }
+            foreach (explode(',', (string) $item) as $part) {
+                $part = trim($part);
+                if ($part !== '') {
+                    $flat[] = $part;
+                }
+            }
+        }
 
-        return array_values(array_filter(
-            array_map(static fn ($item) => is_scalar($item) ? trim((string) $item) : '', $items),
-            static fn (string $item) => $item !== '',
-        ));
+        return array_values($flat);
     }
 
     private function filterNumber(array $filters, string $key): ?int
@@ -843,8 +870,31 @@ class CorporateResolver
                 $values[$key] = $this->filterScalar($filters, $key) ?? '';
             }
         }
+        $values['FilterDTO.Keyword'] = CatalogueListingFilters::keyword($filters);
 
         return $values;
+    }
+
+    /**
+     * The controller drops searchText from the filter bag and passes it beside the bag.
+     * Copy it back so listing keyword priority can see it.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    private function withListingSearchText(array $filters, string $searchText): array
+    {
+        $searchText = trim($searchText);
+        if ($searchText === '') {
+            return $filters;
+        }
+        if ((CatalogueListingFilters::scalar($filters, 'SearchText') ?? '') !== ''
+            || (CatalogueListingFilters::scalar($filters, 'searchText') ?? '') !== '') {
+            return $filters;
+        }
+        $filters['searchText'] = $searchText;
+
+        return $filters;
     }
 
     private function listingQueryString(array $filters): string
@@ -857,6 +907,7 @@ class CorporateResolver
                         $pairs[] = rawurlencode($key).'='.rawurlencode($item);
                     }
                 }
+
                 continue;
             }
             if ($value !== '') {
@@ -963,7 +1014,9 @@ class CorporateResolver
             return null;
         }
 
-        $remote = app(ReonixCatalogue::class)->listed('offices', $this->catalogueSearchQuery($filters));
+        $officeQuery = $this->catalogueSearchQuery($filters);
+        unset($officeQuery['ofis']);
+        $remote = app(ReonixCatalogue::class)->listed('offices', $officeQuery);
         if (is_array($remote)) {
             return $this->remoteOfficeList($locale, $path, $pageIndex, $filters, $remote['rows'], $remote['places']);
         }
@@ -1057,7 +1110,7 @@ class CorporateResolver
         $payload = $this->pageRemote($payload, $items, $pageIndex, $perPage, (string) $payload['pagination']['basePath'], (string) $payload['pagination']['searchQuery']);
         $payload['foundLabel'] = str_replace('{count}', (string) $payload['pagination']['total'], $foundTemplate);
 
-        return $this->withDirectorySearch($payload, $locale, $filters, $facetPlaces);
+        return $this->withResolvedDirectorySearch($payload, $locale, $filters, $facetPlaces);
     }
 
     /**
@@ -1067,24 +1120,25 @@ class CorporateResolver
      */
     private function remoteListingList(string $locale, string $path, int $pageIndex, array $filters, array $rows): array
     {
-        $search = mb_strtolower(trim((string) ($this->filterScalar($filters, 'FilterDTO.Keyword') ?? $this->filterScalar($filters, 'SearchText') ?? '')));
-        $cityId = $this->filterScalar($filters, 'FilterDTO.CityId');
+        $countyIds = $this->filterList($filters, 'FilterDTO.CountyIds');
+        $countyLabels = array_values(array_filter($this->countyLabels($countyIds)));
         $sort = $this->filterScalar($filters, 'SortingType');
         $rows = $this->sortCatalogueListings($rows, $sort);
         $items = [];
         foreach ($rows as $row) {
-            $title = mb_strtolower((string) ($row['title'] ?? ''));
-            if ($search !== '' && ! str_contains($title, $search)) {
-                continue;
-            }
-            if ($cityId !== null && $cityId !== '' && ! $this->catalogueCityMatches($row, $cityId)) {
+            if (! is_array($row) || ! CatalogueListingFilters::matches($row, $filters, $countyLabels)) {
                 continue;
             }
             $items[] = app(ReonixCatalogue::class)->listingCard($row, $locale);
         }
         $payload = $this->emptyListingList($locale, $path, $filters);
+        $payload['filter']['showDistricts'] = CatalogueListingFilters::hasNeighborhood($rows);
         $payload = $this->pageRemote($payload, $items, $pageIndex, 12, (string) $payload['pagination']['basePath'], (string) $payload['pagination']['searchQuery']);
         $payload['foundLabel'] = str_replace('{count}', (string) $payload['pagination']['total'], $this->listingFoundTemplate($locale));
+        $emptyState = $this->listingEmptyState($locale, $filters, (int) $payload['pagination']['total']);
+        $payload['emptyLabel'] = $emptyState['emptyLabel'];
+        $payload['filteredEmpty'] = $emptyState['filteredEmpty'];
+        $payload['clearFiltersLabel'] = $emptyState['clearFiltersLabel'];
 
         return $payload;
     }
@@ -1099,22 +1153,42 @@ class CorporateResolver
             return $rows;
         }
         $price = fn (array $row): float => (float) ($row['price'] ?? 0);
-        $date = function (array $row): int {
-            foreach (['updated_at', 'created_at', 'published_at'] as $key) {
-                $stamp = strtotime((string) ($row[$key] ?? ''));
+        $date = function (array $row): ?int {
+            foreach (['published_at', 'created_at', 'updated_at'] as $key) {
+                $raw = trim((string) ($row[$key] ?? ''));
+                if ($raw === '') {
+                    continue;
+                }
+                $stamp = strtotime($raw);
                 if ($stamp !== false) {
                     return $stamp;
                 }
             }
 
-            return (int) ($row['id'] ?? 0);
+            return null;
         };
-        usort($rows, function (array $left, array $right) use ($sort, $price, $date): int {
+        $byDate = function (array $left, array $right, bool $ascending) use ($date): int {
+            $leftStamp = $date($left);
+            $rightStamp = $date($right);
+            if ($leftStamp === null && $rightStamp === null) {
+                return ((int) ($left['id'] ?? 0)) <=> ((int) ($right['id'] ?? 0));
+            }
+            if ($leftStamp === null) {
+                return 1;
+            }
+            if ($rightStamp === null) {
+                return -1;
+            }
+            $compared = $ascending ? $leftStamp <=> $rightStamp : $rightStamp <=> $leftStamp;
+
+            return $compared !== 0 ? $compared : (((int) ($left['id'] ?? 0)) <=> ((int) ($right['id'] ?? 0)));
+        };
+        usort($rows, function (array $left, array $right) use ($sort, $price, $byDate): int {
             return match ($sort) {
                 '1' => $price($left) <=> $price($right),
                 '2' => $price($right) <=> $price($left),
-                '3' => $date($left) <=> $date($right),
-                '4' => $date($right) <=> $date($left),
+                '3' => $byDate($left, $right, true),
+                '4' => $byDate($left, $right, false),
                 default => 0,
             };
         });
@@ -1138,6 +1212,25 @@ class CorporateResolver
         }
         $il = $this->directoryTerm($filters, 'il');
         $ilce = $this->directoryTerm($filters, 'ilce');
+        if ($il === '') {
+            $cityId = trim((string) ($this->filterScalar($filters, 'FilterDTO.CityId') ?? ''));
+            $province = $cityId === '' ? null : ProvincePlates::name($cityId);
+            if ($province !== null) {
+                $il = $province;
+            }
+        }
+        if ($ilce === '') {
+            $countyId = trim((string) ($this->filterScalar($filters, 'FilterDTO.CountyId') ?? ''));
+            if ($countyId === '') {
+                $countyId = $this->filterList($filters, 'FilterDTO.CountyIds')[0] ?? '';
+            }
+            if ($countyId !== '') {
+                $label = $this->countyLabels([$countyId])[$countyId] ?? '';
+                if ($label !== '') {
+                    $ilce = $label;
+                }
+            }
+        }
         if ($il !== '') {
             $query['il'] = $il;
         }
@@ -1205,7 +1298,9 @@ class CorporateResolver
         $needle = TurkishFold::fold($ofis);
         $ids = [];
         $names = [];
-        if (($row['type'] ?? '') === 'office') {
+        $officeRow = ($row['type'] ?? '') === 'office' || ! array_key_exists('office_id', $row);
+        if ($officeRow) {
+            $ids[] = (string) ($row['id'] ?? '');
             $ids[] = (string) ($row['office_id'] ?? '');
             $names[] = (string) ($row['name'] ?? '');
         } else {
@@ -1223,7 +1318,7 @@ class CorporateResolver
             return true;
         }
         foreach ($names as $name) {
-            if ($name !== '' && (TurkishFold::fold($name) === $needle || \Illuminate\Support\Str::slug($name) === \Illuminate\Support\Str::slug($ofis))) {
+            if ($name !== '' && (TurkishFold::fold($name) === $needle || Str::slug($name) === Str::slug($ofis))) {
                 return true;
             }
         }
@@ -1261,10 +1356,11 @@ class CorporateResolver
      */
     private function cataloguePlace(array $row): array
     {
-        $city = trim((string) ($row['city'] ?? ''));
-        $district = trim((string) ($row['district'] ?? ''));
+        $place = CatalogueListingFilters::splitCity($row);
+        $city = $place['city'];
+        $district = $place['district'];
         if ($city === '' && $district === '') {
-            $parts = array_values(array_filter(array_map('trim', explode('/', (string) ($row['address'] ?? ''))), fn ($part) => $part !== ''));
+            $parts = CatalogueListingFilters::placeParts((string) ($row['address'] ?? ''));
             $city = $parts[0] ?? '';
             $district = $parts[1] ?? '';
         }
@@ -1366,6 +1462,38 @@ class CorporateResolver
     }
 
     /**
+     * Remote office and consultant lists accept hero plate/county ids. Explicit il/ilce still win.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $filters
+     * @param  list<array{city: string, districts: list<string>}>  $places
+     * @return array<string, mixed>
+     */
+    private function withResolvedDirectorySearch(array $payload, string $locale, array $filters, array $places): array
+    {
+        $payload = $this->withDirectorySearch($payload, $locale, $filters, $places);
+        $resolved = $this->catalogueSearchQuery($filters);
+        $values = is_array($payload['filter']['values'] ?? null) ? $payload['filter']['values'] : [];
+        if (($values['il'] ?? '') === '' && ($resolved['il'] ?? '') !== '') {
+            $values['il'] = $resolved['il'];
+        }
+        if (($values['ilce'] ?? '') === '' && ($resolved['ilce'] ?? '') !== '') {
+            $values['ilce'] = $resolved['ilce'];
+        }
+        $payload['filter']['values'] = $values;
+        if (is_array($payload['pagination'] ?? null)) {
+            $payload['pagination']['searchQuery'] = $this->simpleQueryString([
+                'q' => (string) ($values['q'] ?? ''),
+                'il' => (string) ($values['il'] ?? ''),
+                'ilce' => (string) ($values['ilce'] ?? ''),
+                'ofis' => (string) ($values['ofis'] ?? ''),
+            ]);
+        }
+
+        return $payload;
+    }
+
+    /**
      * @return array<string, string>
      */
     private function directoryUi(string $locale): array
@@ -1396,12 +1524,82 @@ class CorporateResolver
     /** @param  array<string, mixed>  $row */
     private function catalogueCityMatches(array $row, string $cityId): bool
     {
-        if ((string) ($row['city_id'] ?? '') === $cityId) {
+        return CatalogueListingFilters::cityMatches($row, $cityId);
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, string>
+     */
+    private function countyLabels(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $labels = [];
+        $lookup = app(LookupLabel::class);
+        foreach ($ids as $id) {
+            if (! is_numeric($id)) {
+                continue;
+            }
+            $label = $lookup->find('counties', (int) $id, 'tr');
+            if (is_string($label) && $label !== '') {
+                $labels[(string) $id] = $label;
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{emptyLabel: string, filteredEmpty: bool, clearFiltersLabel: string}
+     */
+    private function listingEmptyState(string $locale, array $filters, int $total): array
+    {
+        $clear = __('messages.listings.clear_filters', [], $locale);
+        if ($total === 0 && $this->listingFiltersActive($filters)) {
+            return [
+                'emptyLabel' => __('messages.listings.empty_filtered', [], $locale),
+                'filteredEmpty' => true,
+                'clearFiltersLabel' => $clear,
+            ];
+        }
+
+        return [
+            'emptyLabel' => $this->catalogueEmptyLabel('listings', $locale),
+            'filteredEmpty' => false,
+            'clearFiltersLabel' => $clear,
+        ];
+    }
+
+    /** @param  array<string, mixed>  $filters */
+    private function listingFiltersActive(array $filters): bool
+    {
+        if (CatalogueListingFilters::keyword($filters) !== '') {
             return true;
         }
-        $plate = ltrim(trim((string) ($row['plate_code'] ?? '')), '0');
+        foreach ([
+            'FilterDTO.AdTypeId',
+            'FilterDTO.ProcessTypeId',
+            'FilterDTO.MinPrice',
+            'FilterDTO.MaxPrice',
+            'FilterDTO.CurrencyId',
+            'FilterDTO.MinCleanArea',
+            'FilterDTO.MaxCleanArea',
+            'FilterDTO.CountryId',
+            'FilterDTO.CityId',
+            'FilterDTO.OfficeId',
+            'FilterDTO.UserId',
+        ] as $key) {
+            $value = $this->filterScalar($filters, $key);
+            if ($value !== null && $value !== '') {
+                return true;
+            }
+        }
 
-        return $plate !== '' && $plate === ltrim($cityId, '0');
+        return $this->filterList($filters, 'FilterDTO.CountyIds') !== []
+            || $this->filterList($filters, 'FilterDTO.DistrictIds') !== [];
     }
 
     /**
@@ -1433,7 +1631,7 @@ class CorporateResolver
         $payload = $this->emptyConsultantList($locale, $path, $filters);
         $payload = $this->pageRemote($payload, $items, $pageIndex, 18, (string) $payload['pagination']['basePath'], (string) $payload['pagination']['searchQuery']);
 
-        $payload = $this->withDirectorySearch($this->withConsultantHeading($payload, $locale), $locale, $filters, $facetPlaces);
+        $payload = $this->withResolvedDirectorySearch($this->withConsultantHeading($payload, $locale), $locale, $filters, $facetPlaces);
         $payload['filter']['offices'] = $this->normaliseOffices($offices);
 
         return $payload;
@@ -1799,6 +1997,18 @@ class CorporateResolver
         };
     }
 
+    /**
+     * @return array{homeHref: string, homeLabel: string}
+     */
+    private function listingListDefaults(string $locale): array
+    {
+        return match ($locale) {
+            'en' => ['homeHref' => '/en', 'homeLabel' => 'Home'],
+            'de' => ['homeHref' => '/de', 'homeLabel' => 'Startseite'],
+            default => ['homeHref' => '/', 'homeLabel' => 'Anasayfa'],
+        };
+    }
+
     private function listingFoundTemplate(string $locale): string
     {
         return match ($locale) {
@@ -2013,11 +2223,18 @@ class CorporateResolver
         };
         $title = $locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading;
         $chrome = $this->listingFilterChrome($locale);
+        $home = $this->listingListDefaults($locale);
 
         return [
             'kind' => 'listing-list',
             'heading' => $heading,
-            'breadcrumb' => ['heading' => $heading, 'trail' => []],
+            'breadcrumb' => [
+                'heading' => $heading,
+                'trail' => [
+                    ['href' => $home['homeHref'], 'label' => $home['homeLabel']],
+                    ['href' => null, 'label' => $heading],
+                ],
+            ],
             'meta' => ['title' => $title],
             'filter' => [
                 'action' => $canonical,
@@ -2042,9 +2259,12 @@ class CorporateResolver
                 'sortOptions' => $chrome['sortOptions'],
                 'bindUrls' => $chrome['bindUrls'],
                 'values' => $this->listingFilterValues($filters),
+                'clearLabel' => __('messages.listings.clear_all', [], $locale),
             ],
             'foundLabel' => '',
-            'emptyLabel' => $this->catalogueEmptyLabel('listings', $locale),
+            'emptyLabel' => $this->listingEmptyState($locale, $filters, 0)['emptyLabel'],
+            'filteredEmpty' => $this->listingEmptyState($locale, $filters, 0)['filteredEmpty'],
+            'clearFiltersLabel' => __('messages.listings.clear_filters', [], $locale),
             'items' => [],
             'hasResults' => false,
             'pagination' => [

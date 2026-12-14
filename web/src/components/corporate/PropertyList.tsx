@@ -39,7 +39,7 @@ export function PropertyList({ data }: { data: Extract<CorporatePayload, { kind:
                     <label className="sk-search-label" htmlFor="sorting-type-select">
                       {data.filter.placeholders.sortLabel || "Sıralama"}
                     </label>
-                    <select className="select single-select" id="sorting-type-select" name="SortingType" data-placeholder={data.filter.placeholders.sort} defaultValue={sorting}>
+                    <select className="select single-select" id="sorting-type-select" name="SortingType" form="prop-filter" data-placeholder={data.filter.placeholders.sort} defaultValue={sorting}>
                       {data.filter.sortOptions.map((option) => (
                         <option key={option.value || "default"} value={option.value}>
                           {option.label}
@@ -66,7 +66,14 @@ export function PropertyList({ data }: { data: Extract<CorporatePayload, { kind:
                   />
                 </>
               ) : (
-                <p className="text-center">{data.emptyLabel}</p>
+                <>
+                  <p className="text-center">{data.emptyLabel}</p>
+                  {data.filteredEmpty && data.clearFiltersLabel ? (
+                    <p className="text-center">
+                      <a href={data.filter.action}>{data.clearFiltersLabel}</a>
+                    </p>
+                  ) : null}
+                </>
               )}
             </div>
           </div>
@@ -83,8 +90,6 @@ function FilterForm({ filter }: { filter: ListingFilterData }) {
 
   return (
     <form method="get" role="form" id="prop-filter" className="filter-widget block" action={filter.action}>
-      <input type="hidden" id="SortingType" name="SortingType" defaultValue={scalar(values["SortingType"])} />
-
       <div className="form-group">
         <input
           placeholder={filter.placeholders.keyword}
@@ -246,7 +251,8 @@ function FilterForm({ filter }: { filter: ListingFilterData }) {
           ))}
         </select>
       </div>
-      <div className="form-group">
+      {filter.showDistricts === false ? null : (
+      <div className="form-group" data-lookup-hide-empty="1">
         <label id="search-text-1">{labels.FilterDTO_DistrictIds}</label>
         <select
           className=""
@@ -266,6 +272,7 @@ function FilterForm({ filter }: { filter: ListingFilterData }) {
           ))}
         </select>
       </div>
+      )}
       <div className="form-group">
         <label id="search-text-1">{labels.FilterDTO_OfficeId}</label>
         <select
@@ -309,6 +316,11 @@ function FilterForm({ filter }: { filter: ListingFilterData }) {
       <div className="form-group">
         <button className="relative z-[1] inline-block overflow-hidden whitespace-nowrap border border-transparent bg-brand text-center text-white rounded-[calc(5px*var(--sk-scale,1))] px-[calc(35px*var(--sk-scale,1))] py-[calc(14px*var(--sk-scale,1))] leading-[calc(26px*var(--sk-scale,1))] font-normal transition-all duration-[700ms] before:absolute before:top-0 before:left-0 before:z-[-1] before:h-0 before:w-1/2 before:bg-navy before:invisible before:opacity-0 before:transition-all before:duration-[400ms] after:absolute after:right-0 after:bottom-0 after:z-[-1] after:h-0 after:w-1/2 after:bg-navy after:invisible after:opacity-0 after:transition-all after:duration-[400ms] hover:text-white hover:before:visible hover:before:h-full hover:before:w-full hover:before:opacity-100 hover:after:visible hover:after:h-full hover:after:w-full hover:after:opacity-100 block w-full">{filter.submitLabel}</button>
       </div>
+      {filter.clearLabel ? (
+        <div className="form-group">
+          <a href={filter.action}>{filter.clearLabel}</a>
+        </div>
+      ) : null}
     </form>
   );
 }

@@ -17,7 +17,7 @@ export const consultantDraftSocials = [
   },
   {
     icon: "ri-twitter-x-fill",
-    href: "https://twitter.com/startkeyemlak",
+    href: "https://x.com/startkeyemlak",
     label: "X",
   },
   {

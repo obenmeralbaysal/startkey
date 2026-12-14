@@ -14,6 +14,7 @@ import { Newsletter } from "@/components/home/Newsletter";
 import { OfficeMapSection } from "@/components/home/OfficeMapSection";
 import { PopularCities } from "@/components/home/PopularCities";
 import { VideoPromo } from "@/components/home/VideoPromo";
+import { popularCityCards } from "@/content/popular-cities";
 import type { HomepageData } from "@/lib/api";
 import type { Locale } from "@/lib/locales";
 import { DEFAULT_HOME_ORDER, type CmsSuccessList, type CmsTestimonial, type MergedHomepage } from "@/lib/site-cms";
@@ -83,7 +84,7 @@ export function HomeSections({
         if (section.key === "howItWorks") return <HowItWorks key={section.key} content={content.howItWorks} />;
         if (section.key === "addListing") return <AddListing key={section.key} content={content.addListing} />;
         if (section.key === "video") return <VideoPromo key={section.key} content={content.videoPromo} />;
-        if (section.key === "cities") return <PopularCities key={section.key} content={content.cities} cities={data.popularCities} />;
+        if (section.key === "cities") return <PopularCities key={section.key} content={content.cities} cities={popularCityCards(locale, data.popularCities)} />;
         if (section.key === "testimonials") return <Testimonials key={section.key} items={testimonials} />;
         if (section.key === "successLists") return <SuccessLists key={section.key} items={successLists} />;
         if (section.key === "faq") return <Faq key={section.key} content={content.faq} />;

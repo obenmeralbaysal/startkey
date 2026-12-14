@@ -16,8 +16,7 @@ class FranchiseApplicationController extends Controller
         private readonly CaptchaVerifier $captcha,
         private readonly ReonixClient $reonix,
         private readonly LookupLabel $labels,
-    ) {
-    }
+    ) {}
 
     /**
      * Sends a public Franchise application to Reonix at once. No local row is stored.
@@ -44,24 +43,36 @@ class FranchiseApplicationController extends Controller
 
         $first = trim($request->string('first_name')->value());
         $last = trim($request->string('last_name')->value());
+        $email = mb_strtolower(trim($request->string('email')->value()));
 
         try {
             $remote = $this->reonix->post('applications', [
                 'applicant_name' => trim($first.' '.$last),
                 'phone' => trim($request->string('phone')->value()),
-                'email' => mb_strtolower(trim($request->string('email')->value())),
+                'email' => $email,
                 'city' => $city,
                 'district' => $district,
                 'notes' => $request->input('notes') ?: null,
             ]);
         } catch (ReonixException $e) {
-            return response()->json(['message' => $this->message($e->error)], 422);
+            return $this->rejected($e->error);
         }
 
         // Reonix is the only store (#3040). StartKey keeps no local copy.
         $id = is_array($remote['data'] ?? null) ? ($remote['data']['id'] ?? null) : null;
 
         return response()->json(['data' => (is_int($id) || is_string($id)) ? ['id' => $id] : new \stdClass], 201);
+    }
+
+    private function rejected(string $error): JsonResponse
+    {
+        $message = $this->message($error);
+        $body = ['message' => $message, 'code' => $error];
+        if ($error === 'duplicate_email') {
+            $body['errors'] = ['email' => [$message]];
+        }
+
+        return response()->json($body, 422);
     }
 
     private function message(string $error): string
