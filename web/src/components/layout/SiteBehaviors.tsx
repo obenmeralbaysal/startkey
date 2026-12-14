@@ -13,12 +13,34 @@ function perView(): number {
   return 1;
 }
 
+function queryValues(select: HTMLSelectElement): string[] {
+  const params = new URLSearchParams(window.location.search);
+  const names = [select.name, select.name.replaceAll(".", "_")];
+  const found: string[] = [];
+  for (const name of names) {
+    if (name === "") continue;
+    for (const value of params.getAll(name)) {
+      for (const part of value.split(",")) {
+        if (part !== "") found.push(part);
+      }
+    }
+  }
+  return found;
+}
+
+function selectedValues(select: HTMLSelectElement): string[] {
+  const fromDom = [...select.selectedOptions].map((option) => option.value).filter((value) => value !== "");
+  if (fromDom.length > 0) return fromDom;
+  if (select.value !== "") return [select.value];
+  return queryValues(select);
+}
+
 async function fillSelect(select: HTMLSelectElement, url: string) {
   const response = await fetch(url, { headers: { Accept: "application/json" } });
   if (!response.ok) return;
   const payload = (await response.json()) as { items?: LookupItem[] };
   const items = payload.items ?? [];
-  const current = select.value;
+  const previous = selectedValues(select);
   select.replaceChildren();
   const hint = select.getAttribute("data-placeholder") ?? "";
   for (const item of items) {
@@ -34,9 +56,36 @@ async function fillSelect(select: HTMLSelectElement, url: string) {
     empty.textContent = hint;
     select.prepend(empty);
   }
-  if (current && [...select.options].some((option) => option.value === current)) {
-    select.value = current;
+  const wanted = new Set(previous);
+  if (select.multiple) {
+    for (const option of select.options) {
+      option.selected = wanted.has(option.value);
+    }
+  } else if (previous[0] && [...select.options].some((option) => option.value === previous[0])) {
+    select.value = previous[0];
   }
+  const group = select.closest("[data-lookup-hide-empty]");
+  if (group instanceof HTMLElement) {
+    const real = [...select.options].some((option) => option.value !== "");
+    group.hidden = !real;
+  }
+}
+
+function bindListingSort() {
+  const select = document.getElementById("sorting-type-select");
+  const form = document.getElementById("prop-filter");
+  if (!(select instanceof HTMLSelectElement) || !(form instanceof HTMLFormElement) || select.dataset.bound === "1") {
+    return;
+  }
+  select.dataset.bound = "1";
+  select.setAttribute("form", "prop-filter");
+  select.addEventListener("change", () => {
+    const action = new URL(form.action, window.location.origin);
+    action.searchParams.delete("page");
+    action.searchParams.delete("pageIndex");
+    form.action = `${action.pathname}${action.search}`;
+    form.requestSubmit();
+  });
 }
 
 function bindListingFilter() {
@@ -60,8 +109,14 @@ function bindLookups(root: ParentNode) {
       let next = url;
       if (bindId && bindQuery) {
         const parent = document.getElementById(bindId) as HTMLSelectElement | null;
-        const value = parent?.value ?? "";
-        next = value ? `${url}?${encodeURIComponent(bindQuery)}=${encodeURIComponent(value)}` : url;
+        const values = parent?.multiple
+          ? [...(parent?.selectedOptions ?? [])].map((option) => option.value).filter((value) => value !== "")
+          : parent?.value
+            ? [parent.value]
+            : [];
+        next = values.length
+          ? `${url}?${values.map((value) => `${encodeURIComponent(bindQuery)}=${encodeURIComponent(value)}`).join("&")}`
+          : url;
       }
       void fillSelect(select, next);
     };
@@ -337,6 +392,7 @@ export function SiteBehaviors() {
   useEffect(() => {
     bindLookups(document);
     bindListingFilter();
+    bindListingSort();
     document.querySelectorAll<HTMLElement>("[data-carousel='cards']").forEach((node) => bindCarousel(node, "cards"));
     document.querySelectorAll<HTMLElement>("[data-carousel='single']").forEach((node) => bindCarousel(node, "single"));
     document.querySelectorAll<HTMLElement>(".social-slider").forEach(bindSocialSlider);
