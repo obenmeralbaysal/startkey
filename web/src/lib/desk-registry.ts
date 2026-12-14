@@ -43,6 +43,7 @@ export const DESK_SECTION_DEFS = [
   { section: "aidat", label: "Aidat", icon: "wallet", adminOnly: true, aliases: [], sub: "office-id" },
   { section: "gelen-kutusu", label: "Gelen Kutusu", icon: "inbox", adminOnly: true, aliases: [], sub: "none" },
   { section: "yorumlar", label: "Danışman Müşteri Yorumları", icon: "tag", adminOnly: true, aliases: [], sub: "none" },
+  { section: "website", label: "Website Yönetimi", icon: "grid", adminOnly: true, aliases: [], sub: "id-or-tab", pathTabs: ["menuler", "icerik-sayfalari", "haberler", "anasayfa-duzeni", "slider", "seo", "sss", "iletisim", "sosyal-medya", "analitik", "yasal-metinler", "footer", "popup", "gm-dosyalar", "gm-ekibimiz", "website-yorumlari", "basari-listeleri"] },
 ] as const satisfies readonly DeskSectionDef[];
 
 export type DeskSection = (typeof DESK_SECTION_DEFS)[number]["section"];
