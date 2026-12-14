@@ -234,7 +234,7 @@ Superadmin aynı CMS tablolarına (`cms_articles`, `cms_people`, `cms_pages`, `c
 
 **Mevcut Durum:**
 
-Başarı, doğrulama, hız sınırı ve genel hata metinleri `web/src/content/public-form-status.ts` içinde tutulur. Referans sitenin canlı sisteme gönderim sonrası gösterdiği metinler gözlemlenemediği için bu dizeler proje içinde yazılmıştır. Gönderimler `contact_messages`, `training_applications`, `franchise_applications` ve `listing_inquiries` tablolarına yazılır; e-posta veya CRM iletimi yoktur.
+Başarı, doğrulama, hız sınırı ve genel hata metinleri `web/src/content/public-form-status.ts` içinde tutulur. Referans sitenin canlı sisteme gönderim sonrası gösterdiği metinler gözlemlenemediği için bu dizeler proje içinde yazılmıştır. Franchise ve danışman formunda başarı paneli «Başvurunuz alındı» ve tekrar e-posta metni görev metninden alındı; EN/DE karşılıkları aynı dosyada durur ve canlı gönderimden kopyalanmamıştır. Gönderimler `contact_messages`, `training_applications`, `franchise_applications` ve `listing_inquiries` tablolarına yazılır; e-posta veya CRM iletimi yoktur.
 
 **Geçici Olmasının Nedeni:**
 

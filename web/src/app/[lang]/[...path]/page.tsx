@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { CorporateView } from "@/components/corporate/CorporateView";
+import { applyConsultantListingLabel } from "@/lib/consultant-listing-label";
 import { fetchCorporatePage } from "@/lib/corporate";
 import { isLocale, type Locale } from "@/lib/locales";
+import { siteOrigin } from "@/lib/site-origin";
 
 export const dynamic = "force-dynamic";
 
@@ -24,13 +25,6 @@ function queryPage(query: { page?: string | string[]; pageIndex?: string | strin
   return Number(raw || 1) || 1;
 }
 
-async function requestOrigin(): Promise<string> {
-  const headerList = await headers();
-  const host = headerList.get("x-forwarded-host") ?? headerList.get("host") ?? "";
-  const proto = headerList.get("x-forwarded-proto") ?? "http";
-  return host ? `${proto}://${host}` : "";
-}
-
 export async function generateMetadata({
   params,
   searchParams,
@@ -44,13 +38,14 @@ export async function generateMetadata({
     return {};
   }
 
-  const data = await fetchCorporatePage(
+  const loaded = await fetchCorporatePage(
     lang,
     publicPath(lang, path),
     queryPage(query),
     queryText(query.searchText),
     query,
   );
+  const data = loaded ? applyConsultantListingLabel(lang, loaded) : null;
   if (!data) {
     return {};
   }
@@ -84,7 +79,7 @@ export default async function CorporateCatchAll({
 
   const locale = lang as Locale;
   const pathname = publicPath(locale, path);
-  const data = await fetchCorporatePage(
+  const loaded = await fetchCorporatePage(
     locale,
     pathname,
     queryPage(query),
@@ -92,11 +87,12 @@ export default async function CorporateCatchAll({
     query,
   );
 
-  if (!data) {
+  if (!loaded) {
     notFound();
   }
 
-  const origin = await requestOrigin();
+  const data = applyConsultantListingLabel(locale, loaded);
+  const origin = await siteOrigin();
   const sharePath = "urlPath" in data && typeof data.urlPath === "string" ? data.urlPath : pathname;
 
   return <CorporateView data={data} shareUrl={`${origin}${sharePath}`} locale={locale} layout={query.layout} />;
