@@ -2177,3 +2177,24 @@ a.btn.style2::after {
   .sk-office-map-card a { color: #ec3323; font-weight: 700; text-decoration: none; }
   .sk-office-map-card a:hover { text-decoration: underline; }
 }
+
+/*
+ * About-page photo caption. The stored markup hides a translucent overlay
+ * (after:hidden). Reading the page adds .sk-about-caption. This rule paints
+ * that box at 75% white over the photograph. Text stays dark. The same caption
+ * class is only on this block (about and the matching Startkey page copy).
+ */
+.sk-about-caption {
+  background-color: rgba(255, 255, 255, 0.75);
+  color: #1a1a1a;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+  padding-top: calc(32px * var(--sk-scale, 1));
+  padding-right: calc(28px * var(--sk-scale, 1));
+  padding-left: calc(28px * var(--sk-scale, 1));
+}
+.sk-about-caption::after {
+  content: none;
+  display: none;
+}

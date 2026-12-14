@@ -187,7 +187,7 @@ trait SeedsAcademyFixtures
             'info_lines' => $infoLines,
             'detail_label' => 'Detay',
             'date_prefix' => 'Eğitim Tarihi :',
-            'date_value' => '23.9.2026',
+            'date_value' => '15.6.2030',
             'time_prefix' => 'Eğitim Saati :',
             'time_value' => '11:00 - 13:00',
             'price_prefix' => 'Fiyat :',
