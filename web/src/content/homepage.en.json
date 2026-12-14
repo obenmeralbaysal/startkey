@@ -523,13 +523,13 @@
         "cityId": "07",
         "image": "383850f4-84fe-4c0b-a7b0-688d286db6eb.png",
         "name": "Antalya",
-        "href": "/en/portfoy?FilterDTO.CityId=07"
+        "href": "/en/portfoy?FilterDTO.CityId=7"
       },
       {
         "cityId": "06",
         "image": "6f6ecba5-42cd-4f5e-a27c-51b65ae387f3.png",
         "name": "Ankara",
-        "href": "/en/portfoy?FilterDTO.CityId=06"
+        "href": "/en/portfoy?FilterDTO.CityId=6"
       },
       {
         "cityId": "41",
@@ -560,7 +560,7 @@
         "collapseClass": "accordion-collapse collapse show",
         "expanded": true,
         "question": "How much capital is required for a franchise?",
-        "answerHtml": "<div class=\"single-product-text\"> <p>The cost of a real estate franchise investment varies according to the region selected, the office size, and the team structure.<br />At Startkey, we help you to set up a professional real estate office with minimal start-up costs.<br />We provide our franchise fee, which covers brand usage rights, corporate identity files, initial training, digital advertising materials, operational support, and technological infrastructure services, with a transparent structure.<br />Please see our <a href=\"en/franchise-form\">franchise opportunities</a> for detailed information.</p> </div>"
+        "answerHtml": "<div class=\"single-product-text\"> <p>The cost of a real estate franchise investment varies according to the region selected, the office size, and the team structure.<br />At Startkey, we help you to set up a professional real estate office with minimal start-up costs.<br />We provide our franchise fee, which covers brand usage rights, corporate identity files, initial training, digital advertising materials, operational support, and technological infrastructure services, with a transparent structure.<br />Please see our <a href=\"/en/franchise-form\">franchise opportunities</a> for detailed information.</p> </div>"
       },
       {
         "headingId": "headingTwo",
@@ -569,7 +569,7 @@
         "collapseClass": "accordion-collapse collapse",
         "expanded": false,
         "question": "What steps do I need to take to buy a franchise?",
-        "answerHtml": "<p>To buy a real estate franchise:</p> <ul> <li>Fill in the franchise application form</li> <li>You will be invited to a pre-interview to help us get to know you and analyze the region</li> <li>The contract process will be then initiated</li> <li>Your office may now open and start operating</li> </ul> <p>You will get one-to-one support throughout the whole process, including managerial mentoring, regional consultancy, and operational guidance from the day you launch your office.<br /><a href=\"en/franchise-form\">Apply for a franchise today!</a></p>"
+        "answerHtml": "<p>To buy a real estate franchise:</p> <ul> <li>Fill in the franchise application form</li> <li>You will be invited to a pre-interview to help us get to know you and analyze the region</li> <li>The contract process will be then initiated</li> <li>Your office may now open and start operating</li> </ul> <p>You will get one-to-one support throughout the whole process, including managerial mentoring, regional consultancy, and operational guidance from the day you launch your office.<br /><a href=\"/en/franchise-form\">Apply for a franchise today!</a></p>"
       },
       {
         "headingId": "headingThree",
@@ -585,7 +585,7 @@
         "collapseId": "collapsefour",
         "buttonClass": "accordion-button collapsed",
         "collapseClass": "accordion-collapse collapse",
-        "expanded": true,
+        "expanded": false,
         "question": "What permits and documents are required for a franchise business?",
         "answerHtml": "<div class=\"single-product-text\"> <p>Legal documents required to open a real estate franchise office are as follows:</p> <ul> <li>Tax certificate</li> <li>Business license</li> <li>Vocational qualification certificates required for real estate consultancy (Level 5 VQA)</li> <li>Immovable Property Trading Authorization Certificate (TTBS) </li> </ul> <p>Startkey will assist you in obtaining these documents and provide guidance throughout the application process.<br />We ensure that you make a safe start in accordance with the relevant legislation.</p> </div>"
       },
@@ -594,7 +594,7 @@
         "collapseId": "collapsefive",
         "buttonClass": "accordion-button collapsed",
         "collapseClass": "accordion-collapse collapse",
-        "expanded": true,
+        "expanded": false,
         "question": "How is the franchise agreement arranged?",
         "answerHtml": "<div class=\"single-product-text\"> <p>A franchise agreement is an official document that clearly determines the rights and responsibilities of the parties involved.<br />The contracts arranged by Startkey include the following key items:</p> <ul> <li>Trademark usage rights</li> <li>Guarantee of zone exclusivity</li> <li>The extent of training and operational support</li> <li>Financial terms and liabilities</li> </ul> <p>Furthermore, following the signing of the contract, regional growth planning, consultant staffing support, and office development are also organized in line with strategic goals.<br />The entire process is presented to you in a way that's totally transparent and easy to comprehend. Our approach is to lay strong foundations for a lasting business partnership.</p> </div>"
       }

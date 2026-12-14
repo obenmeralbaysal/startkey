@@ -2,43 +2,32 @@ import { BlogSidebar } from "@/components/corporate/BlogSidebar";
 import { Breadcrumb } from "@/components/corporate/Breadcrumb";
 import { Picture } from "@/components/corporate/Picture";
 import type { CorporatePayload } from "@/lib/corporate";
+import { shareUrls } from "@/lib/share-url";
 
 function ShareLinks({ url, label }: { url: string; label: string }) {
-  const encoded = encodeURIComponent(url);
+  const links = shareUrls(url);
 
   return (
     <div className="share-row">
       <span>{label}</span>
       <ul>
               <li>
-                <a target="_blank" rel="noopener noreferrer" href={`https://www.facebook.com/share.php?u=${encoded}`}>
+                <a target="_blank" rel="noopener noreferrer" href={links.facebook}>
                   <i className="ri-facebook-fill" />
                 </a>
               </li>
               <li>
-                <a
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href={`https://twitter.com/share?via=${encoded}&text=${encoded}`}
-                >
+                <a target="_blank" rel="noopener noreferrer" href={links.x}>
                   <i className="ri-twitter-x-fill" />
                 </a>
               </li>
               <li>
-                <a
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href={`https://www.linkedin.com/shareArticle?mini=true&url=${encoded}&summary=&source=${encoded}`}
-                >
+                <a target="_blank" rel="noopener noreferrer" href={links.linkedin}>
                   <i className="ri-linkedin-fill" />
                 </a>
               </li>
               <li>
-                <a
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href={`https://web.whatsapp.com/send?text=${encoded}`}
-                >
+                <a target="_blank" rel="noopener noreferrer" href={links.whatsapp}>
                   <i className="ri-whatsapp-fill" />
                 </a>
               </li>

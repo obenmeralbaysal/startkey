@@ -303,7 +303,7 @@
     "tabs": [
       "Portföyler",
       "Ofisler",
-      "Danışmanlar"
+      "Profesyonellerimiz"
     ],
     "formActions": [
       "/tr/portfoy",
@@ -523,13 +523,13 @@
         "cityId": "07",
         "image": "383850f4-84fe-4c0b-a7b0-688d286db6eb.png",
         "name": "Antalya",
-        "href": "/tr/portfoy?FilterDTO.CityId=07"
+        "href": "/tr/portfoy?FilterDTO.CityId=7"
       },
       {
         "cityId": "06",
         "image": "6f6ecba5-42cd-4f5e-a27c-51b65ae387f3.png",
         "name": "Ankara",
-        "href": "/tr/portfoy?FilterDTO.CityId=06"
+        "href": "/tr/portfoy?FilterDTO.CityId=6"
       },
       {
         "cityId": "41",
@@ -585,7 +585,7 @@
         "collapseId": "collapsefour",
         "buttonClass": "accordion-button collapsed",
         "collapseClass": "accordion-collapse collapse",
-        "expanded": true,
+        "expanded": false,
         "question": "Franchise işletmesi için hangi izin ve belgeler gereklidir?",
         "answerHtml": "<div class=\"single-product-text\"> <p><strong>Gayrimenkul franchise</strong> ofisi açmak için gerekli yasal belgeler:</p> <ul> <li>Vergi levhası</li> <li>İşyeri açma ve çalıştırma ruhsatı</li> <li>Emlak danışmanlığı için gerekli mesleki yeterlilik belgeleri (Seviye 5 MYK)</li> <li>Taşınmaz Ticaret Yetki Belgesi (TTBS) </li> </ul> <p>Startkey, bu belgelerin temininde size rehberlik eder ve başvuru süreçlerinde gerekli yönlendirmeleri yapar.<br />Mevzuatlara uygun, güvenli bir başlangıç yapmanızı sağlıyoruz.</p> </div>"
       },
@@ -594,7 +594,7 @@
         "collapseId": "collapsefive",
         "buttonClass": "accordion-button collapsed",
         "collapseClass": "accordion-collapse collapse",
-        "expanded": true,
+        "expanded": false,
         "question": "Franchise sözleşmesi nasıl düzenleniyor?",
         "answerHtml": "<div class=\"single-product-text\"> <p>Franchise sözleşmesi; taraflar arasındaki hak ve sorumlulukları net şekilde belirleyen resmi bir belgedir.<br />Startkey tarafından hazırlanan sözleşmelerde öncelik sırası olarak şu başlıklar yer alır:</p> <ul> <li>Marka kullanım hakları</li> <li>Bölge koruma garantisi</li> <li>Eğitim ve operasyonel destek kapsamı</li> <li>Finansal şartlar ve yükümlülükler</li> </ul> <p>Ayrıca sözleşme sonrası, bölgesel büyüme planlaması, danışman kadrosu oluşturma desteği ve stratejik hedefler doğrultusunda ofis gelişimi de yapılandırılır.<br />Tüm süreç şeffaf ve anlaşılır biçimde tarafınıza sunulur. Uzun soluklu bir iş ortaklığı için sağlam temeller atıyoruz.</p> </div>"
       }

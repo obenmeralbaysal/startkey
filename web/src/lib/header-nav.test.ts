@@ -31,7 +31,7 @@ test("header nav follows the mockup order and keeps the real links", () => {
   const nav = buildHeaderNav("tr", trNav, ["Portföyler", "Ofisler", "Danışmanlar"]);
   assert.deepEqual(
     nav.map((item) => item.label),
-    ["Kurumsal", "Portföyler", "Danışmanlar", "Ofisler", "Akademi", "Medya"],
+    ["Kurumsal", "Portföyler", "Profesyonellerimiz", "Ofisler", "Akademi", "Medya"],
   );
   assert.equal(nav[1].href, "/tr/portfoy");
   assert.equal(nav[2].href, "/tr/danismanlar");
@@ -87,6 +87,6 @@ test("the drawer lists the direct links before the accordions", () => {
   const desktop = buildHeaderNav("tr", trNav, ["Portföyler", "Ofisler", "Danışmanlar"]);
   assert.deepEqual(
     drawerHeaderNav(desktop).map((item) => item.label),
-    ["Portföyler", "Danışmanlar", "Ofisler", "Kurumsal", "Akademi", "Medya"],
+    ["Portföyler", "Profesyonellerimiz", "Ofisler", "Kurumsal", "Akademi", "Medya"],
   );
 });
