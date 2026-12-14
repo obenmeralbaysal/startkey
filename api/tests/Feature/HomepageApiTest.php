@@ -188,10 +188,10 @@ class HomepageApiTest extends TestCase
             ->assertJsonPath('data.offices.1.locationNeedsReview', true)
             ->assertJsonCount(2, 'data.popularCities')
             ->assertJsonFragment([
-                'cityCode' => '100',
+                'cityCode' => '35',
                 'name' => 'İzmir',
                 'image' => '/media/micrositecontent/izmir.jpg',
-                'urlPath' => '/tr/portfoy?FilterDTO.CityId=100',
+                'urlPath' => '/tr/portfoy?FilterDTO.CityId=35',
             ])
             ->assertJsonFragment([
                 'cityCode' => '45',

@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { directoryHref, sortTurkish } from "./directory-query.ts";
+import { directoryHref, foldTurkish, sortTurkish } from "./directory-query.ts";
+
+test("city names fold Turkish letters", () => {
+  assert.equal(foldTurkish("İzmir"), foldTurkish("izmir"));
+  assert.equal(foldTurkish("Iğdır"), foldTurkish("igdir"));
+  assert.equal(foldTurkish("Şişli"), foldTurkish("sisli"));
+  assert.equal(foldTurkish("Çankaya"), foldTurkish("cankaya"));
+});
 
 test("district names sort with Turkish collation", () => {
   assert.deepEqual(sortTurkish(["Şişli", "Çankaya", "Kadıköy", "Beşiktaş"]), [

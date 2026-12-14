@@ -9,6 +9,20 @@ export function sortTurkish(values: readonly string[]): string[] {
   return [...values].sort((a, b) => a.localeCompare(b, "tr"));
 }
 
+/** İ/i/ı, ç/c, ş/s, ğ/g, ö/o, ü/u, case. */
+export function foldTurkish(value: string): string {
+  return value
+    .replaceAll("İ", "i")
+    .replaceAll("I", "i")
+    .replaceAll("ı", "i")
+    .toLocaleLowerCase("tr")
+    .replaceAll("ş", "s")
+    .replaceAll("ğ", "g")
+    .replaceAll("ü", "u")
+    .replaceAll("ö", "o")
+    .replaceAll("ç", "c");
+}
+
 export function directoryHref(basePath: string, query: DirectoryQueryState, page = 1): string {
   const params = new URLSearchParams();
   if (query.q) {
