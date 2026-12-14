@@ -1,5 +1,6 @@
 ## [2026-12-14]
 
+- **[Bugfix]**: Anasayfa danışman sayacı ofis satırlarını (büyük/küçük harf ve boşluk farkıyla) saymaz ve aynı kişiyi bir kez sayar; liste ile aynı kişi sayısıdır. Danışman listesinin ofis filtresi büyük/küçük harf ile baştaki ve sondaki boşluğa duyarsızdır.
 - **[Bugfix]**: Danışman listesi, arama ve danışman seçenekleri ofis profillerini kişi kartı olarak göstermez. Ofis listesi, ofis sayfası ve il/ofis süzgeçleri durur.
 - **[Bugfix]**: Portföy il filtresi `İzmir , Konak` gibi birleşik il metnini ilk parçadan plakaya çevirir; ilçe aynı ayrımdan okunur. `keyword`, `Keyword`, `q`, `searchText` ve `FilterDTO.keyword` anahtar kelime süzgecine girer. Eşleşme başlık, adres, il, ilçe, mahalle ve tipe bakar.
 

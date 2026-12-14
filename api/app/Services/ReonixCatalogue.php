@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\CatalogueListingFilters;
+use App\Support\ConsultantPeople;
 use App\Support\MediaPath;
 use App\Support\WatermarkFlags;
 use Illuminate\Support\Facades\Log;
@@ -98,7 +99,7 @@ class ReonixCatalogue
             // directory shows people only. Place facets and the office filter stay.
             $rows = array_values(array_filter(
                 $rows,
-                fn (array $row): bool => ($row['type'] ?? '') !== 'office',
+                fn (array $row): bool => ! ConsultantPeople::isOfficeRow($row),
             ));
         }
 

@@ -1295,10 +1295,12 @@ class CorporateResolver
     /** @param  array<string, mixed>  $row */
     private function catalogueOfficeMatches(array $row, string $ofis): bool
     {
+        $ofis = trim($ofis);
         $needle = TurkishFold::fold($ofis);
+        $needleId = mb_strtolower($ofis, 'UTF-8');
         $ids = [];
         $names = [];
-        $officeRow = ($row['type'] ?? '') === 'office' || ! array_key_exists('office_id', $row);
+        $officeRow = ConsultantPeople::isOfficeRow($row) || ! array_key_exists('office_id', $row);
         if ($officeRow) {
             $ids[] = (string) ($row['id'] ?? '');
             $ids[] = (string) ($row['office_id'] ?? '');
@@ -1314,10 +1316,15 @@ class CorporateResolver
                 $names[] = (string) ($office['office_name'] ?? '');
             }
         }
-        if (in_array($ofis, $ids, true)) {
+        $ids = array_values(array_filter(array_map(
+            fn (string $id): string => mb_strtolower(trim($id), 'UTF-8'),
+            $ids,
+        ), fn (string $id): bool => $id !== ''));
+        if ($needleId !== '' && in_array($needleId, $ids, true)) {
             return true;
         }
         foreach ($names as $name) {
+            $name = trim($name);
             if ($name !== '' && (TurkishFold::fold($name) === $needle || Str::slug($name) === Str::slug($ofis))) {
                 return true;
             }
@@ -1682,7 +1689,7 @@ class CorporateResolver
             if (! is_array($row)) {
                 continue;
             }
-            if (($row['type'] ?? 'consultant') === 'office') {
+            if (ConsultantPeople::isOfficeRow($row)) {
                 $out[] = $row;
 
                 continue;
@@ -1702,15 +1709,20 @@ class CorporateResolver
         return $out;
     }
 
+    /**
+     * Office rows are left out. Rows that share a person key count once.
+     *
+     * @param  array<mixed>  $rows
+     */
+    public function countConsultantPeople(array $rows): int
+    {
+        return ConsultantPeople::count($rows);
+    }
+
     /** @param  array<string, mixed>  $row */
     private function consultantPersonKey(array $row): string
     {
-        $userId = (int) ($row['user_id'] ?? 0);
-        if ($userId <= 0 && preg_match('/^(\d+)-\d+$/', (string) ($row['id'] ?? ''), $match)) {
-            $userId = (int) $match[1];
-        }
-
-        return $userId > 0 ? (string) $userId : trim((string) ($row['id'] ?? ''));
+        return ConsultantPeople::personKey($row);
     }
 
     /**
