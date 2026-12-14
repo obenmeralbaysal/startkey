@@ -1,3 +1,23 @@
+## [2026-12-14]
+
+- **[Bugfix]**: Portföy il filtresi `İzmir , Konak` gibi birleşik il metnini ilk parçadan plakaya çevirir; ilçe aynı ayrımdan okunur. `keyword`, `Keyword`, `q`, `searchText` ve `FilterDTO.keyword` anahtar kelime süzgecine girer. Eşleşme başlık, adres, il, ilçe, mahalle ve tipe bakar.
+
+## [2026-12-11]
+
+- **[Bugfix]**: Portföy listesi katalog satırında il, tip, durum, fiyat, m², ilçe, mahalle, ofis, danışman ve para birimi filtrelerini uygular. İl plaka kodundan il adına çözülür; `address_detail` içindeki il de sayılır. Tarih sıralaması `published_at`, `created_at`, `updated_at` sırasını kullanır. Anasayfa şehir kartları plaka ile `/portfoy?FilterDTO.CityId=` üretir. Ofis ve danışman araması anasayfadaki il/ilçe kimliğini ada çevirir. Para birimi listesi katalogdan gelir; mahalle verisi yoksa Mahalle alanı gizlenir. Filtreli boş sonuçta «Aramanızla eşleşen portföy bulunamadı.» ve «Filtreleri temizle» gösterilir. #2523
+- **[UI]**: Üst menü logosu başlık yüksekliği 72px kalacak şekilde 56px yüksekliğe çıktı. Franchise SSS ilk soru açık, tek seferde bir cevap. Şehir kartları boş API listesinde dokuz ilin yerel görseli ve plaka bağlantısıyla durur. Hakkımızda fotoğraf katmanı %75 beyaz. Paylaş bağlantıları sayfanın tam adresini kodlar. Danışman listesinin görünen TR adı Profesyonellerimiz.
+
+## [2026-12-07]
+
+- **[Bugfix]**: Katalog içe aktarma, dolu süreç ortamını ve dolu `.env` değerlerini boş bir sonraki değerin ezmesine izin vermez. Dosya sırası kök `.env`, sonra `api/.env`; son dolu değer kalır. Reonix çağrıları `StartKey/1.0` User-Agent gönderir; `REONIX_USER_AGENT` ile değiştirilebilir. `/portfoyler` ve `/{tr,en,de}/portfoyler` kalıcı olarak `/portfoy` yoluna gider. Sorgu dizesi durur.
+- **[Content]**: Site X ikonu `https://x.com/startkeyemlak` adresine gider. #2495
+- **[Bugfix]**: Danışman başvurusunda aynı e-posta 422 ve `duplicate_email` döner; mesaj formun üstünde ve E-posta alanındadır. Ofis listesi `portal_presence` veya `active` taşıyan satırlarda yalnız açık ofisleri gösterir. `office_outside_network` ofis alanında görünür. Ofis seçimindeki «Tüm Türkiye» `nationwide: true` ve boş `office_id` gönderir; boş seçim `nationwide: false` gönderir. #2495
+- **[Content]**: 2490 yayından kaldırma listesinden üç test hesabı çıkarıldı. Danışman sayısı 87. #2495
+- **[Bugfix]**: Footer’daki «CRM & MLS Servis Sağlayıcısı» satırı kalktı. İletişim çalışma saatleri beyaz. Portföy başlığı diğer sayfalarla aynı koyu görselde. Şampiyon fotoğrafları üç eşit sütunda tam genişlikte. Sosyal ikon X. Haber listesinin TR başlığı «Medyada Biz». #2490
+- **[Content]**: Yönetim kadrosuna Melisa Aracı eklendi. Şampiyonlar Ekim ve III. çeyrek. Yeni duyurular, blog 40. sayı ve eğitim 387 seed’e alındı. Danışman ve ofis fark listesi yazıldı. TEST adımları `docs/data-sync/2490-content.md` ve `docs/data-sync/2490-consultants-offices.md`. #2490
+- **[Bugfix]**: Üst şerit yalnız yayımlanmış ve tarihi geçmemiş eğitimleri sayar; metin «yaklaşan N eğitim/seminer bulunuyor detaylar için tıklayınız.» olur ve sayı sıfırsa gizlenir. #2486
+- **[Bugfix]**: Franchise başvurusunda aynı e-posta 422 ve `duplicate_email` döner; başarıda formun yerini büyük «Başvurunuz alındı» paneli alır. Danışman formunda il/ilçe/ofis/pozisyon ve metin alanları tek state'te durur, ofis isteğe bağlıdır. Hakkımızda fotoğrafındaki başlık düz beyaz kutu içinde okunur. #2486
+
 ## [2026-12-03]
 
 - **[Bugfix]**: Ödül başlığı vekilde dil dizisi olarak Reonix'e gider. Merkez danışman seçicisi ofis ekibi yerine masa danışman listesini okur. #3034
@@ -5,6 +25,7 @@
 - **[Portal]**: Masa hakediş listesi `GET desk/awards/{id}/grants` ile okunur. Excel aktarımı başarısız yanıtta gövde mesajını gösterir. #3034
 - **[Portal]**: Eğitim başvurusu oluşunca Reonix `content/trainings/{external_id}/applications` ucuna iletilir. Reonix hatası yerel kaydı bozmaz. `franchise_staff` Eğitim/Seminer, Ödüller ve Kulüpler bölümlerini okur; yazma düğmeleri gizlenir. #3034
 - **[Portal]**: Genel Merkez masasına Eğitim/Seminer, Ödüller ve Kulüpler bölümleri eklendi. Kayıtlar Reonix `desk` uçlarına vekil ile gider; ofis portalı «Eğitim ve Ödüllerim» yalnız kendi eğitim, ödül ve kulüp kayıtlarını okur. #3031
+
 
 ## [2026-12-01]
 

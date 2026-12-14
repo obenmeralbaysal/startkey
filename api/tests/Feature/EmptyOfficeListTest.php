@@ -46,6 +46,8 @@ class EmptyOfficeListTest extends TestCase
         $this->getJson('/api/v1/corporate?locale=tr&path=/tr/portfoy')
             ->assertOk()
             ->assertJsonPath('data.heading', 'Portföylerimiz')
+            ->assertJsonPath('data.breadcrumb.trail.0.label', 'Anasayfa')
+            ->assertJsonPath('data.breadcrumb.trail.1.label', 'Portföylerimiz')
             ->assertJsonPath('data.meta.title', 'Startkey Türkiye | Portföylerimiz');
 
         $this->getJson('/api/v1/corporate?locale=en&path=/en/property')
