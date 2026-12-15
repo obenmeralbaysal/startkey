@@ -15,5 +15,19 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Portal API errors are always Turkish, independent of APP_LOCALE.
+        $exceptions->render(function (\Illuminate\Validation\ValidationException $e, \Illuminate\Http\Request $request) {
+            if (! \App\Support\PortalTurkishErrors::isPortalApi($request)) {
+                return null;
+            }
+
+            return \App\Support\PortalTurkishErrors::validation($e);
+        });
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, \Illuminate\Http\Request $request) {
+            if (! \App\Support\PortalTurkishErrors::isPortalApi($request)) {
+                return null;
+            }
+
+            return response()->json(['message' => \App\Support\PortalTurkishErrors::ROUTE_NOT_FOUND], 404);
+        });
     })->create();
