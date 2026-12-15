@@ -30,6 +30,7 @@ import {
   rowTab,
   type PortfolioPrimaryKind,
 } from "@/lib/portfolio-list";
+import { publishActionEnabled, readPublishDecision, showcaseDecisionFromPayload, showcaseLinkEnabled, showcaseLinkReason } from "@/lib/publish-decision";
 import { officeSectionDenied, withLang } from "@/lib/portal-ux";
 import {
   contactCreateBody,
@@ -63,6 +64,7 @@ import {
   type QuickRule,
 } from "@/lib/quick-publish";
 
+import { PublishFactsPanel } from "@/components/portal/office/publish-facts";
 import { Form, SimpleList, useData } from "@/components/portal/office/work-shared";
 import { Calendar } from "@/components/portal/office/screens/calendar";
 import { Collaborations, Lease } from "@/components/portal/office/screens/collaborations";
@@ -822,8 +824,14 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
     ? portfolio.completeness.missing_labels.filter((label): label is string => typeof label === "string")
     : [];
   const listed = portfolio?.is_listed === true || portfolio?.is_listed === 1;
-  if (!portfolio || status === "closed" || status === "pending_closing_approval" || (status === "active" && listed && missing.length === 0)) {
+  const decision = readPublishDecision(portfolio);
+  const publishHeld = status === "active" && !publishActionEnabled(decision?.decision ?? null);
+  const formHidden = !portfolio || status === "closed" || status === "pending_closing_approval" || (status === "active" && listed && missing.length === 0);
+  if (!portfolio) {
     return null;
+  }
+  if (formHidden) {
+    return decision ? <PublishDecisionNote decision={decision} /> : null;
   }
 
   async function saveFields(form: FormData) {
@@ -898,7 +906,15 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
           return;
         }
         if (status === "active") {
-          await officeCall(`portfolios/${id}`, officeId, { method: "PUT", body: { is_listed: true } });
+          if (publishHeld) {
+            return;
+          }
+          try {
+            await officeCall(`portfolios/${id}`, officeId, { method: "PUT", body: { is_listed: true } });
+          } catch (error) {
+            notice(error instanceof Error ? error.message : "Yayın tamamlanamadı.");
+            return;
+          }
           notice("İlan yayına alındı.");
           onSaved();
           return;
@@ -977,8 +993,9 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
       <input name="eids_expires_at" type="date" defaultValue={typeof portfolio.eids_expires_at === "string" ? portfolio.eids_expires_at.slice(0, 10) : ""} />
       <div className="glass-actions">
         <button className="glass-btn-lite" type="submit">Kaydet</button>
-        <button className="glass-btn" id="portfolio-publish" name="publish" type="submit">{status === "active" ? "Sitede yayınla" : "Aktife al"}</button>
+        <button className="glass-btn" id="portfolio-publish" name="publish" type="submit" disabled={publishHeld}>{status === "active" ? "Yayına al" : "Aktife al"}</button>
       </div>
+      {status === "active" && decision ? <PublishDecisionNote decision={decision} /> : null}
     </form>
   );
 }
@@ -1017,6 +1034,10 @@ function PortfolioDetail({ id }: { id: string }) {
     }
   }
   const portfolio = one(item.data);
+  const decisionRemote = useData(`portfolios/${id}/publish-decision`);
+  const showcaseDecision = decisionRemote.data === undefined ? null : showcaseDecisionFromPayload(decisionRemote.data);
+  const showcaseOpen = showcaseLinkEnabled(showcaseDecision);
+  const showcaseReason = showcaseLinkReason(showcaseDecision);
   const primary = portfolio ? portfolioPrimaryKind(portfolio, canVerify(office)) : null;
   function runPrimary(kind: PortfolioPrimaryKind) {
     if (kind === "approve") {
@@ -1024,6 +1045,7 @@ function PortfolioDetail({ id }: { id: string }) {
       return;
     }
     if (kind === "showcase") {
+      if (!showcaseOpen) return;
       void act(`portfolios/${id}/generate-showcase-link`);
       return;
     }
@@ -1034,8 +1056,9 @@ function PortfolioDetail({ id }: { id: string }) {
       return;
     }
     document.getElementById("portfolio-publish")?.scrollIntoView({ block: "center" });
-    if (document.getElementById("portfolio-publish") instanceof HTMLButtonElement) {
-      (document.getElementById("portfolio-publish") as HTMLButtonElement).click();
+    const button = document.getElementById("portfolio-publish");
+    if (button instanceof HTMLButtonElement && !button.disabled) {
+      button.click();
     }
   }
   return (
@@ -1043,12 +1066,13 @@ function PortfolioDetail({ id }: { id: string }) {
       <h2>Portföy</h2>
       {isUltraQuickDraft(portfolio) ? <p className="glass-muted" data-hint="quick-draft">{PORTAL_UX_COPY[locale].quickPublish.draftHint}</p> : null}
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
-      <PortfolioSummary portfolio={portfolio} primary={primary} onPrimary={runPrimary} />
+      <PortfolioSummary portfolio={portfolio} primary={primary} primaryDisabled={primary === "showcase" && !showcaseOpen} primaryTitle={primary === "showcase" ? showcaseReason : null} onPrimary={runPrimary} />
       <PortfolioGallery portfolio={portfolio} />
-      <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => item.reload()} />
+      <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => { item.reload(); decisionRemote.reload(); }} />
+      <PublishFactsPanel id={id} onSaved={() => { item.reload(); decisionRemote.reload(); }} />
       <div className="glass-actions">
         {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
-        <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/generate-showcase-link`)}>Vitrin bağlantısı</button>
+        <button className="glass-btn-lite" type="button" disabled={!showcaseOpen} title={showcaseReason ?? undefined} aria-label={showcaseReason ? `Vitrin bağlantısı. ${showcaseReason}` : "Vitrin bağlantısı"} onClick={() => { if (showcaseOpen) void act(`portfolios/${id}/generate-showcase-link`); }}>Vitrin bağlantısı</button>
         {canDeleteRecords(role) ? <ConfirmButton label="Sil" message="Portföy kalıcı olarak silinir." onConfirm={() => officeCall(`portfolios/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/portfolios"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
       </div>
       <form className="glass-form" onSubmit={(event) => {
@@ -1262,10 +1286,14 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
 function PortfolioSummary({
   portfolio,
   primary,
+  primaryDisabled = false,
+  primaryTitle = null,
   onPrimary,
 }: {
   portfolio: OfficeRecord | null;
   primary: PortfolioPrimaryKind | null;
+  primaryDisabled?: boolean;
+  primaryTitle?: string | null;
   onPrimary: (kind: PortfolioPrimaryKind) => void;
 }) {
   const { locale } = useOffice();
@@ -1286,7 +1314,7 @@ function PortfolioSummary({
         <h3>{portfolioTitle(row)}</h3>
         <p className="ux-port-meta">{[portfolioCode(row), shown, consultant].filter(Boolean).join(" · ")}</p>
         {status ? <span className="ux-port-pill" data-tab={tab ?? "all"}>{status}</span> : null}
-        {primary ? <button className="glass-btn" type="button" onClick={() => onPrimary(primary)}>{primaryLabel(primary, String(row.status ?? ""))}</button> : null}
+        {primary ? <button className="glass-btn" type="button" disabled={primaryDisabled} title={primaryTitle ?? undefined} aria-label={primaryTitle ? `${primaryLabel(primary, String(row.status ?? ""))}. ${primaryTitle}` : undefined} onClick={() => onPrimary(primary)}>{primaryLabel(primary, String(row.status ?? ""))}</button> : null}
       </div>
     </article>
   );
@@ -1296,7 +1324,16 @@ function primaryLabel(kind: PortfolioPrimaryKind, status: string): string {
   if (kind === "approve") return "Onayla";
   if (kind === "sahibinden") return "Sahibinden kodu";
   if (kind === "showcase") return "Vitrin bağlantısı";
-  return status === "active" ? "Sitede yayınla" : "Aktife al";
+  return status === "active" ? "Yayına al" : "Aktife al";
+}
+
+function PublishDecisionNote({ decision }: { decision: NonNullable<ReturnType<typeof readPublishDecision>> }) {
+  return (
+    <p className="glass-muted" data-publish-decision={decision.decision}>
+      <span className="ux-port-pill">{decision.label}</span>
+      {decision.reasons.length > 0 ? ` ${decision.reasons.join(" ")}` : ""}
+    </p>
+  );
 }
 
 export { VoiceDraft };

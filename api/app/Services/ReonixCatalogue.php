@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Support\CatalogueListingFilters;
 use App\Support\ConsultantPeople;
 use App\Support\MediaPath;
+use App\Support\PublishBadge;
 use App\Support\WatermarkFlags;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -357,7 +358,7 @@ class ReonixCatalogue
         $agentId = (int) ($agent['id'] ?? 0);
         $description = trim((string) ($row['description'] ?? ''));
 
-        return [
+        $payload = [
             'kind' => 'listing-detail',
             'externalId' => (int) $row['id'],
             'urlPath' => $card['urlPath'],
@@ -413,7 +414,10 @@ class ReonixCatalogue
             'breadcrumb' => ['heading' => $card['title'], 'trail' => []],
             'meta' => ['title' => $card['title']],
             'alternates' => [],
+            'publishBadge' => $card['publishBadge'] ?? null,
         ];
+
+        return PublishBadge::scrub($payload);
     }
 
     /** @param  array<string, mixed>  $row */
@@ -753,7 +757,7 @@ class ReonixCatalogue
         $prefix = is_array($prefixes) && isset($prefixes[0]) ? (string) $prefixes[0] : '/'.$locale.'/portfoy';
         $slug = Str::slug($title) ?: 'kayit';
 
-        return [
+        $card = [
             'externalId' => $id,
             'urlPath' => $prefix.'/'.$id.'/'.$slug,
             'image' => $this->catalogueImage('portfolios', $row),
@@ -771,7 +775,10 @@ class ReonixCatalogue
             'detailLabel' => '',
             'style' => 'style3',
             'has_watermarked_media' => WatermarkFlags::flag($row['has_watermarked_media'] ?? false),
+            'publishBadge' => PublishBadge::label($row['publish_badge'] ?? null),
         ];
+
+        return PublishBadge::scrub($card);
     }
 
     /**
