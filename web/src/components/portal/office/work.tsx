@@ -30,6 +30,7 @@ import {
   rowTab,
   type PortfolioPrimaryKind,
 } from "@/lib/portfolio-list";
+import { canClosePortfolio, canShareShowcase } from "@/lib/portfolio-permissions";
 import { publishActionEnabled, readPublishDecision, showcaseDecisionFromPayload, showcaseLinkEnabled, showcaseLinkReason } from "@/lib/publish-decision";
 import { officeSectionDenied, withLang } from "@/lib/portal-ux";
 import {
@@ -1021,7 +1022,7 @@ function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
 }
 
 function PortfolioDetail({ id }: { id: string }) {
-  const { officeId, office, locale, notice } = useOffice();
+  const { officeId, office, locale, notice, userId } = useOffice();
   const item = useData(`portfolios/${id}`);
   const role = roleOf(office);
   async function act(path: string, body?: unknown) {
@@ -1034,10 +1035,11 @@ function PortfolioDetail({ id }: { id: string }) {
     }
   }
   const portfolio = one(item.data);
+  const showcaseAllowed = canShareShowcase(portfolio ?? {}, userId);
   const decisionRemote = useData(`portfolios/${id}/publish-decision`);
   const showcaseDecision = decisionRemote.data === undefined ? null : showcaseDecisionFromPayload(decisionRemote.data);
-  const showcaseOpen = showcaseLinkEnabled(showcaseDecision);
-  const showcaseReason = showcaseLinkReason(showcaseDecision);
+  const showcaseOpen = showcaseLinkEnabled(showcaseDecision, showcaseAllowed);
+  const showcaseReason = showcaseLinkReason(showcaseDecision, showcaseAllowed);
   const primary = portfolio ? portfolioPrimaryKind(portfolio, canVerify(office)) : null;
   function runPrimary(kind: PortfolioPrimaryKind) {
     if (kind === "approve") {
@@ -1045,7 +1047,7 @@ function PortfolioDetail({ id }: { id: string }) {
       return;
     }
     if (kind === "showcase") {
-      if (!showcaseOpen) return;
+      if (!showcaseAllowed || !showcaseOpen) return;
       void act(`portfolios/${id}/generate-showcase-link`);
       return;
     }
@@ -1072,7 +1074,7 @@ function PortfolioDetail({ id }: { id: string }) {
       <PublishFactsPanel id={id} onSaved={() => { item.reload(); decisionRemote.reload(); }} />
       <div className="glass-actions">
         {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
-        <button className="glass-btn-lite" type="button" disabled={!showcaseOpen} title={showcaseReason ?? undefined} aria-label={showcaseReason ? `Vitrin bağlantısı. ${showcaseReason}` : "Vitrin bağlantısı"} onClick={() => { if (showcaseOpen) void act(`portfolios/${id}/generate-showcase-link`); }}>Vitrin bağlantısı</button>
+        <button className="glass-btn-lite" type="button" disabled={!showcaseOpen} title={showcaseReason ?? undefined} aria-label={showcaseReason ? `Vitrin bağlantısı. ${showcaseReason}` : "Vitrin bağlantısı"} onClick={() => { if (!showcaseAllowed || !showcaseOpen) return; void act(`portfolios/${id}/generate-showcase-link`); }}>Vitrin bağlantısı</button>
         {canDeleteRecords(role) ? <ConfirmButton label="Sil" message="Portföy kalıcı olarak silinir." onConfirm={() => officeCall(`portfolios/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/portfolios"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
       </div>
       <form className="glass-form" onSubmit={(event) => {
@@ -1095,13 +1097,15 @@ function PortfolioDetail({ id }: { id: string }) {
 }
 
 function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeRecord | null; onDone: () => void }) {
-  const { officeId, office, notice } = useOffice();
+  const { officeId, office, notice, userId, isAdmin } = useOffice();
   const status = String(portfolio?.status ?? "");
   const rent = String(portfolio?.type ?? "") === "rent";
   const stage = rent ? "close_rent" : "close_sale";
-  const contacts = useData(status === "closed" || !portfolio ? "" : "contacts?limit=100");
-  const demands = useData(status === "closed" || !portfolio ? "" : `portfolios/${id}/closable-demands`);
-  const requirements = useData(status === "closed" || !portfolio ? "" : `portfolios/${id}/compliance-requirements?stage=${stage}`);
+  const mayClose = portfolio != null && canClosePortfolio(portfolio, userId, isAdmin);
+  const closeReads = status !== "closed" && mayClose;
+  const contacts = useData(closeReads ? "contacts?limit=100" : "");
+  const demands = useData(closeReads ? `portfolios/${id}/closable-demands` : "");
+  const requirements = useData(closeReads ? `portfolios/${id}/compliance-requirements?stage=${stage}` : "");
   const [values, setValues] = useState<Record<number, string>>({});
   const [files, setFiles] = useState<Record<number, File | null>>({});
   const [result, setResult] = useState("success");
@@ -1120,6 +1124,9 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
         {canFinalize ? <button className="glass-btn" type="button" onClick={() => officeCall(`portfolios/${id}/finalize-closing`, officeId, { method: "POST", body: {} }).then((payload) => { notice(typeof payload.message === "string" ? payload.message : "Kapanış onaylandı."); onDone(); }).catch((error: Error) => notice(`Hata: ${error.message}`))}>Kapanışı onayla</button> : null}
       </section>
     );
+  }
+  if (!mayClose) {
+    return <p className="glass-muted">Portföyü yalnızca ilanın sorumlu danışmanı kapatabilir.</p>;
   }
 
   const requirementData = one(requirements.data);
