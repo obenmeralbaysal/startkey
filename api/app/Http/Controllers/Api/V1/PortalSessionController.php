@@ -316,6 +316,39 @@ class PortalSessionController extends Controller
         ]);
     }
 
+    public function deskImportReviews(Request $request): JsonResponse
+    {
+        return $this->deskIndex($request, 'desk/portfolios/import-reviews', [
+            'review',
+            'decision',
+            'office_id',
+            'q',
+            'page',
+            'per_page',
+        ], true, ['pending', 'reviewed']);
+    }
+
+    public function deskPortfolioImportReview(Request $request, int $id): JsonResponse
+    {
+        return $this->proxy($request, 'post', "desk/portfolios/{$id}/import-review");
+    }
+
+    public function deskPortfolioImportReviewBatch(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer', 'min:1'],
+            'dry_run' => ['sometimes', 'boolean'],
+        ]);
+
+        $payload = ['ids' => array_values($data['ids'])];
+        if (array_key_exists('dry_run', $data)) {
+            $payload['dry_run'] = (bool) $data['dry_run'];
+        }
+
+        return $this->proxy($request, 'post', 'desk/portfolios/import-review-batch', $payload);
+    }
+
 
     public function officeLogo(Request $request, int $id): JsonResponse
     {
@@ -511,8 +544,9 @@ class PortalSessionController extends Controller
      * so portfolio `counts` are copied here when Reonix sends them.
      *
      * @param  list<string>  $keys
+     * @param  list<string>|null  $countKeys
      */
-    private function deskIndex(Request $request, string $path, array $keys, bool $withCounts = false): JsonResponse
+    private function deskIndex(Request $request, string $path, array $keys, bool $withCounts = false, ?array $countKeys = null): JsonResponse
     {
         $session = $this->session($request);
         if ($session === null) {
@@ -559,13 +593,35 @@ class PortalSessionController extends Controller
             'pagination' => $pagination,
         ];
         if ($withCounts) {
-            $counts = $this->portfolioCounts($remote);
+            $counts = $countKeys === null
+                ? $this->portfolioCounts($remote)
+                : $this->namedCounts($remote, $countKeys);
             if ($counts !== null) {
                 $body['counts'] = $counts;
             }
         }
 
         return response()->json($body);
+    }
+
+    /**
+     * @param  array<string, mixed>  $remote
+     * @param  list<string>  $keys
+     * @return array<string, int>|null
+     */
+    private function namedCounts(array $remote, array $keys): ?array
+    {
+        $source = $remote['counts'] ?? null;
+        if (! is_array($source)) {
+            return null;
+        }
+
+        $counts = [];
+        foreach ($keys as $key) {
+            $counts[$key] = $this->countValue($source[$key] ?? 0);
+        }
+
+        return $counts;
     }
 
     /**

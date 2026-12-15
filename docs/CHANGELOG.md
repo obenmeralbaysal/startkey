@@ -1,5 +1,7 @@
 ## [2026-12-15]
 
+- **[Frontend]**: `/de/berater` kalıcı 301 ile `/de/immobilienmakleren` adresine gider. Sorgu dizesi durur. #2618
+- **[Portal]**: Genel Merkez portföy masasında «İçe aktarılan inceleme» sekmesi açıldı. Bekleyen içe aktarılan kayıtlar tek tek veya toplu incelenir; kuru çalışma yazmadan sayıları gösterir. İstekler desk import-review uçlarına vekil edilir. #2618
 - **[Portal]**: Genel Merkez menüsünde sıra «Raporlar, Finans, Aidat» oldu. Raporlar Finans ile aynı yetkiyi kullanır: franchise admin'ler açabilir, franchise staff 403 alır. Aidat kendi simgesini kullanır; rapor toplamındaki `office_count` «Ofis Sayısı» olarak gösterilir.
 - **[Bugfix]**: Danışman kataloğunda `type` dizi, null, sayı veya bool gelse de anasayfa ve danışman listesi çökmez. İç içe dizide trim ve küçük harften sonra `office` varsa satır ofistir; boş dizi kişidir. Portföy `type` listesi satış/kiralık etiketi üretmez, isteği de düşürmez. Ofis filtresi `?ofis=` değerini ofis adıyla da seçer; arama kutusu seçili ofisi listeden düşürmez.
 
