@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  PORTFOLIO_DENIED,
+  portfolioAccessDenied,
   canClosePortfolio,
   canShareShowcase,
   isPortfolioCreator,
@@ -99,4 +101,35 @@ test("ClosingForm skips the three close reads unless the viewer may close", () =
   assert.match(body, /useData\(closeReads \? `portfolios\/\$\{id\}\/compliance-requirements\?stage=\$\{stage\}` : ""\)/);
   assert.match(body, /<p className="glass-muted">Portföyü yalnızca ilanın danışmanı veya ofis sahibi kapatabilir\.<\/p>/);
   assert.match(source, /if \(!showcaseAllowed \|\| !showcaseOpen\) return;/);
+});
+
+test("portfolio detail shows the denied screen only after a 403 or 404 load with no portfolio", () => {
+  assert.equal(portfolioAccessDenied(true, 404, null), true);
+  assert.equal(portfolioAccessDenied(true, 403, null), true);
+  assert.equal(portfolioAccessDenied(true, 404, undefined), true);
+  assert.equal(portfolioAccessDenied(true, 500, null), false);
+  assert.equal(portfolioAccessDenied(true, 0, null), false);
+  assert.equal(portfolioAccessDenied(false, 404, null), false);
+  assert.equal(portfolioAccessDenied(true, 404, { id: 1 }), false);
+  assert.equal(PORTFOLIO_DENIED, "Bu portföye erişim yetkiniz yok veya portföy bulunamadı.");
+});
+
+test("denied portfolio screen renders no action buttons", () => {
+  const source = readFileSync(new URL("../components/portal/office/work.tsx", import.meta.url), "utf8");
+  const start = source.indexOf("if (denied) {");
+  const end = source.indexOf("return (", start + 1);
+  const block = source.slice(start, source.indexOf("\n  }\n", start));
+  assert.equal(start > 0, true);
+  assert.equal(end > start, true);
+  assert.equal(block.includes("<button"), false);
+  assert.equal(block.includes("ConfirmButton"), false);
+  assert.equal(block.includes("PortfolioCompletion"), false);
+  assert.match(block, /Portföylere dön/);
+  assert.match(source, /canShareShowcase\(portfolio \?\? \{\}, userId, isSuperAdmin,/);
+  assert.match(source, /canClosePortfolio\(portfolio, userId, isSuperAdmin,/);
+});
+
+test("only the Reonix super admin flag grants every office", () => {
+  const app = readFileSync(new URL("../components/portal/office/OfficeApp.tsx", import.meta.url), "utf8");
+  assert.match(app, /isSuperAdmin: isRecord\(me\.user\) && me\.user\.system_access === "admin"/);
 });

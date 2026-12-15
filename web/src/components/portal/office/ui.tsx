@@ -15,6 +15,8 @@ export type OfficeState = {
   officeId: number;
   office: OfficeMembership;
   isAdmin: boolean;
+  /** Reonix super admin only (me.user.system_access === "admin"). isAdmin also covers the network portal admin. */
+  isSuperAdmin: boolean;
   firstName: string;
   jobTitle: string;
   locale: Locale;
