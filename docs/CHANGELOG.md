@@ -1,6 +1,7 @@
 ## [2026-12-15]
 
 - **[Bugfix]**: Sunum ve Vitrin paylaşım sayfaları alan adlarını Türkçe etiketlerle gösterir; sayfa başlığı «Sunum - <portföy> - StartKey Emlak Sistemi» / «Vitrin - <ofis> - StartKey Emlak Sistemi» olur.
+- **[Portal]**: Kapalı Vitrin bağlantısı düğmesinin açıklaması her durumda «Yayın kararı bekliyor.» olur.
 - **[Portal]**: Genel Merkez menüsünde sıra «Raporlar, Finans, Aidat» oldu. Raporlar Finans ile aynı yetkiyi kullanır: franchise admin'ler açabilir, franchise staff 403 alır. Aidat kendi simgesini kullanır; rapor toplamındaki `office_count` «Ofis Sayısı» olarak gösterilir.
 - **[Bugfix]**: Danışman kataloğunda `type` dizi, null, sayı veya bool gelse de anasayfa ve danışman listesi çökmez. İç içe dizide trim ve küçük harften sonra `office` varsa satır ofistir; boş dizi kişidir. Portföy `type` listesi satış/kiralık etiketi üretmez, isteği de düşürmez. Ofis filtresi `?ofis=` değerini ofis adıyla da seçer; arama kutusu seçili ofisi listeden düşürmez.
 
