@@ -1022,7 +1022,7 @@ function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
 }
 
 function PortfolioDetail({ id }: { id: string }) {
-  const { officeId, office, locale, notice, userId } = useOffice();
+  const { officeId, office, locale, notice, userId, isAdmin } = useOffice();
   const item = useData(`portfolios/${id}`);
   const role = roleOf(office);
   async function act(path: string, body?: unknown) {
@@ -1035,7 +1035,7 @@ function PortfolioDetail({ id }: { id: string }) {
     }
   }
   const portfolio = one(item.data);
-  const showcaseAllowed = canShareShowcase(portfolio ?? {}, userId);
+  const showcaseAllowed = canShareShowcase(portfolio ?? {}, userId, isAdmin, { role, officeId });
   const decisionRemote = useData(`portfolios/${id}/publish-decision`);
   const showcaseDecision = decisionRemote.data === undefined ? null : showcaseDecisionFromPayload(decisionRemote.data);
   const showcaseOpen = showcaseLinkEnabled(showcaseDecision, showcaseAllowed);
@@ -1101,7 +1101,7 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
   const status = String(portfolio?.status ?? "");
   const rent = String(portfolio?.type ?? "") === "rent";
   const stage = rent ? "close_rent" : "close_sale";
-  const mayClose = portfolio != null && canClosePortfolio(portfolio, userId, isAdmin);
+  const mayClose = portfolio != null && canClosePortfolio(portfolio, userId, isAdmin, { role: roleOf(office), officeId });
   const closeReads = status !== "closed" && mayClose;
   const contacts = useData(closeReads ? "contacts?limit=100" : "");
   const demands = useData(closeReads ? `portfolios/${id}/closable-demands` : "");
@@ -1126,7 +1126,7 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
     );
   }
   if (!mayClose) {
-    return <p className="glass-muted">Portföyü yalnızca ilanın sorumlu danışmanı kapatabilir.</p>;
+    return <p className="glass-muted">Portföyü yalnızca ilanın danışmanı veya ofis sahibi kapatabilir.</p>;
   }
 
   const requirementData = one(requirements.data);

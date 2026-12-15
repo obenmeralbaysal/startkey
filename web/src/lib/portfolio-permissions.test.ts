@@ -50,7 +50,34 @@ test("close is allowed for the creator, an unknown creator, or an admin", () => 
   assert.equal(canClosePortfolio(row, 8, true), true);
   assert.equal(canClosePortfolio(row, 8, false), false);
   assert.equal(canShareShowcase(row, 8), false);
+  assert.equal(canShareShowcase(row, 8, true), true);
   assert.equal(SHOWCASE_DENIED, "Vitrin bağlantısı oluşturma yetkiniz yok.");
+});
+
+test("an office owner may share and close another member's listing in the same office", () => {
+  const row = { created_by: 7, office_id: 3 };
+  const ownerA = { role: "owner", officeId: 3 };
+  const ownerB = { role: "owner", officeId: 3 };
+  assert.equal(canShareShowcase(row, 8, false, ownerA), true);
+  assert.equal(canClosePortfolio(row, 8, false, ownerA), true);
+  assert.equal(canShareShowcase(row, 9, false, ownerB), true);
+  assert.equal(canClosePortfolio(row, 9, false, ownerB), true);
+  assert.equal(canShareShowcase(row, 7, false, { role: "agent", officeId: 3 }), true);
+  assert.equal(canClosePortfolio(row, 7, false, { role: "agent", officeId: 3 }), true);
+  assert.equal(canShareShowcase(row, 8, true, { role: "agent", officeId: 3 }), true);
+  assert.equal(canClosePortfolio(row, 8, true, { role: "agent", officeId: 3 }), true);
+  assert.equal(canShareShowcase({}, 8, false, { role: "manager", officeId: 3 }), true);
+  assert.equal(canClosePortfolio({}, 8, false, { role: "agent", officeId: 3 }), true);
+  assert.equal(canShareShowcase(row, 8, false, { role: "manager", officeId: 3 }), false);
+  assert.equal(canClosePortfolio(row, 8, false, { role: "manager", officeId: 3 }), false);
+  assert.equal(canShareShowcase(row, 8, false, { role: "office_manager", officeId: 3 }), false);
+  assert.equal(canClosePortfolio(row, 8, false, { role: "office_manager", officeId: 3 }), false);
+  assert.equal(canShareShowcase(row, 8, false, { role: "agent", officeId: 3 }), false);
+  assert.equal(canClosePortfolio(row, 8, false, { role: "agent", officeId: 3 }), false);
+  assert.equal(canShareShowcase(row, 8, false, { role: "owner", officeId: 4 }), false);
+  assert.equal(canClosePortfolio(row, 8, false, { role: "owner", officeId: 4 }), false);
+  assert.equal(canShareShowcase({ created_by: 7 }, 8, false, { role: "owner", officeId: 3 }), true);
+  assert.equal(canClosePortfolio({ created_by: 7 }, 8, false, { role: "owner" }), true);
 });
 
 test("ClosingForm skips the three close reads unless the viewer may close", () => {
@@ -70,6 +97,6 @@ test("ClosingForm skips the three close reads unless the viewer may close", () =
   assert.match(body, /useData\(closeReads \? "contacts\?limit=100" : ""\)/);
   assert.match(body, /useData\(closeReads \? `portfolios\/\$\{id\}\/closable-demands` : ""\)/);
   assert.match(body, /useData\(closeReads \? `portfolios\/\$\{id\}\/compliance-requirements\?stage=\$\{stage\}` : ""\)/);
-  assert.match(body, /<p className="glass-muted">Portföyü yalnızca ilanın sorumlu danışmanı kapatabilir\.<\/p>/);
+  assert.match(body, /<p className="glass-muted">Portföyü yalnızca ilanın danışmanı veya ofis sahibi kapatabilir\.<\/p>/);
   assert.match(source, /if \(!showcaseAllowed \|\| !showcaseOpen\) return;/);
 });

@@ -26,13 +26,49 @@ export function isPortfolioCreator(row: Record<string, unknown>, userId: number 
   return creator === String(userId);
 }
 
-/** False only when the creator is known and is not the current user. */
-export function canShareShowcase(row: Record<string, unknown>, userId: number | null | undefined): boolean {
-  return isPortfolioCreator(row, userId) !== false;
+export type PortfolioViewer = {
+  role?: string | null;
+  officeId?: number | null;
+};
+
+/** Owner of the selected office, unless the listing names a different office. */
+function isListingOfficeOwner(row: Record<string, unknown>, viewer: PortfolioViewer | null | undefined): boolean {
+  if (viewer?.role !== "owner") return false;
+  const listingOffice = positiveId(row.office_id);
+  const officeId = viewer.officeId;
+  const currentOffice = typeof officeId === "number" && Number.isInteger(officeId) && officeId > 0 ? String(officeId) : null;
+  if (listingOffice != null && currentOffice != null && listingOffice !== currentOffice) return false;
+  return true;
 }
 
-/** True for an admin, an unknown creator, or the creator. False only for a known non-creator who is not an admin. */
-export function canClosePortfolio(row: Record<string, unknown>, userId: number | null | undefined, isAdmin: boolean): boolean {
+/** Admin, creator, unknown creator, or an owner of the listing's office. */
+function mayActOnPortfolio(
+  row: Record<string, unknown>,
+  userId: number | null | undefined,
+  isAdmin: boolean,
+  viewer?: PortfolioViewer | null,
+): boolean {
   if (isAdmin) return true;
-  return isPortfolioCreator(row, userId) !== false;
+  if (isPortfolioCreator(row, userId) !== false) return true;
+  return isListingOfficeOwner(row, viewer);
+}
+
+/** Admin, creator, unknown creator, or an owner of the listing's office. */
+export function canShareShowcase(
+  row: Record<string, unknown>,
+  userId: number | null | undefined,
+  isAdmin = false,
+  viewer?: PortfolioViewer | null,
+): boolean {
+  return mayActOnPortfolio(row, userId, isAdmin, viewer);
+}
+
+/** Admin, creator, unknown creator, or an owner of the listing's office. */
+export function canClosePortfolio(
+  row: Record<string, unknown>,
+  userId: number | null | undefined,
+  isAdmin: boolean,
+  viewer?: PortfolioViewer | null,
+): boolean {
+  return mayActOnPortfolio(row, userId, isAdmin, viewer);
 }
