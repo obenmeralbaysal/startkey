@@ -358,26 +358,59 @@ export type IntakeCategoryOption = { id: string; label: string };
 
 /**
  * Options for the intake «Kategori» select. Items without an id are dropped (nothing to send).
- * A category without a name is labelled «Adsız kategori». A repeated name (after trimming) is shown once,
- * keeping the id of its first occurrence in API order, so the submitted category_id is always one of the ids
- * the API listed for that name.
+ * Duplicates are removed by id, so two categories with different ids and the same name both stay selectable.
+ * A category without a name is labelled «Adsız kategori».
+ * Only when a label collides: prefix the parent name («Konut › Daire») when the parent is in the same list
+ * (by parent_id, or by the last ancestor id in path); otherwise append the slug («Daire (daire-2)»).
+ * If the slug is missing or the labels still collide, the id is appended so every option stays distinct.
  */
 export function intakeCategoryOptions(categories: unknown): IntakeCategoryOption[] {
   if (!Array.isArray(categories)) return [];
-  const options: IntakeCategoryOption[] = [];
-  const seen = new Set<string>();
+  const rows: { id: string; name: string; slug: string; parentId: string | null; record: Record<string, unknown> }[] = [];
+  const byId = new Map<string, Record<string, unknown>>();
+  const seenIds = new Set<string>();
   for (const item of categories) {
     if (!isRecord(item)) continue;
-    const raw = item.id;
-    const id = typeof raw === "number" && Number.isInteger(raw) && raw > 0 ? String(raw)
-      : typeof raw === "string" && /^[1-9]\d*$/.test(raw.trim()) ? raw.trim() : "";
-    if (!id) continue;
-    const label = text(item.name) || UNNAMED_CATEGORY;
-    if (seen.has(label)) continue;
-    seen.add(label);
-    options.push({ id, label });
+    const id = categoryId(item.id);
+    if (!id || seenIds.has(id)) continue;
+    seenIds.add(id);
+    byId.set(id, item);
+    rows.push({ id, name: text(item.name) || UNNAMED_CATEGORY, slug: text(item.slug), parentId: categoryParentId(item, id), record: item });
   }
-  return options;
+  const base = rows.map((row) => row.name);
+  const counts = new Map<string, number>();
+  for (const label of base) counts.set(label, (counts.get(label) ?? 0) + 1);
+  const labels = rows.map((row, index) => {
+    if ((counts.get(base[index]) ?? 0) < 2) return base[index];
+    const parent = row.parentId ? byId.get(row.parentId) : undefined;
+    const parentName = parent ? text(parent.name) : "";
+    if (parentName) return `${parentName} › ${base[index]}`;
+    if (row.slug) return `${base[index]} (${row.slug})`;
+    return `${base[index]} (#${row.id})`;
+  });
+  const labelCounts = new Map<string, number>();
+  for (const label of labels) labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+  return rows.map((row, index) => ({
+    id: row.id,
+    label: (labelCounts.get(labels[index]) ?? 0) > 1 && !labels[index].endsWith(`(#${row.id})`)
+      ? `${labels[index]} (#${row.id})`
+      : labels[index],
+  }));
+}
+
+function categoryId(raw: unknown): string {
+  if (typeof raw === "number" && Number.isInteger(raw) && raw > 0) return String(raw);
+  if (typeof raw === "string" && /^[1-9]\d*$/.test(raw.trim())) return raw.trim();
+  return "";
+}
+
+/** parent_id first; otherwise the last ancestor id in path (path lists ancestors and the category itself). */
+function categoryParentId(item: Record<string, unknown>, id: string): string | null {
+  const direct = categoryId(item.parent_id);
+  if (direct && direct !== id) return direct;
+  if (typeof item.path !== "string") return null;
+  const ids = item.path.split("/").map((part) => categoryId(part)).filter((part) => part && part !== id);
+  return ids.length > 0 ? ids[ids.length - 1] : null;
 }
 
 function intakeCategoryName(item: unknown): string {

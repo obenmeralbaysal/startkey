@@ -445,28 +445,53 @@ test("an invalid showcase token says the showcase is missing", () => {
   assert.equal(shareErrorMessage("intake", 404, "Bağlantı bulunamadı."), "Bağlantı bulunamadı.");
 });
 
-test("intake category select shows each name once, no blank option, and unnamed as Adsız kategori", () => {
+test("intake category select removes duplicate ids, not duplicate names", () => {
   const categories = [
     { id: 2, name: "Konut", depth: 0 },
-    { id: 5, name: " Konut " },
+    { id: 2, name: "Konut" },
     { id: 13, name: "" },
     { id: 14, depth: 1 },
-    { id: 15, name: "   " },
     "Daire",
-    { id: 7, name: "Daire" },
     { id: 8, name: "Arsa" },
     null,
   ];
   assert.deepEqual(intakeCategoryOptions(categories), [
     { id: "2", label: "Konut" },
     { id: "13", label: "Adsız kategori" },
-    { id: "7", label: "Daire" },
+    { id: "14", label: "Adsız kategori" },
     { id: "8", label: "Arsa" },
-  ]);
+  ].map((option, index) => index === 1 ? { ...option, label: "Adsız kategori (#13)" } : index === 2 ? { ...option, label: "Adsız kategori (#14)" } : option));
   assert.equal(UNNAMED_CATEGORY, "Adsız kategori");
-  assert.deepEqual(intakeCategoryOptions([{ id: 14, depth: 1 }, { id: 15, name: "  " }]), [{ id: "14", label: "Adsız kategori" }]);
   assert.deepEqual(intakeCategoryOptions(undefined), []);
-  assert.equal(categories[1].name, " Konut ");
+});
+
+test("same name with different ids is told apart by the parent category", () => {
+  const categories = [
+    { id: 1, parent_id: null, path: "/", name: "Konut", slug: "konut" },
+    { id: 4, parent_id: null, path: "/", name: "İşyeri", slug: "isyeri" },
+    { id: 2, parent_id: 1, path: "/1/2/", name: "Daire", slug: "daire" },
+    { id: 5, parent_id: null, path: "/4/5/", name: "Daire", slug: "daire-2" },
+    { id: 9, parent_id: 1, path: "/1/9/", name: "Arsa", slug: "arsa" },
+  ];
+  assert.deepEqual(intakeCategoryOptions(categories), [
+    { id: "1", label: "Konut" },
+    { id: "4", label: "İşyeri" },
+    { id: "2", label: "Konut › Daire" },
+    { id: "5", label: "İşyeri › Daire" },
+    { id: "9", label: "Arsa" },
+  ]);
+});
+
+test("same name without a findable parent shows the slug", () => {
+  assert.deepEqual(intakeCategoryOptions([
+    { id: 2, parent_id: null, path: "/", name: "Daire", slug: "daire" },
+    { id: 5, parent_id: 99, path: "/99/5/", name: "Daire", slug: "daire-2" },
+    { id: 6, parent_id: null, path: "/", name: "Daire", slug: "" },
+  ]), [
+    { id: "2", label: "Daire (daire)" },
+    { id: "5", label: "Daire (daire-2)" },
+    { id: "6", label: "Daire (#6)" },
+  ]);
 });
 
 test("showcase and presentation markup lists category names only", () => {
