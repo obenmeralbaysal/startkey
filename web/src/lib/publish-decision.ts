@@ -1,5 +1,7 @@
 /** Display helpers for an upstream publish decision. They do not decide it. */
 
+import { SHOWCASE_DENIED } from "./portfolio-permissions.ts";
+
 export const DECISION_LABELS = {
   publishable: "Yayımlanabilir",
   pending: "Bekliyor",
@@ -153,13 +155,15 @@ export function publishActionEnabled(decision: PublishDecisionCode | null): bool
 
 const SHOWCASE_WAITING = "Yayın kararı bekliyor.";
 
-/** Multi-use showcase stays closed until the decision is loaded and publishable. */
-export function showcaseLinkEnabled(decision: PublishDecisionCode | null): boolean {
+/** Multi-use showcase stays closed until the decision is loaded and publishable. A known non-creator stays closed. */
+export function showcaseLinkEnabled(decision: PublishDecisionCode | null, allowed = true): boolean {
+  if (allowed === false) return false;
   return decision === "publishable";
 }
 
-/** Closed Vitrin uses one title for pending, blocked, and a decision that has not loaded. */
-export function showcaseLinkReason(decision: PublishDecisionCode | null): string | null {
+/** Closed Vitrin uses one title for pending, blocked, and a decision that has not loaded. Permission denial wins when the viewer is known not to be the creator. */
+export function showcaseLinkReason(decision: PublishDecisionCode | null, allowed = true): string | null {
+  if (allowed === false) return SHOWCASE_DENIED;
   if (decision === "publishable") return null;
   return SHOWCASE_WAITING;
 }
