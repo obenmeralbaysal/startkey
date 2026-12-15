@@ -24,4 +24,18 @@ final class PortalNetworkAccess
     {
         return self::role($user) !== null || ($user['context'] ?? null) === 'network';
     }
+
+    /**
+     * Own-network finance writes. franchise_staff and any other network reader stay blocked.
+     *
+     * @param  array<string, mixed>  $user
+     */
+    public static function canWriteFinance(array $user, string $path): bool
+    {
+        if (($user['role'] ?? null) !== 'franchise_admin') {
+            return false;
+        }
+
+        return str_starts_with(ltrim($path, '/'), 'api/v1/portal/desk/finance/');
+    }
 }

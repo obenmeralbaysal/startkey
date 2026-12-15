@@ -734,6 +734,7 @@ class OfficeProxyTest extends TestCase
             'agent email' => ['agent', null, 'put', '/api/v1/portal/office/office/imap-settings'],
             'agent subscription' => ['agent', null, 'post', '/api/v1/portal/office/office/subscription/upgrade'],
             'agent billing' => ['agent', null, 'get', '/api/v1/portal/office/hq/office/billing'],
+            'agent statement' => ['agent', null, 'get', '/api/v1/portal/office/hq/office/statement'],
             'manager commission' => ['office_manager', null, 'get', '/api/v1/portal/office/commission-policy'],
             'manager rates' => ['office_manager', null, 'get', '/api/v1/portal/office/earning-rates'],
             'manager badges' => ['office_manager', null, 'post', '/api/v1/portal/office/badges'],

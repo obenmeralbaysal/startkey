@@ -21,7 +21,7 @@
 
 export const BASVURULAR_CONSULTANT_TAB = "danisman-basvurulari" as const;
 
-export type DeskMenuIcon = "chart" | "inbox" | "grid" | "people" | "tag" | "wallet";
+export type DeskMenuIcon = "chart" | "inbox" | "grid" | "people" | "tag" | "wallet" | "receipt";
 
 export type DeskSectionDef = {
   readonly section: string;
@@ -41,7 +41,8 @@ export const DESK_SECTION_DEFS = [
   { section: "danismanlar", label: "Danışmanlar", icon: "people", adminOnly: true, aliases: [], sub: "none" },
   { section: "portfoyler", label: "Portföyler", icon: "tag", adminOnly: true, aliases: [], sub: "none" },
   { section: "raporlar", label: "Raporlar", icon: "chart", adminOnly: true, aliases: ["raporlar", "rapor"], sub: "none" },
-  { section: "aidat", label: "Aidat", icon: "wallet", adminOnly: true, aliases: [], sub: "office-id" },
+  { section: "finans", label: "Finans", icon: "wallet", adminOnly: true, aliases: [], sub: "none" },
+  { section: "aidat", label: "Aidat", icon: "receipt", adminOnly: true, aliases: [], sub: "office-id" },
   { section: "gelen-kutusu", label: "Gelen Kutusu", icon: "inbox", adminOnly: true, aliases: [], sub: "none" },
   { section: "yorumlar", label: "Danışman Müşteri Yorumları", icon: "tag", adminOnly: true, aliases: [], sub: "none" },
   { section: "website", label: "Website Yönetimi", icon: "grid", adminOnly: true, aliases: [], sub: "id-or-tab", pathTabs: ["menuler", "icerik-sayfalari", "haberler", "anasayfa-duzeni", "slider", "seo", "sss", "iletisim", "sosyal-medya", "analitik", "yasal-metinler", "footer", "popup", "gm-dosyalar", "gm-ekibimiz", "website-yorumlari", "basari-listeleri"] },

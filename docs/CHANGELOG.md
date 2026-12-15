@@ -1,5 +1,6 @@
 ## [2026-12-15]
 
+- **[Portal]**: Genel Merkez menüsünde sıra «Raporlar, Finans, Aidat» oldu. Raporlar Finans ile aynı yetkiyi kullanır: franchise admin'ler açabilir, franchise staff 403 alır. Aidat kendi simgesini kullanır; rapor toplamındaki `office_count` «Ofis Sayısı» olarak gösterilir.
 - **[Bugfix]**: Danışman kataloğunda `type` dizi, null, sayı veya bool gelse de anasayfa ve danışman listesi çökmez. İç içe dizide trim ve küçük harften sonra `office` varsa satır ofistir; boş dizi kişidir. Portföy `type` listesi satış/kiralık etiketi üretmez, isteği de düşürmez. Ofis filtresi `?ofis=` değerini ofis adıyla da seçer; arama kutusu seçili ofisi listeden düşürmez.
 
 ## [2026-12-14]
@@ -43,6 +44,7 @@
 - **[Bugfix]**: Genel Merkez bildirim zili 1024px ve üzerinde sayfanın sağ üstünde durur. Dar ekranda aynı tek zil araç çubuğunda kalır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
 - **[Portal]**: Genel Merkez masasının araç çubuğunda bildirim zili vardır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
 - **[Bugfix]**: Mobil gelen kutusu ve yorum ret penceresi sayfa gövdesinde açılır. Masaüstünde ret paneli satırın altında tam genişliktedir. Aday listesinde başvuru durumu kolonu ve filtresi yoktur; olay satırı kalır. Görüşme ve hatırlatma metni olayın `to` ve `note` alanındandır. Eski eğitim değeri listeden seçilemez. Yeni adayda doğum tarihi ve geliş kaynağı detayı isteğe bağlıdır. Bülten sözleşmesi Reonix hız sınırını ve aynı e-postanın `200` cevabını yazar. #3025
+- **[Portal]**: Genel Merkez masasına Finans eklendi: ofis faturaları, cari ekstre, banka hesapları, çek ve senet. Bölüm Aidat ile aynı `canWrite` kapısındadır; ağ okuyucusu yazamaz. Fatura ödemesi mevcut aidat tahsilatına (EFT/havale) gider; tutar fatura kalanı ile cari açık borcun küçüğüdür, açık borç yoksa kayıt kapalıdır. Tahsilattan sonra fatura listesi ve cari satırı yenilenir. Ofis faturalama ekranı aktif IBAN ve yazdırılabilir cari ekstre gösterir. #3023
 
 ## [2026-12-02]
 
@@ -52,6 +54,7 @@
 - **[Portal]**: Genel Merkez masasına Gelen Kutusu, Franchise Müşterileri ve Danışman Müşteri Yorumları eklendi. İletişim, bülten ve eğitim formları yerel kaydı tutup portala iletir. Kariyer ve ekspertiz için public API eklendi. #3025
 - **[Portal]**: Rapor yüzdesi kesir olarak gösterilir (`0.15` → %15) ve Excel `0.00%` kullanır. Kapama, portföy, talep, müşteri, ödeme ve ciro filtreleri Reonix’in kabul ettiği değerlerle seçilir. #3022
 - **[Portal]**: Genel Merkez masasına «Raporlar» eklendi: dokuz rapor, kalıcı filtre, toplam şeridi ve aynı filtreyle Excel. Ofis kapama listesi tarih ve durumla süzülür; Excel formül metni tek tırnakla etkisizleştirilir. #3022
+
 
 
 

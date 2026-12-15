@@ -14,6 +14,7 @@ import {
   reportErrorMessage,
   reportQuery,
 } from "./desk-reports.ts";
+import { totalsLabel } from "../components/portal/desk/reports/format.ts";
 
 const JUNE = new Date("2026-06-15T21:30:00Z");
 
@@ -146,4 +147,12 @@ test("readReport keeps totals null and report errors stay Turkish", () => {
   assert.equal(reportErrorMessage(403, { message: "forbidden" }), "Bu işlem için yetkiniz yok.");
   assert.equal(reportErrorMessage(422, { message: "Tarih aralığı geçersiz." }), "Tarih aralığı geçersiz.");
   assert.equal(reportErrorMessage(404, {}), "Rapor bulunamadı.");
+});
+
+test("totals keys without a column get a Turkish label", () => {
+  assert.equal(totalsLabel("office_count"), "Ofis Sayısı");
+  assert.equal(totalsLabel("user_count"), "Kullanıcı");
+  assert.equal(totalsLabel("count"), "Kayıt Sayısı");
+  assert.equal(totalsLabel("user_count", "Kullanıcı"), "Kullanıcı");
+  assert.equal(totalsLabel("turnover", "Ciro"), "Ciro");
 });

@@ -35,8 +35,8 @@ class PortalReportController extends Controller
     public function show(Request $request, string $report): JsonResponse
     {
         $session = $this->session($request);
-        if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+        if ($session instanceof JsonResponse) {
+            return $session;
         }
 
         try {
@@ -58,8 +58,8 @@ class PortalReportController extends Controller
     public function export(Request $request, string $report): Response
     {
         $session = $this->session($request);
-        if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+        if ($session instanceof JsonResponse) {
+            return $session;
         }
 
         try {
@@ -152,20 +152,38 @@ class PortalReportController extends Controller
     }
 
     /**
-     * @return array{token: string, user?: mixed}|null
+     * Same readers as HQ finance (PortalFinanceController::gate): an HQ admin
+     * or a franchise_admin. franchise_staff and every other reader get 403.
+     *
+     * @return array{token: string, user: array<string, mixed>}|JsonResponse
      */
-    private function session(Request $request): ?array
+    private function session(Request $request): array|JsonResponse
     {
         $sessionId = $request->cookie('startkey_portal');
-        if (! is_string($sessionId) || $sessionId === '') {
-            return null;
-        }
-        $session = Cache::get('portal-session:'.$sessionId);
+        $session = is_string($sessionId) && $sessionId !== '' ? Cache::get('portal-session:'.$sessionId) : null;
         if (! is_array($session) || ! is_string($session['token'] ?? null)) {
-            return null;
+            return response()->json(['message' => __('messages.portal.forbidden')], 401);
         }
+        $user = is_array($session['user'] ?? null) ? $session['user'] : [];
+        if (! $this->hqAdmin($user)) {
+            return response()->json(['message' => __('messages.portal.forbidden')], 403);
+        }
+        $session['user'] = $user;
 
         return $session;
+    }
+
+    /**
+     * @param  array<string, mixed>  $user
+     */
+    private function hqAdmin(array $user): bool
+    {
+        $admin = $user['is_admin'] ?? false;
+        if ($admin === true || $admin === 1 || $admin === '1') {
+            return true;
+        }
+
+        return ($user['role'] ?? null) === 'franchise_admin';
     }
 
     private function disposition(string $value): ?string

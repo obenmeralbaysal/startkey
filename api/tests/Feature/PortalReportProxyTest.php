@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -107,6 +108,80 @@ class PortalReportProxyTest extends TestCase
             ->getJson('/api/v1/portal/desk/reports/kapama')
             ->assertForbidden()
             ->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
+    }
+
+    #[DataProvider('reportReaders')]
+    public function test_reports_use_the_same_readers_as_finance(string $role, bool $allowed): void
+    {
+        $cookie = $this->loginAs($role);
+        Http::fake(function (Request $request) use ($role) {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
+            if (str_starts_with($path, '/api/v1/integrations/portal/desk/reports/') || $path === '/api/v1/integrations/portal/desk/finance/cari') {
+                return Http::response(['data' => ['rows' => [], 'meta' => ['total' => 0]]], 200);
+            }
+
+            return Http::response(['message' => 'unexpected'], 500);
+        });
+
+        $reports = $this->callAs($cookie)->getJson('/api/v1/portal/desk/reports/ciro-islem');
+        $export = $this->callAs($cookie)->get('/api/v1/portal/desk/reports/ciro-islem/export');
+        $finance = $this->callAs($cookie)->getJson('/api/v1/portal/desk/finance/cari');
+
+        if ($allowed) {
+            $reports->assertOk();
+            $export->assertOk();
+            $finance->assertOk();
+        } else {
+            $reports->assertForbidden()->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
+            $export->assertForbidden();
+            $finance->assertForbidden();
+            Http::assertNotSent(fn (Request $request) => str_contains((string) parse_url($request->url(), PHP_URL_PATH), '/desk/reports/'));
+        }
+    }
+
+    /**
+     * @return list<array{0: string, 1: bool}>
+     */
+    public static function reportReaders(): array
+    {
+        return [
+            ['is_admin', true],
+            ['franchise_admin', true],
+            ['franchise_staff', false],
+            ['network_context', false],
+            ['owner', false],
+            ['agent', false],
+        ];
+    }
+
+    private function loginAs(string $role): Cookie
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        $isAdmin = $role === 'is_admin';
+        $contextOnly = $role === 'network_context';
+        $network = $contextOnly || in_array($role, ['franchise_admin', 'franchise_staff'], true);
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => [
+                    'token' => 'secret-token',
+                    'user' => [
+                        'id' => 4,
+                        'first_name' => 'Ada',
+                        'is_admin' => $isAdmin,
+                        'offices' => $network || $isAdmin ? [] : [['id' => 7, 'name' => 'Ofis A', 'role' => $role, 'role_slug' => $role]],
+                        'context' => $network ? 'network' : 'office',
+                        'role' => $isAdmin || $contextOnly ? null : $role,
+                    ],
+                ],
+            ], 200),
+        ]);
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => $role.'@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+        $this->assertNotNull($cookie);
+
+        return $cookie;
     }
 
     private function fake(callable $reports): void

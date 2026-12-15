@@ -75,3 +75,15 @@ test("id-or-tab keeps the section root and accepts an id or a named tab", () => 
   assert.equal(parseDeskPartsWith(defs, ["kayit", "4", "ek"]), null);
   assert.equal(parseDeskPartsWith(defs, ["kayit", "ek", "4"]), null);
 });
+
+test("desk menu order is Raporlar, Finans, Aidat and Aidat has its own icon", () => {
+  const ids = DESK_SECTION_DEFS.map((item) => item.section);
+  const start = ids.indexOf("raporlar");
+  assert.deepEqual(ids.slice(start, start + 3), ["raporlar", "finans", "aidat"]);
+  assert.deepEqual(ids.slice(-4), ["aidat", "gelen-kutusu", "yorumlar", "website"]);
+  const icon = (section: string) => DESK_SECTION_DEFS.find((item) => item.section === section)?.icon;
+  assert.notEqual(icon("finans"), icon("aidat"));
+  for (const section of ["raporlar", "finans", "aidat"]) {
+    assert.equal(DESK_SECTION_DEFS.find((item) => item.section === section)?.adminOnly, true);
+  }
+});
