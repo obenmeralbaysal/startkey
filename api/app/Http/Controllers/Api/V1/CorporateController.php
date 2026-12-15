@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Support\CorporateResolver;
 use App\Support\Locale;
+use App\Support\SiteDocumentTitle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -29,7 +30,7 @@ class CorporateController extends Controller
             return response()->json(['message' => 'Not Found'], 404);
         }
 
-        return response()->json(['data' => $payload]);
+        return response()->json(['data' => SiteDocumentTitle::applyToPayload($payload, $locale)]);
     }
 
     /**

@@ -46,7 +46,7 @@ class P5PublicPages
                     ['href' => null, 'label' => $heading],
                 ],
             ],
-            'meta' => ['title' => $heading],
+            'meta' => ['title' => SiteDocumentTitle::apply($heading, $locale)],
             'alternates' => $alternates,
             'urlPath' => $path,
         ];
@@ -76,7 +76,7 @@ class P5PublicPages
                     ['href' => null, 'label' => $heading],
                 ],
             ],
-            'meta' => ['title' => $heading],
+            'meta' => ['title' => SiteDocumentTitle::apply($heading, $locale)],
             'alternates' => [
                 'tr' => $kind === 'documents' ? '/dokumanlar' : ($kind === 'career' ? '/kariyer' : '/ekspertiz-talebi'),
                 'en' => $kind === 'documents' ? '/en/documents' : ($kind === 'career' ? '/en/careers' : '/en/appraisal-request'),

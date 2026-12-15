@@ -1,10 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { popupTargetUrl } from "@/lib/desk-website";
 import type { Locale } from "@/lib/locales";
 import { popupForgetKey, popupSessionKey, type CmsPopup } from "@/lib/site-cms";
+import { shouldShowSitePopup } from "@/lib/site-popup";
 
 const LABELS: Record<Locale, { close: string; forget: string }> = {
   tr: { close: "Kapat", forget: "Bir daha gösterme" },
@@ -37,11 +39,18 @@ export function PopupDialog({ popups, locale }: { popups: CmsPopup[]; locale: Lo
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const labels = LABELS[locale];
+  const pathname = usePathname();
 
-  useEffect(() => {
-    setCurrent(popups.find((popup) => !hidden(popup)) ?? null);
+  useLayoutEffect(() => {
+    const kind = document.querySelector("[data-page-kind]")?.getAttribute("data-page-kind");
+    if (!shouldShowSitePopup({ kind, pathname })) {
+      setCurrent(null);
+      setReady(true);
+      return;
+    }
+    setCurrent((active) => (active && !hidden(active) ? active : popups.find((popup) => !hidden(popup)) ?? null));
     setReady(true);
-  }, [popups]);
+  }, [pathname, popups]);
 
   const dismiss = useCallback((forever: boolean) => {
     setCurrent((active) => {
