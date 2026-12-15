@@ -5,6 +5,7 @@ import { CorporateView } from "@/components/corporate/CorporateView";
 import { applyConsultantListingLabel } from "@/lib/consultant-listing-label";
 import { fetchCorporatePage } from "@/lib/corporate";
 import { isLocale, type Locale } from "@/lib/locales";
+import { withSiteDocumentTitle } from "@/lib/site-document-title";
 import { siteOrigin } from "@/lib/site-origin";
 
 export const dynamic = "force-dynamic";
@@ -51,11 +52,12 @@ export async function generateMetadata({
   }
 
   const meta = data.meta ?? {};
+  const title = withSiteDocumentTitle(meta.title ?? data.breadcrumb.heading ?? "", lang);
   return {
-    title: meta.title ?? data.breadcrumb.heading,
+    title,
     description: meta.description ?? null,
     openGraph: {
-      title: meta.ogTitle ?? meta.title ?? undefined,
+      title: meta.ogTitle ?? (title || undefined),
       images: meta.ogImage ? [meta.ogImage] : undefined,
     },
     alternates: {

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\CatalogueListingFilters;
+use App\Support\ConsultantPeople;
 use App\Support\MediaPath;
 use App\Support\PublishBadge;
 use App\Support\WatermarkFlags;
@@ -99,7 +100,7 @@ class ReonixCatalogue
             // directory shows people only. Place facets and the office filter stay.
             $rows = array_values(array_filter(
                 $rows,
-                fn (array $row): bool => ($row['type'] ?? '') !== 'office',
+                fn (array $row): bool => ! ConsultantPeople::isOfficeRow($row),
             ));
         }
 
@@ -453,7 +454,7 @@ class ReonixCatalogue
     {
         $buckets = ['broker' => [], 'management' => [], 'professional' => []];
         foreach ($consultants as $row) {
-            if (! is_array($row) || ($row['type'] ?? '') === 'office') {
+            if (! is_array($row) || ConsultantPeople::isOfficeRow($row)) {
                 continue;
             }
             $role = $this->rawRole($row);
@@ -495,7 +496,7 @@ class ReonixCatalogue
     {
         $owners = [];
         foreach ($consultants as $row) {
-            if (! is_array($row) || ($row['type'] ?? '') === 'office') {
+            if (! is_array($row) || ConsultantPeople::isOfficeRow($row)) {
                 continue;
             }
             if ($this->rawRole($row) !== 'owner') {
@@ -714,7 +715,7 @@ class ReonixCatalogue
     /** @param  array<string, mixed>  $row */
     public function consultantCard(array $row, string $locale): array
     {
-        if (($row['type'] ?? '') === 'office') {
+        if (ConsultantPeople::isOfficeRow($row)) {
             $officeId = (int) ($row['office_id'] ?? 0);
             if ($officeId <= 0) {
                 $officeId = (int) ($row['id'] ?? 0);
@@ -761,7 +762,7 @@ class ReonixCatalogue
             'urlPath' => $prefix.'/'.$id.'/'.$slug,
             'image' => $this->catalogueImage('portfolios', $row),
             'imageWebp' => '',
-            'processType' => $this->processLabel((string) ($row['type'] ?? ''), $locale),
+            'processType' => $this->processLabel(CatalogueListingFilters::scalarString($row['type'] ?? ''), $locale),
             'adSubType' => '',
             'adTypeIcon' => '',
             'adType' => (string) ($row['property_type'] ?? ''),
@@ -800,7 +801,7 @@ class ReonixCatalogue
         if (is_array($consultants)) {
             $perOffice = [];
             foreach ($consultants as $person) {
-                if (! is_array($person) || ($person['type'] ?? '') === 'office') {
+                if (! is_array($person) || ConsultantPeople::isOfficeRow($person)) {
                     continue;
                 }
                 $officeId = (int) ($person['office_id'] ?? 0);

@@ -1,11 +1,14 @@
 ## [2026-12-15]
 
 - **[Portal]**: Genel Merkez menüsünde sıra «Raporlar, Finans, Aidat» oldu. Raporlar Finans ile aynı yetkiyi kullanır: franchise admin'ler açabilir, franchise staff 403 alır. Aidat kendi simgesini kullanır; rapor toplamındaki `office_count` «Ofis Sayısı» olarak gösterilir.
+- **[Bugfix]**: Danışman kataloğunda `type` dizi, null, sayı veya bool gelse de anasayfa ve danışman listesi çökmez. İç içe dizide trim ve küçük harften sonra `office` varsa satır ofistir; boş dizi kişidir. Portföy `type` listesi satış/kiralık etiketi üretmez, isteği de düşürmez. Ofis filtresi `?ofis=` değerini ofis adıyla da seçer; arama kutusu seçili ofisi listeden düşürmez.
 
 ## [2026-12-14]
 
+- **[Bugfix]**: Anasayfa danışman sayacı ofis satırlarını (büyük/küçük harf ve boşluk farkıyla) saymaz ve aynı kişiyi bir kez sayar; liste ile aynı kişi sayısıdır. Danışman listesinin ofis filtresi büyük/küçük harf ile baştaki ve sondaki boşluğa duyarsızdır.
+- **[Bugfix]**: Site popup'ı iletişim, franchise, danışman başvurusu, kariyer, ekspertiz ve eğitim detayı form sayfalarında açılmaz. Diğer sayfalarda açılmaya devam eder. Form sayfasında gösterilmeyen popup görüldü sayılmaz.
+- **[Bugfix]**: İngilizce ve Almanca sayfa başlıklarına site adı eklenir (`Startkey Türkiye | Home`). Türkçe başlıklar ve dolu CMS SEO başlığı aynı kalır.
 - **[Portal]**: Ofis yetki ayarları, yayın bilgisi yetkisini ofis bazında gösterir. Vitrin bağlantısı yayın kararı yayımlanabilir değilken kapalıdır. Yayın bilgileri formu yetki yokken salt okunurdur. Yabancı uyruklu notu bu işaretin tek başına dış yayını açmadığını söyler.
-
 - **[Bugfix]**: Danışman listesi, arama ve danışman seçenekleri ofis profillerini kişi kartı olarak göstermez. Ofis listesi, ofis sayfası ve il/ofis süzgeçleri durur.
 - **[Bugfix]**: Portföy il filtresi `İzmir , Konak` gibi birleşik il metnini ilk parçadan plakaya çevirir; ilçe aynı ayrımdan okunur. `keyword`, `Keyword`, `q`, `searchText` ve `FilterDTO.keyword` anahtar kelime süzgecine girer. Eşleşme başlık, adres, il, ilçe, mahalle ve tipe bakar.
 

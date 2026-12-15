@@ -9,6 +9,7 @@ use App\Models\SiteStat;
 use App\Services\ReonixCatalogue;
 use App\Services\ReonixSiteRecords;
 use App\Support\CatalogueListingFilters;
+use App\Support\CorporateResolver;
 use App\Support\Locale;
 use App\Support\MediaPath;
 use App\Support\ProvincePlates;
@@ -21,6 +22,7 @@ class HomepageController extends Controller
     public function __construct(
         private readonly ReonixCatalogue $catalogue,
         private readonly ReonixSiteRecords $records,
+        private readonly CorporateResolver $corporate,
     ) {}
 
     /**
@@ -108,8 +110,9 @@ class HomepageController extends Controller
 
     /**
      * Live counts from the public Reonix catalogue (same rows the portal lists): active
-     * offices, active portfolios, and consultants as people only (office cards that
-     * Reonix may add to the consultant list carry type=office and are excluded).
+     * offices, active portfolios, and consultants as people. Office rows are left
+     * out (type compared without case or surrounding space) and one person who
+     * appears in several offices counts once, the same way the consultant list does.
      * Only successful, non-zero counts are cached (10 min); failures are not cached.
      *
      * @return array<string, int>
@@ -126,11 +129,9 @@ class HomepageController extends Controller
             if (! is_array($rows)) {
                 continue;
             }
-            if ($kind === 'consultants') {
-                $rows = array_filter($rows, fn (array $row) => ($row['type'] ?? '') !== 'office');
-            }
-            if (count($rows) > 0) {
-                $counts[$kind] = count($rows);
+            $total = $kind === 'consultants' ? $this->corporate->countConsultantPeople($rows) : count($rows);
+            if ($total > 0) {
+                $counts[$kind] = $total;
             }
         }
         if (count($counts) === count(array_unique(array_values(self::LIVE_STATS)))) {
@@ -194,11 +195,13 @@ class HomepageController extends Controller
             $place['city'],
         ], fn (string $part) => $part !== '')));
 
+        $type = CatalogueListingFilters::scalarString($row['type'] ?? '');
+
         return [
             'externalId' => $card['externalId'],
             'urlPath' => $card['urlPath'],
             'image' => $card['image'],
-            'processType' => match ((string) ($row['type'] ?? '')) {
+            'processType' => match ($type) {
                 'sale' => match ($locale) {
                     'en' => 'For Sale',
                     'de' => 'Zum Verkauf',
@@ -209,7 +212,7 @@ class HomepageController extends Controller
                     'de' => 'Vermietung',
                     default => 'Kiralık',
                 },
-                default => (string) ($row['type'] ?? ''),
+                default => $type,
             },
             'adSubType' => (string) ($row['category'] ?? ''),
             'adType' => (string) ($row['property_type'] ?? ''),
