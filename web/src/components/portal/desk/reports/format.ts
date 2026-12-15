@@ -2,6 +2,17 @@ import { calendarDay } from "../../../../lib/calendar-day.ts";
 
 export type ReportValueType = "text" | "money" | "number" | "date" | "percent";
 
+/** Totals keys that are not a table column, shown with a Turkish label. */
+const TOTALS_LABELS: Record<string, string> = {
+  office_count: "Ofis Sayısı",
+  user_count: "Kullanıcı",
+  count: "Kayıt Sayısı",
+};
+
+export function totalsLabel(key: string, columnLabel?: string): string {
+  return columnLabel ?? TOTALS_LABELS[key] ?? key;
+}
+
 export function formatColumn(value: unknown, type: ReportValueType = "text"): string {
   if (value == null || value === "") return "—";
   if (type === "money" || type === "number" || type === "percent") {

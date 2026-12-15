@@ -6,7 +6,7 @@ import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { FilterBar, usePersistentFilters } from "@/components/portal/common/FilterBar";
 import { ALL_CITIES_LABEL, REPORT_DEFS, type ReportFilterDef, type ReportSlug } from "@/components/portal/desk/reports/defs";
-import { formatColumn } from "@/components/portal/desk/reports/format";
+import { formatColumn, totalsLabel } from "@/components/portal/desk/reports/format";
 import type { OfficeOption } from "@/components/portal/desk/reports/DeskReports";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { clampPage, cleanReportFilters, defaultFilters, readReport, reportErrorMessage, reportQuery, type ReportCity, type ReportTable } from "@/lib/desk-reports";
@@ -154,7 +154,7 @@ function Totals({ totals, columns }: { totals: Record<string, unknown>; columns:
         const column = columns.find((item) => item.key === key);
         return (
           <p key={key}>
-            <span className="glass-muted">{column?.label ?? key}</span>{" "}
+            <span className="glass-muted">{totalsLabel(key, column?.label)}</span>{" "}
             <strong>{formatColumn(value, column?.type ?? (typeof value === "number" ? "number" : "text"))}</strong>
           </p>
         );
