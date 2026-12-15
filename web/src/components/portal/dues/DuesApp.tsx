@@ -11,6 +11,7 @@ import {
   type DuesOfficeSummary,
   type DuesSettings,
 } from "@/components/portal/dues/api";
+import { ExportButton } from "@/components/portal/common/ExportButton";
 import { ConfirmDialog } from "@/components/portal/office/ui";
 import { deskPath } from "@/lib/desk-routes";
 import { withLang } from "@/lib/portal-ux";
@@ -75,6 +76,21 @@ function DuesOverview({ canWrite, lang, onNotice }: { canWrite: boolean; lang: L
       {settings ? <DuesSettingsForm settings={settings} canWrite={canWrite} onNotice={onNotice} onSaved={setSettings} /> : null}
       <section className="glass-card">
         <h2>Ofisler</h2>
+        {offices.length > 0 ? (
+          <ExportButton
+            report="aidat-ofisler"
+            columns={[
+              { key: "office_name", label: "Ofis", type: "text" },
+              { key: "balance", label: "Açık borç", type: "money" },
+              { key: "overdue", label: "Vadesi geçmiş", type: "money" },
+            ]}
+            rows={offices.map((row) => ({
+              office_name: row.office_name,
+              balance: row.balance,
+              overdue: row.overdue,
+            }))}
+          />
+        ) : null}
         {loading ? (
           <p>Yükleniyor…</p>
         ) : offices.length === 0 ? (

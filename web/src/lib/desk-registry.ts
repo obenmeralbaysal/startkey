@@ -40,6 +40,7 @@ export const DESK_SECTION_DEFS = [
   { section: "ofisler", label: "Ofisler", icon: "grid", adminOnly: false, aliases: ["ofisler", "ofis", "paket"], sub: "office-id-tab" },
   { section: "danismanlar", label: "Danışmanlar", icon: "people", adminOnly: true, aliases: [], sub: "none" },
   { section: "portfoyler", label: "Portföyler", icon: "tag", adminOnly: true, aliases: [], sub: "none" },
+  { section: "raporlar", label: "Raporlar", icon: "chart", adminOnly: true, aliases: ["raporlar", "rapor"], sub: "none" },
   { section: "aidat", label: "Aidat", icon: "wallet", adminOnly: true, aliases: [], sub: "office-id" },
   { section: "gelen-kutusu", label: "Gelen Kutusu", icon: "inbox", adminOnly: true, aliases: [], sub: "none" },
   { section: "yorumlar", label: "Danışman Müşteri Yorumları", icon: "tag", adminOnly: true, aliases: [], sub: "none" },
