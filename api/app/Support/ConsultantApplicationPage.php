@@ -80,7 +80,7 @@ class ConsultantApplicationPage
             'en' => [
                 'heading' => 'Consultant Application Form',
                 'formHeading' => 'Consultant Application',
-                'metaTitle' => '| Consultant Application Form',
+                'metaTitle' => SiteDocumentTitle::apply('| Consultant Application Form', 'en'),
                 'home' => 'Home',
                 'officeOptional' => 'Select (optional)',
                 'nationwide' => 'All of Turkey',
@@ -102,7 +102,7 @@ class ConsultantApplicationPage
             'de' => [
                 'heading' => 'Beraterantragsformular',
                 'formHeading' => 'Beraterbewerbung',
-                'metaTitle' => '| Beraterantragsformular',
+                'metaTitle' => SiteDocumentTitle::apply('| Beraterantragsformular', 'de'),
                 'home' => 'Startseite',
                 'officeOptional' => 'Auswählen (optional)',
                 'nationwide' => 'Ganz Türkei',
