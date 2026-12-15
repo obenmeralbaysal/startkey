@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 
 import { errorText, isRecord, OfficeError, publicCall, type OfficeRecord } from "@/components/portal/office/api";
 import { Skeleton } from "@/components/portal/office/ui";
-import { shareDocumentTitle, shareErrorMessage, shareFieldLabel, shareScalarText } from "@/lib/share-page";
+import { intakeDisplayRecord, shareDocumentTitle, shareErrorMessage, shareFieldLabel, shareScalarText } from "@/lib/share-page";
 import { ShareRecordView } from "@/lib/share-record";
 
 export default function SharePage() {
@@ -53,7 +53,7 @@ export default function SharePage() {
         {message ? <p className="glass-notice" data-tone={failed ? "error" : "info"} role="status">{message}</p> : null}
         {data === null && !failed ? <Skeleton /> : (
           <ShareRecordView
-            value={record}
+            value={intakeDisplayRecord(record, kind)}
             labelFor={shareFieldLabel}
             omitKeys={["token"]}
             formatScalar={shareScalarText}
