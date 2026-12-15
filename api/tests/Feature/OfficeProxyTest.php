@@ -988,6 +988,92 @@ class OfficeProxyTest extends TestCase
         });
     }
 
+    public function test_office_proxy_forwards_publish_decision_paths_with_the_user_token(): void
+    {
+        $cookie = $this->login();
+        Http::fake([
+            'http://reonix.test/api/v1/portfolios/5/publish-decision' => Http::response(['data' => ['decision' => 'pending', 'reasons' => [], 'badge' => null]]),
+            'http://reonix.test/api/v1/portfolios/5/publish-facts' => Http::response(['data' => ['decision' => 'pending']]),
+            'http://reonix.test/api/v1/portfolios/5/publish-checks' => Http::response(['data' => ['decision' => 'pending']], 201),
+        ]);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-Portal-Office', '7')
+            ->getJson('/api/v1/portal/office/portfolios/5/publish-decision')
+            ->assertOk()
+            ->assertJsonPath('data.decision', 'pending');
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-Portal-Office', '7')
+            ->putJson('/api/v1/portal/office/portfolios/5/publish-facts', ['deed_status' => 'kat_mulkiyeti'])
+            ->assertOk();
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-Portal-Office', '7')
+            ->postJson('/api/v1/portal/office/portfolios/5/publish-checks', [
+                'check_type' => 'exemption_document',
+                'result' => 'review_pending',
+                'evidence_source' => 'office_document',
+            ])
+            ->assertCreated();
+
+        foreach (['GET' => 'publish-decision', 'PUT' => 'publish-facts', 'POST' => 'publish-checks'] as $method => $suffix) {
+            Http::assertSent(function ($request) use ($method, $suffix) {
+                return $request->method() === $method
+                    && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/portfolios/5/'.$suffix
+                    && $request->hasHeader('Authorization', 'Bearer secret-token')
+                    && $request->hasHeader('X-Office-Id', '7');
+            });
+        }
+    }
+
+    public function test_office_proxy_forwards_permission_overrides(): void
+    {
+        $cookie = $this->login();
+        $payload = [
+            'data' => [
+                'can_manage' => true,
+                'permissions' => [[
+                    'key' => 'publish_info.edit',
+                    'label' => 'Yayın bilgileri',
+                    'description' => 'Yayın bilgileri',
+                    'roles' => [],
+                ]],
+            ],
+        ];
+        Http::fake([
+            'http://reonix.test/api/v1/office/permission-overrides' => Http::response($payload),
+        ]);
+
+        $call = $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-Portal-Office', '7');
+
+        $call->getJson('/api/v1/portal/office/office/permission-overrides')
+            ->assertOk()
+            ->assertJsonPath('data.can_manage', true)
+            ->assertJsonPath('data.permissions.0.key', 'publish_info.edit');
+
+        $call->putJson('/api/v1/portal/office/office/permission-overrides', [
+            'key' => 'publish_info.edit',
+            'role_id' => 4,
+            'allowed' => false,
+        ])->assertOk();
+
+        Http::assertSent(function ($request) {
+            return $request->method() === 'PUT'
+                && (string) parse_url($request->url(), PHP_URL_PATH) === '/api/v1/office/permission-overrides'
+                && $request['key'] === 'publish_info.edit'
+                && $request['role_id'] === 4
+                && $request['allowed'] === false
+                && $request->hasHeader('Authorization', 'Bearer secret-token')
+                && $request->hasHeader('X-Office-Id', '7');
+        });
+    }
+
     private function login(array $office = [], array $extraOffices = []): \Symfony\Component\HttpFoundation\Cookie
     {
         $membership = array_merge([
