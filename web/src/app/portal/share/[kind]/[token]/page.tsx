@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
-import { errorText, isRecord, publicCall, type OfficeRecord } from "@/components/portal/office/api";
-import { RecordView } from "@/components/portal/office/ui";
-import { shareDocumentTitle, shareFieldLabel, shareScalarText } from "@/lib/share-page";
+import { errorText, isRecord, OfficeError, publicCall, type OfficeRecord } from "@/components/portal/office/api";
+import { Skeleton } from "@/components/portal/office/ui";
+import { shareDocumentTitle, shareErrorMessage, shareFieldLabel, shareScalarText } from "@/lib/share-page";
+import { ShareRecordView } from "@/lib/share-record";
 
 export default function SharePage() {
   const params = useParams<{ kind: string; token: string }>();
@@ -24,8 +25,11 @@ export default function SharePage() {
   }, [kind, data, failed, record]);
 
   useEffect(() => {
-    publicCall(path).then(setData).catch((error: Error) => { setFailed(true); setMessage(error.message); });
-  }, [path]);
+    publicCall(path).then(setData).catch((error: unknown) => {
+      setFailed(true);
+      setMessage(shareFailure(kind, error));
+    });
+  }, [kind, path]);
 
   async function send(suffix: string, body: unknown) {
     setPending(true);
@@ -35,7 +39,7 @@ export default function SharePage() {
       setMessage(typeof payload.message === "string" ? payload.message : "Kaydedildi.");
     } catch (error) {
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : errorText({}));
+      setMessage(shareFailure(kind, error));
     } finally {
       setPending(false);
     }
@@ -47,12 +51,14 @@ export default function SharePage() {
         <img className="glass-logo" alt="Logo" src="/portal/img/startkey_logo.png" />
         <h1>{kind === "intake" ? "İlan bilgisi" : kind === "showcase" ? "Vitrin" : "Sunum"}</h1>
         {message ? <p className="glass-notice" data-tone={failed ? "error" : "info"} role="status">{message}</p> : null}
-        <RecordView
-          value={data === null && !failed ? undefined : record}
-          labelFor={shareFieldLabel}
-          omitKeys={["token"]}
-          formatScalar={shareScalarText}
-        />
+        {data === null && !failed ? <Skeleton /> : (
+          <ShareRecordView
+            value={record}
+            labelFor={shareFieldLabel}
+            omitKeys={["token"]}
+            formatScalar={shareScalarText}
+          />
+        )}
         {kind === "presentation" ? (
           <button className="glass-btn" type="button" disabled={pending} aria-busy={pending} onClick={() => send("/interest", {})}>İlgileniyorum</button>
         ) : null}
@@ -86,4 +92,10 @@ export default function SharePage() {
       </section>
     </main>
   );
+}
+
+function shareFailure(kind: string, error: unknown): string {
+  const status = error instanceof OfficeError ? error.status : 0;
+  const message = error instanceof Error ? error.message : errorText({});
+  return shareErrorMessage(kind, status, message);
 }
