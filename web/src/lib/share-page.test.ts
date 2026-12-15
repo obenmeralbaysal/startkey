@@ -8,7 +8,9 @@ import {
   isShareAttributeList,
   SHARE_ATTRIBUTE_LABELS,
   shareAttributeLabel,
+  intakeCategoryOptions,
   intakeDisplayRecord,
+  UNNAMED_CATEGORY,
   shareDocumentTitle,
   shareErrorMessage,
   shareFieldCovered,
@@ -399,7 +401,7 @@ test("intake share markup lists category names only", () => {
   });
 });
 
-test("intake display record leaves other kinds unchanged and drops empty categories", () => {
+test("intake, showcase and presentation records show category names only and drop empty categories", () => {
   const categories = [
     { id: 2, name: " Konut " },
     " Daire ",
@@ -410,8 +412,8 @@ test("intake display record leaves other kinds unchanged and drops empty categor
     null,
   ];
   const record = { title: "İlan", categories };
-  assert.equal(intakeDisplayRecord(record, "presentation"), record);
-  assert.equal(intakeDisplayRecord(record, "showcase"), record);
+  assert.deepEqual(intakeDisplayRecord(record, "presentation"), { title: "İlan", categories: ["Konut", "Daire"] });
+  assert.deepEqual(intakeDisplayRecord(record, "showcase"), { title: "İlan", categories: ["Konut", "Daire"] });
   const plain = { title: "İlan" };
   assert.equal(intakeDisplayRecord(plain, "intake"), plain);
   const textCategories = { categories: "Konut" };
@@ -441,4 +443,52 @@ test("an invalid showcase token says the showcase is missing", () => {
   assert.equal(shareErrorMessage("showcase", 410, "Bu sunum linkinin süresi dolmuş."), "Bu sunum linkinin süresi dolmuş.");
   assert.equal(shareErrorMessage("presentation", 404, "Sunum bulunamadı."), "Sunum bulunamadı.");
   assert.equal(shareErrorMessage("intake", 404, "Bağlantı bulunamadı."), "Bağlantı bulunamadı.");
+});
+
+test("intake category select shows each name once, no blank option, and unnamed as Adsız kategori", () => {
+  const categories = [
+    { id: 2, name: "Konut", depth: 0 },
+    { id: 5, name: " Konut " },
+    { id: 13, name: "" },
+    { id: 14, depth: 1 },
+    { id: 15, name: "   " },
+    "Daire",
+    { id: 7, name: "Daire" },
+    { id: 8, name: "Arsa" },
+    null,
+  ];
+  assert.deepEqual(intakeCategoryOptions(categories), [
+    { id: "2", label: "Konut" },
+    { id: "13", label: "Adsız kategori" },
+    { id: "7", label: "Daire" },
+    { id: "8", label: "Arsa" },
+  ]);
+  assert.equal(UNNAMED_CATEGORY, "Adsız kategori");
+  assert.deepEqual(intakeCategoryOptions([{ id: 14, depth: 1 }, { id: 15, name: "  " }]), [{ id: "14", label: "Adsız kategori" }]);
+  assert.deepEqual(intakeCategoryOptions(undefined), []);
+  assert.equal(categories[1].name, " Konut ");
+});
+
+test("showcase and presentation markup lists category names only", () => {
+  for (const kind of ["showcase", "presentation"]) {
+    const record = {
+      title: "İlan",
+      categories: [
+        { id: 2, depth: 1, path: "/2/", name: "Konut", slug: "konut", icon_emoji: "x", sort_order: 3 },
+        { id: 3, name: "Daire" },
+      ],
+    };
+    const html = renderToStaticMarkup(createElement(ShareRecordView, {
+      value: intakeDisplayRecord(record, kind),
+      labelFor: shareFieldLabel,
+      omitKeys: ["token"],
+      formatScalar: shareScalarText,
+    }));
+    assert.match(html, /Kategoriler/);
+    assert.match(html, /Konut/);
+    assert.match(html, /Daire/);
+    for (const hidden of ["Derinlik", "Yol", "Kısa ad", "Sıra", "Simge", "/2/"]) {
+      assert.equal(html.includes(hidden), false, `${kind}: ${hidden}`);
+    }
+  }
 });

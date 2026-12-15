@@ -330,8 +330,9 @@ function roundCents(frac: string): "none" | "carry" | string {
 }
 
 /** Names shown for intake categories. The source record stays intact for the category select. */
+/** Intake, Vitrin and Sunum show only the category names under «Kategoriler». */
 export function intakeDisplayRecord(record: unknown, kind: string): unknown {
-  if (kind !== "intake" || !isRecord(record) || !Array.isArray(record.categories)) return record;
+  if (!isRecord(record) || !Array.isArray(record.categories)) return record;
   const names = intakeCategoryNames(record.categories);
   const copy: Record<string, unknown> = { ...record };
   if (names.length === 0) delete copy.categories;
@@ -349,6 +350,34 @@ function intakeCategoryNames(items: unknown[]): string[] {
     names.push(name);
   }
   return names;
+}
+
+export const UNNAMED_CATEGORY = "Adsız kategori";
+
+export type IntakeCategoryOption = { id: string; label: string };
+
+/**
+ * Options for the intake «Kategori» select. Items without an id are dropped (nothing to send).
+ * A category without a name is labelled «Adsız kategori». A repeated name (after trimming) is shown once,
+ * keeping the id of its first occurrence in API order, so the submitted category_id is always one of the ids
+ * the API listed for that name.
+ */
+export function intakeCategoryOptions(categories: unknown): IntakeCategoryOption[] {
+  if (!Array.isArray(categories)) return [];
+  const options: IntakeCategoryOption[] = [];
+  const seen = new Set<string>();
+  for (const item of categories) {
+    if (!isRecord(item)) continue;
+    const raw = item.id;
+    const id = typeof raw === "number" && Number.isInteger(raw) && raw > 0 ? String(raw)
+      : typeof raw === "string" && /^[1-9]\d*$/.test(raw.trim()) ? raw.trim() : "";
+    if (!id) continue;
+    const label = text(item.name) || UNNAMED_CATEGORY;
+    if (seen.has(label)) continue;
+    seen.add(label);
+    options.push({ id, label });
+  }
+  return options;
 }
 
 function intakeCategoryName(item: unknown): string {
