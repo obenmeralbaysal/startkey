@@ -132,6 +132,9 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   if (settingsAllowed("team", role, office)) {
     manage.push(item("team", "/portal/office/settings/team", copy.team, "manage", "people"));
   }
+  if (settingsAllowed("permissions", role, office)) {
+    manage.push(item("permissions", "/portal/office/settings/permissions", copy.permissionSettings, "manage", "sliders"));
+  }
   if (canManageOffice(role, office) || canWriteBranches(role)) {
     manage.push(item("branches", "/portal/office/branches", copy.branches, "manage", "grid"));
   }
@@ -175,6 +178,7 @@ export function menuCurrent(id: string, parts: readonly string[], separateEarnin
   if (id === "settings") return parts[0] === "settings" && parts.length === 1;
   if (id === "office") return parts[0] === "settings" && parts[1] === "office";
   if (id === "team") return parts[0] === "settings" && parts[1] === "team";
+  if (id === "permissions") return parts[0] === "settings" && parts[1] === "permissions";
   if (id === "notifications") return parts[0] === "settings" && parts[1] === "notifications";
   if (id === "reports" && !separateEarnings) return parts[0] === "reports" || parts[0] === "earnings";
   if (id === "portfolios") return parts[0] === "portfolios" || parts[0] === "listings";
@@ -217,6 +221,7 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
   if (head === "settings") {
     if (child === "office") return copy.officeSettings;
     if (child === "team") return copy.team;
+    if (child === "permissions") return copy.permissionSettings;
     if (child === "notifications") return copy.notifications;
     return copy.settings;
   }
