@@ -17,6 +17,7 @@ import {
   showcaseLinkEnabled,
   showcaseLinkReason,
 } from "./publish-decision.ts";
+import { SHOWCASE_DENIED } from "./portfolio-permissions.ts";
 
 test("decision labels are the three upstream outcomes", () => {
   assert.equal(decisionLabel("publishable"), "Yayımlanabilir");
@@ -157,6 +158,21 @@ test("a prospect portfolio row does not change the showcase rule", () => {
   assert.equal(decision, "pending");
   assert.equal(showcaseLinkEnabled(decision), false);
   assert.equal(showcaseLinkReason(decision), "Yayın kararı bekliyor.");
+});
+
+test("showcase permission denial closes the link and wins over the decision hint", () => {
+  assert.equal(showcaseLinkEnabled("publishable", false), false);
+  assert.equal(showcaseLinkEnabled("pending", false), false);
+  assert.equal(showcaseLinkReason("publishable", false), SHOWCASE_DENIED);
+  assert.equal(showcaseLinkReason("pending", false), SHOWCASE_DENIED);
+  assert.equal(showcaseLinkReason(null, false), SHOWCASE_DENIED);
+  assert.equal(showcaseLinkEnabled("pending", true), false);
+  assert.equal(showcaseLinkReason("pending", true), "Yayın kararı bekliyor.");
+  assert.equal(showcaseLinkEnabled("publishable", true), true);
+  assert.equal(showcaseLinkReason("publishable", true), null);
+  assert.equal(showcaseLinkEnabled("publishable"), true);
+  assert.equal(showcaseLinkReason("pending"), "Yayın kararı bekliyor.");
+  assert.equal(showcaseLinkReason("publishable"), null);
 });
 
 test("publish info form closes when the office flag is false", () => {
