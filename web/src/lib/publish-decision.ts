@@ -164,27 +164,6 @@ export function showcaseLinkReason(decision: PublishDecisionCode | null): string
   return SHOWCASE_WAITING;
 }
 
-export type ShowcaseLinkState = {
-  kind: "sunum" | "vitrin";
-  enabled: boolean;
-  title: string | null;
-};
-
-/** A non-draft prospect keeps the internal presentation link open. Every other portfolio uses Vitrin. */
-export function portfolioShowcaseLinkState(
-  portfolio: { status?: unknown; is_draft?: unknown } | null | undefined,
-  decision: PublishDecisionCode | null,
-): ShowcaseLinkState {
-  const draft = portfolio?.is_draft === true || portfolio?.is_draft === 1;
-  if (portfolio?.status === "prospect" && !draft) {
-    return { kind: "sunum", enabled: true, title: null };
-  }
-  if (showcaseLinkEnabled(decision)) {
-    return { kind: "vitrin", enabled: true, title: null };
-  }
-  return { kind: "vitrin", enabled: false, title: showcaseLinkReason(decision) };
-}
-
 export function showcaseDecisionFromPayload(payload: unknown): PublishDecisionCode | null {
   const root = asRecord(payload);
   if (!root) return null;

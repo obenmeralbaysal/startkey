@@ -1,6 +1,6 @@
 ## [2026-12-15]
 
-- **[Portal]**: Taslak olmayan prospect portföyde iç ekip sunum bağlantısı yayın kararına bakmadan açık kalır. Vitrin bağlantısı yayın kararı yayımlanabilir olmadan kapalıdır; kapalı düğmenin açıklaması «Yayın kararı bekliyor.» olur.
+- **[Portal]**: Kapalı Vitrin bağlantısı düğmesinin açıklaması her durumda «Yayın kararı bekliyor.» olur.
 - **[Bugfix]**: Danışman kataloğunda `type` dizi, null, sayı veya bool gelse de anasayfa ve danışman listesi çökmez. İç içe dizide trim ve küçük harften sonra `office` varsa satır ofistir; boş dizi kişidir. Portföy `type` listesi satış/kiralık etiketi üretmez, isteği de düşürmez. Ofis filtresi `?ofis=` değerini ofis adıyla da seçer; arama kutusu seçili ofisi listeden düşürmez.
 
 ## [2026-12-14]
