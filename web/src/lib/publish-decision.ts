@@ -151,16 +151,17 @@ export function publishActionEnabled(decision: PublishDecisionCode | null): bool
   return decision === null || decision === "publishable";
 }
 
+const SHOWCASE_WAITING = "Yayın kararı bekliyor.";
+
 /** Multi-use showcase stays closed until the decision is loaded and publishable. */
 export function showcaseLinkEnabled(decision: PublishDecisionCode | null): boolean {
   return decision === "publishable";
 }
 
+/** Closed Vitrin uses one title for pending, blocked, and a decision that has not loaded. */
 export function showcaseLinkReason(decision: PublishDecisionCode | null): string | null {
   if (decision === "publishable") return null;
-  if (decision === "pending") return "Yayın kararı bekliyor.";
-  if (decision === "blocked") return "Yayın kararı engelli.";
-  return "Yayın kararı yüklenmedi.";
+  return SHOWCASE_WAITING;
 }
 
 export function showcaseDecisionFromPayload(payload: unknown): PublishDecisionCode | null {

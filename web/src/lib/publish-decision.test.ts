@@ -140,12 +140,23 @@ test("showcase link stays closed until the decision is publishable", () => {
   assert.equal(showcaseLinkEnabled(null), false);
   assert.equal(showcaseLinkEnabled("publishable"), true);
   assert.equal(showcaseLinkReason("pending"), "Yayın kararı bekliyor.");
-  assert.equal(showcaseLinkReason("blocked"), "Yayın kararı engelli.");
-  assert.equal(showcaseLinkReason(null), "Yayın kararı yüklenmedi.");
+  assert.equal(showcaseLinkReason("blocked"), "Yayın kararı bekliyor.");
+  assert.equal(showcaseLinkReason(null), "Yayın kararı bekliyor.");
   assert.equal(showcaseLinkReason("publishable"), null);
   assert.equal(showcaseDecisionFromPayload(undefined), null);
   assert.equal(showcaseDecisionFromPayload({ data: { decision: "pending" } }), "pending");
   assert.equal(showcaseDecisionFromPayload({ publish_decision: { decision: "publishable" } }), "publishable");
+});
+
+test("a prospect portfolio row does not change the showcase rule", () => {
+  const decision = readPublishDecision({
+    status: "prospect",
+    is_draft: false,
+    publish_decision: { decision: "pending" },
+  })?.decision ?? null;
+  assert.equal(decision, "pending");
+  assert.equal(showcaseLinkEnabled(decision), false);
+  assert.equal(showcaseLinkReason(decision), "Yayın kararı bekliyor.");
 });
 
 test("publish info form closes when the office flag is false", () => {
