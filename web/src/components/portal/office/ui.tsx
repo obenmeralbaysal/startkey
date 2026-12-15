@@ -7,6 +7,7 @@ import type { Locale } from "@/lib/locales";
 import type { OfficeMembership } from "@/components/portal/office/access";
 import { isRecord, text, type OfficeRecord } from "@/components/portal/office/api";
 import { displayCell } from "@/lib/office-settings";
+import { ShareRecordView } from "@/lib/share-record";
 import { hasWatermarkedMedia, WatermarkBadge } from "@/components/portal/office/watermark";
 import { Icon, Sheet } from "@/components/portal/shell";
 
@@ -36,7 +37,21 @@ export function useOffice(): OfficeState {
 
 const SKIP = new Set(["password", "token", "access_token", "remember_token", "media"]);
 
-export function RecordView({ value }: { value: unknown }) {
+export function RecordView({
+  value,
+  labelFor,
+  omitKeys,
+  formatScalar,
+}: {
+  value: unknown;
+  labelFor?: (key: string) => string;
+  omitKeys?: readonly string[];
+  formatScalar?: (key: string, value: unknown) => string | null;
+}) {
+  if (labelFor) {
+    if (value === undefined) return <Skeleton />;
+    return <ShareRecordView value={value} labelFor={labelFor} omitKeys={omitKeys} formatScalar={formatScalar} />;
+  }
   if (value === undefined) {
     return <Skeleton />;
   }
