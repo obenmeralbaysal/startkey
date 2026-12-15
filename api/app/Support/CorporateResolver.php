@@ -1923,7 +1923,7 @@ class CorporateResolver
         return match ($locale) {
             'en' => [
                 'heading' => 'Our Offices',
-                'title' => '| Our Offices',
+                'title' => SiteDocumentTitle::apply('| Our Offices', 'en'),
                 'homeHref' => '/en',
                 'homeLabel' => 'Home',
                 'searchHeading' => 'Search Office :',
@@ -1933,7 +1933,7 @@ class CorporateResolver
             ],
             'de' => [
                 'heading' => 'Unsere buros',
-                'title' => '| Unsere buros',
+                'title' => SiteDocumentTitle::apply('| Unsere buros', 'de'),
                 'homeHref' => '/de',
                 'homeLabel' => 'Startseite',
                 'searchHeading' => 'Suchbüro :',
@@ -1976,7 +1976,7 @@ class CorporateResolver
             ],
         ];
         $meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
-        $meta['title'] = $locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading;
+        $meta['title'] = SiteDocumentTitle::apply($locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading, $locale);
         $payload['meta'] = $meta;
         $total = $payload['pagination']['total'] ?? null;
         if ($total !== null) {
@@ -2237,7 +2237,7 @@ class CorporateResolver
             'de' => 'Unsere Portfolios',
             default => 'Portföylerimiz',
         };
-        $title = $locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading;
+        $title = SiteDocumentTitle::apply($locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading, $locale);
         $chrome = $this->listingFilterChrome($locale);
         $home = $this->listingListDefaults($locale);
 
@@ -2314,7 +2314,7 @@ class CorporateResolver
             'kind' => 'consultant-list',
             'heading' => $heading,
             'breadcrumb' => ['heading' => $heading, 'trail' => []],
-            'meta' => ['title' => $heading],
+            'meta' => ['title' => SiteDocumentTitle::apply($heading, $locale)],
             'filter' => [
                 'action' => $canonical,
                 'searchHeading' => match ($locale) {

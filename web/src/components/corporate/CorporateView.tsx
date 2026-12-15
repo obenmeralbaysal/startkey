@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { ArticleDetail } from "@/components/corporate/ArticleDetail";
 import { ArticleList } from "@/components/corporate/ArticleList";
 import { ConsultantDetail } from "@/components/corporate/ConsultantDetail";
@@ -42,28 +44,31 @@ export async function CorporateView({
   }
   if (data.kind === "documents") {
     const documents = (cms?.documents?.items ?? []).filter((item): item is CmsDocument => !!item && typeof item.id === "number");
-    return (
+    return withPageKind(
+      data.kind,
       <div className={CONTENT_OFFSET}>
         <DocumentsPage data={data} documents={documents} locale={locale} />
-      </div>
+      </div>,
     );
   }
   if (data.kind === "career") {
-    return (
+    return withPageKind(
+      data.kind,
       <div className={CONTENT_OFFSET}>
         <CareerPage data={data} locale={locale} />
-      </div>
+      </div>,
     );
   }
   if (data.kind === "appraisal") {
-    return (
+    return withPageKind(
+      data.kind,
       <div className={CONTENT_OFFSET}>
         <AppraisalPage data={data} locale={locale} />
-      </div>
+      </div>,
     );
   }
   if (data.kind === "contact") {
-    return <ContactPage data={applyContactContent(data, contactOf(cms), locale)} locale={locale} />;
+    return withPageKind(data.kind, <ContactPage data={applyContactContent(data, contactOf(cms), locale)} locale={locale} />);
   }
 
   let inner = null;
@@ -124,5 +129,14 @@ export async function CorporateView({
       inner = null;
   }
 
-  return <div className={CONTENT_OFFSET}>{inner}</div>;
+  return withPageKind(data.kind, <div className={CONTENT_OFFSET}>{inner}</div>);
+}
+
+function withPageKind(kind: string, node: ReactNode) {
+  return (
+    <>
+      <span data-page-kind={kind} hidden />
+      {node}
+    </>
+  );
 }
