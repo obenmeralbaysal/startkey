@@ -329,6 +329,34 @@ function roundCents(frac: string): "none" | "carry" | string {
   return String(cents).padStart(2, "0");
 }
 
+/** Names shown for intake categories. The source record stays intact for the category select. */
+export function intakeDisplayRecord(record: unknown, kind: string): unknown {
+  if (kind !== "intake" || !isRecord(record) || !Array.isArray(record.categories)) return record;
+  const names = intakeCategoryNames(record.categories);
+  const copy: Record<string, unknown> = { ...record };
+  if (names.length === 0) delete copy.categories;
+  else copy.categories = names;
+  return copy;
+}
+
+function intakeCategoryNames(items: unknown[]): string[] {
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    const name = intakeCategoryName(item);
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    names.push(name);
+  }
+  return names;
+}
+
+function intakeCategoryName(item: unknown): string {
+  if (typeof item === "string") return text(item);
+  if (isRecord(item)) return text(item.name);
+  return "";
+}
+
 export function shareSectionTitle(kind: string): string {
   if (kind === "showcase") return "Vitrin";
   if (kind === "intake") return "İlan bilgisi";
