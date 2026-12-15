@@ -8,6 +8,7 @@ import {
   isShareAttributeList,
   SHARE_ATTRIBUTE_LABELS,
   shareAttributeLabel,
+  intakeDisplayRecord,
   shareDocumentTitle,
   shareErrorMessage,
   shareFieldCovered,
@@ -358,6 +359,81 @@ test("showcase lists attributes once and drops the split lists", () => {
   assert.equal(html.includes("Gayrimenkul özellikleri"), false);
   assert.match(html, /4\.500\.000 ₺/);
   assert.equal(html.includes("Para birimi"), false);
+});
+
+test("intake share markup lists category names only", () => {
+  const categories = [
+    { id: 2, depth: 1, path: "/2/", name: "Konut", slug: "konut", icon_emoji: "🏠", sort_order: 3 },
+    { name: "Daire" },
+  ];
+  const record = { office_name: "Alsancak", categories };
+  const display = intakeDisplayRecord(record, "intake");
+  const html = renderToStaticMarkup(createElement(ShareRecordView, {
+    value: display,
+    labelFor: shareFieldLabel,
+    omitKeys: ["token"],
+    formatScalar: shareScalarText,
+  }));
+  assert.match(html, /Kategoriler/);
+  assert.match(html, /Konut/);
+  assert.match(html, /Daire/);
+  assert.equal(html.includes("Derinlik"), false);
+  assert.equal(html.includes("Yol"), false);
+  assert.equal(html.includes("Kısa ad"), false);
+  assert.equal(html.includes("Sıra"), false);
+  assert.equal(html.includes("Simge"), false);
+  assert.equal(html.includes("/2/"), false);
+  assert.equal(record.categories, categories);
+  assert.deepEqual(categories[0], {
+    id: 2,
+    depth: 1,
+    path: "/2/",
+    name: "Konut",
+    slug: "konut",
+    icon_emoji: "🏠",
+    sort_order: 3,
+  });
+  assert.deepEqual(display, {
+    office_name: "Alsancak",
+    categories: ["Konut", "Daire"],
+  });
+});
+
+test("intake display record leaves other kinds unchanged and drops empty categories", () => {
+  const categories = [
+    { id: 2, name: " Konut " },
+    " Daire ",
+    "Konut",
+    "  ",
+    { id: 9, depth: 1 },
+    { name: "" },
+    null,
+  ];
+  const record = { title: "İlan", categories };
+  assert.equal(intakeDisplayRecord(record, "presentation"), record);
+  assert.equal(intakeDisplayRecord(record, "showcase"), record);
+  const plain = { title: "İlan" };
+  assert.equal(intakeDisplayRecord(plain, "intake"), plain);
+  const textCategories = { categories: "Konut" };
+  assert.equal(intakeDisplayRecord(textCategories, "intake"), textCategories);
+
+  const display = intakeDisplayRecord(record, "intake");
+  assert.notEqual(display, record);
+  assert.deepEqual(display, { title: "İlan", categories: ["Konut", "Daire"] });
+  assert.equal(record.categories, categories);
+  assert.equal(categories[0].name, " Konut ");
+
+  const blank = { title: "İlan", categories: [{ depth: 1 }, { name: "   " }, ""] };
+  const cleared = intakeDisplayRecord(blank, "intake");
+  assert.deepEqual(cleared, { title: "İlan" });
+  assert.equal(Object.hasOwn(cleared as object, "categories"), false);
+  assert.deepEqual(blank.categories, [{ depth: 1 }, { name: "   " }, ""]);
+
+  const empty = { categories: [] as unknown[] };
+  const noRow = intakeDisplayRecord(empty, "intake");
+  assert.deepEqual(noRow, {});
+  assert.equal(Object.hasOwn(noRow as object, "categories"), false);
+  assert.deepEqual(empty.categories, []);
 });
 
 test("an invalid showcase token says the showcase is missing", () => {
