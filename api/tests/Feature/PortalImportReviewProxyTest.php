@@ -40,7 +40,7 @@ class PortalImportReviewProxyTest extends TestCase
         ]);
 
         $this->callAs($this->login())
-            ->getJson('/api/v1/portal/desk/portfolios/import-reviews?review=pending&decision=blocked&office_id=4&q=daire&page=2&per_page=20&evil=1&token=secret')
+            ->getJson('/api/v1/portal/desk/portfolios/import-reviews?review=pending&decision=blocked&kind=exempt&office_id=4&q=daire&page=2&per_page=20&evil=1&token=secret')
             ->assertOk()
             ->assertJsonPath('data.0.id', 8)
             ->assertJsonPath('data.0.title', 'Daire')
@@ -63,6 +63,7 @@ class PortalImportReviewProxyTest extends TestCase
 
             return ($query['review'] ?? null) === 'pending'
                 && ($query['decision'] ?? null) === 'blocked'
+                && ($query['kind'] ?? null) === 'exempt'
                 && (string) ($query['office_id'] ?? '') === '4'
                 && ($query['q'] ?? null) === 'daire'
                 && (string) ($query['page'] ?? '') === '2'
@@ -208,5 +209,122 @@ class PortalImportReviewProxyTest extends TestCase
     private function callAs(Cookie $cookie): static
     {
         return $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+    }
+
+    private function loginAs(string $role): Cookie
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        $network = in_array($role, ['franchise_admin', 'franchise_staff'], true);
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/session' => Http::response([
+                'data' => [
+                    'token' => 'secret-token-'.$role,
+                    'user' => [
+                        'id' => 4,
+                        'first_name' => 'Ada',
+                        'is_admin' => false,
+                        'offices' => $network ? [] : [['id' => 7, 'name' => 'Ofis A', 'role' => $role, 'role_slug' => $role]],
+                        'context' => $network ? 'network' : 'office',
+                        'role' => $role,
+                    ],
+                ],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/*' => Http::response([
+                'data' => ['reviewed' => 1, 'publishable' => 1, 'still_pending' => 0, 'blocked' => 0, 'skipped' => [], 'dry_run' => false],
+            ], 200),
+        ]);
+
+        $cookie = $this->postJson('/api/v1/portal/session', [
+            'email' => $role.'@example.com',
+            'password' => 'secret',
+        ])->assertOk()->getCookie('startkey_portal', false);
+        $this->assertNotNull($cookie);
+
+        return $cookie;
+    }
+
+    public function test_franchise_admin_can_review_and_use_catalogue_batch(): void
+    {
+        $desk = $this->callAs($this->loginAs('franchise_admin'));
+        $desk->getJson('/api/v1/portal/desk/portfolios/import-reviews')->assertOk();
+        $desk->postJson('/api/v1/portal/desk/portfolios/8/import-review')->assertOk();
+        $desk->postJson('/api/v1/portal/desk/portfolios/import-review-batch', ['ids' => [8], 'dry_run' => true])->assertOk();
+        $desk->postJson('/api/v1/portal/desk/portfolios/catalogue-batch', ['ids' => [8], 'action' => 'approve'])->assertOk();
+    }
+
+    public function test_franchise_staff_cannot_write_reviews_or_catalogue_batch(): void
+    {
+        $desk = $this->callAs($this->loginAs('franchise_staff'));
+        foreach ([
+            $desk->postJson('/api/v1/portal/desk/portfolios/8/import-review'),
+            $desk->postJson('/api/v1/portal/desk/portfolios/import-review-batch', ['ids' => [8]]),
+            $desk->postJson('/api/v1/portal/desk/portfolios/catalogue-batch', ['ids' => [8], 'action' => 'approve']),
+        ] as $response) {
+            $response->assertForbidden()->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
+        }
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST'
+            && str_contains($request->url(), '/desk/portfolios/'));
+    }
+
+    public function test_office_owner_gets_forbidden_from_reonix_on_reviews(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        $cookie = $this->loginAs('owner');
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/*' => Http::response(['error' => 'forbidden'], 403),
+        ]);
+        $desk = $this->callAs($cookie);
+        foreach ([
+            $desk->getJson('/api/v1/portal/desk/portfolios/import-reviews'),
+            $desk->postJson('/api/v1/portal/desk/portfolios/8/import-review'),
+            $desk->postJson('/api/v1/portal/desk/portfolios/import-review-batch', ['ids' => [8]]),
+        ] as $response) {
+            $response->assertForbidden()->assertJsonPath('message', 'Bu işlem için yetkiniz yok.');
+        }
+    }
+
+    public function test_upstream_404_and_422_errors_are_shown_in_turkish(): void
+    {
+        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
+        $cookie = $this->loginAs('franchise_admin');
+
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/*' => Http::response(['error' => 'not_found'], 404),
+        ]);
+        $this->callAs($cookie)->postJson('/api/v1/portal/desk/portfolios/99999/import-review')
+            ->assertNotFound()
+            ->assertJsonPath('message', 'Kayıt bulunamadı.');
+
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/*' => Http::response(['error' => 'not_reviewable'], 422),
+        ]);
+        $this->callAs($cookie)->postJson('/api/v1/portal/desk/portfolios/9/import-review')
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Gönderilen bilgiler geçersiz.');
+
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/*' => Http::response([
+                'message' => 'The ids field must not have more than 200 items.',
+                'errors' => ['ids' => ['too many']],
+            ], 422),
+        ]);
+        $this->callAs($cookie)->postJson('/api/v1/portal/desk/portfolios/import-review-batch', ['ids' => [8]])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Gönderilen bilgiler geçersiz.');
+
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake([
+            'http://reonix.test/api/v1/integrations/portal/*' => Http::response([
+                'message' => 'Seçilen kayıtlar geçersiz.',
+            ], 422),
+        ]);
+        $this->callAs($cookie)->postJson('/api/v1/portal/desk/portfolios/import-review-batch', ['ids' => [8]])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Seçilen kayıtlar geçersiz.');
     }
 }

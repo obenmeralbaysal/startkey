@@ -1,5 +1,7 @@
 export type ImportReviewFilter = "pending" | "reviewed" | "all";
 
+export type ImportReviewKind = "all" | "imported" | "exempt";
+
 export type ImportReviewCounts = { pending: number; reviewed: number };
 
 export type ImportReviewRow = {
@@ -8,6 +10,7 @@ export type ImportReviewRow = {
   officeName: string;
   importKey: string;
   batchId: string;
+  kindLabel: string;
   listedLabel: string;
   decisionLabel: string;
   reasonLabels: string[];
@@ -20,15 +23,24 @@ export function importReviewListQuery(input: {
   q: string;
   officeId: string;
   review: ImportReviewFilter;
+  kind: ImportReviewKind;
 }): string {
   const params = new URLSearchParams();
   params.set("page", String(input.page));
   params.set("per_page", String(input.perPage));
   params.set("review", input.review);
+  params.set("kind", input.kind);
   const q = input.q.trim();
   if (q !== "") params.set("q", q);
   if (input.officeId !== "") params.set("office_id", input.officeId);
   return params.toString();
+}
+
+export function importReviewKindLabel(value: unknown): string {
+  const code = text(value);
+  if (code === "imported") return "İçe aktarılan";
+  if (code === "exempt") return "Muaf";
+  return "—";
 }
 
 export function mapImportReviewRows(rows: unknown[]): ImportReviewRow[] {
@@ -43,6 +55,7 @@ export function mapImportReviewRows(rows: unknown[]): ImportReviewRow[] {
       officeName: text(office.name) || "—",
       importKey: text(record.catalogue_import_key) || "—",
       batchId: idText(record.catalogue_import_batch_id),
+      kindLabel: importReviewKindLabel(record.kind),
       listedLabel: listedStateLabel(record),
       decisionLabel: publishDecisionLabel(record.publish_decision),
       reasonLabels: reasonLabels(record.publish_reasons),

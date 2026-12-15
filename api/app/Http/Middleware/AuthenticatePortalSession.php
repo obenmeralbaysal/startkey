@@ -26,8 +26,9 @@ class AuthenticatePortalSession
         if (! $p4
             && ! in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true)
             && PortalNetworkAccess::isReader($user)
-            && ! PortalNetworkAccess::canWriteFinance($user, $request->path())) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 403);
+            && ! PortalNetworkAccess::canWriteFinance($user, $request->path())
+            && ! PortalNetworkAccess::canWriteHqReview($user, $request->path())) {
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 403);
         }
 
         return $next($request);

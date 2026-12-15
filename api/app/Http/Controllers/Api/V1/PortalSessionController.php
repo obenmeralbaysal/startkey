@@ -90,7 +90,7 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
 
         return response()->json(['data' => ['user' => $session['user']]]);
@@ -275,17 +275,13 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
 
         try {
             $remote = $this->reonix->get('desk/portfolios/counts', [], $session['token']);
         } catch (ReonixException $e) {
-            $forbidden = $e->error === 'forbidden' || $e->status === 403;
-
-            return response()->json([
-                'message' => $this->message($forbidden ? 'forbidden' : $e->error),
-            ], $forbidden ? 403 : 422);
+            return $this->proxyFailure($e);
         }
 
         return response()->json([
@@ -321,6 +317,7 @@ class PortalSessionController extends Controller
         return $this->deskIndex($request, 'desk/portfolios/import-reviews', [
             'review',
             'decision',
+            'kind',
             'office_id',
             'q',
             'page',
@@ -550,7 +547,7 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
 
         $query = [];
@@ -569,11 +566,7 @@ class PortalSessionController extends Controller
         try {
             $remote = $this->reonix->get($path, $query, $session['token']);
         } catch (ReonixException $e) {
-            $forbidden = $e->error === 'forbidden' || $e->status === 403;
-
-            return response()->json([
-                'message' => $this->message($forbidden ? 'forbidden' : $e->error),
-            ], $forbidden ? 403 : 422);
+            return $this->proxyFailure($e);
         }
 
         $rows = $remote['data'] ?? [];
@@ -711,7 +704,7 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
         $file = $request->file($fileField) ?? $request->file('file');
         if (! $file instanceof UploadedFile || ! $file->isValid()) {
@@ -754,7 +747,7 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
         try {
             $remote = $this->reonix->delete($path, [], $session['token']);
@@ -774,15 +767,13 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
 
         try {
             $remote = $this->reonix->{$method}($path, $data, $session['token']);
         } catch (ReonixException $e) {
-            $status = $e->status >= 400 && $e->status < 600 ? $e->status : ($e->error === 'forbidden' || $e->error === 'read_only_role' ? 403 : 422);
-
-            return response()->json(['message' => $this->message($e->error)], $status);
+            return $this->proxyFailure($e);
         }
 
         $payload = $remote['data'] ?? null;
@@ -812,11 +803,37 @@ class PortalSessionController extends Controller
         return 'portal-session:'.$sessionId;
     }
 
+    /**
+     * Desk/portal proxy errors in Turkish. Reonix's own message is passed on when
+     * it is Turkish; otherwise a Turkish fallback is used. Status is kept.
+     */
+    private function proxyFailure(ReonixException $e): JsonResponse
+    {
+        $forbidden = $e->error === 'forbidden' || $e->error === 'read_only_role' || $e->status === 403;
+        $status = $forbidden ? 403 : ($e->status >= 400 && $e->status < 600 ? $e->status : 422);
+        $upstream = is_string($e->upstreamMessage) ? trim($e->upstreamMessage) : '';
+        $turkishUpstream = $upstream !== '' && preg_match('/[çğıöşüÇĞİÖŞÜ]/u', $upstream) === 1;
+
+        if ($status === 403) {
+            $message = trans('messages.portal.forbidden', [], 'tr');
+        } elseif ($status === 404) {
+            $message = $turkishUpstream ? $upstream : trans('messages.portal.not_found', [], 'tr');
+        } elseif ($status === 422) {
+            $known = trans('messages.portal.'.$e->error, [], 'tr');
+            $hasKnown = $known !== 'messages.portal.'.$e->error && $e->error !== 'unavailable';
+            $message = $turkishUpstream ? $upstream : ($hasKnown ? $known : 'Gönderilen bilgiler geçersiz.');
+        } else {
+            $message = $turkishUpstream ? $upstream : $this->message($e->error);
+        }
+
+        return response()->json(['message' => $message], $status);
+    }
+
     private function message(string $error): string
     {
         $key = 'messages.portal.'.$error;
-        $translated = __($key);
+        $translated = trans($key, [], 'tr');
 
-        return $translated === $key ? __('messages.portal.unavailable') : $translated;
+        return $translated === $key ? trans('messages.portal.unavailable', [], 'tr') : $translated;
     }
 }

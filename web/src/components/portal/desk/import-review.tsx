@@ -13,6 +13,7 @@ import {
   readImportReviewCounts,
   type ImportReviewCounts,
   type ImportReviewFilter,
+  type ImportReviewKind,
   type ImportReviewRow,
 } from "@/lib/import-review";
 
@@ -66,7 +67,7 @@ export function DeskPortfolioScreen() {
           aria-current={tab === "import" ? "page" : undefined}
           onClick={() => setTab("import")}
         >
-          İçe aktarılan inceleme
+          İnceleme bekleyenler
         </button>
       </nav>
       {tab === "portfolios" ? <DeskPortfolios /> : <ImportReview />}
@@ -79,6 +80,7 @@ export function ImportReview() {
   const search = usePagedSearch();
   const [officeId, setOfficeId] = useState("");
   const [review, setReview] = useState<ImportReviewFilter>("pending");
+  const [kind, setKind] = useState<ImportReviewKind>("all");
   const [selected, setSelected] = useState<number[]>([]);
   const [acting, setActing] = useState(false);
   const offices = useOfficeOptions();
@@ -88,6 +90,7 @@ export function ImportReview() {
     q: search.q,
     officeId,
     review,
+    kind,
   })}`;
   const list = useImportReviewPage(url);
   useClampPage(search.page, list.pagination, search.setPage);
@@ -147,7 +150,7 @@ export function ImportReview() {
 
   return (
     <section className="glass-card" data-screen="desk-import-review" aria-busy={list.loading}>
-      <h2>İçe aktarılan inceleme</h2>
+      <h2>İnceleme bekleyenler</h2>
       <nav className="glass-lang-row" aria-label="İnceleme durumu">
         {REVIEW_TABS.map((tab) => (
           <button
@@ -180,6 +183,20 @@ export function ImportReview() {
               search.commit();
             }}
           />
+        </label>
+        <label>
+          Tür
+          <select
+            value={kind}
+            onChange={(event) => {
+              setKind(event.target.value as ImportReviewKind);
+              search.setPage(1);
+            }}
+          >
+            <option value="all">Tümü</option>
+            <option value="imported">İçe aktarılan</option>
+            <option value="exempt">Muaf</option>
+          </select>
         </label>
         <label>
           Ofis
@@ -242,6 +259,7 @@ export function ImportReview() {
               <span className="glass-muted"> · {row.officeName}</span>
             </p>
             <span className="glass-muted">{row.importKey} · {row.batchId}</span>
+            <span data-label="Tür"><span className="glass-muted">Tür</span> {row.kindLabel}</span>
             <span>{row.listedLabel}</span>
             <span>
               {row.decisionLabel}
