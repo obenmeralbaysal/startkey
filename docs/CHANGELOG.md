@@ -1,3 +1,7 @@
+## [2026-12-15]
+
+- **[Portal]**: Taslak olmayan prospect portföyde iç ekip sunum bağlantısı yayın kararına bakmadan açık kalır. Vitrin bağlantısı yayın kararı yayımlanabilir olmadan kapalıdır; kapalı düğmenin açıklaması «Yayın kararı bekliyor.» olur.
+
 ## [2026-12-14]
 
 - **[Portal]**: Ofis yetki ayarları, yayın bilgisi yetkisini ofis bazında gösterir. Vitrin bağlantısı yayın kararı yayımlanabilir değilken kapalıdır. Yayın bilgileri formu yetki yokken salt okunurdur. Yabancı uyruklu notu bu işaretin tek başına dış yayını açmadığını söyler.

@@ -13,6 +13,7 @@ import {
   readPublishDecision,
   reasonText,
   selectionStaysPending,
+  portfolioShowcaseLinkState,
   showcaseDecisionFromPayload,
   showcaseLinkEnabled,
   showcaseLinkReason,
@@ -140,12 +141,42 @@ test("showcase link stays closed until the decision is publishable", () => {
   assert.equal(showcaseLinkEnabled(null), false);
   assert.equal(showcaseLinkEnabled("publishable"), true);
   assert.equal(showcaseLinkReason("pending"), "Yayın kararı bekliyor.");
-  assert.equal(showcaseLinkReason("blocked"), "Yayın kararı engelli.");
-  assert.equal(showcaseLinkReason(null), "Yayın kararı yüklenmedi.");
+  assert.equal(showcaseLinkReason("blocked"), "Yayın kararı bekliyor.");
+  assert.equal(showcaseLinkReason(null), "Yayın kararı bekliyor.");
   assert.equal(showcaseLinkReason("publishable"), null);
   assert.equal(showcaseDecisionFromPayload(undefined), null);
   assert.equal(showcaseDecisionFromPayload({ data: { decision: "pending" } }), "pending");
   assert.equal(showcaseDecisionFromPayload({ publish_decision: { decision: "publishable" } }), "publishable");
+});
+
+test("a non-draft prospect keeps the presentation link open", () => {
+  for (const decision of ["pending", "blocked", null] as const) {
+    const state = portfolioShowcaseLinkState({ status: "prospect", is_draft: false }, decision);
+    assert.equal(state.kind, "sunum");
+    assert.equal(state.enabled, true);
+    assert.equal(state.title, null);
+  }
+  const numberedDraft = portfolioShowcaseLinkState({ status: "prospect", is_draft: 1 }, null);
+  assert.equal(numberedDraft.kind, "vitrin");
+  assert.equal(numberedDraft.enabled, false);
+  assert.equal(numberedDraft.title, "Yayın kararı bekliyor.");
+});
+
+test("vitrin stays closed until the decision is publishable", () => {
+  for (const decision of ["pending", "blocked", null] as const) {
+    const state = portfolioShowcaseLinkState({ status: "active" }, decision);
+    assert.equal(state.kind, "vitrin");
+    assert.equal(state.enabled, false);
+    assert.equal(state.title, "Yayın kararı bekliyor.");
+  }
+  const open = portfolioShowcaseLinkState({ status: "active", is_draft: false }, "publishable");
+  assert.equal(open.kind, "vitrin");
+  assert.equal(open.enabled, true);
+  assert.equal(open.title, null);
+  const prospectOpen = portfolioShowcaseLinkState({ status: "prospect" }, "publishable");
+  assert.equal(prospectOpen.kind, "sunum");
+  assert.equal(prospectOpen.enabled, true);
+  assert.equal(prospectOpen.title, null);
 });
 
 test("publish info form closes when the office flag is false", () => {

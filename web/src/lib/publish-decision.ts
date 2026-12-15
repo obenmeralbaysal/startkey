@@ -151,16 +151,38 @@ export function publishActionEnabled(decision: PublishDecisionCode | null): bool
   return decision === null || decision === "publishable";
 }
 
+const SHOWCASE_WAITING = "Yayın kararı bekliyor.";
+
 /** Multi-use showcase stays closed until the decision is loaded and publishable. */
 export function showcaseLinkEnabled(decision: PublishDecisionCode | null): boolean {
   return decision === "publishable";
 }
 
+/** Closed Vitrin uses one title for pending, blocked, and a decision that has not loaded. */
 export function showcaseLinkReason(decision: PublishDecisionCode | null): string | null {
   if (decision === "publishable") return null;
-  if (decision === "pending") return "Yayın kararı bekliyor.";
-  if (decision === "blocked") return "Yayın kararı engelli.";
-  return "Yayın kararı yüklenmedi.";
+  return SHOWCASE_WAITING;
+}
+
+export type ShowcaseLinkState = {
+  kind: "sunum" | "vitrin";
+  enabled: boolean;
+  title: string | null;
+};
+
+/** A non-draft prospect keeps the internal presentation link open. Every other portfolio uses Vitrin. */
+export function portfolioShowcaseLinkState(
+  portfolio: { status?: unknown; is_draft?: unknown } | null | undefined,
+  decision: PublishDecisionCode | null,
+): ShowcaseLinkState {
+  const draft = portfolio?.is_draft === true || portfolio?.is_draft === 1;
+  if (portfolio?.status === "prospect" && !draft) {
+    return { kind: "sunum", enabled: true, title: null };
+  }
+  if (showcaseLinkEnabled(decision)) {
+    return { kind: "vitrin", enabled: true, title: null };
+  }
+  return { kind: "vitrin", enabled: false, title: showcaseLinkReason(decision) };
 }
 
 export function showcaseDecisionFromPayload(payload: unknown): PublishDecisionCode | null {
