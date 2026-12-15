@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 
 import { errorText, isRecord, publicCall, type OfficeRecord } from "@/components/portal/office/api";
 import { RecordView } from "@/components/portal/office/ui";
+import { shareDocumentTitle, shareFieldLabel, shareScalarText } from "@/lib/share-page";
 
 export default function SharePage() {
   const params = useParams<{ kind: string; token: string }>();
@@ -15,6 +16,12 @@ export default function SharePage() {
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
+
+  const record = isRecord(data?.data) ? data.data : data;
+
+  useEffect(() => {
+    document.title = shareDocumentTitle(kind, data === null && !failed ? undefined : record);
+  }, [kind, data, failed, record]);
 
   useEffect(() => {
     publicCall(path).then(setData).catch((error: Error) => { setFailed(true); setMessage(error.message); });
@@ -34,14 +41,18 @@ export default function SharePage() {
     }
   }
 
-  const record = isRecord(data?.data) ? data.data : data;
   return (
     <main className="glass-login">
       <section className="glass-panel glass-share">
         <img className="glass-logo" alt="Logo" src="/portal/img/startkey_logo.png" />
         <h1>{kind === "intake" ? "İlan bilgisi" : kind === "showcase" ? "Vitrin" : "Sunum"}</h1>
         {message ? <p className="glass-notice" data-tone={failed ? "error" : "info"} role="status">{message}</p> : null}
-        <RecordView value={data === null && !failed ? undefined : record} />
+        <RecordView
+          value={data === null && !failed ? undefined : record}
+          labelFor={shareFieldLabel}
+          omitKeys={["token"]}
+          formatScalar={shareScalarText}
+        />
         {kind === "presentation" ? (
           <button className="glass-btn" type="button" disabled={pending} aria-busy={pending} onClick={() => send("/interest", {})}>İlgileniyorum</button>
         ) : null}
