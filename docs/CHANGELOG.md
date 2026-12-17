@@ -1,3 +1,7 @@
+## [2026-12-17]
+
+- **[Portal]**: Aktife alma ile web yayını ayrıldı. Aktife alma yalnız durum `active` gönderir. Aktif ilanda rozet «Yayında değil», «Yayın onayı bekliyor» veya «Yayında» olur. «Yayına gönder» ve «Yayından kaldır» ofis vekili üzerinden yayın uçlarına gider; metin ve durum Reonix yanıtından okunur. Onay beklerken yeniden gönderme yoktur.
+
 ## [2026-12-15]
 
 - **[Bugfix]**: Sunum ve Vitrin paylaşım sayfaları alan adlarını Türkçe etiketlerle gösterir; sayfa başlığı «Sunum - <portföy> - StartKey Emlak Sistemi» / «Vitrin - <ofis> - StartKey Emlak Sistemi» olur.
