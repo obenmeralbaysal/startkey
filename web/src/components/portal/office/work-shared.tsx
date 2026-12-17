@@ -11,6 +11,7 @@ export function useData(path: string) {
   const { officeId, notice } = useOffice();
   const [data, setData] = useState<unknown>(undefined);
   const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState(0);
   const [version, setVersion] = useState(0);
   useEffect(() => {
     if (path === "" || /(?:^|[?&])(?:city_id|district_id)=0(?:&|$)/.test(path)) {
@@ -18,6 +19,7 @@ export function useData(path: string) {
     }
     let cancelled = false;
     setFailed(false);
+    setStatus(0);
     officeCall(path, officeId)
       .then((payload) => {
         if (!cancelled) {
@@ -28,6 +30,7 @@ export function useData(path: string) {
       .catch((error: Error) => {
         if (!cancelled) {
           setFailed(true);
+          setStatus(error instanceof OfficeError ? error.status : 0);
           setData((current: unknown) => (current === undefined ? null : current));
         }
         notice(`Hata: ${error.message}`);
@@ -36,7 +39,7 @@ export function useData(path: string) {
       cancelled = true;
     };
   }, [path, officeId, notice, version]);
-  return { data, failed, reload: () => setVersion((value) => value + 1) };
+  return { data, failed, status, reload: () => setVersion((value) => value + 1) };
 }
 
 export function SimpleList({ title, path }: { title: string; path: string }) {

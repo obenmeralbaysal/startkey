@@ -63,7 +63,8 @@ test("role badges stay Turkish labels and never raw slugs", () => {
 
 test("office menu follows role access and the mobile bar is the four work items", () => {
   const owner = officeMenu("owner", office("owner"), "tr");
-  assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "branches", "turnover", "aidat", "notifications", "settings"]);
+  assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "permissions", "branches", "turnover", "aidat", "notifications", "settings"]);
+  assert.equal(owner.find((entry) => entry.id === "gm-dosyalar")?.group, "work");
   assert.equal(owner.find((entry) => entry.id === "reports")?.label, "Raporlar");
   assert.equal(owner.some((entry) => entry.id === "earnings"), false);
   const portfolios = owner.find((entry) => entry.id === "portfolios");
@@ -83,6 +84,7 @@ test("office menu follows role access and the mobile bar is the four work items"
 
   const agent = officeMenu("agent", office("agent"), "tr").map((entry) => entry.id);
   assert.equal(agent.includes("team"), false);
+  assert.equal(agent.includes("permissions"), false);
   assert.equal(agent.includes("office"), false);
   assert.equal(agent.includes("branches"), false);
   assert.equal(agent.includes("notifications"), true);

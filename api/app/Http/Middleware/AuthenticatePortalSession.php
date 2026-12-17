@@ -18,12 +18,17 @@ class AuthenticatePortalSession
             : null;
 
         if (! is_array($session) || ! is_string($session['token'] ?? null)) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => \App\Support\PortalTurkishErrors::UNAUTHENTICATED], 401);
         }
 
         $user = is_array($session['user'] ?? null) ? $session['user'] : [];
-        if (! in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true) && PortalNetworkAccess::isReader($user)) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 403);
+        $p4 = str_starts_with(trim($request->path(), '/'), 'api/v1/portal/p4/');
+        if (! $p4
+            && ! in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true)
+            && PortalNetworkAccess::isReader($user)
+            && ! PortalNetworkAccess::canWriteFinance($user, $request->path())
+            && ! PortalNetworkAccess::canWriteHqReview($user, $request->path())) {
+            return response()->json(['message' => \App\Support\PortalTurkishErrors::FORBIDDEN], 403);
         }
 
         return $next($request);
