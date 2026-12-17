@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 
 import { errorText, isRecord, OfficeError, publicCall, type OfficeRecord } from "@/components/portal/office/api";
 import { Skeleton } from "@/components/portal/office/ui";
-import { intakeDisplayRecord, shareDocumentTitle, shareErrorMessage, shareFieldLabel, shareScalarText } from "@/lib/share-page";
+import { intakeCategoryOptions, intakeDisplayRecord, shareDocumentTitle, shareErrorMessage, shareFieldLabel, shareScalarText } from "@/lib/share-page";
 import { ShareRecordView } from "@/lib/share-record";
 
 export default function SharePage() {
@@ -81,9 +81,9 @@ export default function SharePage() {
           }}>
             <select name="category_id" required defaultValue="">
               <option value="">Kategori</option>
-              {Array.isArray(record?.categories) ? record.categories.filter(isRecord).map((item) => (
-                <option key={String(item.id)} value={String(item.id)}>{String(item.name ?? item.id)}</option>
-              )) : null}
+              {intakeCategoryOptions(record?.categories).map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
             </select>
             <textarea name="notes" placeholder="Not" />
             <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>Gönder</button>
