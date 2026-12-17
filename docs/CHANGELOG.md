@@ -1,5 +1,9 @@
 ## [2026-12-15]
 
+- **[Portal]**: Genel Merkez franchise admini inceleme uçlarında ve toplu katalog onayında işlem yapabilir; franchise personeli ve ofis sahibi 403 almaya devam eder. Portal vekili Reonix'in 403, 404 ve 422 hatalarını Türkçe gösterir: Reonix Türkçe mesaj verdiyse o, yoksa «Bu işlem için yetkiniz yok.», «Kayıt bulunamadı.» ya da «Gönderilen bilgiler geçersiz.».
+- **[Portal]**: Genel Merkez portföy masasında inceleme sekmesinin adı «İnceleme bekleyenler» oldu. Liste tür süzgeci Tümü, İçe aktarılan ve Muaf seçeneklerini taşır; satırda Tür «İçe aktarılan» veya «Muaf» görünür. Muaf ilanlar da aynı incelemede durur.
+- **[Frontend]**: `/de/berater` kalıcı 301 ile `/de/immobilienmakleren` adresine gider. Sorgu dizesi durur. #2618
+- **[Portal]**: Genel Merkez portföy masasında «İçe aktarılan inceleme» sekmesi açıldı. Bekleyen içe aktarılan kayıtlar tek tek veya toplu incelenir; kuru çalışma yazmadan sayıları gösterir. İstekler desk import-review uçlarına vekil edilir. #2618
 - **[Bugfix]**: Sunum ve Vitrin paylaşım sayfaları alan adlarını Türkçe etiketlerle gösterir; sayfa başlığı «Sunum - <portföy> - StartKey Emlak Sistemi» / «Vitrin - <ofis> - StartKey Emlak Sistemi» olur.
 - **[Bugfix]**: İlan bilgisi etiketleri, boş etiketli özelliklerin Türkçe adı ya da gizlenmesi, bilinmeyen alanların gizlenmesi, TL binlik ayracı, Vitrin'de tekrarlanan özelliklerin kalkması, geçersiz Vitrin bağlantısı için «Vitrin bulunamadı.».
 - **[Portal]**: Kapalı Vitrin bağlantısı düğmesinin açıklaması her durumda «Yayın kararı bekliyor.» olur.
