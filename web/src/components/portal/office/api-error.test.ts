@@ -61,6 +61,13 @@ test("office_id on 422, 403, or 404 is the office access state", () => {
   );
 });
 
+test("demand delete errors keep the upstream message", () => {
+  assert.equal(errorText({ status: "error", message: "Kapalı talep silinemez." }), "Kapalı talep silinemez.");
+  assert.equal(errorText({ status: "error", message: "Bu talebi silme yetkiniz yok." }), "Bu talebi silme yetkiniz yok.");
+  assert.equal(errorText({ status: "error", message: "Bulunamadı." }), "Bulunamadı.");
+  assert.equal(apiErrorMessage({ status: "error", message: "Kapalı talep silinemez." }, "İşlem tamamlanamadı."), "Kapalı talep silinemez.");
+});
+
 test("validation keeps the first error on each field", () => {
   assert.deepEqual(
     fieldErrors({

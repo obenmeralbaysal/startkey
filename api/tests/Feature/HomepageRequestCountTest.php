@@ -26,7 +26,7 @@ class HomepageRequestCountTest extends TestCase
 
         $this->getJson('/api/v1/homepage?locale=tr')->assertOk();
         $first = count(Http::recorded());
-        $this->assertSame(3, $first, 'portfolios, offices and consultants are each fetched once');
+        $this->assertSame(4, $first, 'portfolios, offices, consultants and the site settings (counters) are each fetched once');
 
         $this->getJson('/api/v1/homepage?locale=tr')->assertOk();
         $this->assertSame($first, count(Http::recorded()), 'second request must be served from cache');

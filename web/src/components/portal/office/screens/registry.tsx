@@ -7,6 +7,7 @@ import { AdditionalServicesScreen } from "./p7-services";
 import { PresentationsScreen } from "./p7-presentations";
 import { ProjectsScreen } from "./p7-projects";
 import { Tasks } from "./tasks";
+import { OfficeGmDocuments } from "@/components/portal/desk/website/OfficeGmDocuments";
 
 export type OfficeScreenProps = { parts: string[]; tab: string };
 
@@ -19,6 +20,7 @@ export const OFFICE_SCREENS: Readonly<Record<string, (props: OfficeScreenProps) 
   "additional-services": AdditionalServicesScreen,
   presentations: PresentationsScreen,
   "portfolio-tasks": PortfolioTasksScreen,
+  "gm-dosyalar": OfficeGmDocuments,
 };
 
 /**

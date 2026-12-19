@@ -34,6 +34,7 @@ import {
 type OfficeBoot = {
   at: number;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   first: string;
   last: string;
   title: string;
@@ -58,6 +59,7 @@ function OfficeScreen({ parts, lang, tab }: { parts: string[]; lang: Locale; tab
   const copy = PORTAL_UX_COPY[lang];
   const [ready, setReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [offices, setOffices] = useState<OfficeMembership[]>([]);
   const [officeId, setOfficeId] = useState(0);
   const route = parts.join("/");
@@ -83,6 +85,7 @@ function OfficeScreen({ parts, lang, tab }: { parts: string[]; lang: Locale; tab
     const apply = (boot: OfficeBoot) => {
       if (cancelled) return;
       setIsAdmin(boot.isAdmin);
+      setIsSuperAdmin(boot.isSuperAdmin);
       setUserName({ first: boot.first, last: boot.last, title: boot.title });
       setUserId(boot.userId);
       setOffices(boot.offices);
@@ -124,6 +127,7 @@ function OfficeScreen({ parts, lang, tab }: { parts: string[]; lang: Locale; tab
         officeBoot = {
           at: Date.now(),
           isAdmin: Boolean(loginUser.is_admin),
+          isSuperAdmin: isRecord(me.user) && me.user.system_access === "admin",
           first,
           last,
           title: personTitle(me) || personTitle(loginUser),
@@ -205,7 +209,7 @@ function OfficeScreen({ parts, lang, tab }: { parts: string[]; lang: Locale; tab
   const badge = officeRoleBadge(role, lang);
 
   return (
-    <OfficeProvider value={{ officeId, office, isAdmin, firstName: userName.first, jobTitle: userName.title, locale: lang, userId, notice, reload: () => undefined }}>
+    <OfficeProvider value={{ officeId, office, isAdmin, isSuperAdmin, firstName: userName.first, jobTitle: userName.title, locale: lang, userId, notice, reload: () => undefined }}>
       <AppShell
         variant="ux"
         links={shellLinks}
