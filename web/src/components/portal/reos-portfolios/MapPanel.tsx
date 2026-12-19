@@ -127,11 +127,18 @@ export function MapPanel({
       mapRef.current = map;
       unbind = bindWorldFill(map);
       L.tileLayer(spec.url, { attribution: spec.attribution, maxZoom: 19 }).addTo(map);
+      const pinIcon = L.divIcon({
+        className: "",
+        html: '<span style="display:block;width:16px;height:16px;border-radius:50%;background:#ec3323;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)"></span>',
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+        popupAnchor: [0, -10],
+      });
       const group: import("leaflet").Layer[] = [];
       for (const pin of pins) {
         const href = mount === "office" ? `<p><a href="/portal/office/portfolios/${escapeHtml(pin.id)}">İncele</a></p>` : "";
         const html = `<strong>${escapeHtml(pin.title)}</strong><p>${escapeHtml(money(pin.price, pin.currency))}</p><p>${escapeHtml(portfolioStatusLabel(pin.status))}</p><p>${escapeHtml(pin.office_name)}</p>${href}`;
-        const marker = L.marker([pin.lat, pin.lng]).bindPopup(html);
+        const marker = L.marker([pin.lat, pin.lng], { icon: pinIcon }).bindPopup(html);
         marker.addTo(map);
         group.push(marker);
       }

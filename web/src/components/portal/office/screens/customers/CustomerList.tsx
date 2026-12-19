@@ -16,8 +16,7 @@ import {
   INCOME_CURRENCIES,
   customerFilterQuery,
   customerFiltersActive,
-  formatAddedOn,
-  stageLabel,
+  formatCustomerListRow,
   type CustomerFilters,
 } from "@/lib/customers";
 import { withLang } from "@/lib/portal-ux";
@@ -153,19 +152,18 @@ function CustomerRows({ values }: { values: CustomerFilters }) {
             </thead>
             <tbody>
               {data.map((row) => {
-                const id = String(row.id ?? "");
-                const name = text(row, ["first_name", "name"]) || "—";
+                const item = formatCustomerListRow(row);
                 return (
-                  <tr key={id || name}>
-                    <td data-label="Müşteri"><Link href={withLang(`/portal/office/contacts/${id}`, locale)}>{name}</Link></td>
-                    <td data-label="Aşaması">{text(row, ["stage_label"]) || stageLabel(row.stage) || "—"}</td>
+                  <tr key={item.id || item.name}>
+                    <td data-label="Müşteri"><Link href={withLang(`/portal/office/contacts/${item.id}`, locale)}>{item.name}</Link></td>
+                    <td data-label="Aşaması">{item.stage}</td>
                     <td data-label="Müşteri Puanı"><ScoreBadge score={row.score} /></td>
-                    <td data-label="Müşteri No">{text(row, ["customer_no", "contact_no", "id"]) || "—"}</td>
-                    <td data-label="Eklenme">{formatAddedOn(row.created_at)}</td>
-                    <td data-label="Ofis">{text(row, ["office_name", "office"]) || "—"}</td>
-                    <td data-label="Danışman">{text(row, ["consultant_name", "assigned_name", "agent_name"]) || "—"}</td>
-                    <td data-label="E-posta">{text(row, ["email"]) || "—"}</td>
-                    <td data-label="Telefon">{text(row, ["phone"]) || "—"}</td>
+                    <td data-label="Müşteri No">{item.customerNo}</td>
+                    <td data-label="Eklenme">{item.addedOn}</td>
+                    <td data-label="Ofis">{item.office}</td>
+                    <td data-label="Danışman">{item.consultant}</td>
+                    <td data-label="E-posta">{item.email}</td>
+                    <td data-label="Telefon">{item.phone}</td>
                   </tr>
                 );
               })}
