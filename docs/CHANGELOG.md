@@ -41,11 +41,13 @@
 
 ## [2026-12-04]
 
+- **[Bugfix]**: Takvim olay detayı ızgaranın üstünde açılır. Silme onay ister. Randevu gizliliği Bana özel veya Herkese açık olarak kaydedilir. Varsayılan takvim türlerine Kira Radarı eklendi. #3032
 - **[Portal]**: Dış yayın kararı ofis portföyünde gösterilir. Rozet yalnız `exempt` («Muaf») ve `eids_approved` («EİDS onaylı») için basılır. Karar yayımlanabilir değilse «Yayına al» kapalıdır; portföy ofiste aktif kalır. Sahip ve yönetici yayın bilgisi ile ofis belgesi veya yerel inceleme kontrolü kaydeder. Kişi formunda «Yabancı uyruklu» vardır.
 - **[Portal]**: StartKey kendi veritabanına içerik yazmaz. Kurumsal sayfalar, içerik masası (sayfa, haber, görsel), ana sayfa sayaçları, popüler şehirler ve açılır listeler Reonix'ten okunur; yazmalar anında Reonix'e gider. Franchise/danışman başvurusu, ilan sorusu ve danışman yorumu yerel kopya tutmaz; Reonix yoksa `503`. Okuma önbelleği varsayılan olarak Redis. Yerel kayıtları Reonix'e taşımak için `php artisan startkey:export-reonix-bundle`. #3040
 
 ## [2026-12-03]
 
+- **[Portal]**: Görüşme listesi satırdaki kişi ve portföy adını kullanır. Excel içe aktarma şablonu tarayıcıda indirilir. Ofis aktivitesi kategorisi aktivite türü listesinden seçilir. Ofis yolu `activities`, `meetings` ve `tasks` uçlarına izin verir.
 - **[Portal]**: Danışmanlar ekranı Ekip Yönetimi ile birleşti. Menüde tek madde kalır; Kullanıcılar, Toplu Portföy Aktarımı, Ünvan Yönetimi ve Roller kendi adreslerine gider. Eski `/portal/desk/danismanlar` kalıcı olarak Kullanıcılar sekmesine döner. #3024
 - **[Bugfix]**: Ofise Döndür onayı sayfa gövdesinde açılır. Kartın filtre ve yükseliş animasyonu sabit pencereyi görünümün dışına itmez. #3025
 - **[Bugfix]**: Popup görseli kayıtta depolama yolunu, önizlemede görsel adresini kullanır. İçerik Sayfaları, Website Yönetimi içinde ikinci masa kabuğu açmaz. Haber türü Türkçe görünür ve yayın saati İstanbul saatine göre yazılır. #3026
