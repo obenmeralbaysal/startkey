@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { officeLabel, roleOf } from "@/components/portal/office/access";
+import { officeLabel, officeNumber, roleOf } from "@/components/portal/office/access";
+import { StaleBand } from "@/components/portal/reos-portfolios/StaleBand";
 import { isRecord, OfficeError, officeCall } from "@/components/portal/office/api";
 import { TasksCard } from "@/components/portal/office/screens/tasks-card";
 import { useOffice } from "@/components/portal/office/ui";
@@ -128,6 +129,7 @@ export function OfficeDashboard() {
         </div>
         <Link className="ux-create" href={withLang("/portal/office/portfolios/new", locale)}>+ {copy.newPortfolio}</Link>
       </header>
+      <StaleBand apiBase="/api/v1/portal/office/portfolios/reos" officeId={officeNumber(office)} href={withLang("/portal/office/listings?tab=guncel-olmayanlar", locale)} />
 
       <div className="ux-actions">
         {actions.map((action) => {

@@ -48,7 +48,7 @@ const EMPTY_PAGE: DeskPagination = {
   total_pages: 0,
 };
 
-export function DeskPortfolioScreen() {
+export function DeskPortfolioScreen({ readOnly = false }: { readOnly?: boolean }) {
   const [tab, setTab] = useState<"portfolios" | "import">("portfolios");
   return (
     <div data-screen="desk-portfoy-tabs">
@@ -70,7 +70,7 @@ export function DeskPortfolioScreen() {
           İnceleme bekleyenler
         </button>
       </nav>
-      {tab === "portfolios" ? <DeskPortfolios /> : <ImportReview />}
+      {tab === "portfolios" ? <DeskPortfolios readOnly={readOnly} /> : <ImportReview />}
     </div>
   );
 }

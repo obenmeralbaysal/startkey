@@ -39,7 +39,7 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   ofisler: ({ officeId, officeTab, canWrite }) => <FranchiseDesk officeId={officeId} officeTab={officeTab} searchable readOnly={!canWrite} />,
   ekip: ({ canWrite }) => (canWrite ? <EkipScreen /> : <DeskDenied />),
   bolgeler: ({ canWrite }) => (canWrite ? <BolgelerScreen /> : <DeskDenied />),
-  portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolioScreen /> : <DeskDenied />),
+  portfoyler: ({ canWrite }) => <DeskPortfolioScreen readOnly={!canWrite} />,
   raporlar: ({ canWrite }) => (canWrite ? <DeskReports /> : <DeskDenied />),
   finans: ({ canWrite, notice }) => (canWrite ? <FinanceDesk notice={notice} /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
