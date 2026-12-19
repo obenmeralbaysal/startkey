@@ -77,6 +77,11 @@
 - **[UI]**: Excel aktarım önizlemesi hata nedenini (alan ve ileti) ve 50 satırın ötesindeki hataları gösterir. Aynı dosya yeniden seçilebilir; indirme hatası bildirilir. Müşteri ve aktarım danışmanı ile marka talebi ofisi adlı seçicidir. HQ talep kartında serbest not yoktur. #3031
 - **[Bugfix]**: Müşteri listesinde «Eklenme» Europe/Istanbul saatine göre gg.aa.yyyy gösterilir. Aktarım ipucu doğum tarihi, tutar ayracı ve CSV kodlamasını söyler. #3030
 - **[Portal]**: Ofiste müşteri arama ve filtre, aşama ve puan, Excel içe/dışa aktarma (önizleme, hata raporu, geri al) ve müşteri raporu eklendi. Talebe amaç, ROI, evcil hayvan ve bina yaşı eklendi. Genel Merkezde «Marka Talepleri» listelenir; yeni talep açılmaz. #3030
+- **[Bugfix]**: Ödül başlığı vekilde dil dizisi olarak Reonix'e gider. Merkez danışman seçicisi ofis ekibi yerine masa danışman listesini okur. #3034
+- **[Bugfix]**: Hakediş paneli `per_page=100` ister ve `meta.total` tükenene kadar sayfaları okur; ilk sayfadan sonraki kayıtlar da listelenir ve silinebilir. #3034
+- **[Portal]**: Masa hakediş listesi `GET desk/awards/{id}/grants` ile okunur. Excel aktarımı başarısız yanıtta gövde mesajını gösterir. #3034
+- **[Portal]**: Eğitim başvurusu oluşunca Reonix `content/trainings/{external_id}/applications` ucuna iletilir. Reonix hatası yerel kaydı bozmaz. `franchise_staff` Eğitim/Seminer, Ödüller ve Kulüpler bölümlerini okur; yazma düğmeleri gizlenir. #3034
+- **[Portal]**: Genel Merkez masasına Eğitim/Seminer, Ödüller ve Kulüpler bölümleri eklendi. Kayıtlar Reonix `desk` uçlarına vekil ile gider; ofis portalı «Eğitim ve Ödüllerim» yalnız kendi eğitim, ödül ve kulüp kayıtlarını okur. #3031
 
 ## [2026-12-02]
 

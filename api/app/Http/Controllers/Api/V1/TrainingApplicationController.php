@@ -8,6 +8,7 @@ use App\Services\CaptchaVerifier;
 use App\Services\ReonixContent;
 use App\Services\ReonixException;
 use App\Services\ReonixInboxRelay;
+use App\Services\TrainingParticipantForwarder;
 use Illuminate\Http\JsonResponse;
 
 class TrainingApplicationController extends Controller
@@ -61,6 +62,14 @@ class TrainingApplicationController extends Controller
         } catch (ReonixException $exception) {
             return $this->relay->failed($exception);
         }
+
+        app(TrainingParticipantForwarder::class)->forward(
+            $externalId,
+            trim($request->string('first_name')->value()),
+            trim($request->string('last_name')->value()),
+            $email,
+            $phone,
+        );
 
         return $this->relay->created($remote);
     }

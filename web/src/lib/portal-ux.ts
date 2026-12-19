@@ -133,6 +133,7 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   work.push(item("musteri-raporu", "/portal/office/musteri-raporu", "Müşteri Raporu", "work", "chart"));
   work.push(item("collaborations", "/portal/office/collaborations", copy.collaborations, "work", "swap"));
   work.push(item("lease", "/portal/office/lease", copy.lease, "work", "key"));
+  work.push(item("egitim-odul", "/portal/office/egitim-odul", "Eğitim ve Ödüllerim", "work", "people"));
   work.push(item("entegrasyon", "/portal/office/entegrasyon", "Entegrasyon Takip", "work", "grid"));
   work.push(item("mesajlar", "/portal/office/mesajlar", "Mesajlar", "work", "people"));
   work.push(item("eposta", "/portal/office/eposta", "E-Posta", "work", "tag"));

@@ -38,6 +38,24 @@ Donmuş blok `office/screens/portfolios.tsx` dosyasına taşınınca `PortalPubl
 
 **Durum:** Açık
 
+### TD-030 — Public eğitim başvurusu Reonix katılımcı ucuna bağlı
+
+**Alan:** Portal / Eğitim
+
+**Mevcut Durum:**
+
+HQ katılımcı ekleme `POST portal/desk/education/trainings/{id}/participants` üzerinden Reonix `desk/trainings/{id}/participants` yoluna gider. Public başvuru yerel satır yazmadan gelen kutusuna iletilir; iletim başarılı olunca public controller `TrainingParticipantForwarder` ile Reonix `POST content/trainings/{external_id}/applications` yoluna ad, soyad, e-posta ve telefon gönderir. Kapasite denetlenmez. Reonix hatası public yanıtı değiştirmez.
+
+**Geçici Olmasının Nedeni:**
+
+P13 sözleşmesi public controller ve site/CMS dosyalarına dokunulmamasını isterdi. Bağ önce `TrainingApplication::created` ile kuruldu; main public başvuruyu yerel satır yazmadan ilettiği için kanca hiç çalışmıyordu ve bağ public controller'a taşındı.
+
+**Gelecekteki Implementasyon:**
+
+Uygulandı. Public form, yerel kayıt tutmadan bu katılımcı ucuna gider. Ayrıntı `docs/egitim-odul-kulup.md`.
+
+**Durum:** Çözüldü
+
 ### TD-027 — Ofis içi talep havuzu yok
 
 **Alan:** Portal / Talepler

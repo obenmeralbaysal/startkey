@@ -15,6 +15,7 @@ import { InboxScreen } from "@/components/portal/desk/p4/InboxScreen";
 import { ReviewsScreen } from "@/components/portal/desk/p4/ReviewsScreen";
 import { WebsiteScreen } from "@/components/portal/desk/website/WebsiteScreen";
 import { DeskDenied, PanelScreen } from "@/components/portal/desk/panel";
+import { AwardsDesk, ClubsDesk, EducationDesk } from "@/components/portal/desk/education/screens";
 import { IntegrationDesk } from "@/components/portal/desk/p8/screen";
 import { DeskDemands } from "@/components/portal/desk/demands/DeskDemands";
 import { DeskReports } from "@/components/portal/desk/reports/DeskReports";
@@ -23,6 +24,7 @@ import { DuesApp } from "@/components/portal/dues";
 import { useOffice } from "@/components/portal/office/ui";
 import type { DeskSection, OfficeTab } from "@/lib/desk-routes";
 import type { HqDeskAccount } from "@/lib/desk-shell";
+import { canWriteEducation } from "@/lib/education";
 import type { Locale } from "@/lib/locales";
 
 export type DeskScreenProps = {
@@ -48,6 +50,9 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   raporlar: ({ canWrite }) => (canWrite ? <DeskReports /> : <DeskDenied />),
   finans: ({ canWrite, notice }) => (canWrite ? <FinanceDesk notice={notice} /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
+  egitim: ({ notice, user }) => <EducationDesk canWrite={canWriteEducation(user)} notice={notice} />,
+  oduller: ({ notice, user }) => <AwardsDesk canWrite={canWriteEducation(user)} notice={notice} isAdmin={user.is_admin} />,
+  kulupler: ({ notice, user }) => <ClubsDesk canWrite={canWriteEducation(user)} notice={notice} />,
   entegrasyon: ({ canWrite }) => <IntegrationDesk canWrite={canWrite} />,
   bildirimler: ({ canWrite }) => (canWrite ? <BulkScreen mode="hq" /> : <DeskDenied />),
   mesajlar: () => <MessagesScreen />,
