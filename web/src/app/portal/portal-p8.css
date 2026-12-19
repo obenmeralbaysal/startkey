@@ -1,0 +1,127 @@
+.p8-banner,
+.p8-scroll,
+.p8-detail,
+.p8-accounts,
+.p8-pager {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.p8-banner {
+  margin: 0 0 12px;
+}
+
+.p8-scroll {
+  overflow-x: auto;
+}
+
+.p8-matrix {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.p8-matrix th,
+.p8-matrix td {
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.p8-status {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--label, var(--ux-navy));
+}
+
+.p8-matrix .glass-btn-lite,
+.p8-detail .glass-btn,
+.p8-detail .glass-btn-lite,
+.p8-pager .glass-btn-lite,
+.p8-choice {
+  min-height: var(--tap);
+  min-width: var(--tap);
+}
+
+.p8-detail {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.p8-choice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.p8-accounts {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.p8-account {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.p8-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.p8-field {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.p8-field input,
+.p8-field select {
+  width: 100%;
+  max-width: 100%;
+  min-height: var(--tap);
+}
+
+@media (max-width: 719px) {
+  .p8-scroll {
+    overflow-x: hidden;
+  }
+
+  .p8-matrix thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .p8-matrix,
+  .p8-matrix tbody,
+  .p8-matrix tr,
+  .p8-matrix td {
+    display: block;
+    width: auto;
+    max-width: 100%;
+  }
+
+  .p8-matrix tr {
+    margin: 0 0 12px;
+    padding: 8px;
+    border-radius: var(--r-sm, 12px);
+    background: var(--material, transparent);
+  }
+
+  .p8-matrix td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+  }
+}

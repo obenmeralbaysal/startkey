@@ -41,6 +41,7 @@
 
 ## [2026-12-04]
 
+- **[Portal]**: Entegrasyon Takip matrisi Genel Merkez ve ofis portalında açılır. Durumlar Reonix portal yayın uçlarından okunur; hatalı hücre «Tekrar Dene», satır «Portallara gönder» kullanır. Portföy sayfasındaki panel, donmuş portföy bloğu yüzünden satır ayrıntısına alındı. Ofis entegrasyon ayarı hesap bilgisini salt okur. #3029
 - **[Portal]**: Genel Merkez ve ofis portalına bildirim zili, toplu bildirim, iç mesaj ve e-posta ekranları eklendi. Kayıtlar StartKey tablosuna yazılmaz; istekler mevcut ofis vekiliyle Reonix’e gider. #3033
 - **[Portal]**: «Yayın için eksikler» kaydından sonra Tapu Tipi EİDS bölümünde yeniden okunur. #3030
 - **[Portal]**: «Yayın için eksikler» başka danışmanın EİDS kodunu ve bitiş tarihini göstermez. Gizli kayıtta alanlar basılmaz ve `PUT portfolios/{id}` atılmaz; değişmeyen bitiş tarihi yeniden gönderilmez. #3030

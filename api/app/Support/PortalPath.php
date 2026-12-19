@@ -78,6 +78,8 @@ final class PortalPath
         'team',
         'visits',
         'whatsapp',
+        'portal-channels',
+        'portal-publications',
         'bulk-notifications',
         'conversations',
         'messaging',

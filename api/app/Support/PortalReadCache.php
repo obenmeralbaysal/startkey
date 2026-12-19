@@ -93,6 +93,7 @@ final class PortalReadCache
             $path === 'office/settings',
             $path === 'settings/office' => 15,
             $path === 'portfolios' => 20,
+            str_starts_with($path, 'portal-publications') => 0,
             default => null,
         };
     }

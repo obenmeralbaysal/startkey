@@ -20,6 +20,24 @@ Reonix şube listesi HQ sözleşmesine girince seçenekler oradan dolar.
 
 **Durum:** Açık
 
+### TD-029 — Portal yayın paneli portföy sayfasında değil
+
+**Alan:** Portal / Entegrasyon Takip
+
+**Mevcut Durum:**
+
+«Portal Yayın Durumu» ve «Portallara gönder» Entegrasyon Takip satırının açılır ayrıntısındadır. Portföy detay sayfasına bağlanmadı.
+
+**Geçici Olmasının Nedeni:**
+
+Portföy detayı `web/src/components/portal/office/work.tsx` içinde `startDictation` ile `primaryLabel` arasındaki donmuş bloktadır. Bu paket o bloğu ve `OfficeWork` if zincirini değiştirmez.
+
+**Gelecekteki Implementasyon:**
+
+Donmuş blok `office/screens/portfolios.tsx` dosyasına taşınınca `PortalPublishPanel` portföy detayına eklenir.
+
+**Durum:** Açık
+
 ### TD-027 — Ofis içi talep havuzu yok
 
 **Alan:** Portal / Talepler

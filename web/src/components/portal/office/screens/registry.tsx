@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { IntegrationScreen } from "@/components/portal/office/screens/entegrasyon";
 import { OfficeBulkScreen, OfficeEmailScreen, OfficeMessagesScreen } from "@/components/portal/office/screens/p12";
 import { CustomerImportScreen } from "@/components/portal/office/screens/customers/CustomerImportScreen";
 import { CustomerReportScreen } from "@/components/portal/office/screens/customers/CustomerReportScreen";
@@ -16,6 +17,7 @@ export type OfficeScreenProps = { parts: string[]; tab: string };
 
 /** P1–P15: add ONE line here per new office section: "<url-segment>": Component */
 export const OFFICE_SCREENS: Readonly<Record<string, (props: OfficeScreenProps) => ReactNode>> = {
+  entegrasyon: IntegrationScreen,
   "toplu-bildirim": OfficeBulkScreen,
   "mesajlar": OfficeMessagesScreen,
   "eposta": OfficeEmailScreen,
