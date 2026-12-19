@@ -8,8 +8,7 @@ import { roleLabel } from "@/components/portal/desk/office/format";
 import type { DeskUser, OfficeTabScreenProps } from "@/components/portal/desk/office/types";
 import { PasswordInput, Skeleton } from "@/components/portal/office/ui";
 import { useToast } from "@/components/portal/shell";
-import { deskPath } from "@/lib/desk-routes";
-import { withLang } from "@/lib/portal-ux";
+import { ekipHref } from "@/components/portal/desk/ekip/routes";
 
 export function OfficeUsers({ officeId, readOnly = false }: { officeId: number; readOnly?: boolean }) {
   const [users, setUsers] = useState<DeskUser[] | null>(null);
@@ -130,9 +129,7 @@ export function ConsultantsTab({ office, readOnly }: OfficeTabScreenProps) {
     <>
       <OfficeUsers officeId={office.id} readOnly={readOnly} />
       <p className="glass-muted">
-        Yeni danışman eklemek için{" "}
-        <Link className="glass-link" href={withLang(deskPath("danismanlar"))}>Danışmanlar</Link>
-        {" "}ekranını kullanın.
+        <Link className="glass-link" href={ekipHref("kullanicilar", { office_id: String(office.id) })}>Yeni kullanıcı için Ekip Yönetimi</Link>
       </p>
     </>
   );

@@ -54,6 +54,53 @@ export function emptyLocation(): DemandLocation {
   return { city_id: null, district_id: null, neighborhood_id: null, complex_id: null };
 }
 
+export function demandLocationKey(row: DemandLocation): string {
+  return [row.city_id ?? 0, row.district_id ?? 0, row.neighborhood_id ?? 0, row.complex_id ?? 0].join(":");
+}
+
+/** One row per selected neighborhood. An empty selection stores the city or district row. */
+export function appendDemandLocations(
+  existing: readonly DemandLocation[],
+  cityId: number | null,
+  districtId: number | null,
+  neighborhoodIds: readonly number[],
+): DemandLocation[] {
+  const city = positiveId(cityId);
+  const district = positiveId(districtId);
+  const neighborhoods = uniquePositive(neighborhoodIds);
+  if (neighborhoodIds.length > 0 && neighborhoods.length === 0) return [...existing];
+  const rows = neighborhoods.length > 0
+    ? neighborhoods.map((neighborhoodId) => locationRow(city, district, neighborhoodId))
+    : (city != null || district != null ? [locationRow(city, district, null)] : []);
+  return mergeLocations(existing, rows);
+}
+
+/** District-wide row: city + district, neighborhood_id null. */
+export function appendWholeDistrict(
+  existing: readonly DemandLocation[],
+  cityId: number | null,
+  districtId: number | null,
+): DemandLocation[] {
+  if (positiveId(districtId) == null) return [...existing];
+  return appendDemandLocations(existing, cityId, districtId, []);
+}
+
+export function removeDemandLocation(existing: readonly DemandLocation[], index: number): DemandLocation[] {
+  if (!Number.isInteger(index) || index < 0 || index >= existing.length) return [...existing];
+  return existing.filter((_, itemIndex) => itemIndex !== index);
+}
+
+export function formatDemandLocationLabel(parts: {
+  city: string;
+  district: string;
+  neighborhood: string;
+  wholeDistrict: boolean;
+}): string {
+  const text = [parts.city, parts.district, parts.neighborhood].map((part) => part.trim()).filter(Boolean).join(" / ");
+  if (!parts.wholeDistrict) return text;
+  return text ? `${text} (tüm ilçe)` : "(tüm ilçe)";
+}
+
 export function emptyDemandDraft(matchNetwork = false): DemandDraft {
   return {
     contact_id: null,
@@ -148,6 +195,73 @@ export function demandPayload(draft: DemandDraft): Record<string, unknown> {
   return body;
 }
 
+const IDEMPOTENCY_KEY_MAX = 64;
+export const DEMAND_SAVE_HOLD_MS = 3000;
+const DEMAND_MAYBE_SAVED = " Talep kaydedilmiş olabilir, listeyi kontrol edin.";
+
+export type DemandSaveFailure = {
+  status: number;
+  network: boolean;
+  json: boolean;
+  /** Sunucu/proxy mesajı; proxy Reonix'e ulaşamayınca 422 ile kendi genel mesajını döner. */
+  message?: string;
+};
+
+const PROXY_UNAVAILABLE = [
+  "işlem şu anda tamamlanamadı",
+  "the request could not be completed",
+  "der vorgang konnte nicht abgeschlossen werden",
+];
+
+function isProxyUnavailable(failure: DemandSaveFailure): boolean {
+  const text = (failure.message ?? "").toLocaleLowerCase("tr-TR");
+  return PROXY_UNAVAILABLE.some((needle) => text.includes(needle));
+}
+
+/** JSON body field. The office proxy forwards the body and does not forward request headers. */
+export function withIdempotencyKey(body: Record<string, unknown>, key: string): Record<string, unknown> {
+  const idempotencyKey = key.trim().slice(0, IDEMPOTENCY_KEY_MAX);
+  if (!idempotencyKey) return { ...body };
+  return { ...body, idempotency_key: idempotencyKey };
+}
+
+export function createIdempotencyKey(read: () => string = readCryptoUuid): string {
+  try {
+    const value = read();
+    if (typeof value === "string" && value.trim()) return value.trim().slice(0, IDEMPOTENCY_KEY_MAX);
+  } catch {
+    // randomUUID is missing or failed; the fallback stays within the same 64-character limit.
+  }
+  return fallbackIdempotencyKey();
+}
+
+/** 422 validation opens the button immediately. Transport and server failures hold the submit lock. */
+export function demandSaveIsValidation(failure: DemandSaveFailure): boolean {
+  return !failure.network && failure.json && failure.status === 422 && !isProxyUnavailable(failure);
+}
+
+export function demandSaveIsUncertain(failure: DemandSaveFailure): boolean {
+  if (demandSaveIsValidation(failure)) return false;
+  if (failure.status === 422 && isProxyUnavailable(failure)) return true;
+  if (failure.network || !failure.json) return true;
+  if (failure.status === 0 || failure.status === 408 || failure.status === 429 || failure.status >= 500) return true;
+  if (failure.status >= 400 && failure.status < 500) return false;
+  return true;
+}
+
+export function demandSaveHoldMs(failure: DemandSaveFailure): number {
+  return demandSaveIsUncertain(failure) ? DEMAND_SAVE_HOLD_MS : 0;
+}
+
+export function shouldRotateIdempotencyKey(failure: DemandSaveFailure): boolean {
+  return demandSaveIsValidation(failure);
+}
+
+export function demandSaveFailureMessage(serverMessage: string, uncertain: boolean): string {
+  const base = serverMessage.trim() || "Talep kaydedilemedi.";
+  return uncertain ? `${base}${DEMAND_MAYBE_SAVED}` : base;
+}
+
 export function applyDemandVoiceDraft(draft: DemandDraft, resolved: unknown): DemandDraft {
   if (!isRecord(resolved)) return draft;
   const next: DemandDraft = { ...draft, locations: [...draft.locations], category_ids: [...draft.category_ids], attributes: [...draft.attributes] };
@@ -217,6 +331,62 @@ function choiceOptions(row: Record<string, unknown>): string[] {
     }
     return [];
   });
+}
+
+function locationRow(cityId: number | null, districtId: number | null, neighborhoodId: number | null): DemandLocation {
+  return { city_id: cityId, district_id: districtId, neighborhood_id: neighborhoodId, complex_id: null };
+}
+
+function mergeLocations(existing: readonly DemandLocation[], rows: DemandLocation[]): DemandLocation[] {
+  if (rows.length === 0) return [...existing];
+  const seen = new Set(existing.map(demandLocationKey));
+  const next = [...existing];
+  let added = false;
+  for (const row of rows) {
+    const key = demandLocationKey(row);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    next.push(row);
+    added = true;
+  }
+  return added ? next : [...existing];
+}
+
+function uniquePositive(values: readonly number[]): number[] {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (const value of values) {
+    if (!Number.isInteger(value) || value <= 0 || seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+}
+
+function positiveId(value: number | null): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function readCryptoUuid(): string {
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi || typeof cryptoApi.randomUUID !== "function") {
+    throw new Error("missing");
+  }
+  return cryptoApi.randomUUID();
+}
+
+function fallbackIdempotencyKey(): string {
+  const bytes = new Uint8Array(16);
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.getRandomValues === "function") {
+    cryptoApi.getRandomValues(bytes);
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function compactLocation(row: DemandLocation): Record<string, number> | null {

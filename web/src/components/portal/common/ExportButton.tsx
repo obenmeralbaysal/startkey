@@ -10,6 +10,7 @@ export type ExportColumn = XlsxColumn;
 type ExportButtonProps = {
   report: string;
   label?: string;
+  /** Extra request headers. Office export sends `X-Portal-Office`, same as `officeCall`. */
   headers?: Record<string, string>;
 } & (
   | { href: string; columns?: never; rows?: never }
@@ -32,8 +33,8 @@ export function ExportButton(props: ExportButtonProps) {
         const response = await fetch(props.href, {
           credentials: "include",
           headers: {
-            Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             ...props.headers,
+            Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
           },
         });
         if (!response.ok) {

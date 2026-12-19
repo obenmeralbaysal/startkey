@@ -341,6 +341,20 @@ final class CatalogueListingFilters
     }
 
     /**
+     * A catalogue field as text. Lists and other non-scalars become "" so a
+     * portfolio type such as ["sale"] cannot raise "Array to string conversion".
+     * Sale/rent labels stay on real strings; a list is not read as a process.
+     */
+    public static function scalarString(mixed $value): string
+    {
+        if (is_string($value) || is_int($value) || is_float($value) || is_bool($value)) {
+            return (string) $value;
+        }
+
+        return '';
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      * @return list<string>
      */
@@ -473,7 +487,7 @@ final class CatalogueListingFilters
         if ($needles === null) {
             return false;
         }
-        $haystack = TurkishFold::fold((string) ($row['type'] ?? ''));
+        $haystack = TurkishFold::fold(self::scalarString($row['type'] ?? ''));
         foreach ($needles as $needle) {
             if ($haystack === TurkishFold::fold($needle) || ($haystack !== '' && str_contains($haystack, TurkishFold::fold($needle)))) {
                 return true;

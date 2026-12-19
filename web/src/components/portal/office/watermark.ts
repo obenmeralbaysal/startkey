@@ -2,8 +2,9 @@ import { createElement, type ReactNode } from "react";
 
 export const WATERMARK_IMAGE_LABEL = "Filigranlı görsel";
 
+// Watermarked photos do not block activation; they only block sending to publication.
 export const WATERMARK_BANNER =
-  "Bu portföydeki bazı görseller Sahibinden filigranı taşıyor. Aktif yapmak için filigransız görselleri yükleyin.";
+  "Bu portföydeki bazı görseller Sahibinden filigranı taşıyor. Filigranlı görseller aktife almayı engellemez; yayına göndermek için filigransız fotoğraf gerekir.";
 
 export function watermarkBadgeLabel(flagged: boolean): string | null {
   return flagged ? WATERMARK_IMAGE_LABEL : null;

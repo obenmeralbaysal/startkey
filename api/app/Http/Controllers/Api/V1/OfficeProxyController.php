@@ -240,8 +240,8 @@ class OfficeProxyController extends Controller
             'video/',
             'application/pdf',
             'application/octet-stream',
-            'application/vnd.ms-excel',
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/vnd.ms-excel',
         ] as $allowed) {
             if (str_starts_with($type, $allowed)) {
                 return true;

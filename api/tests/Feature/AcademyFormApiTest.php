@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\ContactMessage;
 use App\Models\TrainingApplication;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\Support\FakePortalContent;
 use Tests\Support\SeedsAcademyFixtures;
 use Tests\TestCase;
 
@@ -17,6 +20,14 @@ class AcademyFormApiTest extends TestCase
         parent::setUp();
         \Illuminate\Support\Facades\Cache::flush();
         $this->seedAcademyFixtures();
+        FakePortalContent::withFormRelay(function ($request) {
+            $path = parse_url($request->url(), PHP_URL_PATH) ?? '';
+            if (! str_contains($path, '/integrations/portal/inbox/')) {
+                return null;
+            }
+
+            return Http::response(['status' => 'success', 'data' => ['id' => 9]], 201);
+        });
     }
 
     public function test_it_stores_a_contact_message(): void
@@ -31,13 +42,9 @@ class AcademyFormApiTest extends TestCase
             'locale' => 'tr',
         ])
             ->assertCreated()
-            ->assertJsonPath('data.id', 1);
+            ->assertJsonPath('data.id', 9);
 
-        $this->assertDatabaseHas('contact_messages', [
-            'email' => 'ayse@example.com',
-            'name' => 'Ayşe',
-            'subject' => 'Bilgi',
-        ]);
+        $this->assertSame(0, ContactMessage::query()->count());
     }
 
     public function test_contact_rejects_invalid_input_in_the_requested_locale(): void
@@ -64,10 +71,10 @@ class AcademyFormApiTest extends TestCase
             'gender_id' => 2,
             'locale' => 'tr',
         ])
-            ->assertCreated();
+            ->assertCreated()
+            ->assertJsonPath('data.id', 9);
 
-        $this->assertSame(1, TrainingApplication::query()->count());
-        $this->assertSame(385, TrainingApplication::query()->first()?->training?->external_id);
+        $this->assertSame(0, TrainingApplication::query()->count());
     }
 
     public function test_training_application_returns_not_found_for_a_completed_seminar(): void

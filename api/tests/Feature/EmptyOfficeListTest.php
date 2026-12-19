@@ -53,21 +53,48 @@ class EmptyOfficeListTest extends TestCase
         $this->getJson('/api/v1/corporate?locale=en&path=/en/property')
             ->assertOk()
             ->assertJsonPath('data.heading', 'Our Properties')
-            ->assertJsonPath('data.meta.title', '| Our Properties');
+            ->assertJsonPath('data.meta.title', 'Startkey Türkiye | Our Properties');
 
         $this->getJson('/api/v1/corporate?locale=de&path=/de/immobilien')
             ->assertOk()
-            ->assertJsonPath('data.meta.title', '| Unsere Portfolios');
+            ->assertJsonPath('data.meta.title', 'Startkey Türkiye | Unsere Portfolios');
     }
 
     public function test_the_consultant_form_keeps_the_reference_titles(): void
     {
         $this->getJson('/api/v1/corporate?locale=en&path=/en/consultant-form')
             ->assertOk()
-            ->assertJsonPath('data.meta.title', '| Consultant Application Form');
+            ->assertJsonPath('data.meta.title', 'Startkey Türkiye | Consultant Application Form');
 
         $this->getJson('/api/v1/corporate?locale=de&path=/de/consultant-form')
             ->assertOk()
-            ->assertJsonPath('data.meta.title', '| Beraterantragsformular');
+            ->assertJsonPath('data.meta.title', 'Startkey Türkiye | Beraterantragsformular');
+    }
+
+    public function test_english_and_german_list_titles_include_the_site_name(): void
+    {
+        $this->getJson('/api/v1/corporate?locale=en&path=/en/offices')
+            ->assertOk()
+            ->assertJsonPath('data.meta.title', 'Startkey Türkiye | Our Offices');
+
+        $this->getJson('/api/v1/corporate?locale=de&path=/de/anbieteren')
+            ->assertOk()
+            ->assertJsonPath('data.meta.title', 'Startkey Türkiye | Unsere buros');
+
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/ofisler')
+            ->assertOk()
+            ->assertJsonPath('data.meta.title', 'Startkey Türkiye | Ofislerimiz');
+
+        $this->getJson('/api/v1/corporate?locale=en&path=/en/careers')
+            ->assertOk()
+            ->assertJsonPath('data.meta.title', 'Startkey Türkiye | Careers');
+
+        $this->getJson('/api/v1/corporate?locale=de&path=/de/karriere')
+            ->assertOk()
+            ->assertJsonPath('data.meta.title', 'Startkey Türkiye | Karriere');
+
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/kariyer')
+            ->assertOk()
+            ->assertJsonPath('data.meta.title', 'Kariyer');
     }
 }
