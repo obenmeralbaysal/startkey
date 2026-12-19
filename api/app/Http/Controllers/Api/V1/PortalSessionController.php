@@ -90,7 +90,7 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
 
         return response()->json(['data' => ['user' => $session['user']]]);
@@ -275,17 +275,13 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
 
         try {
             $remote = $this->reonix->get('desk/portfolios/counts', [], $session['token']);
         } catch (ReonixException $e) {
-            $forbidden = $e->error === 'forbidden' || $e->status === 403;
-
-            return response()->json([
-                'message' => $this->message($forbidden ? 'forbidden' : $e->error),
-            ], $forbidden ? 403 : 422);
+            return $this->proxyFailure($e);
         }
 
         return response()->json([
@@ -314,6 +310,40 @@ class PortalSessionController extends Controller
             'ids' => array_values($data['ids']),
             'action' => $data['action'],
         ]);
+    }
+
+    public function deskImportReviews(Request $request): JsonResponse
+    {
+        return $this->deskIndex($request, 'desk/portfolios/import-reviews', [
+            'review',
+            'decision',
+            'kind',
+            'office_id',
+            'q',
+            'page',
+            'per_page',
+        ], true, ['pending', 'reviewed']);
+    }
+
+    public function deskPortfolioImportReview(Request $request, int $id): JsonResponse
+    {
+        return $this->proxy($request, 'post', "desk/portfolios/{$id}/import-review");
+    }
+
+    public function deskPortfolioImportReviewBatch(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*' => ['integer', 'min:1'],
+            'dry_run' => ['sometimes', 'boolean'],
+        ]);
+
+        $payload = ['ids' => array_values($data['ids'])];
+        if (array_key_exists('dry_run', $data)) {
+            $payload['dry_run'] = (bool) $data['dry_run'];
+        }
+
+        return $this->proxy($request, 'post', 'desk/portfolios/import-review-batch', $payload);
     }
 
 
@@ -511,12 +541,13 @@ class PortalSessionController extends Controller
      * so portfolio `counts` are copied here when Reonix sends them.
      *
      * @param  list<string>  $keys
+     * @param  list<string>|null  $countKeys
      */
-    private function deskIndex(Request $request, string $path, array $keys, bool $withCounts = false): JsonResponse
+    private function deskIndex(Request $request, string $path, array $keys, bool $withCounts = false, ?array $countKeys = null): JsonResponse
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
 
         $query = [];
@@ -535,11 +566,7 @@ class PortalSessionController extends Controller
         try {
             $remote = $this->reonix->get($path, $query, $session['token']);
         } catch (ReonixException $e) {
-            $forbidden = $e->error === 'forbidden' || $e->status === 403;
-
-            return response()->json([
-                'message' => $this->message($forbidden ? 'forbidden' : $e->error),
-            ], $forbidden ? 403 : 422);
+            return $this->proxyFailure($e);
         }
 
         $rows = $remote['data'] ?? [];
@@ -559,13 +586,35 @@ class PortalSessionController extends Controller
             'pagination' => $pagination,
         ];
         if ($withCounts) {
-            $counts = $this->portfolioCounts($remote);
+            $counts = $countKeys === null
+                ? $this->portfolioCounts($remote)
+                : $this->namedCounts($remote, $countKeys);
             if ($counts !== null) {
                 $body['counts'] = $counts;
             }
         }
 
         return response()->json($body);
+    }
+
+    /**
+     * @param  array<string, mixed>  $remote
+     * @param  list<string>  $keys
+     * @return array<string, int>|null
+     */
+    private function namedCounts(array $remote, array $keys): ?array
+    {
+        $source = $remote['counts'] ?? null;
+        if (! is_array($source)) {
+            return null;
+        }
+
+        $counts = [];
+        foreach ($keys as $key) {
+            $counts[$key] = $this->countValue($source[$key] ?? 0);
+        }
+
+        return $counts;
     }
 
     /**
@@ -655,7 +704,7 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
         $file = $request->file($fileField) ?? $request->file('file');
         if (! $file instanceof UploadedFile || ! $file->isValid()) {
@@ -698,7 +747,7 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
         try {
             $remote = $this->reonix->delete($path, [], $session['token']);
@@ -718,15 +767,13 @@ class PortalSessionController extends Controller
     {
         $session = $this->session($request);
         if ($session === null) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => trans('messages.portal.forbidden', [], 'tr')], 401);
         }
 
         try {
             $remote = $this->reonix->{$method}($path, $data, $session['token']);
         } catch (ReonixException $e) {
-            $status = $e->status >= 400 && $e->status < 600 ? $e->status : ($e->error === 'forbidden' || $e->error === 'read_only_role' ? 403 : 422);
-
-            return response()->json(['message' => $this->message($e->error)], $status);
+            return $this->proxyFailure($e);
         }
 
         $payload = $remote['data'] ?? null;
@@ -756,11 +803,37 @@ class PortalSessionController extends Controller
         return 'portal-session:'.$sessionId;
     }
 
+    /**
+     * Desk/portal proxy errors in Turkish. Reonix's own message is passed on when
+     * it is Turkish; otherwise a Turkish fallback is used. Status is kept.
+     */
+    private function proxyFailure(ReonixException $e): JsonResponse
+    {
+        $forbidden = $e->error === 'forbidden' || $e->error === 'read_only_role' || $e->status === 403;
+        $status = $forbidden ? 403 : ($e->status >= 400 && $e->status < 600 ? $e->status : 422);
+        $upstream = is_string($e->upstreamMessage) ? trim($e->upstreamMessage) : '';
+        $turkishUpstream = $upstream !== '' && preg_match('/[çğıöşüÇĞİÖŞÜ]/u', $upstream) === 1;
+
+        if ($status === 403) {
+            $message = trans('messages.portal.forbidden', [], 'tr');
+        } elseif ($status === 404) {
+            $message = $turkishUpstream ? $upstream : trans('messages.portal.not_found', [], 'tr');
+        } elseif ($status === 422) {
+            $known = trans('messages.portal.'.$e->error, [], 'tr');
+            $hasKnown = $known !== 'messages.portal.'.$e->error && $e->error !== 'unavailable';
+            $message = $turkishUpstream ? $upstream : ($hasKnown ? $known : 'Gönderilen bilgiler geçersiz.');
+        } else {
+            $message = $turkishUpstream ? $upstream : $this->message($e->error);
+        }
+
+        return response()->json(['message' => $message], $status);
+    }
+
     private function message(string $error): string
     {
         $key = 'messages.portal.'.$error;
-        $translated = __($key);
+        $translated = trans($key, [], 'tr');
 
-        return $translated === $key ? __('messages.portal.unavailable') : $translated;
+        return $translated === $key ? trans('messages.portal.unavailable', [], 'tr') : $translated;
     }
 }

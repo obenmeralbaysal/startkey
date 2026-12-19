@@ -62,6 +62,7 @@ final class PortalPath
         'network/announcements',
         'notifications',
         'office',
+        'office/permission-overrides',
         'office-addons',
         'office-settings',
         'offices',

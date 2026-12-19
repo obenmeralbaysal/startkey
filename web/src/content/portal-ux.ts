@@ -28,6 +28,7 @@ export type PortalUxCopy = {
   officeSettings: string;
   officeSettingsOwnerNote: string;
   team: string;
+  permissionSettings: string;
   branches: string;
   notifications: string;
   settings: string;
@@ -234,6 +235,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     officeSettings: "Ofis ayarları",
     officeSettingsOwnerNote: "Bu ayarları Ofis Sahibi düzenleyebilir",
     team: "Ekip",
+    permissionSettings: "Ofis yetki ayarları",
     branches: "Şubeler",
     notifications: "Bildirim tercihleri",
     settings: "Ayarlar",
@@ -443,6 +445,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     officeSettings: "Office settings",
     officeSettingsOwnerNote: "The office owner can edit these settings",
     team: "Team",
+    permissionSettings: "Office permissions",
     branches: "Branches",
     notifications: "Notification preferences",
     settings: "Settings",
@@ -652,6 +655,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     officeSettings: "Büroeinstellungen",
     officeSettingsOwnerNote: "Diese Einstellungen kann der Büroinhaber bearbeiten",
     team: "Team",
+    permissionSettings: "Büroberechtigungen",
     branches: "Filialen",
     notifications: "Benachrichtigungen",
     settings: "Einstellungen",

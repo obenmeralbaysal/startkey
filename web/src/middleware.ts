@@ -1,7 +1,7 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server.js";
 
-import { defaultLocale } from "@/lib/locales";
-import { localePortalRedirect } from "@/lib/portal-network";
+import { defaultLocale } from "./lib/locales.ts";
+import { localePortalRedirect } from "./lib/portal-network.ts";
 
 /**
  * The reference website serves the Turkish homepage at `/` as well as at `/tr`
@@ -43,6 +43,17 @@ function nextWithPathname(request: NextRequest) {
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (pathname === "/de/berater" || pathname === "/de/berater/") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/de/immobilienmakleren";
+    // NextURL remembers a trailing slash from the request and puts it back
+    // on the formatted Location. The permanent target has no trailing slash.
+    if (new URL(url.href).pathname !== "/de/immobilienmakleren") {
+      url.href = `${url.origin}/de/immobilienmakleren${url.search}`;
+    }
+    return NextResponse.redirect(url, 301);
+  }
+
   const portal = localePortalRedirect(pathname);
   if (portal) {
     const url = request.nextUrl.clone();

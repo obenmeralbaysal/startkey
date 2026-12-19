@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Activities } from "./activities";
 import { Meetings } from "./meetings";
 import { Tasks } from "./tasks";
+import { OfficeGmDocuments } from "@/components/portal/desk/website/OfficeGmDocuments";
 
 export type OfficeScreenProps = { parts: string[]; tab: string };
 
@@ -11,6 +12,7 @@ export const OFFICE_SCREENS: Readonly<Record<string, (props: OfficeScreenProps) 
   tasks: Tasks,
   meetings: Meetings,
   activities: Activities,
+  "gm-dosyalar": OfficeGmDocuments,
 };
 
 /**

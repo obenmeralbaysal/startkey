@@ -261,6 +261,27 @@ export type CorporatePayload =
       alternates: Record<string, string>;
     }
   | {
+      kind: "documents";
+      key: string;
+      heading: string;
+      breadcrumb: CorporateBreadcrumb;
+      meta: CorporateMeta;
+      alternates: Record<string, string>;
+    }
+  | {
+      kind: "career" | "appraisal";
+      key: string;
+      heading: string;
+      urlPath: string;
+      captchaError: string;
+      submitLabel: string;
+      kvkkLabel: string;
+      kvkkHref: string;
+      breadcrumb: CorporateBreadcrumb;
+      meta: CorporateMeta;
+      alternates: Record<string, string>;
+    }
+  | {
       kind: "listing-list";
       heading: string;
       breadcrumb: CorporateBreadcrumb;
@@ -317,6 +338,7 @@ export type CorporatePayload =
       breadcrumb: CorporateBreadcrumb;
       meta: CorporateMeta;
       alternates: Record<string, string>;
+      publishBadge?: string | null;
     }
   | {
       kind: "office-list";
@@ -509,6 +531,7 @@ export interface ListingCardData {
   style?: string;
   images?: string[];
   has_watermarked_media?: boolean;
+  publishBadge?: string | null;
 }
 
 export interface ListingGallerySlide {
