@@ -58,3 +58,12 @@ test("activation 422 watermarked_media is the office error text", () => {
   );
   assert.equal(watermarkActivationMessage({ message: "Başka hata" }), null);
 });
+
+test("watermark banner does not say watermarked photos block activation", () => {
+  assert.doesNotMatch(WATERMARK_BANNER, /Aktif yapmak için/);
+  assert.match(WATERMARK_BANNER, /aktife almayı engellemez/);
+  assert.match(WATERMARK_BANNER, /yayına göndermek için filigransız fotoğraf/);
+  const html = renderToStaticMarkup(createElement(WatermarkBanner, { show: true }));
+  assert.doesNotMatch(html, /Aktif yapmak için/);
+});
+

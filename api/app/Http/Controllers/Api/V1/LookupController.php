@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\LookupItem;
+use App\Services\LookupLabel;
 use App\Services\ReonixCatalogue;
+use App\Services\ReonixSiteRecords;
 use App\Support\CatalogueListingFilters;
 use App\Support\Locale;
 use Illuminate\Http\JsonResponse;
@@ -13,7 +15,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class LookupController extends Controller
 {
-    public function __construct(private readonly ReonixCatalogue $catalogue) {}
+    public function __construct(
+        private readonly ReonixCatalogue $catalogue,
+        private readonly ReonixSiteRecords $records,
+    ) {}
 
     /**
      * Options for one homepage search bar dropdown.
@@ -56,6 +61,20 @@ class LookupController extends Controller
             return $remote;
         }
 
+        $parents = $definition['parent'] !== null
+            ? $this->parentIds($request->query($definition['parent']), $definition['parent_fallback'])
+            : null;
+        if ($parents === []) {
+            return [];
+        }
+
+        // Dropdown options are stored in Reonix (#3040). The seeded local rows
+        // are read only while Reonix has no options for the group.
+        $stored = $this->records->lookupOptions((string) $definition['group'], $locale, $parents);
+        if (is_array($stored)) {
+            return $stored;
+        }
+
         $query = LookupItem::query()
             ->where('group', $definition['group'])
             ->with(['translations' => fn ($relation) => $relation->where('locale', $locale)])
@@ -92,6 +111,12 @@ class LookupController extends Controller
                 return null;
             }
             if ($group === 'currencies') {
+                // An empty catalogue has no codes. Keep the Reonix dropdown
+                // (or the seeded rows) instead of inventing TRY.
+                if ($portfolios === []) {
+                    return null;
+                }
+
                 return CatalogueListingFilters::currencyOptions($portfolios);
             }
             $countyIds = $this->repeatedQuery($request, (string) ($definition['parent'] ?? 'countyIds'));
@@ -220,18 +245,14 @@ class LookupController extends Controller
             return [];
         }
         $labels = [];
-        $items = LookupItem::query()
-            ->where('group', $group)
-            ->whereIn('external_id', $ids)
-            ->with('translations')
-            ->get();
-        foreach ($items as $item) {
-            $label = $item->translations->firstWhere('locale', 'tr')?->label
-                ?? $item->translations->first()?->label
-                ?? '';
-            $label = trim((string) $label);
-            if ($label !== '') {
-                $labels[(string) $item->external_id] = $label;
+        $lookup = app(LookupLabel::class);
+        foreach ($ids as $id) {
+            if (! is_numeric($id)) {
+                continue;
+            }
+            $label = $lookup->find($group, (int) $id, 'tr');
+            if (is_string($label) && $label !== '') {
+                $labels[(string) $id] = $label;
             }
         }
 

@@ -23,6 +23,33 @@ export function foldTurkish(value: string): string {
     .replaceAll("ç", "c");
 }
 
+/** Office id or name: trim, then the same Turkish fold as city search. */
+export function officeTermKey(value: string): string {
+  return foldTurkish(value.trim());
+}
+
+export function officeNameMatches(name: string, query: string): boolean {
+  const needle = officeTermKey(query);
+  if (!needle) return true;
+  return officeTermKey(name).includes(needle);
+}
+
+export function selectedOfficeId(offices: readonly { id: string; name?: string }[], ofis: string): string {
+  const key = officeTermKey(ofis);
+  if (!key) return "";
+  const byId = offices.find((office) => officeTermKey(office.id) === key);
+  if (byId) return byId.id;
+  return offices.find((office) => office.name != null && office.name !== "" && officeTermKey(office.name) === key)?.id ?? "";
+}
+
+/** Keep the selected office in the box when the search field has filtered it out. */
+export function officeSelectOptions<T extends { id: string }>(visible: readonly T[], chosen: T | undefined): T[] {
+  if (!chosen || visible.some((office) => office.id === chosen.id)) {
+    return [...visible];
+  }
+  return [chosen, ...visible];
+}
+
 export function directoryHref(basePath: string, query: DirectoryQueryState, page = 1): string {
   const params = new URLSearchParams();
   if (query.q) {
@@ -34,8 +61,9 @@ export function directoryHref(basePath: string, query: DirectoryQueryState, page
   if (query.ilce) {
     params.set("ilce", query.ilce);
   }
-  if (query.ofis) {
-    params.set("ofis", query.ofis);
+  const ofis = query.ofis.trim();
+  if (ofis) {
+    params.set("ofis", ofis);
   }
   if (page > 1) {
     params.set("page", String(page));

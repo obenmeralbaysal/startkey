@@ -11,7 +11,7 @@ namespace App\Support;
  */
 class AboutCaption
 {
-    public const MARKER = "after:[background-color:rgba(255,_255,_255,_0.86)] after:[z-index:-1] after:hidden";
+    public const MARKER = 'after:[background-color:rgba(255,_255,_255,_0.86)] after:[z-index:-1] after:hidden';
 
     public static function present(string $html): string
     {

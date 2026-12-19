@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { ArticleDetail } from "@/components/corporate/ArticleDetail";
 import { ArticleList } from "@/components/corporate/ArticleList";
 import { ConsultantDetail } from "@/components/corporate/ConsultantDetail";
@@ -8,7 +10,9 @@ import { ContactPage } from "@/components/corporate/ContactPage";
 import { FranchisePage } from "@/components/corporate/FranchisePage";
 import { OfficeDetail } from "@/components/corporate/OfficeDetail";
 import { OfficeList } from "@/components/corporate/OfficeList";
+import { DocumentsPage } from "@/components/corporate/DocumentsPage";
 import { PeopleList, PersonDetail } from "@/components/corporate/People";
+import { AppraisalPage, CareerPage } from "@/components/corporate/PublicRequestForms";
 import { PropertyDetail } from "@/components/corporate/PropertyDetail";
 import { PropertyList } from "@/components/corporate/PropertyList";
 import { ChampionsPage, CmsPage } from "@/components/corporate/StaticPages";
@@ -19,8 +23,9 @@ import { isClassicConsultantLayout } from "@/lib/consultant-layout";
 import { rewriteShareMarkup } from "@/lib/share-url";
 import { CONTENT_OFFSET } from "@/lib/content-offset";
 import type { Locale } from "@/lib/locales";
+import { applyContactContent, contactOf, fetchSiteCms, legalOf, legalPageHtml, teamGroups, type CmsDocument } from "@/lib/site-cms";
 
-export function CorporateView({
+export async function CorporateView({
   data,
   shareUrl,
   locale,
@@ -31,8 +36,39 @@ export function CorporateView({
   locale: Locale;
   layout?: string | string[];
 }) {
+  const needsCms = data.kind === "cms-page" || data.kind === "people-list" || data.kind === "documents" || data.kind === "contact";
+  const cms = needsCms ? await fetchSiteCms(locale) : null;
+  if (data.kind === "cms-page" && cms) {
+    const html = legalPageHtml(data.key, legalOf(cms));
+    if (html) data = { ...data, bodyHtml: html };
+  }
+  if (data.kind === "documents") {
+    const documents = (cms?.documents?.items ?? []).filter((item): item is CmsDocument => !!item && typeof item.id === "number");
+    return withPageKind(
+      data.kind,
+      <div className={CONTENT_OFFSET}>
+        <DocumentsPage data={data} documents={documents} locale={locale} />
+      </div>,
+    );
+  }
+  if (data.kind === "career") {
+    return withPageKind(
+      data.kind,
+      <div className={CONTENT_OFFSET}>
+        <CareerPage data={data} locale={locale} />
+      </div>,
+    );
+  }
+  if (data.kind === "appraisal") {
+    return withPageKind(
+      data.kind,
+      <div className={CONTENT_OFFSET}>
+        <AppraisalPage data={data} locale={locale} />
+      </div>,
+    );
+  }
   if (data.kind === "contact") {
-    return <ContactPage data={data} locale={locale} />;
+    return withPageKind(data.kind, <ContactPage data={applyContactContent(data, contactOf(cms), locale)} locale={locale} />);
   }
 
   let inner = null;
@@ -53,7 +89,7 @@ export function CorporateView({
       inner = <ArticleDetail data={data} shareUrl={shareUrl} />;
       break;
     case "people-list":
-      inner = <PeopleList data={data} />;
+      inner = <PeopleList data={data} groups={cms ? teamGroups(cms) : null} />;
       break;
     case "people-detail":
       inner = <PersonDetail data={data} />;
@@ -93,5 +129,14 @@ export function CorporateView({
       inner = null;
   }
 
-  return <div className={CONTENT_OFFSET}>{inner}</div>;
+  return withPageKind(data.kind, <div className={CONTENT_OFFSET}>{inner}</div>);
+}
+
+function withPageKind(kind: string, node: ReactNode) {
+  return (
+    <>
+      <span data-page-kind={kind} hidden />
+      {node}
+    </>
+  );
 }

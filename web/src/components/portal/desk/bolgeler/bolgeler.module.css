@@ -1,0 +1,9 @@
+.picker {
+  max-height: 240px;
+  overflow: auto;
+}
+
+.tap.tap {
+  min-height: var(--tap);
+  min-width: var(--tap);
+}

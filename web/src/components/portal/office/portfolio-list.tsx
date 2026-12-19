@@ -47,6 +47,7 @@ import {
   type PortfolioSort,
   type PortfolioTab,
 } from "@/lib/portfolio-list";
+import { exemptListBadge } from "@/lib/publish-decision";
 import { withLang } from "@/lib/portal-ux";
 
 export function PortfolioList() {
@@ -269,6 +270,7 @@ export function PortfolioList() {
                       <span className="ux-port-pill" data-tab={state ?? "all"}>{state ? list.tabs[state] : String(row.status ?? "")}</span>
                       {wait ? <Link className="ux-port-pill" data-tab="waiting" href={href}>{wait}</Link> : null}
                       <CloneDraftButton portfolioId={id} />
+                      {exemptListBadge(row) ? <span className="ux-port-pill" data-publish-badge="exempt">Muaf</span> : null}
                       {approve ? (
                         <div className="ux-port-actions">
                           <button className="ux-port-approve" type="button" disabled={busy} onClick={() => approveRow(id)}>{list.approve}</button>

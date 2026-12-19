@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { officeLabel, officeNumber, roleOf } from "@/components/portal/office/access";
 import { StaleBand } from "@/components/portal/reos-portfolios/StaleBand";
 import { isRecord, OfficeError, officeCall } from "@/components/portal/office/api";
+import { TasksCard } from "@/components/portal/office/screens/tasks-card";
 import { useOffice } from "@/components/portal/office/ui";
 import { Icon } from "@/components/portal/shell";
 import { formatNumber } from "@/components/portal/charts";
@@ -176,6 +177,8 @@ export function OfficeDashboard() {
           )}
         </section>
       </div>
+
+      <TasksCard />
     </div>
   );
 }

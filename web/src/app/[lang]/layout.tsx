@@ -7,7 +7,9 @@ import { Header } from "@/components/layout/Header";
 import { Preloader } from "@/components/layout/Preloader";
 import { SeminarBar } from "@/components/layout/SeminarBar";
 import { StructuredData } from "@/components/layout/StructuredData";
+import { SiteAnalytics } from "@/components/layout/SiteAnalytics";
 import { SiteBehaviors } from "@/components/layout/SiteBehaviors";
+import { SitePopup } from "@/components/layout/SitePopup";
 import { ThemeStyles } from "@/components/layout/ThemeStyles";
 import "@/styles/globals.css";
 import "@/styles/subpages.css";
@@ -15,6 +17,23 @@ import "@/styles/watermark-badge.css";
 import { getHomepageContent } from "@/content/homepage";
 import { fetchUpcomingSeminarCount } from "@/lib/api";
 import { isLocale, locales, type Locale } from "@/lib/locales";
+import {
+  analyticsOf,
+  analyticsTags,
+  contactOf,
+  fetchSiteCms,
+  footerBlockOf,
+  footerContactOrDefault,
+  legalOf,
+  menuFooterOf,
+  menuHeaderOf,
+  menuOrDefault,
+  mergeMeta,
+  popupItems,
+  publicContactLines,
+  seoOf,
+  socialOf,
+} from "@/lib/site-cms";
 
 export function generateStaticParams() {
   return locales.map((lang) => ({ lang }));
@@ -34,7 +53,9 @@ export async function generateMetadata({
   if (!isLocale(lang)) {
     return {};
   }
-  const { meta } = getHomepageContent(lang);
+  const content = getHomepageContent(lang);
+  const cms = await fetchSiteCms(lang);
+  const meta = mergeMeta(content.meta, seoOf(cms));
 
   return {
     title: meta.title,
@@ -76,10 +97,15 @@ export default async function LocaleLayout({
   }
   const locale = lang as Locale;
   const content = getHomepageContent(locale);
+  const cms = await fetchSiteCms(locale);
   content.seminarBar = {
     ...content.seminarBar,
     count: await fetchUpcomingSeminarCount(locale),
   };
+  const menu = menuOrDefault(content.nav, menuHeaderOf(cms));
+  const contact = contactOf(cms);
+  const footer = footerContactOrDefault(content.footer, contact, socialOf(cms), footerBlockOf(cms), menuFooterOf(cms), legalOf(cms), locale);
+  const contactLines = publicContactLines(contact, locale);
 
   return (
     <html lang={content.htmlLang}>
@@ -91,10 +117,20 @@ export default async function LocaleLayout({
       <body>
         <SeminarBar content={content.seminarBar} />
         <div className="min-h-screen">
-          <Header content={content} locale={locale} />
+          <Header content={content} locale={locale} cmsMenu={menu} />
           {children}
-          <Footer content={content} />
+          <Footer
+            content={content}
+            descriptionHtml={footer.descriptionHtml === content.footer.descriptionHtml ? undefined : footer.descriptionHtml}
+            copyrightHtml={footer.copyrightHtml === content.footer.copyrightHtml ? undefined : footer.copyrightHtml}
+            mapLink={footer.mapLink === content.footer.mapLink ? undefined : footer.mapLink}
+            social={footer.social === content.footer.social ? undefined : footer.social}
+            widgets={footer.widgets === content.footer.widgets ? undefined : footer.widgets}
+            contactLines={contactLines.length > 0 ? contactLines : undefined}
+          />
         </div>
+        <SiteAnalytics ids={analyticsTags(analyticsOf(cms))} />
+        <SitePopup popups={popupItems(cms)} locale={locale} />
         <BackToTop />
         <Preloader />
         <SiteBehaviors />

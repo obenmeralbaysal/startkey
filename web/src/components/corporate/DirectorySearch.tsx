@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 
-import { directoryHref, foldTurkish, sortTurkish, type DirectoryQueryState } from "@/lib/directory-query";
+import { directoryHref, foldTurkish, officeNameMatches, officeSelectOptions, selectedOfficeId, sortTurkish, type DirectoryQueryState } from "@/lib/directory-query";
 import type { DirectoryPlace, DirectoryUi } from "@/lib/corporate";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -39,12 +39,14 @@ export function DirectorySearch({
   const dialogRef = useRef<HTMLDivElement>(null);
   const dialogId = useId();
   const titleId = useId();
-  const active = (query.il ? 1 : 0) + (query.ilce ? 1 : 0) + (query.ofis ? 1 : 0);
-  const searching = query.q !== "" || query.il !== "" || query.ilce !== "" || query.ofis !== "";
+  const officeValue = query.ofis.trim();
+  const active = (query.il ? 1 : 0) + (query.ilce ? 1 : 0) + (officeValue ? 1 : 0);
+  const searching = query.q !== "" || query.il !== "" || query.ilce !== "" || officeValue !== "";
   const officeChoices = [...(offices ?? [])].sort((a, b) => a.name.localeCompare(b.name, "tr"));
-  const visibleOffices = officeChoices.filter((office) =>
-    office.name.toLocaleLowerCase("tr").includes(officeQuery.trim().toLocaleLowerCase("tr")),
-  );
+  const visibleOffices = officeChoices.filter((office) => officeNameMatches(office.name, officeQuery));
+  const chosenOfficeId = selectedOfficeId(officeChoices, query.ofis);
+  const chosenOffice = chosenOfficeId === "" ? undefined : officeChoices.find((office) => office.id === chosenOfficeId);
+  const officeOptions = officeSelectOptions(visibleOffices, chosenOffice);
   const selectedCity = places.find((place) => foldTurkish(place.city) === foldTurkish(query.il))?.city ?? "";
   const districts = sortTurkish(
     selectedCity
@@ -237,9 +239,9 @@ export function DirectorySearch({
                   autoComplete="off"
                   onChange={(event) => setOfficeQuery(event.target.value)}
                 />
-                <select id="directory-ofis" value={query.ofis} onChange={(event) => apply(selectedCity || query.il, selectedDistrict || query.ilce, event.target.value)}>
+                <select id="directory-ofis" value={chosenOfficeId} onChange={(event) => apply(selectedCity || query.il, selectedDistrict || query.ilce, event.target.value)}>
                   <option value="">{ui.officeChoose}</option>
-                  {visibleOffices.map((office) => (
+                  {officeOptions.map((office) => (
                     <option key={office.id} value={office.id}>
                       {office.name}
                     </option>
