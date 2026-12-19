@@ -4,10 +4,21 @@ import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
-import { DeskApplications } from "@/components/portal/desk/applications";
-import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
+import { BulkScreen } from "@/components/portal/desk/p12/bulk";
+import { EmailScreen } from "@/components/portal/desk/p12/email";
+import { MessagesScreen } from "@/components/portal/desk/p12/messages";
+import { BasvurularScreen } from "@/components/portal/desk/applications";
+import { BolgelerScreen } from "@/components/portal/desk/bolgeler/BolgelerScreen";
+import { EkipScreen } from "@/components/portal/desk/ekip/EkipScreen";
+import { DeskPortfolioScreen } from "@/components/portal/desk/import-review";
+import { InboxScreen } from "@/components/portal/desk/p4/InboxScreen";
+import { ReviewsScreen } from "@/components/portal/desk/p4/ReviewsScreen";
+import { WebsiteScreen } from "@/components/portal/desk/website/WebsiteScreen";
 import { DeskDenied, PanelScreen } from "@/components/portal/desk/panel";
 import { IntegrationDesk } from "@/components/portal/desk/p8/screen";
+import { DeskDemands } from "@/components/portal/desk/demands/DeskDemands";
+import { DeskReports } from "@/components/portal/desk/reports/DeskReports";
+import { FinanceDesk } from "@/components/portal/desk/finance/FinanceDesk";
 import { DuesApp } from "@/components/portal/dues";
 import { useOffice } from "@/components/portal/office/ui";
 import type { DeskSection, OfficeTab } from "@/lib/desk-routes";
@@ -17,6 +28,7 @@ import type { Locale } from "@/lib/locales";
 export type DeskScreenProps = {
   officeId: string | null;
   officeTab: OfficeTab | null;
+  namedTab: string | null;
   user: HqDeskAccount;
   lang: Locale;
   canWrite: boolean;
@@ -26,23 +38,37 @@ export type DeskScreenProps = {
 /** P1–P15: add ONE line per new DESK_SECTION_DEFS section. */
 export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => ReactNode> = {
   panel: ({ lang, user, canWrite }) => <PanelScreen lang={lang} isAdmin={user.is_admin} role={user.role} canDecide={canWrite} />,
-  basvurular: ({ canWrite, user }) => <DeskApplications canWrite={canWrite} showPackage={user.is_admin} />,
+  basvurular: ({ canWrite, user, officeId, namedTab, lang }) => (
+    <BasvurularScreen applicationId={officeId} namedTab={namedTab} canWrite={canWrite} showPackage={user.is_admin} lang={lang} />
+  ),
   ofisler: ({ officeId, officeTab, canWrite }) => <FranchiseDesk officeId={officeId} officeTab={officeTab} searchable readOnly={!canWrite} />,
-  danismanlar: ({ canWrite }) => (canWrite ? <DeskConsultants /> : <DeskDenied />),
-  portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolios /> : <DeskDenied />),
+  ekip: ({ canWrite }) => (canWrite ? <EkipScreen /> : <DeskDenied />),
+  bolgeler: ({ canWrite }) => (canWrite ? <BolgelerScreen /> : <DeskDenied />),
+  portfoyler: ({ canWrite }) => <DeskPortfolioScreen readOnly={!canWrite} />,
+  raporlar: ({ canWrite }) => (canWrite ? <DeskReports /> : <DeskDenied />),
+  finans: ({ canWrite, notice }) => (canWrite ? <FinanceDesk notice={notice} /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
   entegrasyon: ({ canWrite }) => <IntegrationDesk canWrite={canWrite} />,
+  bildirimler: ({ canWrite }) => (canWrite ? <BulkScreen mode="hq" /> : <DeskDenied />),
+  mesajlar: () => <MessagesScreen />,
+  eposta: () => <EmailScreen />,
+  talepler: ({ canWrite }) => (canWrite ? <DeskDemands /> : <DeskDenied />),
+  "gelen-kutusu": ({ canWrite }) => (canWrite ? <InboxScreen /> : <DeskDenied />),
+  yorumlar: ({ canWrite }) => (canWrite ? <ReviewsScreen /> : <DeskDenied />),
+  website: ({ canWrite, namedTab, lang, user }) => (canWrite ? <WebsiteScreen tab={namedTab} lang={lang} isSuperAdmin={user.is_admin} user={user} /> : <DeskDenied />),
 };
 
 export function DeskScreen({
   section,
   officeId,
   officeTab,
+  namedTab = null,
   user,
 }: {
   section: DeskSection;
   officeId: string | null;
   officeTab: OfficeTab | null;
+  namedTab?: string | null;
   user: HqDeskAccount;
 }) {
   const params = useSearchParams();
@@ -50,5 +76,5 @@ export function DeskScreen({
   const canWrite = user.canSeeHq;
   const { notice } = useOffice();
   const Screen = DESK_SCREENS[section];
-  return <Screen officeId={officeId} officeTab={officeTab} user={user} lang={lang} canWrite={canWrite} notice={notice} />;
+  return <Screen officeId={officeId} officeTab={officeTab} namedTab={namedTab} user={user} lang={lang} canWrite={canWrite} notice={notice} />;
 }

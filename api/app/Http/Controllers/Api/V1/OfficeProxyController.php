@@ -67,6 +67,9 @@ class OfficeProxyController extends Controller
         }
         $json = $this->jsonBody($request);
         $files = $this->files($request);
+        if (PortalPath::quiet($remotePath)) {
+            $this->hideQuietInput($request);
+        }
         if (in_array(strtoupper($request->method()), ['PUT', 'PATCH'], true) && in_array($remotePath, ['office/settings', 'settings/office'], true)) {
             $query = $this->withoutBranding($query);
             $json = $json === null ? null : $this->withoutBranding($json);
@@ -235,7 +238,14 @@ class OfficeProxyController extends Controller
 
     private function binary(string $type): bool
     {
-        foreach (['image/', 'video/', 'application/pdf', 'application/octet-stream'] as $allowed) {
+        foreach ([
+            'image/',
+            'video/',
+            'application/pdf',
+            'application/octet-stream',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'application/vnd.ms-excel',
+        ] as $allowed) {
             if (str_starts_with($type, $allowed)) {
                 return true;
             }
@@ -296,6 +306,30 @@ class OfficeProxyController extends Controller
             'brandcolor',
             'brandcolour',
         ], true);
+    }
+
+    /**
+     * The decoded body already copied for Reonix stays intact.
+     * The request bag is what exception and debug output would print.
+     */
+    private function hideQuietInput(Request $request): void
+    {
+        foreach (['body', 'smtp_password', 'password'] as $key) {
+            if ($request->request->has($key)) {
+                $request->request->set($key, '[redacted]');
+            }
+        }
+        $bag = $request->json();
+        if ($bag->count() === 0) {
+            return;
+        }
+        $masked = $bag->all();
+        foreach (['body', 'smtp_password', 'password'] as $key) {
+            if (array_key_exists($key, $masked)) {
+                $masked[$key] = '[redacted]';
+            }
+        }
+        $bag->replace($masked);
     }
 
     /**

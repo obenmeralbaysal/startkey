@@ -205,6 +205,20 @@ return [
                 'de' => ['/de/page/hizmet-sozlesmesi', '/de/sayfa/hizmet-sozlesmesi'],
             ],
         ],
+        'privacy' => [
+            'lists' => [
+                'tr' => ['/gizlilik-politikasi', '/tr/gizlilik-politikasi'],
+                'en' => ['/en/privacy-policy'],
+                'de' => ['/de/datenschutz'],
+            ],
+        ],
+        'cookies' => [
+            'lists' => [
+                'tr' => ['/cerez-politikasi', '/tr/cerez-politikasi'],
+                'en' => ['/en/cookie-policy'],
+                'de' => ['/de/cookie-richtlinie'],
+            ],
+        ],
         'people' => [
             'lists' => [
                 'tr' => ['/tr/yonetim-kadrosu'],
@@ -215,6 +229,27 @@ return [
                 'tr' => ['/tr/kadro-detay'],
                 'en' => ['/en/people-detail', '/en/kadro-detay'],
                 'de' => ['/de/people-detail', '/de/kadro-detay'],
+            ],
+        ],
+        'documents' => [
+            'lists' => [
+                'tr' => ['/dokumanlar', '/tr/dokumanlar'],
+                'en' => ['/en/documents'],
+                'de' => ['/de/dokumente'],
+            ],
+        ],
+        'career' => [
+            'lists' => [
+                'tr' => ['/kariyer', '/tr/kariyer'],
+                'en' => ['/en/careers'],
+                'de' => ['/de/karriere'],
+            ],
+        ],
+        'appraisal' => [
+            'lists' => [
+                'tr' => ['/ekspertiz-talebi', '/tr/ekspertiz-talebi'],
+                'en' => ['/en/appraisal-request'],
+                'de' => ['/de/gutachten-anfrage'],
             ],
         ],
         'champions' => [

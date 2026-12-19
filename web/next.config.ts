@@ -46,7 +46,11 @@ const nextConfig: NextConfig = {
   htmlLimitedBots: /.*/,
 
   async redirects() {
-    return portfolioRedirects;
+    return [
+      ...portfolioRedirects,
+      { source: "/portal/desk/adaylar", destination: "/portal/desk/basvurular", permanent: true },
+      { source: "/portal/desk/adaylar/:id", destination: "/portal/desk/basvurular/:id", permanent: true },
+    ];
   },
 
   async rewrites() {

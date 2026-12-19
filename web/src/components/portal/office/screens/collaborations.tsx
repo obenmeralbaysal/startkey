@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { OfficeBillingExtras, billingRecord } from "@/components/portal/desk/finance/OfficeBilling";
 import { officeCall, rows, text } from "@/components/portal/office/api";
 import { PageFrame, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Form, useData } from "@/components/portal/office/work-shared";
@@ -214,9 +215,12 @@ export function SubscriptionForm() {
 export function BillingForm() {
   const current = useData("hq/office/billing");
   return (
-    <section className="glass-card">
-      <h2>Faturalar</h2>
-      <RecordView value={current.data} />
+    <section className="glass-card" data-screen="office-billing">
+      <h2 className="sk-no-print">Faturalar</h2>
+      <OfficeBillingExtras payload={current.data} />
+      <div className="sk-no-print">
+        <RecordView value={billingRecord(current.data)} />
+      </div>
     </section>
   );
 }

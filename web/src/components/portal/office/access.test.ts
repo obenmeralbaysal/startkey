@@ -28,6 +28,10 @@ test("settings the role cannot open show the denied state", () => {
   assert.equal(canWriteBranches("manager"), false);
   assert.equal(canWriteBranches("agent"), false);
   assert.equal(settingsPageAccess("team", "agent", office("agent")), "deny");
+  assert.equal(settingsPageAccess("permissions", "agent", office("agent")), "deny");
+  assert.equal(settingsPageAccess("permissions", "owner", office("owner")), "allow");
+  assert.equal(settingsPageAccess("permissions", "manager", office("manager")), "allow");
+  assert.equal(settingsPageAccess("permissions", "office_manager", office("office_manager")), "allow");
   assert.equal(settingsPageAccess("missing", "owner", office("owner")), "deny");
 });
 

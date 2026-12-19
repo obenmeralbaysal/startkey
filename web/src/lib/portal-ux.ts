@@ -9,6 +9,7 @@ import {
 import { PORTAL_UX_COPY } from "../content/portal-ux.ts";
 import type { Locale } from "./locales.ts";
 import { deskPath } from "./desk-routes.ts";
+import { canSendOfficeBulk } from "./p12-bulk.ts";
 import { NETWORK_MENU, networkWriteControls, showNetworkPortal } from "./portal-network.ts";
 
 export const SECTION_DENIED_TEXT = "Bu sekmeye erişiminiz yok.";
@@ -116,15 +117,25 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
     item("demands", "/portal/office/demands", copy.demands, "work", "search", copy.demands),
     item("matches", "/portal/office/matches", copy.matches, "work", "link"),
     item("calendar", "/portal/office/calendar", copy.calendar, "work", "calendar"),
+    item("tasks", "/portal/office/tasks", copy.tasks, "work", "tag"),
+    item("meetings", "/portal/office/meetings", copy.meetings, "work", "people"),
+    item("activities", "/portal/office/activities", copy.activities, "work", "chart"),
+    item("projects", "/portal/office/projects", copy.projects, "work", "building"),
+    item("additional-services", "/portal/office/additional-services", copy.additionalServices, "work", "tag"),
+    item("presentations", "/portal/office/presentations", copy.presentations, "work", "grid"),
+    item("portfolio-tasks", "/portal/office/portfolio-tasks", copy.portfolioTasks, "work", "tag"),
   ];
   if (role === "agent") {
     work.push(item("reports", "/portal/office/reports", copy.performance, "work", "chart"));
   } else {
     work.push(item("reports", "/portal/office/reports", copy.reports, "work", "chart"));
   }
+  work.push(item("musteri-raporu", "/portal/office/musteri-raporu", "Müşteri Raporu", "work", "chart"));
   work.push(item("collaborations", "/portal/office/collaborations", copy.collaborations, "work", "swap"));
   work.push(item("lease", "/portal/office/lease", copy.lease, "work", "key"));
   work.push(item("entegrasyon", "/portal/office/entegrasyon", "Entegrasyon Takip", "work", "grid"));
+  work.push(item("mesajlar", "/portal/office/mesajlar", "Mesajlar", "work", "people"));
+  work.push(item("eposta", "/portal/office/eposta", "E-Posta", "work", "tag"));
 
   const manage: OfficeMenuItem[] = [];
   if (settingsAllowed("office", role, office)) {
@@ -132,6 +143,9 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   }
   if (settingsAllowed("team", role, office)) {
     manage.push(item("team", "/portal/office/settings/team", copy.team, "manage", "people"));
+  }
+  if (settingsAllowed("permissions", role, office)) {
+    manage.push(item("permissions", "/portal/office/settings/permissions", copy.permissionSettings, "manage", "sliders"));
   }
   if (canManageOffice(role, office) || canWriteBranches(role)) {
     manage.push(item("branches", "/portal/office/branches", copy.branches, "manage", "grid"));
@@ -142,11 +156,14 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   if (role === "owner" || role === "manager" || role === "office_manager") {
     manage.push(item("aidat", "/portal/office/aidat", copy.dues, "manage", "wallet"));
   }
+  if (canSendOfficeBulk(role)) {
+    manage.push(item("toplu-bildirim", "/portal/office/toplu-bildirim", "Toplu Bildirim", "manage", "bell"));
+  }
   if (settingsAllowed("notifications", role, office)) {
     manage.push(item("notifications", "/portal/office/settings/notifications", copy.notifications, "manage", "bell"));
   }
   manage.push(item("settings", "/portal/office/settings", copy.settings, "manage", "sliders"));
-  return [...work, ...manage];
+  return [...work, ...manage, item("gm-dosyalar", "/portal/office/gm-dosyalar", "GM Paylaşılmış Dosyalar", "work", "grid")];
 }
 
 export function officeBottomNav(items: readonly OfficeMenuItem[]): OfficeMenuItem[] {
@@ -163,6 +180,7 @@ export function officeSectionDenied(parts: readonly string[], role: OfficeRole, 
   if (head === "branches") return !(canManageOffice(role, office) || canWriteBranches(role));
   if (head === "turnover") return role !== "owner" && role !== "office_manager";
   if (head === "aidat") return role !== "owner" && role !== "manager" && role !== "office_manager";
+  if (head === "toplu-bildirim") return !canSendOfficeBulk(role);
   if (head === "settings") {
     const page = parts[1];
     if (!page) return false;
@@ -176,9 +194,11 @@ export function menuCurrent(id: string, parts: readonly string[], separateEarnin
   if (id === "settings") return parts[0] === "settings" && parts.length === 1;
   if (id === "office") return parts[0] === "settings" && parts[1] === "office";
   if (id === "team") return parts[0] === "settings" && parts[1] === "team";
+  if (id === "permissions") return parts[0] === "settings" && parts[1] === "permissions";
   if (id === "notifications") return parts[0] === "settings" && parts[1] === "notifications";
   if (id === "reports" && !separateEarnings) return parts[0] === "reports" || parts[0] === "earnings";
   if (id === "portfolios") return parts[0] === "portfolios" || parts[0] === "listings";
+  if (id === "contacts") return parts[0] === "contacts" || parts[0] === "musteri-aktar";
   return parts[0] === id;
 }
 
@@ -218,6 +238,7 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
   if (head === "settings") {
     if (child === "office") return copy.officeSettings;
     if (child === "team") return copy.team;
+    if (child === "permissions") return copy.permissionSettings;
     if (child === "notifications") return copy.notifications;
     return copy.settings;
   }
@@ -228,7 +249,16 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
     demands: copy.demands,
     matches: copy.matches,
     calendar: copy.calendar,
+    tasks: copy.tasks,
+    meetings: copy.meetings,
+    activities: copy.activities,
+    projects: copy.projects,
+    "additional-services": copy.additionalServices,
+    presentations: copy.presentations,
+    "portfolio-tasks": copy.portfolioTasks,
     reports: copy.reports,
+    "musteri-raporu": "Müşteri Raporu",
+    "musteri-aktar": "Excel'den Aktar",
     earnings: copy.earnings,
     collaborations: copy.collaborations,
     lease: copy.lease,
@@ -236,6 +266,9 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
     turnover: copy.turnoverInvoice,
     aidat: copy.dues,
     entegrasyon: "Entegrasyon Takip",
+    mesajlar: "Mesajlar",
+    eposta: "E-Posta",
+    "toplu-bildirim": "Toplu Bildirim",
   };
   return titles[head] ?? copy.summary;
 }

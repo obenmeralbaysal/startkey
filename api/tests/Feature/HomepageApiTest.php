@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\SiteStat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\SeedsHomepageFixtures;
@@ -44,9 +45,9 @@ class HomepageApiTest extends TestCase
     public function test_counters_show_live_catalogue_counts_and_never_a_static_number(): void
     {
         config(['reonix.base_url' => 'https://portal.test', 'reonix.portal_key' => 'test-key']);
-        \App\Models\SiteStat::query()->create(['key' => 'stat-3', 'icon' => '/c3.png', 'value' => 1082, 'suffix' => '+', 'position' => 3])
+        SiteStat::query()->create(['key' => 'stat-3', 'icon' => '/c3.png', 'value' => 1082, 'suffix' => '+', 'position' => 3])
             ->translations()->create(['locale' => 'de', 'label' => 'Berater']);
-        \App\Models\SiteStat::query()->create(['key' => 'stat-4', 'icon' => '/c4.png', 'value' => 35, 'suffix' => '+', 'position' => 4])
+        SiteStat::query()->create(['key' => 'stat-4', 'icon' => '/c4.png', 'value' => 35, 'suffix' => '+', 'position' => 4])
             ->translations()->create(['locale' => 'de', 'label' => 'Länder']);
         Http::fake([
             'https://portal.test/api/v1/integrations/portal/catalogue/offices' => Http::response(['data' => [['id' => 1], ['id' => 2], ['id' => 3]]]),
@@ -217,6 +218,94 @@ class HomepageApiTest extends TestCase
             'reonix.base_url' => '',
             'reonix.portal_key' => '',
         ]);
+    }
+
+    public function test_consultant_counter_counts_people_and_the_office_filter_ignores_case_and_space(): void
+    {
+        config(['reonix.base_url' => 'https://portal.test', 'reonix.portal_key' => 'test-key']);
+        SiteStat::query()->create(['key' => 'stat-3', 'icon' => '/c3.png', 'value' => 1082, 'suffix' => '+', 'position' => 3])
+            ->translations()->create(['locale' => 'tr', 'label' => 'Danışman']);
+        $consultants = [
+            ['type' => 'consultant', 'id' => '4-1', 'user_id' => 4, 'name' => 'Ada Yılmaz', 'role' => 'agent', 'office_id' => ' AB ', 'office_name' => ' Office '],
+            ['type' => 'consultant', 'id' => '4-2', 'user_id' => 4, 'name' => 'Ada Yılmaz', 'role' => 'agent', 'office_id' => 13, 'office_name' => 'Zirve'],
+            ['type' => 'consultant', 'id' => '4-3', 'user_id' => 4, 'name' => 'Ada Yılmaz', 'role' => 'agent', 'office_id' => 14, 'office_name' => 'Burak'],
+            ['type' => 'consultant', 'id' => '9-13', 'name' => 'Cevdet Kömürcüoğlu', 'role' => 'agent', 'office_id' => 13, 'office_name' => 'Zirve'],
+            ['type' => 'consultant', 'id' => '9-14', 'name' => 'Cevdet Kömürcüoğlu', 'role' => 'agent', 'office_id' => 14, 'office_name' => 'Burak'],
+            ['type' => 'office', 'id' => 'office-1', 'office_id' => 12, 'name' => 'Ofis Kartı'],
+            ['type' => 'Office', 'id' => 'office-2', 'office_id' => 13, 'name' => 'İkinci Ofis'],
+            ['type' => ' office ', 'id' => 'office-3', 'office_id' => 14, 'name' => 'Üçüncü Ofis'],
+        ];
+        Http::fake([
+            'https://portal.test/api/v1/integrations/portal/catalogue/offices' => Http::response(['data' => [['id' => 12, 'name' => 'Office']]]),
+            'https://portal.test/api/v1/integrations/portal/catalogue/portfolios' => Http::response(['data' => [['id' => 1, 'title' => 'Daire', 'type' => 'sale']]]),
+            'https://portal.test/api/v1/integrations/portal/catalogue/consultants*' => Http::response(['data' => $consultants]),
+        ]);
+
+        $home = $this->getJson('/api/v1/homepage?locale=tr')->assertOk();
+        $home->assertJsonPath('data.stats.1.value', 2);
+        $this->assertSame(2, \Illuminate\Support\Facades\Cache::get('homepage:live-counts')['consultants'] ?? null);
+
+        $list = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar')->assertOk();
+        $list->assertJsonPath('data.pagination.total', 2);
+        $this->assertSame($home->json('data.stats.1.value'), $list->json('data.pagination.total'));
+        $this->assertSame(['Ada Yılmaz', 'Cevdet Kömürcüoğlu'], array_column($list->json('data.items'), 'name'));
+        $this->assertNotContains('Ofis Kartı', array_column($list->json('data.items'), 'name'));
+        $this->assertNotContains('İkinci Ofis', array_column($list->json('data.items'), 'name'));
+        $this->assertNotContains('Üçüncü Ofis', array_column($list->json('data.items'), 'name'));
+
+        foreach (['AB', ' ab ', 'Office', ' office ', 'OFFICE'] as $ofis) {
+            $filtered = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar&ofis='.rawurlencode($ofis))->assertOk();
+            $filtered->assertJsonPath('data.pagination.total', 1);
+            $this->assertSame(['Ada Yılmaz'], array_column($filtered->json('data.items'), 'name'));
+        }
+        foreach (['Zirve', 'ZİRVE', ' zirve '] as $ofis) {
+            $filtered = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/danismanlar&ofis='.rawurlencode($ofis))->assertOk();
+            $filtered->assertJsonPath('data.pagination.total', 2);
+        }
+    }
+
+    public function test_unexpected_consultant_types_stay_on_the_homepage_and_the_lists(): void
+    {
+        config(['reonix.base_url' => 'https://portal.test', 'reonix.portal_key' => 'test-key']);
+        SiteStat::query()->create(['key' => 'stat-3', 'icon' => '/c3.png', 'value' => 1082, 'suffix' => '+', 'position' => 3])
+            ->translations()->create(['locale' => 'tr', 'label' => 'Danışman']);
+        $people = ['Agent', 'Null Tip', 'Sayi', 'Bos Dizi'];
+        $offices = ['Ofis Dizi', 'Ofis Bosluk', 'Ofis Ic Ice'];
+        Http::fake([
+            'https://portal.test/api/v1/integrations/portal/catalogue/offices' => Http::response(['data' => [['id' => 12, 'name' => 'Zirve']]]),
+            'https://portal.test/api/v1/integrations/portal/catalogue/portfolios' => Http::response(['data' => [[
+                'id' => 1,
+                'title' => 'Daire',
+                'type' => ['sale'],
+            ]]]),
+            'https://portal.test/api/v1/integrations/portal/catalogue/consultants*' => Http::response(['data' => [
+                ['id' => 1, 'name' => 'Agent', 'type' => ['agent']],
+                ['id' => 2, 'name' => 'Null Tip', 'type' => null],
+                ['id' => 3, 'name' => 'Sayi', 'type' => 5],
+                ['id' => 4, 'name' => 'Bos Dizi', 'type' => []],
+                ['id' => 'office-a', 'name' => 'Ofis Dizi', 'type' => ['office']],
+                ['id' => 'office-b', 'name' => 'Ofis Bosluk', 'type' => [' Office ']],
+                ['id' => 'office-c', 'name' => 'Ofis Ic Ice', 'type' => [['office']]],
+            ]]),
+        ]);
+
+        $home = $this->getJson('/api/v1/homepage?locale=tr')->assertOk();
+        $home->assertJsonPath('data.stats.1.value', 4);
+        $home->assertJsonPath('data.featuredProperties.0.processType', '');
+
+        foreach (['/tr/danismanlar' => 'tr', '/en/agents' => 'en'] as $path => $locale) {
+            $list = $this->getJson('/api/v1/corporate?locale='.$locale.'&path='.$path)->assertOk();
+            $list->assertJsonPath('data.pagination.total', 4);
+            $names = array_column($list->json('data.items'), 'name');
+            $this->assertEqualsCanonicalizing($people, $names);
+            foreach ($offices as $office) {
+                $this->assertNotContains($office, $names);
+            }
+        }
+
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/portfoy&FilterDTO.ProcessTypeId=84')
+            ->assertOk()
+            ->assertJsonPath('data.pagination.total', 0);
     }
 
     public function test_it_returns_only_the_featured_set_for_each_locale(): void
