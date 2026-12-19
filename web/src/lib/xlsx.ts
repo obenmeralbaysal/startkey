@@ -1,8 +1,20 @@
+import { calendarDay } from "./calendar-day.ts";
+
 export type XlsxColumn = {
   key: string;
   label: string;
-  type?: "text" | "money" | "date" | "number";
+  type?: "text" | "money" | "date" | "number" | "percent";
 };
+
+/** Stops spreadsheet apps from treating text as a formula. Numeric cells stay numbers. */
+export function safeCellText(value: string): string {
+  if (value.length === 0) return value;
+  const first = value[0];
+  if (first === "=" || first === "+" || first === "-" || first === "@" || first === "\t" || first === "\r") {
+    return `'${value}`;
+  }
+  return value;
+}
 
 const encoder = new TextEncoder();
 
@@ -42,6 +54,68 @@ export function excelSerial(year: number, month: number, day: number): number {
   const utc = Date.UTC(year, month - 1, day);
   const epoch = Date.UTC(1899, 11, 30);
   return Math.round((utc - epoch) / 86400000);
+}
+
+export type XlsxSheet = {
+  name: string;
+  columns: readonly XlsxColumn[];
+  rows: readonly Record<string, unknown>[];
+};
+
+/** Several worksheets. `buildXlsx` stays a single sheet named Sayfa1. */
+export function buildXlsxSheets(sheets: readonly XlsxSheet[]): Uint8Array {
+  const list = sheets.length > 0 ? sheets : [{ name: "Sayfa1", columns: [], rows: [] }];
+  const parts: Array<[string, string]> = [
+    ["[Content_Types].xml", contentTypesMany(list.length)],
+    ["_rels/.rels", rootRels()],
+    ["xl/workbook.xml", workbookMany(list)],
+    ["xl/_rels/workbook.xml.rels", workbookRelsMany(list.length)],
+    ["xl/styles.xml", styles()],
+  ];
+  list.forEach((item, index) => {
+    parts.push([`xl/worksheets/sheet${index + 1}.xml`, sheet(item.columns, item.rows)]);
+  });
+  return zipStore(parts.map(([name, xml]) => ({ name, data: encoder.encode(xml) })));
+}
+
+function contentTypesMany(count: number): string {
+  const sheets = Array.from({ length: count }, (_, index) => (
+    `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+  )).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+${sheets}
+<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+}
+
+function workbookMany(sheets: readonly XlsxSheet[]): string {
+  const rows = sheets.map((item, index) => (
+    `<sheet name="${sheetName(item.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`
+  )).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets>${rows}</sheets>
+</workbook>`;
+}
+
+function workbookRelsMany(count: number): string {
+  const sheets = Array.from({ length: count }, (_, index) => (
+    `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`
+  )).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+${sheets}
+<Relationship Id="rId${count + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+}
+
+function sheetName(name: string): string {
+  const cleaned = name.replace(/[\\/?*[\]:]/g, " ").trim().slice(0, 31);
+  return xmlText(cleaned || "Sayfa");
 }
 
 export function buildXlsx(columns: readonly XlsxColumn[], rows: readonly Record<string, unknown>[]): Uint8Array {
@@ -92,9 +166,10 @@ function workbookRels(): string {
 function styles(): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="2">
+<numFmts count="3">
 <numFmt numFmtId="164" formatCode="#,##0.00 &quot;₺&quot;"/>
 <numFmt numFmtId="165" formatCode="dd.mm.yyyy"/>
+<numFmt numFmtId="166" formatCode="0.00%"/>
 </numFmts>
 <fonts count="2">
 <font><sz val="11"/><name val="Calibri"/></font>
@@ -106,11 +181,12 @@ function styles(): string {
 </fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4">
+<cellXfs count="5">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
@@ -131,9 +207,12 @@ function sheet(columns: readonly XlsxColumn[], rows: readonly Record<string, unk
 function dataCell(column: string, row: number, value: unknown, type: NonNullable<XlsxColumn["type"]>): string {
   const ref = `${column}${row}`;
   if (value == null || value === "") return `<c r="${ref}"/>`;
-  if (type === "money" || type === "number") {
+  if (type === "money" || type === "number" || type === "percent") {
     const numeric = typeof value === "number" ? value : Number(String(value).replace(/\s/g, "").replace(",", "."));
-    if (Number.isFinite(numeric)) return `<c r="${ref}" s="${type === "money" ? "2" : "0"}"><v>${numeric}</v></c>`;
+    if (Number.isFinite(numeric)) {
+      const style = type === "money" ? "2" : type === "percent" ? "4" : "0";
+      return `<c r="${ref}" s="${style}"><v>${numeric}</v></c>`;
+    }
   }
   if (type === "date") {
     const serial = dateSerial(value);
@@ -143,7 +222,7 @@ function dataCell(column: string, row: number, value: unknown, type: NonNullable
 }
 
 function inlineCell(column: string, row: number, value: string, style: string): string {
-  const text = xmlText(value);
+  const text = xmlText(safeCellText(value));
   const space = text !== value.trim() || text.includes("\n") ? ` xml:space="preserve"` : "";
   return `<c r="${column}${row}" t="inlineStr" s="${style}"><is><t${space}>${text}</t></is></c>`;
 }
@@ -155,14 +234,9 @@ function stringifyCell(value: unknown): string {
 }
 
 function dateSerial(value: unknown): number | null {
-  if (value instanceof Date && !Number.isNaN(value.getTime())) {
-    return excelSerial(value.getFullYear(), value.getMonth() + 1, value.getDate());
-  }
-  if (typeof value !== "string" && typeof value !== "number") return null;
-  const text = String(value).trim();
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text);
-  if (!match) return null;
-  return excelSerial(Number(match[1]), Number(match[2]), Number(match[3]));
+  const day = calendarDay(value);
+  if (!day) return null;
+  return excelSerial(day.year, day.month, day.day);
 }
 
 function colName(index: number): string {

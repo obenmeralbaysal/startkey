@@ -2,21 +2,57 @@
 
 Faz 1 (ana sayfa) kapsamında bilerek geçici bırakılan uygulamalar.
 
-### TD-028 — Public eğitim başvurusu Reonix katılımcı ucuna bağlı
+### TD-028 — HQ üyelik şube listesi katalogdan gelmiyor
+
+**Alan:** Portal / Ekip Yönetimi
+
+**Mevcut Durum:**
+
+Üyelik düzenlemedeki şube seçimi, aynı ofisin ekip satırlarında görünen şubelerden kurulur. Ayrı bir şube kataloğu ucu #3024 sözleşmesinde yok.
+
+**Geçici Olmasının Nedeni:**
+
+Sözleşme `branch_id` yazar, şube listesi vermez. Uydurma bir şube ucu açılmadı.
+
+**Gelecekteki Implementasyon:**
+
+Reonix şube listesi HQ sözleşmesine girince seçenekler oradan dolar.
+
+**Durum:** Açık
+
+### TD-029 — Portal yayın paneli portföy sayfasında değil
+
+**Alan:** Portal / Entegrasyon Takip
+
+**Mevcut Durum:**
+
+«Portal Yayın Durumu» ve «Portallara gönder» Entegrasyon Takip satırının açılır ayrıntısındadır. Portföy detay sayfasına bağlanmadı.
+
+**Geçici Olmasının Nedeni:**
+
+Portföy detayı `web/src/components/portal/office/work.tsx` içinde `startDictation` ile `primaryLabel` arasındaki donmuş bloktadır. Bu paket o bloğu ve `OfficeWork` if zincirini değiştirmez.
+
+**Gelecekteki Implementasyon:**
+
+Donmuş blok `office/screens/portfolios.tsx` dosyasına taşınınca `PortalPublishPanel` portföy detayına eklenir.
+
+**Durum:** Açık
+
+### TD-030 — Public eğitim başvurusu Reonix katılımcı ucuna bağlı
 
 **Alan:** Portal / Eğitim
 
 **Mevcut Durum:**
 
-HQ katılımcı ekleme `POST portal/desk/education/trainings/{id}/participants` üzerinden Reonix `desk/trainings/{id}/participants` yoluna gider. Public `TrainingApplication` satırı oluşunca `created` kancası Reonix `POST content/trainings/{external_id}/applications` yoluna ad, soyad, e-posta ve telefon gönderir. Gelen kutusu aynı modeli yazdığı için aynı kancaya girer. Kapasite denetlenmez. Reonix hatası yerel kaydı bozmaz.
+HQ katılımcı ekleme `POST portal/desk/education/trainings/{id}/participants` üzerinden Reonix `desk/trainings/{id}/participants` yoluna gider. Public başvuru yerel satır yazmadan gelen kutusuna iletilir; iletim başarılı olunca public controller `TrainingParticipantForwarder` ile Reonix `POST content/trainings/{external_id}/applications` yoluna ad, soyad, e-posta ve telefon gönderir. Kapasite denetlenmez. Reonix hatası public yanıtı değiştirmez.
 
 **Geçici Olmasının Nedeni:**
 
-P13 sözleşmesi public controller ve site/CMS dosyalarına dokunulmamasını isterdi. Bağ, controller değişmeden `TrainingApplication::created` ile kuruldu.
+P13 sözleşmesi public controller ve site/CMS dosyalarına dokunulmamasını isterdi. Bağ önce `TrainingApplication::created` ile kuruldu; main public başvuruyu yerel satır yazmadan ilettiği için kanca hiç çalışmıyordu ve bağ public controller'a taşındı.
 
 **Gelecekteki Implementasyon:**
 
-Uygulandı. Public form ve P4 gelen kutusu, mevcut public controller'lar değişmeden bu katılımcı ucuna gider. Ayrıntı `docs/egitim-odul-kulup.md`.
+Uygulandı. Public form, yerel kayıt tutmadan bu katılımcı ucuna gider. Ayrıntı `docs/egitim-odul-kulup.md`.
 
 **Durum:** Çözüldü
 
@@ -252,15 +288,15 @@ Superadmin aynı CMS tablolarına (`cms_articles`, `cms_people`, `cms_pages`, `c
 
 **Mevcut Durum:**
 
-Başarı, doğrulama, hız sınırı ve genel hata metinleri `web/src/content/public-form-status.ts` içinde tutulur. Referans sitenin canlı sisteme gönderim sonrası gösterdiği metinler gözlemlenemediği için bu dizeler proje içinde yazılmıştır. Franchise ve danışman formunda başarı paneli «Başvurunuz alındı» ve tekrar e-posta metni görev metninden alındı; EN/DE karşılıkları aynı dosyada durur ve canlı gönderimden kopyalanmamıştır. Gönderimler `contact_messages`, `training_applications`, `franchise_applications` ve `listing_inquiries` tablolarına yazılır; e-posta veya CRM iletimi yoktur.
+Başarı, doğrulama, hız sınırı ve genel hata metinleri `web/src/content/public-form-status.ts` içinde tutulur. Referans sitenin canlı sisteme gönderim sonrası gösterdiği metinler gözlemlenemediği için bu dizeler proje içinde yazılmıştır. Franchise ve danışman formunda başarı paneli «Başvurunuz alındı» ve tekrar e-posta metni görev metninden alındı; EN/DE karşılıkları aynı dosyada durur ve canlı gönderimden kopyalanmamıştır. İletişim, bülten ve eğitim başvurusu yeni satır yazmaz; kayıt Reonix gelen kutusuna gider. Franchise başvurusu yerel satır da yazar. Portal bağlantısı varken ilan talebi Reonix'tedir.
 
 **Geçici Olmasının Nedeni:**
 
-Referans sitenin gerçek post-submit metinleri public olarak kaydedilemedi. İletişim, bülten, eğitim başvurusu ve danışman yorumu StartKey veritabanında kalır. Franchise ve danışman başvurusu Reonix’e gider. Portal bağlantısı varken ilan talebi Reonix’te kişi ve talep olur; yerel `listing_inquiries` satırı yazılmaz. Bağlantı yoksa yerel satır kalır.
+Referans sitenin gerçek post-submit metinleri public olarak kaydedilemedi. İletişim, bülten ve eğitim başvurusu StartKey veritabanına yeni satır yazmaz; kayıt Reonix'tedir. Danışman yorumu StartKey veritabanında kalır. Franchise ve danışman başvurusu Reonix’e gider. Portal bağlantısı varken ilan talebi Reonix’te kişi ve talep olur; yerel `listing_inquiries` satırı yazılmaz. Bağlantı yoksa yerel satır kalır.
 
 **Gelecekteki Implementasyon:**
 
-Referans sitedeki gerçek sonuç metinleri gözlemlendiğinde bu dosyadaki dizeler birebir değiştirilecektir. İletim hedefi netleşince kayıtlar o sisteme aktarılacaktır.
+Referans sitedeki gerçek sonuç metinleri gözlemlendiğinde bu dosyadaki dizeler birebir değiştirilecektir.
 
 **Durum:** Açık
 
@@ -323,7 +359,7 @@ Kapsam:
 * İlan detay iletişim formu (`TD-007`)
 * Danışman yorum formu (`TD-013`)
 
-Gönderimler şu an yerel tablolara da yazılır (`newsletter_subscribers`, `contact_messages`, `training_applications`, `franchise_applications`, `consultant_comments`). Franchise ve danışman başvurusu ayrıca Reonix’e gider. İletişim, bülten, eğitim başvurusu ve danışman yorumu StartKey veritabanında kalır. Portal bağlantısı varken ilan talebi yalnızca Reonix’e gider.
+İletişim, bülten ve eğitim başvurusu yerel tabloya yeni satır yazmaz; kayıt Reonix gelen kutusundadır. Eski satırlar durur. Franchise başvurusu ve danışman yorumu yerel tabloda kalır (`franchise_applications`, `consultant_comments`). Franchise ve danışman başvurusu Reonix’e gider. Portal bağlantısı varken ilan talebi yalnızca Reonix’e gider.
 
 **Geçici Olmasının Nedeni:**
 

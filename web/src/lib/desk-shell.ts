@@ -4,7 +4,7 @@ import { deskPath, type DeskSection } from "./desk-routes.ts";
 import { networkRole, openNetworkHome } from "./portal-network.ts";
 import { isAdminUser, withLang } from "./portal-ux.ts";
 
-export type DeskShellIcon = "chart" | "inbox" | "grid" | "people" | "tag" | "globe" | "home" | "wallet";
+export type DeskShellIcon = "chart" | "inbox" | "grid" | "people" | "tag" | "globe" | "home" | "wallet" | "receipt";
 
 export type DeskShellLink = {
   href: string;

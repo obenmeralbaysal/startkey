@@ -2,8 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\CmsTraining;
-use App\Models\TrainingApplication;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -41,7 +40,7 @@ class TrainingParticipantForwardTest extends TestCase
         $this->postJson('/api/v1/trainings/385/applications', $this->payload('0555 000 00 01'))
             ->assertCreated();
 
-        $this->assertSame(1, TrainingApplication::query()->count());
+        $this->assertSame(0, DB::table('training_applications')->count());
         Http::assertSent(function (Request $request) {
             return $request->method() === 'POST'
                 && parse_url($request->url(), PHP_URL_PATH) === '/api/v1/integrations/portal/content/trainings/385/applications'
@@ -56,17 +55,17 @@ class TrainingParticipantForwardTest extends TestCase
         Event::assertNotDispatched(MessageLogged::class, fn (MessageLogged $event) => $event->level === 'warning');
     }
 
-    public function test_reonix_404_still_stores_the_local_application(): void
+    public function test_reonix_404_keeps_the_public_application_created(): void
     {
         $this->assertPublicCreateSurvives(fn () => Http::response(['error' => 'not_found'], 404), '0555 000 00 02');
     }
 
-    public function test_reonix_500_still_stores_the_local_application(): void
+    public function test_reonix_500_keeps_the_public_application_created(): void
     {
         $this->assertPublicCreateSurvives(fn () => Http::response(['error' => 'unavailable'], 500), '0555 000 00 03');
     }
 
-    public function test_reonix_connection_failure_still_stores_the_local_application(): void
+    public function test_reonix_connection_failure_keeps_the_public_application_created(): void
     {
         $this->assertPublicCreateSurvives(function () {
             throw new ConnectionException('down');
@@ -78,35 +77,10 @@ class TrainingParticipantForwardTest extends TestCase
         config(['reonix.base_url' => '', 'reonix.portal_key' => '']);
         Http::fake();
 
-        $training = CmsTraining::query()->create([
-            'external_id' => 385,
-            'group' => 'ongoing',
-            'published' => true,
-            'position' => 0,
-        ]);
-        TrainingApplication::query()->create([
-            'cms_training_id' => $training->id,
-            'locale' => 'tr',
-            'first_name' => 'Ada',
-            'last_name' => 'Deneme',
-            'email' => 'ada@example.test',
-            'phone' => '0555 000 00 05',
-            'gender_id' => 1,
-        ]);
-
-        config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => '']);
-        TrainingApplication::query()->create([
-            'cms_training_id' => $training->id,
-            'locale' => 'tr',
-            'first_name' => 'Ada',
-            'last_name' => 'Deneme',
-            'email' => 'ada2@example.test',
-            'phone' => '0555 000 00 06',
-            'gender_id' => 1,
-        ]);
+        $this->postJson('/api/v1/trainings/385/applications', $this->payload('0555 000 00 05'))
+            ->assertStatus(503);
 
         Http::assertNothingSent();
-        $this->assertSame(2, TrainingApplication::query()->count());
     }
 
     private function assertPublicCreateSurvives(callable $applications, string $phone): void
@@ -125,17 +99,14 @@ class TrainingParticipantForwardTest extends TestCase
         $this->postJson('/api/v1/trainings/385/applications', $this->payload($phone))
             ->assertCreated();
 
-        $row = TrainingApplication::query()->first();
-        $this->assertNotNull($row);
-        $this->assertSame('ada@example.test', $row->email);
-        $this->assertSame($phone, $row->phone);
-        $this->assertSame(385, $row->training?->external_id);
+        $this->assertSame(0, DB::table('training_applications')->count());
+        // A dropped connection is not recorded by the HTTP fake, so only the warning proves the attempt.
         Event::assertDispatched(MessageLogged::class, function (MessageLogged $event) {
             $encoded = json_encode($event->context);
 
             return $event->level === 'warning'
                 && ($event->context['external_id'] ?? null) === 385
-                && isset($event->context['training_application_id'])
+                
                 && is_string($encoded)
                 && ! str_contains($encoded, 'example.test')
                 && ! str_contains($encoded, '0555');

@@ -1,5 +1,26 @@
+## [2026-12-17]
+
+- **[Portal]**: Aktife alma ile web yayını ayrıldı. Aktife alma yalnız durum `active` gönderir. Aktif ilanda rozet «Yayında değil», «Yayın onayı bekliyor» veya «Yayında» olur. «Yayına gönder» ve «Yayından kaldır» ofis vekili üzerinden yayın uçlarına gider; metin ve durum Reonix yanıtından okunur. Onay beklerken yeniden gönderme yoktur.
+
+## [2026-12-15]
+
+- **[Portal]**: Genel Merkez franchise admini inceleme uçlarında ve toplu katalog onayında işlem yapabilir; franchise personeli ve ofis sahibi 403 almaya devam eder. Portal vekili Reonix'in 403, 404 ve 422 hatalarını Türkçe gösterir: Reonix Türkçe mesaj verdiyse o, yoksa «Bu işlem için yetkiniz yok.», «Kayıt bulunamadı.» ya da «Gönderilen bilgiler geçersiz.».
+- **[Portal]**: Genel Merkez portföy masasında inceleme sekmesinin adı «İnceleme bekleyenler» oldu. Liste tür süzgeci Tümü, İçe aktarılan ve Muaf seçeneklerini taşır; satırda Tür «İçe aktarılan» veya «Muaf» görünür. Muaf ilanlar da aynı incelemede durur.
+- **[Frontend]**: `/de/berater` kalıcı 301 ile `/de/immobilienmakleren` adresine gider. Sorgu dizesi durur. #2618
+- **[Portal]**: Genel Merkez portföy masasında «İçe aktarılan inceleme» sekmesi açıldı. Bekleyen içe aktarılan kayıtlar tek tek veya toplu incelenir; kuru çalışma yazmadan sayıları gösterir. İstekler desk import-review uçlarına vekil edilir. #2618
+- **[Bugfix]**: Sunum ve Vitrin paylaşım sayfaları alan adlarını Türkçe etiketlerle gösterir; sayfa başlığı «Sunum - <portföy> - StartKey Emlak Sistemi» / «Vitrin - <ofis> - StartKey Emlak Sistemi» olur.
+- **[Bugfix]**: İlan bilgisi etiketleri, boş etiketli özelliklerin Türkçe adı ya da gizlenmesi, bilinmeyen alanların gizlenmesi, TL binlik ayracı, Vitrin'de tekrarlanan özelliklerin kalkması, geçersiz Vitrin bağlantısı için «Vitrin bulunamadı.».
+- **[Portal]**: Kapalı Vitrin bağlantısı düğmesinin açıklaması her durumda «Yayın kararı bekliyor.» olur.
+- **[Portal]**: Genel Merkez menüsünde sıra «Raporlar, Finans, Aidat» oldu. Raporlar Finans ile aynı yetkiyi kullanır: franchise admin'ler açabilir, franchise staff 403 alır. Aidat kendi simgesini kullanır; rapor toplamındaki `office_count` «Ofis Sayısı» olarak gösterilir.
+- **[Bugfix]**: Danışman kataloğunda `type` dizi, null, sayı veya bool gelse de anasayfa ve danışman listesi çökmez. İç içe dizide trim ve küçük harften sonra `office` varsa satır ofistir; boş dizi kişidir. Portföy `type` listesi satış/kiralık etiketi üretmez, isteği de düşürmez. Ofis filtresi `?ofis=` değerini ofis adıyla da seçer; arama kutusu seçili ofisi listeden düşürmez.
+
 ## [2026-12-14]
 
+- **[Bugfix]**: Anasayfa danışman sayacı ofis satırlarını (büyük/küçük harf ve boşluk farkıyla) saymaz ve aynı kişiyi bir kez sayar; liste ile aynı kişi sayısıdır. Danışman listesinin ofis filtresi büyük/küçük harf ile baştaki ve sondaki boşluğa duyarsızdır.
+- **[Bugfix]**: Site popup'ı iletişim, franchise, danışman başvurusu, kariyer, ekspertiz ve eğitim detayı form sayfalarında açılmaz. Diğer sayfalarda açılmaya devam eder. Form sayfasında gösterilmeyen popup görüldü sayılmaz.
+- **[Bugfix]**: İngilizce ve Almanca sayfa başlıklarına site adı eklenir (`Startkey Türkiye | Home`). Türkçe başlıklar ve dolu CMS SEO başlığı aynı kalır.
+- **[Portal]**: Ofis yetki ayarları, yayın bilgisi yetkisini ofis bazında gösterir. Vitrin bağlantısı yayın kararı yayımlanabilir değilken kapalıdır. Yayın bilgileri formu yetki yokken salt okunurdur. Yabancı uyruklu notu bu işaretin tek başına dış yayını açmadığını söyler.
+- **[Bugfix]**: Danışman listesi, arama ve danışman seçenekleri ofis profillerini kişi kartı olarak göstermez. Ofis listesi, ofis sayfası ve il/ofis süzgeçleri durur.
 - **[Bugfix]**: Portföy il filtresi `İzmir , Konak` gibi birleşik il metnini ilk parçadan plakaya çevirir; ilçe aynı ayrımdan okunur. `keyword`, `Keyword`, `q`, `searchText` ve `FilterDTO.keyword` anahtar kelime süzgecine girer. Eşleşme başlık, adres, il, ilçe, mahalle ve tipe bakar.
 
 ## [2026-12-11]
@@ -18,13 +39,62 @@
 - **[Bugfix]**: Üst şerit yalnız yayımlanmış ve tarihi geçmemiş eğitimleri sayar; metin «yaklaşan N eğitim/seminer bulunuyor detaylar için tıklayınız.» olur ve sayı sıfırsa gizlenir. #2486
 - **[Bugfix]**: Franchise başvurusunda aynı e-posta 422 ve `duplicate_email` döner; başarıda formun yerini büyük «Başvurunuz alındı» paneli alır. Danışman formunda il/ilçe/ofis/pozisyon ve metin alanları tek state'te durur, ofis isteğe bağlıdır. Hakkımızda fotoğrafındaki başlık düz beyaz kutu içinde okunur. #2486
 
+## [2026-12-04]
+
+- **[Portal]**: Entegrasyon Takip matrisi Genel Merkez ve ofis portalında açılır. Durumlar Reonix portal yayın uçlarından okunur; hatalı hücre «Tekrar Dene», satır «Portallara gönder» kullanır. Portföy sayfasındaki panel, donmuş portföy bloğu yüzünden satır ayrıntısına alındı. Ofis entegrasyon ayarı hesap bilgisini salt okur. #3029
+- **[Portal]**: Genel Merkez ve ofis portalına bildirim zili, toplu bildirim, iç mesaj ve e-posta ekranları eklendi. Kayıtlar StartKey tablosuna yazılmaz; istekler mevcut ofis vekiliyle Reonix’e gider. #3033
+- **[Portal]**: «Yayın için eksikler» kaydından sonra Tapu Tipi EİDS bölümünde yeniden okunur. #3030
+- **[Portal]**: «Yayın için eksikler» başka danışmanın EİDS kodunu ve bitiş tarihini göstermez. Gizli kayıtta alanlar basılmaz ve `PUT portfolios/{id}` atılmaz; değişmeyen bitiş tarihi yeniden gönderilmez. #3030
+- **[Portal]**: Değişmeyen EİDS bitiş tarihi gönderilmez; 422 yanıtında ilk alan hatası gösterilir. Ek bilgiler kaydından sonra Tapu Tipi EİDS bölümünde yeniden okunur. #3030
+- **[Bugfix]**: Takvim olay detayı ızgaranın üstünde açılır. Silme onay ister. Randevu gizliliği Bana özel veya Herkese açık olarak kaydedilir. Varsayılan takvim türlerine Kira Radarı eklendi. #3032
+- **[Portal]**: Dış yayın kararı ofis portföyünde gösterilir. Rozet yalnız `exempt` («Muaf») ve `eids_approved` («EİDS onaylı») için basılır. Karar yayımlanabilir değilse «Yayına al» kapalıdır; portföy ofiste aktif kalır. Sahip ve yönetici yayın bilgisi ile ofis belgesi veya yerel inceleme kontrolü kaydeder. Kişi formunda «Yabancı uyruklu» vardır.
+- **[Portal]**: StartKey kendi veritabanına içerik yazmaz. Kurumsal sayfalar, içerik masası (sayfa, haber, görsel), ana sayfa sayaçları, popüler şehirler ve açılır listeler Reonix'ten okunur; yazmalar anında Reonix'e gider. Franchise/danışman başvurusu, ilan sorusu ve danışman yorumu yerel kopya tutmaz; Reonix yoksa `503`. Okuma önbelleği varsayılan olarak Redis. Yerel kayıtları Reonix'e taşımak için `php artisan startkey:export-reonix-bundle`. #3040
+
 ## [2026-12-03]
 
+- **[Portal]**: Yetkinin biteceği tarih aynı `PUT .../eids` isteğinde kaydolur. #3030
+- **[Portal]**: Portföy formuna EİDS Seçenekleri eklendi. Genel Merkez vekili `GET/PUT .../eids` ve `POST .../eids/restart` çağrılarını Reonix P9 sözleşmesine iletir. Listede 30 günlük yetki uyarısı, bitiş tarihi ve yetki işareti görünür. Resmi EİDS, TKGM veya UAVT sorgusu yoktur; faz 2 uygulanmadı. #3030
+
+- **[Bugfix]**: İsteğe bağlı portföy alanı temizlenince boş değer kaydolur. Koşul kapanınca üst alanın güncel değeri gider; kayıtlı değerle aynıysa istek atılmaz ve «Değişiklik yok» denir. #3027
+- **[Portal]**: «Sözleşmesiz» süzgeci `contract_type=none` olarak sunucuya gider. HQ danışman seçici tüm sayfaları yükler. Portföyler yazma yetkisi `is_admin` veya `franchise_admin` içindir. Ülke süzgeci kaldırıldı. #3027
+- **[Portal]**: REOS portföy araçları mevcut Portföyler ve Portföylerim ekranlarının sekmelerine alındı. Panellerin süzgeçleri birbirine karışmaz; Excel, harita, sözleşme ve güncel olmayan liste telefon ve salt okur kullanımda düzeltildi. İsteğe bağlı alan başlığı «Ek bilgiler (isteğe bağlı)». #3027
+- **[Portal]**: Portföy formunda aktif aşamada zorunlu olmayan kategori özellikleri «Ek Özellikler» altında düzenlenir. Tarih alanları tarih seçicidir; alt kategori üst kategorinin özelliklerini de gösterir. Yayın zorunluluğu değişmez. #3027
+- **[Bugfix]**: HQ REOS çağrılarının tamamı portal anahtarını ve oturum tokenini gönderir; Reonix 403/404/409/422 gövdesi (Türkçe mesaj dahil) aynen döner. Ulaşılamayan veya 5xx yanıt 422 olur. #3027
+- **[Portal]**: Genel Merkez ve ofis portalına REOS portföy araçları eklendi: detaylı liste, harita, sözleşmeler, güncel olmayan ve pasife çekilen ilanlar, Excel içe aktarma ve güncelleme uyarısı. HQ istekleri `portal/hq/reos` üzerinden Reonix sözleşmesine vekil olur. #3027
+
+- **[Portal]**: Görüşme listesi satırdaki kişi ve portföy adını kullanır. Excel içe aktarma şablonu tarayıcıda indirilir. Ofis aktivitesi kategorisi aktivite türü listesinden seçilir. Ofis yolu `activities`, `meetings` ve `tasks` uçlarına izin verir.
+- **[Portal]**: Danışmanlar ekranı Ekip Yönetimi ile birleşti. Menüde tek madde kalır; Kullanıcılar, Toplu Portföy Aktarımı, Ünvan Yönetimi ve Roller kendi adreslerine gider. Eski `/portal/desk/danismanlar` kalıcı olarak Kullanıcılar sekmesine döner. #3024
+- **[Bugfix]**: Ofise Döndür onayı sayfa gövdesinde açılır. Kartın filtre ve yükseliş animasyonu sabit pencereyi görünümün dışına itmez. #3025
+- **[Bugfix]**: Popup görseli kayıtta depolama yolunu, önizlemede görsel adresini kullanır. İçerik Sayfaları, Website Yönetimi içinde ikinci masa kabuğu açmaz. Haber türü Türkçe görünür ve yayın saati İstanbul saatine göre yazılır. #3026
+- **[Portal]**: Popup dilleri ve hazır hedefler, yorum/başarı/ekip/haber düzenleme, GM dosya rol notu, kariyer ve ekspertiz form iletileri ve ofis menüsünde GM dosyalarının Çalışma grubuna alınması. #3026
+- **[Portal]**: Website Yönetimi popup önizlemesi, gruplu sekmeler, slider yayını, hata metinleri, site iletişim/footer/yasal bağlantısı, ofis dosya listesi ve boş blokların yerleşik içerikle doldurulması güncellendi. #3026
+- **[Portal]**: Website Yönetimi masası, public site CMS yedeği, panel popup, GM dosyaları ve kariyer/ekspertiz formları eklendi. Reonix okunamazsa site yerleşik içeriğini gösterir. #3026
+- **[Portal]**: Başvurular tek menüdür. Franchise Müşterileri `/portal/desk/basvurular`, Danışman başvuruları `/portal/desk/basvurular/danisman-basvurulari` adresindedir. Eski `/portal/desk/adaylar` adresi kalıcı olarak yeni adrese gider. Ofise Döndür isteğe bağlı paket seçer. #3025
+- **[Bugfix]**: Genel Merkez bildirim zili 1024px ve üzerinde sayfanın sağ üstünde durur. Dar ekranda aynı tek zil araç çubuğunda kalır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
+- **[Portal]**: Genel Merkez masasının araç çubuğunda bildirim zili vardır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
+- **[Bugfix]**: Mobil gelen kutusu ve yorum ret penceresi sayfa gövdesinde açılır. Masaüstünde ret paneli satırın altında tam genişliktedir. Aday listesinde başvuru durumu kolonu ve filtresi yoktur; olay satırı kalır. Görüşme ve hatırlatma metni olayın `to` ve `note` alanındandır. Eski eğitim değeri listeden seçilemez. Yeni adayda doğum tarihi ve geliş kaynağı detayı isteğe bağlıdır. Bülten sözleşmesi Reonix hız sınırını ve aynı e-postanın `200` cevabını yazar. #3025
+- **[Portal]**: Genel Merkez masasına Finans eklendi: ofis faturaları, cari ekstre, banka hesapları, çek ve senet. Bölüm Aidat ile aynı `canWrite` kapısındadır; ağ okuyucusu yazamaz. Fatura ödemesi mevcut aidat tahsilatına (EFT/havale) gider; tutar fatura kalanı ile cari açık borcun küçüğüdür, açık borç yoksa kayıt kapalıdır. Tahsilattan sonra fatura listesi ve cari satırı yenilenir. Ofis faturalama ekranı aktif IBAN ve yazdırılabilir cari ekstre gösterir. #3023
+- **[UI]**: Excel aktarım önizlemesi hata nedenini (alan ve ileti) ve 50 satırın ötesindeki hataları gösterir. Aynı dosya yeniden seçilebilir; indirme hatası bildirilir. Müşteri ve aktarım danışmanı ile marka talebi ofisi adlı seçicidir. HQ talep kartında serbest not yoktur. #3031
+- **[Bugfix]**: Müşteri listesinde «Eklenme» Europe/Istanbul saatine göre gg.aa.yyyy gösterilir. Aktarım ipucu doğum tarihi, tutar ayracı ve CSV kodlamasını söyler. #3030
+- **[Portal]**: Ofiste müşteri arama ve filtre, aşama ve puan, Excel içe/dışa aktarma (önizleme, hata raporu, geri al) ve müşteri raporu eklendi. Talebe amaç, ROI, evcil hayvan ve bina yaşı eklendi. Genel Merkezde «Marka Talepleri» listelenir; yeni talep açılmaz. #3030
 - **[Bugfix]**: Ödül başlığı vekilde dil dizisi olarak Reonix'e gider. Merkez danışman seçicisi ofis ekibi yerine masa danışman listesini okur. #3034
 - **[Bugfix]**: Hakediş paneli `per_page=100` ister ve `meta.total` tükenene kadar sayfaları okur; ilk sayfadan sonraki kayıtlar da listelenir ve silinebilir. #3034
 - **[Portal]**: Masa hakediş listesi `GET desk/awards/{id}/grants` ile okunur. Excel aktarımı başarısız yanıtta gövde mesajını gösterir. #3034
 - **[Portal]**: Eğitim başvurusu oluşunca Reonix `content/trainings/{external_id}/applications` ucuna iletilir. Reonix hatası yerel kaydı bozmaz. `franchise_staff` Eğitim/Seminer, Ödüller ve Kulüpler bölümlerini okur; yazma düğmeleri gizlenir. #3034
 - **[Portal]**: Genel Merkez masasına Eğitim/Seminer, Ödüller ve Kulüpler bölümleri eklendi. Kayıtlar Reonix `desk` uçlarına vekil ile gider; ofis portalı «Eğitim ve Ödüllerim» yalnız kendi eğitim, ödül ve kulüp kayıtlarını okur. #3031
+
+## [2026-12-02]
+
+- **[Portal]**: Genel Merkez masasına Ekip Yönetimi ve Ofis/Bölge Yönetimi eklendi. Ofis kartında telefon dahil profil alanları yerinde düzenlenir. Kullanıcı pasife alma, portföy devri, MYK belgesi ve bölge bağlantısı StartKey üzerinden Reonix’e gider. #3024
+- **[Bugfix]**: Toplu portföy aktarımı ofis üyelerini 50 kayıtlık sayfalarla yükler. Son ofis sahibinin çıkarılamaması Reonix cümlesiyle gösterilir. Ekip, bölge ve ofis profili düğmeleri en az 44px dokunma alanına çıkar. #3024
+- **[Bugfix]**: Son ofis sahibi Düzenle ekranında hem uyarıda hem Yetkisi altında görünür. Pasife alma ve arşive göndermede aynı cümle yalnız alan notunda durur. #3024
+- **[Portal]**: Toplu Portföy Aktarımı varsayılan olarak tüm portföyleri taşır; listeden tek tek veya seçili portföyler de aktarılabilir. #3024
+- **[Bugfix]**: Form iletimi ziyaretçi adresini `client_ip` olarak gönderir. Reonix `429` cevabı aynı durum ve Türkçe mesajla döner; yerel kayıt yazılmaz. Kariyer ve ekspertiz hata metni, istekte dil yoksa uygulama dilinden bağımsız Türkçedir. #3025
+- **[Portal]**: İletişim, bülten, eğitim, kariyer ve ekspertiz gönderimleri yerel satır yazmadan Reonix'e iletilir. Eğitim ve geliş kaynağı seçenekleri `hq/p4/options` ucundan gelir. Hatırlatma alanına panel bildirimi notu eklendi. #3025
+- **[Portal]**: Gelen kutusu kopyası portal anahtarıyla `integrations/portal` uçlarına gider; ziyaretçi adresi `client_ip` olur ve ağ kimliği gönderilmez. Satış uzmanı atanabilir listeden seçilir. Kariyer ve ekspertiz rozetleri kutu sayaçlarındandır. Ad, e-posta ve telefon ayrı filtrelenir. #3025
+- **[Portal]**: Genel Merkez masasına Gelen Kutusu, Franchise Müşterileri ve Danışman Müşteri Yorumları eklendi. İletişim, bülten ve eğitim formları yerel kaydı tutup portala iletir. Kariyer ve ekspertiz için public API eklendi. #3025
+- **[Portal]**: Rapor yüzdesi kesir olarak gösterilir (`0.15` → %15) ve Excel `0.00%` kullanır. Kapama, portföy, talep, müşteri, ödeme ve ciro filtreleri Reonix’in kabul ettiği değerlerle seçilir. #3022
+- **[Portal]**: Genel Merkez masasına «Raporlar» eklendi: dokuz rapor, kalıcı filtre, toplam şeridi ve aynı filtreyle Excel. Ofis kapama listesi tarih ve durumla süzülür; Excel formül metni tek tırnakla etkisizleştirilir. #3022
 
 
 ## [2026-12-01]

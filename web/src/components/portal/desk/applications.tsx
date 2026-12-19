@@ -1,10 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 
+import { ErrorNote } from "@/components/portal/common/ErrorNote";
+import { ExportButton } from "@/components/portal/common/ExportButton";
+import { ApplicantsScreen } from "@/components/portal/desk/p4/ApplicantsScreen";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { useToast } from "@/components/portal/shell";
-import { countPendingStatus } from "@/lib/desk-routes";
+import { BASVURULAR_CONSULTANT_TAB } from "@/lib/desk-registry";
+import { countPendingStatus, deskNamedTabPath, deskPath } from "@/lib/desk-routes";
+import type { Locale } from "@/lib/locales";
+import { withLang } from "@/lib/portal-ux";
 
 type Application = {
   id: number;
@@ -24,70 +31,89 @@ type ConsultantRow = {
   office_name: string | null;
   position: number;
   status: string;
+  ip?: string | null;
+  read_at?: string | null;
 };
 
 type PackageOption = { code: string; name: string };
 
-export function DeskApplications({ canWrite, showPackage = false }: { canWrite: boolean; showPackage?: boolean }) {
-  const [applications, setApplications] = useState<Application[] | null>(null);
-  const [consultants, setConsultants] = useState<ConsultantRow[] | null>(null);
-  const [packages, setPackages] = useState<PackageOption[]>([]);
-  const toast = useToast();
-
-  useEffect(() => {
-    portalGet<Application[]>("/api/v1/portal/applications").then(setApplications);
-    portalGet<ConsultantRow[]>("/api/v1/portal/consultant-applications").then(setConsultants);
-    portalGet<PackageOption[]>("/api/v1/portal/packages").then(setPackages);
-  }, []);
-
+export function BasvurularScreen({
+  applicationId,
+  namedTab,
+  canWrite,
+  showPackage,
+  lang,
+}: {
+  applicationId: string | null;
+  namedTab: string | null;
+  canWrite: boolean;
+  showPackage: boolean;
+  lang: Locale;
+}) {
+  const consultant = namedTab === BASVURULAR_CONSULTANT_TAB;
+  const detailDenied = !canWrite && applicationId != null;
+  const showConsultant = !detailDenied && (!canWrite || consultant);
+  const showFranchise = canWrite && !consultant;
+  const current = consultant || (!canWrite && !detailDenied) ? "consultant" : "franchise";
   return (
     <>
-      <section className="glass-card" data-screen="desk-applications">
-        <h2>Ofis başvuruları</h2>
-        {applications === null ? <Skeleton /> : applications.length === 0 ? <EmptyState /> : null}
-        {(applications ?? []).map((row) => (
-          <form
-            key={row.id}
-            className="glass-item"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!canWrite) {
-                toast("Bu işlem için yetkiniz yok.", "error");
-                return;
-              }
-              const form = new FormData(event.currentTarget);
-              portalSend(`/api/v1/portal/applications/${row.id}/open-office`, {
-                office_name: form.get("office_name"),
-                package: form.get("package") || null,
-              }).then((body) => toast(body.message || "Ofis açıldı."));
-            }}
-          >
-            <p>
-              <strong>{row.applicant_name}</strong>
-              <span className="glass-muted"> · {row.city} / {row.district}</span>
-            </p>
-            <span className="glass-pill">{row.status}</span>
-            {canWrite ? (
-              <div className="glass-fields">
-                <input name="office_name" placeholder="Ofis adı" required />
-                <select name="package" defaultValue="">
-                  <option value="">Varsayılan paket</option>
-                  {packages.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-                <button className="glass-btn-lite" type="submit">
-                  Ofis aç
-                </button>
-              </div>
-            ) : null}
-          </form>
-        ))}
-      </section>
+      <nav className="desk-office-tabs" aria-label="Başvurular">
+        {canWrite ? (
+          <Link className="desk-office-tab" href={withLang(deskPath("basvurular"), lang)} aria-current={current === "franchise" ? "page" : undefined}>
+            Franchise Müşterileri
+          </Link>
+        ) : null}
+        <Link
+          className="desk-office-tab"
+          href={withLang(deskNamedTabPath("basvurular", BASVURULAR_CONSULTANT_TAB), lang)}
+          aria-current={current === "consultant" ? "page" : undefined}
+        >
+          Danışman başvuruları
+        </Link>
+      </nav>
+      {showFranchise ? <ApplicantsScreen applicationId={applicationId} canWrite={canWrite} lang={lang} /> : null}
+      {showConsultant ? <ConsultantApplications canWrite={canWrite} /> : null}
+      {detailDenied ? (
+        <section className="glass-card">
+          <p>Bu işlem için yetkiniz yok.</p>
+        </section>
+      ) : null}
+      {showPackage && canWrite ? <DeskPackageForm /> : null}
+    </>
+  );
+}
+
+function ConsultantApplications({ canWrite }: { canWrite: boolean }) {
+  const [consultants, setConsultants] = useState<ConsultantRow[] | null>(null);
+  const [consultantError, setConsultantError] = useState("");
+  const toast = useToast();
+
+  const loadConsultants = useCallback(() => {
+    const url = canWrite ? "/api/v1/portal/p4/hq/consultant-applications?per_page=100" : "/api/v1/portal/consultant-applications";
+    fetch(url, { credentials: "include", headers: { Accept: "application/json" } })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => ({}))) as { data?: ConsultantRow[]; message?: string };
+        if (!response.ok) {
+          setConsultantError(body.message || "Danışman başvuruları alınamadı.");
+          setConsultants([]);
+          return;
+        }
+        setConsultantError("");
+        setConsultants(Array.isArray(body.data) ? body.data : []);
+      })
+      .catch(() => setConsultantError("Danışman başvuruları alınamadı."));
+  }, [canWrite]);
+
+  useEffect(() => {
+    loadConsultants();
+  }, [loadConsultants]);
+
+  return (
       <section className="glass-card" id="danisman" data-screen="desk-consultants">
         <h2>Danışman başvuruları</h2>
+        {canWrite && consultants && consultants.length === 0 ? <p className="glass-muted">Dışa aktarılacak kayıt yok.</p> : null}
+        {canWrite && consultants && consultants.length > 0 ? <ExportButton report="danisman-basvurulari" href="/api/v1/portal/p4/hq/consultant-applications/export" /> : null}
+        {consultantError ? <ErrorNote message={consultantError} onRetry={loadConsultants} /> : null}
         {consultants === null ? <Skeleton /> : consultants.length === 0 ? <EmptyState /> : null}
         {(consultants ?? []).map((row) => (
           <div key={row.id} className="glass-item">
@@ -96,6 +122,20 @@ export function DeskApplications({ canWrite, showPackage = false }: { canWrite: 
               <span className="glass-muted"> · {row.office_name} · {positionLabel(row.position)}</span>
             </p>
             <span className="glass-pill">{row.status}</span>
+            {canWrite ? <span className="glass-pill">{row.read_at ? "Okundu" : "Okunmadı"}</span> : null}
+            {canWrite ? <span className="glass-muted">IP {row.ip || "—"}</span> : null}
+            {canWrite ? (
+              <button
+                className="glass-btn-lite"
+                type="button"
+                onClick={() => {
+                  const action = row.read_at ? "unread" : "read";
+                  portalSend(`/api/v1/portal/p4/hq/consultant-applications/${row.id}/${action}`, {}).then(() => loadConsultants());
+                }}
+              >
+                {row.read_at ? "Okunmadı yap" : "Okundu işaretle"}
+              </button>
+            ) : null}
             {canWrite && row.status === "new" ? (
               <button
                 className="glass-btn-lite"
@@ -112,9 +152,16 @@ export function DeskApplications({ canWrite, showPackage = false }: { canWrite: 
           </div>
         ))}
       </section>
-      {showPackage && canWrite ? <PackageForm packages={packages} onDone={toast} /> : null}
-    </>
   );
+}
+
+function DeskPackageForm() {
+  const [packages, setPackages] = useState<PackageOption[]>([]);
+  const toast = useToast();
+  useEffect(() => {
+    portalGet<PackageOption[]>("/api/v1/portal/packages").then(setPackages);
+  }, []);
+  return <PackageForm packages={packages} onDone={toast} />;
 }
 
 export async function loadApplicationCounts(): Promise<{ officeApplications: number; consultantApplications: number }> {

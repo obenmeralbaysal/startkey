@@ -18,7 +18,7 @@ Vekil kapısı süper admin (`is_admin`) ve `franchise_admin` yazmasına izin ve
 
 ## Public form
 
-`TrainingApplication` satırı oluşunca `TrainingApplication::created` kancası Reonix `POST /api/v1/integrations/portal/content/trainings/{external_id}/applications` yoluna `first_name`, `last_name`, `email` ve `phone` gönderir. Kapasite denetlenmez. Reonix 404, 5xx veya bağlantı hatası yerel başvuruyu değiştirmez; log yalnız başvuru kimliği ve `external_id` tutar. `base_url` veya `portal_key` boşsa çağrı yapılmaz. Public controller ve site/CMS dosyaları değişmedi. Kanca, public form ile gelen kutusu dahil her yeni satırı kapsar.
+Public eğitim başvurusu yerel satır yazmadan gelen kutusuna iletilir. Gelen kutusu iletimi başarılı olunca public controller `TrainingParticipantForwarder` ile Reonix `POST /api/v1/integrations/portal/content/trainings/{external_id}/applications` yoluna `first_name`, `last_name`, `email` ve `phone` gönderir. Kapasite denetlenmez. Reonix 404, 5xx veya bağlantı hatası public yanıtı değiştirmez; log yalnız `external_id` ve durum tutar. `base_url` veya `portal_key` boşsa çağrı yapılmaz. StartKey yerel başvuru satırı tutmaz.
 
 ## P10 seçiciler ve birleştirme sırası
 

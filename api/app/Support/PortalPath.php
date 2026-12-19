@@ -18,6 +18,7 @@ final class PortalPath
 
     /** @var list<string> */
     private const ALLOWED = [
+        'activities',
         'activity-types',
         'addon',
         'agreements',
@@ -56,26 +57,38 @@ final class PortalPath
         'matchmaking-weights',
         'matches',
         'me',
+        'meetings',
         'neighborhoods',
         'network/announcements',
         'notifications',
         'office',
+        'office/permission-overrides',
         'office-addons',
         'office-settings',
         'offices',
         'portfolio-attributes',
         'portfolio-definitions',
+        'portfolio-extras',
         'portfolios',
         'profile',
         'reports',
         'roles',
         'settings',
+        'tasks',
         'team',
         'visits',
         'whatsapp',
         'my/trainings',
         'my/awards',
         'my/clubs',
+        'portal-channels',
+        'portal-publications',
+        'bulk-notifications',
+        'conversations',
+        'messaging',
+        'outbound-emails',
+        'email-settings',
+        'notification-preferences',
     ];
 
     public static function office(string $path): ?string
@@ -100,6 +113,30 @@ final class PortalPath
         }
 
         return null;
+    }
+
+    /** Message text and SMTP passwords must not be written to logs. */
+    public static function quiet(string $path): bool
+    {
+        $path = self::clean($path);
+        if ($path === null) {
+            return false;
+        }
+        foreach ([
+            'notifications',
+            'bulk-notifications',
+            'conversations',
+            'messaging',
+            'outbound-emails',
+            'email-settings',
+            'notification-preferences',
+        ] as $prefix) {
+            if ($path === $prefix || str_starts_with($path, $prefix.'/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function customer(string $path): ?string

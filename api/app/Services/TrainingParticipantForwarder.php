@@ -2,34 +2,31 @@
 
 namespace App\Services;
 
-use App\Models\TrainingApplication;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Forwards a public training application to the Reonix participant endpoint.
+ * Nothing is stored locally; a Reonix failure is logged and does not change the public response.
+ */
 class TrainingParticipantForwarder
 {
-    public function forward(TrainingApplication $application): void
+    public function forward(int $externalId, string $firstName, string $lastName, string $email, string $phone): void
     {
         if ((string) config('reonix.base_url') === '' || (string) config('reonix.portal_key') === '') {
             return;
         }
 
-        $application->loadMissing('training');
-        $externalId = $application->training?->external_id;
-        if ($externalId === null || $externalId === '') {
-            return;
-        }
-
         try {
             app(ReonixClient::class)->post('content/trainings/'.$externalId.'/applications', [
-                'first_name' => $application->first_name,
-                'last_name' => $application->last_name,
-                'email' => $application->email,
-                'phone' => $application->phone,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'email' => $email,
+                'phone' => $phone,
             ]);
-        } catch (ReonixException) {
+        } catch (ReonixException $exception) {
             Log::warning('Training application was not forwarded.', [
-                'training_application_id' => $application->id,
                 'external_id' => $externalId,
+                'status' => $exception->getCode(),
             ]);
         }
     }

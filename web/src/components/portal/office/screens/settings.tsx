@@ -14,7 +14,9 @@ import { OfficeError, isRecord, officeCall, rows, text, type OfficeRecord } from
 import { OfficeHqRequests } from "@/components/portal/office/hq-inbox";
 import { OfficeSettingsForm } from "@/components/portal/office/office-settings-form";
 import { BadgeForm, BillingForm, CommissionForm, MatchmakingForm, SubscriptionForm } from "@/components/portal/office/screens/collaborations";
+import { OfficePermissionSettings } from "@/components/portal/office/permission-settings";
 import { TeamSettings } from "@/components/portal/office/team-settings";
+import { PortalAccounts } from "@/components/portal/p8/PortalAccounts";
 import { PageFrame, PasswordInput, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Form, SimpleList, useData } from "@/components/portal/office/work-shared";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
@@ -51,6 +53,7 @@ export function Settings({ parts }: { parts: string[] }) {
   if (page === "notifications") return <SimpleList title="Bildirimler" path="notifications" />;
   if (page === "duty") return <DutyForm />;
   if (page === "team") return <TeamSettings />;
+  if (page === "permissions") return <OfficePermissionSettings />;
   if (page === "requests") return <OfficeHqRequests />;
   if (page === "office") return <OfficeSettingsForm />;
   if (page === "matchmaking") return <MatchmakingForm />;
@@ -159,6 +162,7 @@ export function Integrations() {
           <Link key={slug} className="ux-card" href={withLang(href, locale)} data-settings={slug}>{label}</Link>
         ))}
       </div>
+      <PortalAccounts />
     </PageFrame>
   );
 }

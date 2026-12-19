@@ -1,4 +1,6 @@
 export type DemandType = "" | "sale" | "rent";
+export type DemandPurpose = "" | "yatirim" | "kullanim";
+export type DemandPets = "" | "farketmez" | "evet" | "hayir";
 
 export type DemandLocation = {
   city_id: number | null;
@@ -36,6 +38,10 @@ export type DemandDraft = {
   price_is_deal_breaker: boolean;
   size_is_deal_breaker: boolean;
   duration_days: number | null;
+  purpose: DemandPurpose;
+  roi_years: number | null;
+  pets: DemandPets;
+  max_building_age: number | "10+" | null;
   notes: string;
   match_network: boolean;
   attributes: DemandAttributeValue[];
@@ -46,6 +52,53 @@ export const DEFAULT_TOLERANCE_PERCENT = 10;
 
 export function emptyLocation(): DemandLocation {
   return { city_id: null, district_id: null, neighborhood_id: null, complex_id: null };
+}
+
+export function demandLocationKey(row: DemandLocation): string {
+  return [row.city_id ?? 0, row.district_id ?? 0, row.neighborhood_id ?? 0, row.complex_id ?? 0].join(":");
+}
+
+/** One row per selected neighborhood. An empty selection stores the city or district row. */
+export function appendDemandLocations(
+  existing: readonly DemandLocation[],
+  cityId: number | null,
+  districtId: number | null,
+  neighborhoodIds: readonly number[],
+): DemandLocation[] {
+  const city = positiveId(cityId);
+  const district = positiveId(districtId);
+  const neighborhoods = uniquePositive(neighborhoodIds);
+  if (neighborhoodIds.length > 0 && neighborhoods.length === 0) return [...existing];
+  const rows = neighborhoods.length > 0
+    ? neighborhoods.map((neighborhoodId) => locationRow(city, district, neighborhoodId))
+    : (city != null || district != null ? [locationRow(city, district, null)] : []);
+  return mergeLocations(existing, rows);
+}
+
+/** District-wide row: city + district, neighborhood_id null. */
+export function appendWholeDistrict(
+  existing: readonly DemandLocation[],
+  cityId: number | null,
+  districtId: number | null,
+): DemandLocation[] {
+  if (positiveId(districtId) == null) return [...existing];
+  return appendDemandLocations(existing, cityId, districtId, []);
+}
+
+export function removeDemandLocation(existing: readonly DemandLocation[], index: number): DemandLocation[] {
+  if (!Number.isInteger(index) || index < 0 || index >= existing.length) return [...existing];
+  return existing.filter((_, itemIndex) => itemIndex !== index);
+}
+
+export function formatDemandLocationLabel(parts: {
+  city: string;
+  district: string;
+  neighborhood: string;
+  wholeDistrict: boolean;
+}): string {
+  const text = [parts.city, parts.district, parts.neighborhood].map((part) => part.trim()).filter(Boolean).join(" / ");
+  if (!parts.wholeDistrict) return text;
+  return text ? `${text} (tüm ilçe)` : "(tüm ilçe)";
 }
 
 export function emptyDemandDraft(matchNetwork = false): DemandDraft {
@@ -63,6 +116,10 @@ export function emptyDemandDraft(matchNetwork = false): DemandDraft {
     price_is_deal_breaker: false,
     size_is_deal_breaker: false,
     duration_days: DEFAULT_DEMAND_DURATION_DAYS,
+    purpose: "",
+    roi_years: null,
+    pets: "",
+    max_building_age: null,
     notes: "",
     match_network: matchNetwork,
     attributes: [],
@@ -120,6 +177,12 @@ export function demandPayload(draft: DemandDraft): Record<string, unknown> {
   if (draft.price_is_deal_breaker) body.price_is_deal_breaker = true;
   if (draft.size_is_deal_breaker) body.size_is_deal_breaker = true;
   assignInteger(body, "duration_days", draft.duration_days);
+  if (draft.purpose === "yatirim" || draft.purpose === "kullanim") body.purpose = draft.purpose;
+  if (draft.roi_years != null && draft.roi_years >= 1 && draft.roi_years <= 50) body.roi_years = Math.round(draft.roi_years);
+  if (draft.pets === "farketmez" || draft.pets === "evet" || draft.pets === "hayir") body.pets = draft.pets;
+  if (typeof draft.max_building_age === "number" && draft.max_building_age >= 1 && draft.max_building_age <= 10) {
+    body.max_building_age = Math.round(draft.max_building_age);
+  }
   if (draft.notes.trim()) body.notes = draft.notes.trim();
   const attributes = draft.attributes.filter(attributeFilled).map((row) => ({
     definition_id: row.definition_id,
@@ -130,6 +193,73 @@ export function demandPayload(draft: DemandDraft): Record<string, unknown> {
   }));
   if (attributes.length > 0) body.attributes = attributes;
   return body;
+}
+
+const IDEMPOTENCY_KEY_MAX = 64;
+export const DEMAND_SAVE_HOLD_MS = 3000;
+const DEMAND_MAYBE_SAVED = " Talep kaydedilmiş olabilir, listeyi kontrol edin.";
+
+export type DemandSaveFailure = {
+  status: number;
+  network: boolean;
+  json: boolean;
+  /** Sunucu/proxy mesajı; proxy Reonix'e ulaşamayınca 422 ile kendi genel mesajını döner. */
+  message?: string;
+};
+
+const PROXY_UNAVAILABLE = [
+  "işlem şu anda tamamlanamadı",
+  "the request could not be completed",
+  "der vorgang konnte nicht abgeschlossen werden",
+];
+
+function isProxyUnavailable(failure: DemandSaveFailure): boolean {
+  const text = (failure.message ?? "").toLocaleLowerCase("tr-TR");
+  return PROXY_UNAVAILABLE.some((needle) => text.includes(needle));
+}
+
+/** JSON body field. The office proxy forwards the body and does not forward request headers. */
+export function withIdempotencyKey(body: Record<string, unknown>, key: string): Record<string, unknown> {
+  const idempotencyKey = key.trim().slice(0, IDEMPOTENCY_KEY_MAX);
+  if (!idempotencyKey) return { ...body };
+  return { ...body, idempotency_key: idempotencyKey };
+}
+
+export function createIdempotencyKey(read: () => string = readCryptoUuid): string {
+  try {
+    const value = read();
+    if (typeof value === "string" && value.trim()) return value.trim().slice(0, IDEMPOTENCY_KEY_MAX);
+  } catch {
+    // randomUUID is missing or failed; the fallback stays within the same 64-character limit.
+  }
+  return fallbackIdempotencyKey();
+}
+
+/** 422 validation opens the button immediately. Transport and server failures hold the submit lock. */
+export function demandSaveIsValidation(failure: DemandSaveFailure): boolean {
+  return !failure.network && failure.json && failure.status === 422 && !isProxyUnavailable(failure);
+}
+
+export function demandSaveIsUncertain(failure: DemandSaveFailure): boolean {
+  if (demandSaveIsValidation(failure)) return false;
+  if (failure.status === 422 && isProxyUnavailable(failure)) return true;
+  if (failure.network || !failure.json) return true;
+  if (failure.status === 0 || failure.status === 408 || failure.status === 429 || failure.status >= 500) return true;
+  if (failure.status >= 400 && failure.status < 500) return false;
+  return true;
+}
+
+export function demandSaveHoldMs(failure: DemandSaveFailure): number {
+  return demandSaveIsUncertain(failure) ? DEMAND_SAVE_HOLD_MS : 0;
+}
+
+export function shouldRotateIdempotencyKey(failure: DemandSaveFailure): boolean {
+  return demandSaveIsValidation(failure);
+}
+
+export function demandSaveFailureMessage(serverMessage: string, uncertain: boolean): string {
+  const base = serverMessage.trim() || "Talep kaydedilemedi.";
+  return uncertain ? `${base}${DEMAND_MAYBE_SAVED}` : base;
 }
 
 export function applyDemandVoiceDraft(draft: DemandDraft, resolved: unknown): DemandDraft {
@@ -153,6 +283,16 @@ export function applyDemandVoiceDraft(draft: DemandDraft, resolved: unknown): De
   if (maxSize != null) next.max_size = maxSize;
   const duration = asNumber(resolved.duration_days);
   if (duration != null) next.duration_days = Math.round(duration);
+  if (resolved.purpose === "yatirim" || resolved.purpose === "kullanim") next.purpose = resolved.purpose;
+  const roi = asNumber(resolved.roi_years);
+  if (roi != null) next.roi_years = Math.round(roi);
+  if (resolved.pets === "farketmez" || resolved.pets === "evet" || resolved.pets === "hayir") next.pets = resolved.pets;
+  if (resolved.max_building_age === "10+") next.max_building_age = "10+";
+  else if (resolved.max_building_age === null) next.max_building_age = null;
+  else {
+    const age = asNumber(resolved.max_building_age);
+    if (age != null) next.max_building_age = Math.round(age);
+  }
   if (typeof resolved.notes === "string" && resolved.notes.trim()) next.notes = resolved.notes;
   if (typeof resolved.match_network === "boolean") next.match_network = resolved.match_network;
   const attributes = attributesFrom(resolved.attributes);
@@ -191,6 +331,62 @@ function choiceOptions(row: Record<string, unknown>): string[] {
     }
     return [];
   });
+}
+
+function locationRow(cityId: number | null, districtId: number | null, neighborhoodId: number | null): DemandLocation {
+  return { city_id: cityId, district_id: districtId, neighborhood_id: neighborhoodId, complex_id: null };
+}
+
+function mergeLocations(existing: readonly DemandLocation[], rows: DemandLocation[]): DemandLocation[] {
+  if (rows.length === 0) return [...existing];
+  const seen = new Set(existing.map(demandLocationKey));
+  const next = [...existing];
+  let added = false;
+  for (const row of rows) {
+    const key = demandLocationKey(row);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    next.push(row);
+    added = true;
+  }
+  return added ? next : [...existing];
+}
+
+function uniquePositive(values: readonly number[]): number[] {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (const value of values) {
+    if (!Number.isInteger(value) || value <= 0 || seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+}
+
+function positiveId(value: number | null): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function readCryptoUuid(): string {
+  const cryptoApi = globalThis.crypto;
+  if (!cryptoApi || typeof cryptoApi.randomUUID !== "function") {
+    throw new Error("missing");
+  }
+  return cryptoApi.randomUUID();
+}
+
+function fallbackIdempotencyKey(): string {
+  const bytes = new Uint8Array(16);
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.getRandomValues === "function") {
+    cryptoApi.getRandomValues(bytes);
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function compactLocation(row: DemandLocation): Record<string, number> | null {
@@ -299,6 +495,50 @@ function textOf(row: Record<string, unknown>, keys: string[]): string {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return "";
+}
+
+export type OfficeDemandFilters = {
+  purpose: string;
+  roi_years: string;
+  pets: string;
+  max_building_age: string;
+};
+
+export const OFFICE_DEMAND_FILTER_DEFAULTS: OfficeDemandFilters = {
+  purpose: "",
+  roi_years: "",
+  pets: "",
+  max_building_age: "",
+};
+
+export function officeDemandQuery(values: OfficeDemandFilters): string {
+  const params = new URLSearchParams();
+  if (values.purpose === "yatirim" || values.purpose === "kullanim") params.set("purpose", values.purpose);
+  if (values.pets === "farketmez" || values.pets === "evet" || values.pets === "hayir") params.set("pets", values.pets);
+  const roi = Number(values.roi_years);
+  if (values.roi_years.trim() !== "" && Number.isInteger(roi) && roi >= 1 && roi <= 50) params.set("roi_years", String(roi));
+  if (values.max_building_age === "10+") params.set("max_building_age", "10+");
+  const age = Number(values.max_building_age);
+  if (values.max_building_age.trim() !== "" && Number.isInteger(age) && age >= 1 && age <= 10) params.set("max_building_age", String(age));
+  const query = params.toString();
+  return query ? `demands?${query}` : "demands";
+}
+
+export function demandChoiceLabel(kind: "purpose" | "pets" | "age", value: unknown): string {
+  if (kind === "purpose") {
+    if (value === "yatirim") return "Yatırım";
+    if (value === "kullanim") return "Kullanım";
+  }
+  if (kind === "pets") {
+    if (value === "farketmez") return "Farketmez";
+    if (value === "evet") return "Evet";
+    if (value === "hayir") return "Hayır";
+  }
+  if (kind === "age") {
+    const age = typeof value === "number" ? value : Number(value);
+    if (Number.isInteger(age) && age >= 1 && age <= 10) return String(age);
+  }
+  return "—";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
