@@ -14,12 +14,15 @@ export class OfficeError extends Error {
   status: number;
   fields: FieldErrors;
 
-  constructor(message: string, labels: string[] = [], kinds: string[] = [], status = 0, fields: FieldErrors = {}) {
+  json: boolean;
+
+  constructor(message: string, labels: string[] = [], kinds: string[] = [], status = 0, fields: FieldErrors = {}, json = true) {
     super(message);
     this.labels = labels;
     this.kinds = kinds;
     this.status = status;
     this.fields = fields;
+    this.json = json;
   }
 }
 
@@ -75,13 +78,25 @@ export async function officeCall(
     headers,
     body,
   });
-  const payload = (await response.json().catch(() => ({}))) as OfficeRecord;
+  let parsed = true;
+  const payload = (await response.json().catch(() => {
+    parsed = false;
+    return {};
+  })) as OfficeRecord;
   if (!response.ok) {
     if (isPortalLimitRequest(path) && emptyLimitPayload(response.status)) {
       return { data: [] };
     }
-    const fields = fieldErrors(payload);
-    throw new OfficeError(errorText(payload), missingLabels(payload), missingKinds(payload), response.status, fields);
+    const record = isRecord(payload) ? payload : {};
+    const fields = fieldErrors(record);
+    throw new OfficeError(
+      errorText(record),
+      missingLabels(record),
+      missingKinds(record),
+      response.status,
+      fields,
+      parsed && isRecord(payload),
+    );
   }
   if (cacheable) {
     const entry = { at: Date.now(), body: payload };
@@ -210,4 +225,18 @@ export function text(row: OfficeRecord, keys: string[]): string {
     }
   }
   return String(row.id ?? "");
+}
+
+export type AdvisorOption = { id: number; name: string };
+
+export function advisorsFromTeam(payload: unknown): AdvisorOption[] {
+  return rows(payload).flatMap((row) => {
+    const id = Number(row.id ?? row.user_id ?? 0);
+    if (!id) return [];
+    const first = typeof row.first_name === "string" ? row.first_name.trim() : "";
+    const last = typeof row.last_name === "string" ? row.last_name.trim() : "";
+    const person = `${first} ${last}`.trim();
+    const email = typeof row.email === "string" ? row.email.trim() : "";
+    return [{ id, name: person || email || String(id) }];
+  });
 }

@@ -32,9 +32,19 @@ expect(PortalPath::office('notification-preferences') === 'notification-preferen
 expect(PortalPath::quiet('conversations/3/messages') === true, 'conversation paths stay quiet');
 expect(PortalPath::quiet('email-settings') === true, 'email settings stay quiet');
 expect(PortalPath::quiet('portfolios') === false, 'other paths are not quiet');
+expect(PortalPath::office('portfolios/reos/portfolios/4/eids') === 'portfolios/reos/portfolios/4/eids', 'office eids read and write path is allowed');
+expect(PortalPath::office('portfolios/reos/portfolios/4/eids/restart') === 'portfolios/reos/portfolios/4/eids/restart', 'office eids restart path is allowed');
+expect(PortalPath::office('activities') === 'activities', 'activities is allowed');
+expect(PortalPath::office('meetings') === 'meetings', 'meetings is allowed');
+expect(PortalPath::office('tasks') === 'tasks', 'tasks is allowed');
+expect(PortalPath::office('portfolio-extras') === 'portfolio-extras', 'portfolio-extras is allowed');
+expect(PortalPath::office('portfolio-extras/projects') === 'portfolio-extras/projects', 'portfolio-extras child is allowed');
+expect(PortalPath::office('office/permission-overrides') === 'office/permission-overrides', 'office permission overrides are allowed');
+expect(PortalPath::office('portfolios/5/publish') === 'portfolios/5/publish', 'portfolio publish is allowed');
+expect(PortalPath::office('portfolios/5/unpublish') === 'portfolios/5/unpublish', 'portfolio unpublish is allowed');
 
 if ($fail > 0) {
     fwrite(STDERR, "{$fail} assertion(s) failed\n");
     exit(1);
 }
-echo "PortalPath: 19/19\n";
+echo "PortalPath: 29/29\n";

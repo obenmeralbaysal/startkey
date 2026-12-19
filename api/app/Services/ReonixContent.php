@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\MediaPath;
+use Illuminate\Support\Carbon;
 
 /**
  * Reads StartKey news, blog, announcements, trainings and champions from Reonix.
@@ -525,7 +526,7 @@ class ReonixContent
      *
      * @param  array<string, mixed>  $row
      */
-    private function trainingLastDay(array $row): ?\Illuminate\Support\Carbon
+    private function trainingLastDay(array $row): ?Carbon
     {
         $locale = is_array($row['locale'] ?? null) ? $row['locale'] : [];
         $document = is_array($locale['document'] ?? null) ? $locale['document'] : [];
@@ -542,7 +543,7 @@ class ReonixContent
         return null;
     }
 
-    private function lastCalendarDay(mixed $value): ?\Illuminate\Support\Carbon
+    private function lastCalendarDay(mixed $value): ?Carbon
     {
         if (! is_string($value) || trim($value) === '') {
             return null;
@@ -576,20 +577,20 @@ class ReonixContent
         if ($found === []) {
             return null;
         }
-        usort($found, fn (\Illuminate\Support\Carbon $left, \Illuminate\Support\Carbon $right) => $left->getTimestamp() <=> $right->getTimestamp());
+        usort($found, fn (Carbon $left, Carbon $right) => $left->getTimestamp() <=> $right->getTimestamp());
 
         return $found[array_key_last($found)];
     }
 
-    private function calendarDay(int $year, int $month, int $day): ?\Illuminate\Support\Carbon
+    private function calendarDay(int $year, int $month, int $day): ?Carbon
     {
         if (! checkdate($month, $day, $year)) {
             return null;
         }
 
-        $day = \Illuminate\Support\Carbon::create($year, $month, $day, 0, 0, 0, config('app.timezone'));
+        $day = Carbon::create($year, $month, $day, 0, 0, 0, config('app.timezone'));
 
-        return $day instanceof \Illuminate\Support\Carbon ? $day : null;
+        return $day instanceof Carbon ? $day : null;
     }
 
     private function contentImage(mixed $value): string

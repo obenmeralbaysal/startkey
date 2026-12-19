@@ -1,0 +1,10 @@
+/* HQ desktop only. Imported by HqNotificationBell; office chrome is untouched.
+   --ux-navy / --ux-red live on .glass-app-ux, which HQ does not use. */
+.hq-desk-bell {
+  --ux-navy: #002172;
+  --ux-red: #C62A1C;
+  position: fixed;
+  top: 12px;
+  right: max(32px, env(safe-area-inset-right));
+  z-index: 7;
+}

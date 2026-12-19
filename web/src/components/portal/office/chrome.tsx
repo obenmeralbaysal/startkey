@@ -65,7 +65,8 @@ export function UserChip({ first, last, role, locale }: { first: string; last: s
   );
 }
 
-export function NotificationBell() {
+export function NotificationBell({ allHref }: { allHref?: string | null } = {}) {
   const { locale } = useOffice();
-  return <PortalNotificationBell listHref={withLang("/portal/office/eposta#tercihler", locale)} />;
+  const listHref = allHref === undefined ? withLang("/portal/office/eposta#tercihler", locale) : allHref;
+  return <PortalNotificationBell listHref={listHref} />;
 }

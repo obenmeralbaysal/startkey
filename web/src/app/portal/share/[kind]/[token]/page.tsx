@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
-import { errorText, isRecord, publicCall, type OfficeRecord } from "@/components/portal/office/api";
-import { RecordView } from "@/components/portal/office/ui";
+import { errorText, isRecord, OfficeError, publicCall, type OfficeRecord } from "@/components/portal/office/api";
+import { Skeleton } from "@/components/portal/office/ui";
+import { intakeCategoryOptions, intakeDisplayRecord, shareDocumentTitle, shareErrorMessage, shareFieldLabel, shareScalarText } from "@/lib/share-page";
+import { ShareRecordView } from "@/lib/share-record";
 
 export default function SharePage() {
   const params = useParams<{ kind: string; token: string }>();
@@ -16,9 +18,18 @@ export default function SharePage() {
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
 
+  const record = isRecord(data?.data) ? data.data : data;
+
   useEffect(() => {
-    publicCall(path).then(setData).catch((error: Error) => { setFailed(true); setMessage(error.message); });
-  }, [path]);
+    document.title = shareDocumentTitle(kind, data === null && !failed ? undefined : record);
+  }, [kind, data, failed, record]);
+
+  useEffect(() => {
+    publicCall(path).then(setData).catch((error: unknown) => {
+      setFailed(true);
+      setMessage(shareFailure(kind, error));
+    });
+  }, [kind, path]);
 
   async function send(suffix: string, body: unknown) {
     setPending(true);
@@ -28,20 +39,26 @@ export default function SharePage() {
       setMessage(typeof payload.message === "string" ? payload.message : "Kaydedildi.");
     } catch (error) {
       setFailed(true);
-      setMessage(error instanceof Error ? error.message : errorText({}));
+      setMessage(shareFailure(kind, error));
     } finally {
       setPending(false);
     }
   }
 
-  const record = isRecord(data?.data) ? data.data : data;
   return (
     <main className="glass-login">
       <section className="glass-panel glass-share">
         <img className="glass-logo" alt="Logo" src="/portal/img/startkey_logo.png" />
         <h1>{kind === "intake" ? "İlan bilgisi" : kind === "showcase" ? "Vitrin" : "Sunum"}</h1>
         {message ? <p className="glass-notice" data-tone={failed ? "error" : "info"} role="status">{message}</p> : null}
-        <RecordView value={data === null && !failed ? undefined : record} />
+        {data === null && !failed ? <Skeleton /> : (
+          <ShareRecordView
+            value={intakeDisplayRecord(record, kind)}
+            labelFor={shareFieldLabel}
+            omitKeys={["token"]}
+            formatScalar={shareScalarText}
+          />
+        )}
         {kind === "presentation" ? (
           <button className="glass-btn" type="button" disabled={pending} aria-busy={pending} onClick={() => send("/interest", {})}>İlgileniyorum</button>
         ) : null}
@@ -64,9 +81,9 @@ export default function SharePage() {
           }}>
             <select name="category_id" required defaultValue="">
               <option value="">Kategori</option>
-              {Array.isArray(record?.categories) ? record.categories.filter(isRecord).map((item) => (
-                <option key={String(item.id)} value={String(item.id)}>{String(item.name ?? item.id)}</option>
-              )) : null}
+              {intakeCategoryOptions(record?.categories).map((option) => (
+                <option key={option.id} value={option.id}>{option.label}</option>
+              ))}
             </select>
             <textarea name="notes" placeholder="Not" />
             <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>Gönder</button>
@@ -75,4 +92,10 @@ export default function SharePage() {
       </section>
     </main>
   );
+}
+
+function shareFailure(kind: string, error: unknown): string {
+  const status = error instanceof OfficeError ? error.status : 0;
+  const message = error instanceof Error ? error.message : errorText({});
+  return shareErrorMessage(kind, status, message);
 }

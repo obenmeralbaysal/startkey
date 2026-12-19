@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Support\CatalogueListingFilters;
+use App\Support\ConsultantPeople;
 use App\Support\MediaPath;
+use App\Support\PublishBadge;
 use App\Support\WatermarkFlags;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -92,8 +94,18 @@ class ReonixCatalogue
             $places[] = ['city' => $city, 'districts' => array_values(array_unique($districts))];
         }
 
+        $rows = is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [];
+        if ($kind === 'consultants') {
+            // Office profiles can be mixed into the consultant catalogue. This
+            // directory shows people only. Place facets and the office filter stay.
+            $rows = array_values(array_filter(
+                $rows,
+                fn (array $row): bool => ! ConsultantPeople::isOfficeRow($row),
+            ));
+        }
+
         return [
-            'rows' => is_array($rows) ? array_values(array_filter($rows, 'is_array')) : [],
+            'rows' => $rows,
             'places' => $places,
             'offices' => $offices,
         ];
@@ -346,7 +358,7 @@ class ReonixCatalogue
         $agentId = (int) ($agent['id'] ?? 0);
         $description = trim((string) ($row['description'] ?? ''));
 
-        return [
+        $payload = [
             'kind' => 'listing-detail',
             'externalId' => (int) $row['id'],
             'urlPath' => $card['urlPath'],
@@ -402,7 +414,10 @@ class ReonixCatalogue
             'breadcrumb' => ['heading' => $card['title'], 'trail' => []],
             'meta' => ['title' => $card['title']],
             'alternates' => [],
+            'publishBadge' => $card['publishBadge'] ?? null,
         ];
+
+        return PublishBadge::scrub($payload);
     }
 
     /** @param  array<string, mixed>  $row */
@@ -439,7 +454,7 @@ class ReonixCatalogue
     {
         $buckets = ['broker' => [], 'management' => [], 'professional' => []];
         foreach ($consultants as $row) {
-            if (! is_array($row) || ($row['type'] ?? '') === 'office') {
+            if (! is_array($row) || ConsultantPeople::isOfficeRow($row)) {
                 continue;
             }
             $role = $this->rawRole($row);
@@ -481,7 +496,7 @@ class ReonixCatalogue
     {
         $owners = [];
         foreach ($consultants as $row) {
-            if (! is_array($row) || ($row['type'] ?? '') === 'office') {
+            if (! is_array($row) || ConsultantPeople::isOfficeRow($row)) {
                 continue;
             }
             if ($this->rawRole($row) !== 'owner') {
@@ -700,7 +715,7 @@ class ReonixCatalogue
     /** @param  array<string, mixed>  $row */
     public function consultantCard(array $row, string $locale): array
     {
-        if (($row['type'] ?? '') === 'office') {
+        if (ConsultantPeople::isOfficeRow($row)) {
             $officeId = (int) ($row['office_id'] ?? 0);
             if ($officeId <= 0) {
                 $officeId = (int) ($row['id'] ?? 0);
@@ -742,12 +757,12 @@ class ReonixCatalogue
         $prefix = is_array($prefixes) && isset($prefixes[0]) ? (string) $prefixes[0] : '/'.$locale.'/portfoy';
         $slug = Str::slug($title) ?: 'kayit';
 
-        return [
+        $card = [
             'externalId' => $id,
             'urlPath' => $prefix.'/'.$id.'/'.$slug,
             'image' => $this->catalogueImage('portfolios', $row),
             'imageWebp' => '',
-            'processType' => $this->processLabel((string) ($row['type'] ?? ''), $locale),
+            'processType' => $this->processLabel(CatalogueListingFilters::scalarString($row['type'] ?? ''), $locale),
             'adSubType' => '',
             'adTypeIcon' => '',
             'adType' => (string) ($row['property_type'] ?? ''),
@@ -760,7 +775,10 @@ class ReonixCatalogue
             'detailLabel' => '',
             'style' => 'style3',
             'has_watermarked_media' => WatermarkFlags::flag($row['has_watermarked_media'] ?? false),
+            'publishBadge' => PublishBadge::label($row['publish_badge'] ?? null),
         ];
+
+        return PublishBadge::scrub($card);
     }
 
     /**
@@ -783,7 +801,7 @@ class ReonixCatalogue
         if (is_array($consultants)) {
             $perOffice = [];
             foreach ($consultants as $person) {
-                if (! is_array($person) || ($person['type'] ?? '') === 'office') {
+                if (! is_array($person) || ConsultantPeople::isOfficeRow($person)) {
                     continue;
                 }
                 $officeId = (int) ($person['office_id'] ?? 0);

@@ -8,7 +8,7 @@ import { useOffice } from "@/components/portal/office/ui";
 import { Icon } from "@/components/portal/shell";
 import { BELL_POLL_MS, badgeLabel, bellItems, bellReadPath, unreadCount, type BellItem } from "@/lib/p12-bell";
 
-export function NotificationBell({ listHref }: { listHref: string }) {
+export function NotificationBell({ listHref }: { listHref?: string | null }) {
   const { officeId } = useOffice();
   const [open, setOpen] = useState(false);
   const [payload, setPayload] = useState<unknown>(null);
@@ -91,7 +91,7 @@ export function NotificationBell({ listHref }: { listHref: string }) {
               ))}
             </ul>
           )}
-          <Link href={listHref}>Bildirimlerim</Link>
+          {listHref ? <Link href={listHref}>Bildirimlerim</Link> : null}
         </div>
       ) : null}
     </div>

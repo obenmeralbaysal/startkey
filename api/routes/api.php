@@ -48,6 +48,8 @@ Route::prefix('v1')->group(function () {
         ->whereNumber('externalId');
     Route::post('franchise/applications', [FranchiseApplicationController::class, 'store'])
         ->middleware('throttle:franchise-application');
+    Route::post('career/applications', [\App\Http\Controllers\Api\V1\CareerApplicationController::class, 'store'])->middleware('throttle:contact');
+    Route::post('appraisal-requests', [\App\Http\Controllers\Api\V1\AppraisalRequestController::class, 'store'])->middleware('throttle:contact');
     Route::get('consultant-applications/offices', [ConsultantApplicationController::class, 'offices']);
     Route::post('consultant-applications', [ConsultantApplicationController::class, 'store'])
         ->middleware('throttle:consultant-application');
@@ -81,6 +83,9 @@ Route::prefix('v1')->group(function () {
         Route::get('portal/desk/portfolios', [PortalSessionController::class, 'deskPortfolios']);
         Route::get('portal/desk/portfolios/counts', [PortalSessionController::class, 'deskPortfolioCounts']);
         Route::post('portal/desk/portfolios/catalogue-batch', [PortalSessionController::class, 'deskPortfolioCatalogueBatch']);
+        Route::get('portal/desk/portfolios/import-reviews', [PortalSessionController::class, 'deskImportReviews']);
+        Route::post('portal/desk/portfolios/import-review-batch', [PortalSessionController::class, 'deskPortfolioImportReviewBatch']);
+        Route::post('portal/desk/portfolios/{id}/import-review', [PortalSessionController::class, 'deskPortfolioImportReview'])->whereNumber('id');
         Route::post('portal/desk/portfolios/{id}/approve', [PortalSessionController::class, 'deskPortfolioApprove'])->whereNumber('id');
         Route::get('portal/desk/stats', [PortalSessionController::class, 'deskStats']);
         Route::get('portal/network/summary', [PortalNetworkController::class, 'summary']);
