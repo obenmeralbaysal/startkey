@@ -36,6 +36,8 @@ import {
   mergeConsultantChoices,
   readHqConsultantPage,
   panelStorageKey,
+  PORTFOLIO_EXPORT_COLUMNS,
+  portfolioExportRow,
   portfolioStatusLabel,
   settingsSourceLabel,
   truncationNotice,
@@ -51,6 +53,37 @@ const columns: TemplateColumn[] = [
   { key: "category_root", label: "Portföy Tipi*", required: true, options: ["Arsa", "Konut", "Ticari", "Turistik Tesis"], note: "" },
   { key: "contract_type", label: "Sözleşme Türü", required: false, options: ["Genel Yetki", "Tek Yetki"], note: "" },
 ];
+
+test("eids filters stay on the portfolio query and the export row", () => {
+  const params = new URLSearchParams(portfolioQuery({
+    eids_authorized: "1",
+    eids_expiring: "1",
+    eids_expires_before: "2026-12-31",
+    eids_expires_after: "2026-12-01",
+    evil: "1",
+  }));
+  assert.equal(params.get("eids_authorized"), "1");
+  assert.equal(params.get("eids_expiring"), "1");
+  assert.equal(params.get("eids_expires_before"), "2026-12-31");
+  assert.equal(params.get("eids_expires_after"), "2026-12-01");
+  assert.equal(params.has("evil"), false);
+  assert.equal(listPanelDefaults("liste").l_eids_expiring, "");
+  assert.equal(listPanelDefaults("harita").h_eids_expires_after, "");
+  assert.equal(listPanelDefaults("pasife-cekilenler").p_eids_authorized, "");
+  const labels = PORTFOLIO_EXPORT_COLUMNS.map((column) => column.label);
+  assert.equal(labels.includes("Yetkinin Biteceği Tarih"), true);
+  assert.equal(labels.includes("EİDS Yetkilendirilmesi"), true);
+  const exported = portfolioExportRow({
+    id: 4,
+    eids_authorized: true,
+    eids_expiry_warning: true,
+    eids_days_left: 6,
+    eids_expires_at: "2026-12-09",
+  });
+  assert.equal(exported.eids_authorized_label, "Evet");
+  assert.equal(exported.eids_expires_label, "09.12.2026");
+  assert.equal(exported.eids_expiry_state, "Yetki 6 gün sonra bitiyor");
+});
 
 test("portfolio query keeps contract keys and drops empty or unknown ones", () => {
   const query = portfolioQuery({

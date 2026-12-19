@@ -165,6 +165,150 @@ class PortalReosPortfolioTest extends TestCase
             ->assertExactJson(['message' => 'İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.']);
     }
 
+    public function test_eids_proxy_forwards_only_whitelisted_keys(): void
+    {
+        $cookie = $this->login('is_admin', [
+            'http://reonix.test/api/v1/integrations/portal/desk/reos/portfolios?*' => Http::response([
+                'data' => [['id' => 8, 'eids_expiry_warning' => true]],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 25, 'total' => 1, 'eids_warning_count' => 2],
+                'counts' => ['eids_warning_count' => 2],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/reos/portfolios/8/eids' => Http::response([
+                'data' => ['eids_code' => 'TKN-1', 'eids_tapu_durumu' => 'var', 'missing' => []],
+            ], 200),
+            'http://reonix.test/api/v1/integrations/portal/desk/reos/portfolios/8/eids/restart' => Http::response([
+                'data' => ['eids_status' => 'pending', 'restart' => ['at' => '2026-12-03', 'by_user_id' => 1]],
+                'message' => 'EİDS süreci yeniden başlatıldı.',
+            ], 200),
+        ]);
+
+        $this->callWith($cookie)
+            ->getJson('/api/v1/portal/hq/reos/portfolios?eids_expiring=1&eids_expires_before=2026-12-31&eids_expires_after=2026-12-01&eids_authorized=0&notes=secret')
+            ->assertOk()
+            ->assertJsonPath('meta.eids_warning_count', 2)
+            ->assertJsonPath('counts.eids_warning_count', 2);
+
+        Http::assertSent(function ($request) {
+            if ($request->method() !== 'GET') {
+                return false;
+            }
+            $parts = parse_url($request->url());
+            if (($parts['path'] ?? '') !== '/api/v1/integrations/portal/desk/reos/portfolios') {
+                return false;
+            }
+            parse_str((string) ($parts['query'] ?? ''), $query);
+
+            return ($query['eids_expiring'] ?? null) === '1'
+                && ($query['eids_expires_before'] ?? null) === '2026-12-31'
+                && ($query['eids_expires_after'] ?? null) === '2026-12-01'
+                && ($query['eids_authorized'] ?? null) === '0'
+                && ! array_key_exists('notes', $query);
+        });
+
+        $this->callWith($cookie)
+            ->putJson('/api/v1/portal/hq/reos/portfolios/8/eids', [
+                'eids_tapu_durumu' => 'var',
+                'eids_owner_edevlet_access' => 'yok',
+                'eids_brand_site_publish' => false,
+                'eids_authority_contract_upload' => true,
+                'tasinmaz_kimlik_no' => 'TKN-1',
+                'uavt_code' => '123',
+                'eids_expires_at' => '2026-12-31',
+                'eids_status' => 'active',
+                'reason' => 'nope',
+                'notes' => 'secret',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.eids_code', 'TKN-1');
+
+        Http::assertSent(function ($request) {
+            if ($request->method() !== 'PUT') {
+                return false;
+            }
+            $parts = parse_url($request->url());
+            if (($parts['path'] ?? '') !== '/api/v1/integrations/portal/desk/reos/portfolios/8/eids') {
+                return false;
+            }
+            $body = json_decode($request->body(), true);
+
+            return is_array($body)
+                && ($body['eids_tapu_durumu'] ?? null) === 'var'
+                && ($body['eids_owner_edevlet_access'] ?? null) === 'yok'
+                && ($body['eids_brand_site_publish'] ?? null) === false
+                && ($body['eids_authority_contract_upload'] ?? null) === true
+                && ($body['tasinmaz_kimlik_no'] ?? null) === 'TKN-1'
+                && ($body['uavt_code'] ?? null) === '123'
+                && ($body['eids_expires_at'] ?? null) === '2026-12-31'
+                && ! array_key_exists('eids_status', $body)
+                && ! array_key_exists('reason', $body)
+                && ! array_key_exists('notes', $body)
+                && $request->hasHeader('X-Portal-Key', 'test-key');
+        });
+
+        $this->callWith($cookie)
+            ->postJson('/api/v1/portal/hq/reos/portfolios/8/eids/restart', [
+                'reason' => 'Yeniden',
+                'eids_code' => 'nope',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.eids_status', 'pending')
+            ->assertJsonPath('message', 'EİDS süreci yeniden başlatıldı.');
+
+        Http::assertSent(function ($request) {
+            if ($request->method() !== 'POST') {
+                return false;
+            }
+            $parts = parse_url($request->url());
+            if (($parts['path'] ?? '') !== '/api/v1/integrations/portal/desk/reos/portfolios/8/eids/restart') {
+                return false;
+            }
+            $body = json_decode($request->body(), true);
+
+            return is_array($body)
+                && ($body['reason'] ?? null) === 'Yeniden'
+                && ! array_key_exists('eids_code', $body)
+                && count($body) === 1;
+        });
+    }
+
+    public function test_eids_validation_message_passes_through(): void
+    {
+        $cookie = $this->login('is_admin', [
+            'http://reonix.test/api/v1/integrations/portal/desk/reos/portfolios/8/eids' => Http::response([
+                'error' => 'validation',
+                'message' => 'Muaf portföyün EİDS süreci yeniden başlatılamaz.',
+                'errors' => ['eids_status' => ['Muaf portföyün EİDS süreci yeniden başlatılamaz.']],
+                'token' => 'hidden',
+            ], 422),
+        ]);
+
+        $this->callWith($cookie)
+            ->putJson('/api/v1/portal/hq/reos/portfolios/8/eids', ['eids_tapu_durumu' => 'var'])
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Muaf portföyün EİDS süreci yeniden başlatılamaz.')
+            ->assertJsonPath('errors.eids_status.0', 'Muaf portföyün EİDS süreci yeniden başlatılamaz.')
+            ->assertJsonMissingPath('token');
+    }
+
+    public function test_read_only_franchise_cannot_write_eids(): void
+    {
+        $cookie = $this->login('franchise_staff', [
+            'http://reonix.test/api/v1/integrations/portal/desk/reos/*' => Http::response(['data' => []], 200),
+        ]);
+
+        $this->callWith($cookie)
+            ->putJson('/api/v1/portal/hq/reos/portfolios/8/eids', ['eids_tapu_durumu' => 'var'])
+            ->assertForbidden();
+
+        $this->callWith($cookie)
+            ->postJson('/api/v1/portal/hq/reos/portfolios/8/eids/restart', ['reason' => 'Hayır'])
+            ->assertForbidden();
+
+        Http::assertNotSent(function ($request) {
+            return str_contains($request->url(), '/desk/reos/');
+        });
+    }
+
     public function test_office_user_is_denied(): void
     {
         $cookie = $this->login('owner', [

@@ -225,6 +225,77 @@
   opacity: 0.7;
 }
 
+.eidsBanner,
+.eidsHint {
+  margin: 0;
+  color: var(--label-2);
+}
+
+.eidsBanner {
+  padding: 12px 16px;
+  border-radius: var(--r);
+  background: var(--fill);
+  color: var(--label);
+}
+
+.eidsMissing {
+  margin: 0;
+  color: var(--ux-red);
+}
+
+.eidsField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--label);
+}
+
+.eidsConfirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.eidsConfirm p {
+  margin: 0;
+  flex: 1 1 100%;
+}
+
+.eidsConfirm input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: var(--tap);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--separator);
+  padding: 0 10px;
+  background: var(--material-thick);
+  color: var(--label);
+}
+
+.eidsRestart {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 14px;
+  border-radius: var(--pill);
+  border: 1px solid var(--separator);
+  background: var(--material);
+  color: var(--ux-navy);
+  cursor: pointer;
+}
+
+.badgeWarn {
+  background: var(--fill-2);
+  color: var(--label);
+}
+
+.badgeDanger {
+  background: var(--ux-red);
+  color: var(--material-thick);
+}
+
 @media (max-width: 390px) {
   .tableWrap {
     display: none;

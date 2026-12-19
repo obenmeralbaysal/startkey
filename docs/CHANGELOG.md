@@ -41,11 +41,17 @@
 
 ## [2026-12-04]
 
+- **[Portal]**: «Yayın için eksikler» kaydından sonra Tapu Tipi EİDS bölümünde yeniden okunur. #3030
+- **[Portal]**: «Yayın için eksikler» başka danışmanın EİDS kodunu ve bitiş tarihini göstermez. Gizli kayıtta alanlar basılmaz ve `PUT portfolios/{id}` atılmaz; değişmeyen bitiş tarihi yeniden gönderilmez. #3030
+- **[Portal]**: Değişmeyen EİDS bitiş tarihi gönderilmez; 422 yanıtında ilk alan hatası gösterilir. Ek bilgiler kaydından sonra Tapu Tipi EİDS bölümünde yeniden okunur. #3030
 - **[Bugfix]**: Takvim olay detayı ızgaranın üstünde açılır. Silme onay ister. Randevu gizliliği Bana özel veya Herkese açık olarak kaydedilir. Varsayılan takvim türlerine Kira Radarı eklendi. #3032
 - **[Portal]**: Dış yayın kararı ofis portföyünde gösterilir. Rozet yalnız `exempt` («Muaf») ve `eids_approved` («EİDS onaylı») için basılır. Karar yayımlanabilir değilse «Yayına al» kapalıdır; portföy ofiste aktif kalır. Sahip ve yönetici yayın bilgisi ile ofis belgesi veya yerel inceleme kontrolü kaydeder. Kişi formunda «Yabancı uyruklu» vardır.
 - **[Portal]**: StartKey kendi veritabanına içerik yazmaz. Kurumsal sayfalar, içerik masası (sayfa, haber, görsel), ana sayfa sayaçları, popüler şehirler ve açılır listeler Reonix'ten okunur; yazmalar anında Reonix'e gider. Franchise/danışman başvurusu, ilan sorusu ve danışman yorumu yerel kopya tutmaz; Reonix yoksa `503`. Okuma önbelleği varsayılan olarak Redis. Yerel kayıtları Reonix'e taşımak için `php artisan startkey:export-reonix-bundle`. #3040
 
 ## [2026-12-03]
+
+- **[Portal]**: Yetkinin biteceği tarih aynı `PUT .../eids` isteğinde kaydolur. #3030
+- **[Portal]**: Portföy formuna EİDS Seçenekleri eklendi. Genel Merkez vekili `GET/PUT .../eids` ve `POST .../eids/restart` çağrılarını Reonix P9 sözleşmesine iletir. Listede 30 günlük yetki uyarısı, bitiş tarihi ve yetki işareti görünür. Resmi EİDS, TKGM veya UAVT sorgusu yoktur; faz 2 uygulanmadı. #3030
 
 - **[Bugfix]**: İsteğe bağlı portföy alanı temizlenince boş değer kaydolur. Koşul kapanınca üst alanın güncel değeri gider; kayıtlı değerle aynıysa istek atılmaz ve «Değişiklik yok» denir. #3027
 - **[Portal]**: «Sözleşmesiz» süzgeci `contract_type=none` olarak sunucuya gider. HQ danışman seçici tüm sayfaları yükler. Portföyler yazma yetkisi `is_admin` veya `franchise_admin` içindir. Ülke süzgeci kaldırıldı. #3027

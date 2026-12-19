@@ -13,6 +13,7 @@ import { buildXlsx } from "@/lib/xlsx";
 
 import { CloneDraftButton } from "./CloneDraftButton";
 import { ReosError, reosCall } from "./client";
+import { eidsRowView, eidsWarningCount } from "./eids-fields";
 import { ConsultantField, useConsultants, useHqOffices, type Choice } from "./lookups";
 import {
   CONTRACT_TYPE_CHIPS,
@@ -32,7 +33,9 @@ import {
   money,
   pageMeta,
   panelStorageKey,
+  PORTFOLIO_EXPORT_COLUMNS,
   portfolioExportName,
+  portfolioExportRow,
   portfolioQuery,
   portfolioStatusLabel,
   staleBadge,
@@ -41,25 +44,6 @@ import {
   unprefixedFilters,
 } from "./logic";
 import styles from "./reos-portfolios.module.css";
-
-const EXPORT_COLUMNS = [
-  { key: "id", label: "Portföy Id" },
-  { key: "title", label: "Başlık" },
-  { key: "status_label", label: "Durumu" },
-  { key: "category_name", label: "Alt tip" },
-  { key: "transaction_type", label: "İşlem Tipi" },
-  { key: "price", label: "Fiyat", type: "number" as const },
-  { key: "currency", label: "Para Birimi" },
-  { key: "city", label: "İl" },
-  { key: "district", label: "İlçe" },
-  { key: "neighborhood", label: "Mahalle" },
-  { key: "office_name", label: "Ofis" },
-  { key: "consultant_name", label: "Danışman" },
-  { key: "contract_type", label: "Sözleşme Türü" },
-  { key: "days_listed", label: "Yayında gün", type: "number" as const },
-  { key: "days_since_update", label: "Güncellenmedi", type: "number" as const },
-  { key: "updated_at", label: "Güncelleme", type: "date" as const },
-];
 
 type Lookup = { id: string; name: string };
 
@@ -171,9 +155,16 @@ export function ListPanel({
     mode === "stale" ? "Güncel olmayan portföy yok." : mode === "auto" ? "Pasife çekilen portföy yok." : "Bu filtreye uyan portföy yok.",
   );
   const chip = filters.values[`${prefix}contract_type`] ?? "";
+  const expiring = filters.values[`${prefix}eids_expiring`] === "1";
+  const warningCount = eidsWarningCount(payload);
 
   return (
     <div className={styles.screen}>
+      {warningCount > 0 ? (
+        <button className={styles.band} type="button" onClick={() => patch({ eids_expiring: "1" })}>
+          {`${warningCount} portföyün yetkisi 30 gün içinde bitiyor.`}
+        </button>
+      ) : null}
       <div className={styles.toolbar}>
         <input
           className={styles.search}
@@ -189,6 +180,14 @@ export function ListPanel({
           <button className={styles.action} type="button" onClick={filters.clear}>{activeFilterLabel(active)}</button>
         ) : null}
         <ListExport key={query} apiBase={apiBase} officeId={officeId} filters={logical} extra={extra} />
+        <button
+          className={styles.chip}
+          type="button"
+          data-on={expiring ? "true" : "false"}
+          onClick={() => patch({ eids_expiring: expiring ? "" : "1" })}
+        >
+          Yetkisi Bitecek (30 gün)
+        </button>
       </div>
       {mode === "list" ? (
         <div className={styles.toolbar} role="group" aria-label="Sözleşme Türü">
@@ -276,6 +275,14 @@ export function ListPanel({
                   onChange={(user_id) => setValues({ ...values, [`${prefix}user_id`]: user_id, [`${prefix}page`]: "" })}
                 />
                 <Select label="EİDS Yetkilendirilmesi" value={values[`${prefix}eids_authorized`] ?? ""} onChange={(eids_authorized) => setValues({ ...values, [`${prefix}eids_authorized`]: eids_authorized, [`${prefix}page`]: "" })} options={YES_NO.map((item) => [item.value, item.label])} />
+                <label className={styles.field}>
+                  <span>Yetki bitişi (en erken)</span>
+                  <input type="date" value={values[`${prefix}eids_expires_after`] ?? ""} onChange={(event) => setValues({ ...values, [`${prefix}eids_expires_after`]: event.target.value, [`${prefix}page`]: "" })} />
+                </label>
+                <label className={styles.field}>
+                  <span>Yetki bitişi (en geç)</span>
+                  <input type="date" value={values[`${prefix}eids_expires_before`] ?? ""} onChange={(event) => setValues({ ...values, [`${prefix}eids_expires_before`]: event.target.value, [`${prefix}page`]: "" })} />
+                </label>
                 <Select label="Sözleşme Türü" value={values[`${prefix}contract_type`] ?? ""} onChange={(contract_type) => setValues({ ...values, [`${prefix}contract_type`]: contract_type, [`${prefix}page`]: "" })} options={[["", "Hepsi"], ["general", "Genel Yetki"], ["exclusive", "Tek Yetki"], ["none", "Sözleşmesiz"]]} />
                 <Select label="Islak İmzalı" value={values[`${prefix}wet_signed`] ?? ""} onChange={(wet_signed) => setValues({ ...values, [`${prefix}wet_signed`]: wet_signed, [`${prefix}page`]: "" })} options={YES_NO.map((item) => [item.value, item.label])} />
                 <Select label="Sıralama" value={values[`${prefix}sort`] ?? ""} onChange={(sort) => setValues({ ...values, [`${prefix}sort`]: sort, [`${prefix}page`]: "" })} options={[["", "En yeni"], ["oldest", "En eski"], ["price_asc", "Fiyat artan"], ["price_desc", "Fiyat azalan"], ["updated_asc", "Güncelleme"]]} />
@@ -300,6 +307,8 @@ export function ListPanel({
                   <th>Yer</th>
                   <th>Ofis</th>
                   <th>Danışman</th>
+                  <th>EİDS</th>
+                  <th>Yetkinin Biteceği Tarih</th>
                   <th>İşlem</th>
                 </tr>
               </thead>
@@ -316,6 +325,8 @@ export function ListPanel({
                     <td>{[text(row, "district"), text(row, "city")].filter(Boolean).join(" / ")}</td>
                     <td>{text(row, "office_name")}</td>
                     <td>{text(row, "consultant_name")}</td>
+                    <td><EidsMarks row={row} /></td>
+                    <td>{eidsRowView(row).date}</td>
                     <td><RowActions mount={mount} apiBase={apiBase} officeId={officeId} row={row} mode={mode} readOnly={readOnly} onDone={() => setVersion((value) => value + 1)} /></td>
                   </tr>
                 ))}
@@ -331,6 +342,8 @@ export function ListPanel({
                 <span>{contractTypeLabel(text(row, "contract_type"))}</span>
                 <span>{money(text(row, "price"), text(row, "currency"))}</span>
                 <span>{[text(row, "neighborhood"), text(row, "district"), text(row, "city")].filter(Boolean).join(" / ")}</span>
+                <EidsMarks row={row} />
+                <span>{`Yetkinin Biteceği Tarih: ${eidsRowView(row).date}`}</span>
                 <Age row={row} mode={mode} />
                 <RowActions mount={mount} apiBase={apiBase} officeId={officeId} row={row} mode={mode} readOnly={readOnly} onDone={() => setVersion((value) => value + 1)} />
               </article>
@@ -346,6 +359,18 @@ export function ListPanel({
         </div>
       ) : null}
     </div>
+  );
+}
+
+function EidsMarks({ row }: { row: Record<string, unknown> }) {
+  const view = eidsRowView(row);
+  if (!view.authorized && !view.warningText && !view.expired) return null;
+  return (
+    <span className={styles.rowActions}>
+      {view.authorized ? <span className={styles.badge} aria-label="EİDS yetkilendirildi">✓</span> : null}
+      {view.warningText ? <span className={`${styles.badge} ${styles.badgeWarn}`}>{view.warningText}</span> : null}
+      {view.expired ? <span className={`${styles.badge} ${styles.badgeDanger}`}>Yetki süresi doldu</span> : null}
+    </span>
   );
 }
 
@@ -433,7 +458,7 @@ function ListExport({
         setEmpty(true);
         return;
       }
-      download(buildXlsx(EXPORT_COLUMNS, next), portfolioExportName());
+      download(buildXlsx(PORTFOLIO_EXPORT_COLUMNS, next.map(portfolioExportRow)), portfolioExportName());
       setNotice(truncationNotice(body));
     } catch {
       setFailed(true);
