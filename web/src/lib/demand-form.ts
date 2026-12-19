@@ -58,7 +58,9 @@ export function demandLocationKey(row: DemandLocation): string {
   return [row.city_id ?? 0, row.district_id ?? 0, row.neighborhood_id ?? 0, row.complex_id ?? 0].join(":");
 }
 
-/** One row per selected neighborhood. An empty selection stores the city or district row. */
+/** One row per selected neighborhood. An empty selection stores the city or district row.
+ * Resolves district vs. neighborhood conflicts: whole-district replaces individual neighborhoods
+ * of the same district, and adding specific neighborhoods replaces a whole-district row for that district. */
 export function appendDemandLocations(
   existing: readonly DemandLocation[],
   cityId: number | null,
@@ -69,13 +71,24 @@ export function appendDemandLocations(
   const district = positiveId(districtId);
   const neighborhoods = uniquePositive(neighborhoodIds);
   if (neighborhoodIds.length > 0 && neighborhoods.length === 0) return [...existing];
-  const rows = neighborhoods.length > 0
-    ? neighborhoods.map((neighborhoodId) => locationRow(city, district, neighborhoodId))
-    : (city != null || district != null ? [locationRow(city, district, null)] : []);
-  return mergeLocations(existing, rows);
+  if (neighborhoods.length > 0) {
+    const base = district != null
+      ? existing.filter((row) => !(row.district_id === district && row.neighborhood_id == null))
+      : existing;
+    const rows = neighborhoods.map((neighborhoodId) => locationRow(city, district, neighborhoodId));
+    return mergeLocations(base, rows);
+  }
+  if (district != null) {
+    const base = existing.filter((row) => !(row.district_id === district && row.neighborhood_id != null));
+    return mergeLocations(base, [locationRow(city, district, null)]);
+  }
+  if (city != null) {
+    return mergeLocations(existing, [locationRow(city, null, null)]);
+  }
+  return [...existing];
 }
 
-/** District-wide row: city + district, neighborhood_id null. */
+/** District-wide row: city + district, neighborhood_id null. Removes individual neighborhoods of the same district. */
 export function appendWholeDistrict(
   existing: readonly DemandLocation[],
   cityId: number | null,
@@ -83,6 +96,38 @@ export function appendWholeDistrict(
 ): DemandLocation[] {
   if (positiveId(districtId) == null) return [...existing];
   return appendDemandLocations(existing, cityId, districtId, []);
+}
+
+export function addDemandLocationsWithNotice(
+  existing: readonly DemandLocation[],
+  cityId: number | null,
+  districtId: number | null,
+  neighborhoodIds: readonly number[],
+  wholeDistrict: boolean,
+): { locations: DemandLocation[]; notice: string } {
+  const district = positiveId(districtId);
+  const neighborhoods = uniquePositive(neighborhoodIds);
+  const addingWhole = wholeDistrict || (district != null && neighborhoods.length === 0);
+  if (addingWhole && district != null) {
+    const hadNeighborhoods = existing.some((row) => row.district_id === district && row.neighborhood_id != null);
+    const locations = appendWholeDistrict(existing, cityId, districtId);
+    return {
+      locations,
+      notice: hadNeighborhoods ? "Bu ilçedeki tekil mahalleler kaldırılarak «tüm ilçe» eklendi." : "",
+    };
+  }
+  if (!addingWhole && district != null && neighborhoods.length > 0) {
+    const hadWhole = existing.some((row) => row.district_id === district && row.neighborhood_id == null);
+    const locations = appendDemandLocations(existing, cityId, districtId, neighborhoods);
+    return {
+      locations,
+      notice: hadWhole ? "Bu ilçenin «tüm ilçe» seçimi kaldırılarak seçilen mahalleler eklendi." : "",
+    };
+  }
+  const locations = wholeDistrict
+    ? appendWholeDistrict(existing, cityId, districtId)
+    : appendDemandLocations(existing, cityId, districtId, neighborhoodIds);
+  return { locations, notice: "" };
 }
 
 export function removeDemandLocation(existing: readonly DemandLocation[], index: number): DemandLocation[] {
@@ -126,9 +171,41 @@ export function emptyDemandDraft(matchNetwork = false): DemandDraft {
   };
 }
 
-/** StartKey never blocks submit; empty criteria match everything. */
-export function demandFormBlocks(_draft: DemandDraft): string[] {
-  return [];
+export const EMPTY_DEMAND_ERROR =
+  "Boş talep kaydedilemez. En az bir talep bilgisi (müşteri, işlem türü, kategori, konum, bütçe veya not) girin.";
+
+/** Blocks completely empty demand submissions while keeping wide-match and voice drafts allowed. */
+export function demandFormBlocks(draft: DemandDraft): string[] {
+  const hasLocation = draft.locations.some(
+    (loc) => loc.city_id != null || loc.district_id != null || loc.neighborhood_id != null || loc.complex_id != null,
+  );
+  const hasAttribute = draft.attributes.some((row) => {
+    if (Array.isArray(row.value)) return row.value.length > 0;
+    if (typeof row.value === "string") return row.value.trim() !== "";
+    if (typeof row.value === "number") return Number.isFinite(row.value);
+    return row.min_value != null || row.max_value != null;
+  });
+  const hasMeaningfulField =
+    (draft.contact_id != null && draft.contact_id > 0)
+    || draft.type === "sale"
+    || draft.type === "rent"
+    || draft.category_ids.length > 0
+    || hasLocation
+    || draft.min_price != null
+    || draft.max_price != null
+    || draft.min_size != null
+    || draft.max_size != null
+    || draft.purpose === "yatirim"
+    || draft.purpose === "kullanim"
+    || draft.roi_years != null
+    || draft.pets === "farketmez"
+    || draft.pets === "evet"
+    || draft.pets === "hayir"
+    || draft.max_building_age != null
+    || draft.notes.trim() !== ""
+    || hasAttribute;
+
+  return hasMeaningfulField ? [] : [EMPTY_DEMAND_ERROR];
 }
 
 export function demandAttributeSchemaPath(categoryId: number): string {
@@ -543,4 +620,220 @@ export function demandChoiceLabel(kind: "purpose" | "pets" | "age", value: unkno
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value);
+}
+
+export type DemandListRowView = {
+  id: string;
+  title: string;
+  note: string;
+  contact: string;
+  location: string;
+  budget: string;
+  date: string;
+  statusLabel: string;
+};
+
+export type DemandDetailView = {
+  id: string;
+  statusLabel: string;
+  typeLabel: string;
+  categories: string;
+  contactId: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+  consultantName: string;
+  locations: string[];
+  budget: string;
+  size: string;
+  purpose: string;
+  roiYears: string;
+  pets: string;
+  maxBuildingAge: string;
+  createdAt: string;
+  expiresAt: string;
+  notes: string;
+  attributes: Array<{ label: string; value: string }>;
+};
+
+const DEMAND_STATUS_LABELS: Record<string, string> = {
+  active: "Aktif",
+  closed: "Kapalı",
+  passive: "Pasif",
+  pending_closing_approval: "Kapanış Onayı Bekliyor",
+  expired: "Süresi Doldu",
+  cancelled: "İptal",
+};
+
+export function demandStatusLabel(status: unknown): string {
+  const key = typeof status === "string" ? status.trim().toLowerCase() : "";
+  if (!key) return "—";
+  return DEMAND_STATUS_LABELS[key] ?? key;
+}
+
+export function demandTypeLabel(type: unknown): string {
+  if (type === "sale") return "Satılık";
+  if (type === "rent") return "Kiralık";
+  return "";
+}
+
+function cleanStr(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function formatPerson(value: unknown): string {
+  if (!isRecord(value)) return "";
+  const full = `${cleanStr(value.first_name)} ${cleanStr(value.last_name)}`.trim();
+  return full || cleanStr(value.name);
+}
+
+function formatCategoryNames(row: Record<string, unknown>): string {
+  const names: string[] = [];
+  if (Array.isArray(row.categories)) {
+    for (const item of row.categories) {
+      if (isRecord(item)) {
+        const name = cleanStr(item.name) || cleanStr(item.label);
+        if (name && !names.includes(name)) names.push(name);
+      }
+    }
+  }
+  if (names.length === 0 && isRecord(row.category)) {
+    const name = cleanStr(row.category.name) || cleanStr(row.category.label);
+    if (name) names.push(name);
+  }
+  if (names.length === 0) {
+    const fallback = cleanStr(row.property_type);
+    if (fallback) names.push(fallback);
+  }
+  return names.join(", ");
+}
+
+function formatDemandLocationEntries(row: Record<string, unknown>): string[] {
+  const entries: string[] = [];
+  if (Array.isArray(row.locations)) {
+    for (const loc of row.locations) {
+      if (!isRecord(loc)) continue;
+      const city = cleanStr(loc.city_name) || (isRecord(loc.city) ? cleanStr(loc.city.name) : "");
+      const district = cleanStr(loc.district_name) || (isRecord(loc.district) ? cleanStr(loc.district.name) : "");
+      const neighborhood = cleanStr(loc.neighborhood_name) || (isRecord(loc.neighborhood) ? cleanStr(loc.neighborhood.name) : "");
+      const wholeDistrict = loc.district_id != null && loc.neighborhood_id == null;
+      const label = formatDemandLocationLabel({ city, district, neighborhood, wholeDistrict });
+      if (label && !entries.includes(label)) entries.push(label);
+    }
+  }
+  if (entries.length === 0) {
+    const city = cleanStr(row.province) || cleanStr(row.city_name);
+    const district = cleanStr(row.district_name);
+    const fallback = [city, district].filter(Boolean).join(" / ");
+    if (fallback) entries.push(fallback);
+  }
+  return entries;
+}
+
+function formatMoneyAmount(value: unknown, currency = "TRY"): string {
+  const num = asNumber(value);
+  if (num == null) return "";
+  const formatted = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(num);
+  return currency === "TRY" ? `${formatted} TL` : `${formatted} ${currency}`;
+}
+
+function formatRange(min: unknown, max: unknown, fmt: (v: unknown) => string): string {
+  const a = fmt(min);
+  const b = fmt(max);
+  if (a && b) return `${a} – ${b}`;
+  if (a) return `En az ${a}`;
+  if (b) return `En fazla ${b}`;
+  return "";
+}
+
+function formatTrDate(value: unknown): string {
+  const raw = cleanStr(value);
+  if (!raw) return "—";
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return raw.slice(0, 10);
+  return date.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+export function formatDemandListRow(row: Record<string, unknown>): DemandListRowView {
+  const id = row.id != null ? String(row.id) : "";
+  const typeText = demandTypeLabel(row.type);
+  const categories = formatCategoryNames(row);
+  const titleParts = [id ? `#${id}` : "", typeText, categories].filter(Boolean);
+  const note = cleanStr(row.notes);
+  const contact = cleanStr(row.contact_name) || formatPerson(row.contact) || "—";
+  const locations = formatDemandLocationEntries(row);
+  const location = locations.length === 0
+    ? "—"
+    : locations.length === 1
+      ? locations[0]
+      : `${locations[0]} (+${locations.length - 1})`;
+  const currency = cleanStr(row.currency) || "TRY";
+  const budget = formatRange(row.min_price, row.max_price, (v) => formatMoneyAmount(v, currency)) || "—";
+  const statusLabel = cleanStr(row.status_label) || demandStatusLabel(row.status);
+
+  return {
+    id,
+    title: titleParts.join(" · ") || (id ? `Talep #${id}` : "Talep"),
+    note: note.length > 80 ? `${note.slice(0, 77)}…` : note,
+    contact,
+    location,
+    budget,
+    date: formatTrDate(row.created_at),
+    statusLabel,
+  };
+}
+
+export function formatDemandDetail(row: Record<string, unknown>): DemandDetailView {
+  const id = row.id != null ? String(row.id) : "";
+  const contactObj = isRecord(row.contact) ? row.contact : null;
+  const assignedObj = isRecord(row.assigned_to) ? row.assigned_to : (isRecord(row.assignedTo) ? row.assignedTo : null);
+  const currency = cleanStr(row.currency) || "TRY";
+  const budget = formatRange(row.min_price, row.max_price, (v) => formatMoneyAmount(v, currency)) || "—";
+  const size = formatRange(row.min_size, row.max_size, (v) => {
+    const n = asNumber(v);
+    return n == null ? "" : `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(n)} m²`;
+  }) || "—";
+
+  const purpose = cleanStr(row.purpose_label) || demandChoiceLabel("purpose", row.purpose);
+  const pets = cleanStr(row.pets_label) || demandChoiceLabel("pets", row.pets);
+  const maxBuildingAge = cleanStr(row.max_building_age_label)
+    || (row.max_building_age == null || row.max_building_age === "" ? "—" : demandChoiceLabel("age", row.max_building_age));
+
+  const rawAttrs = Array.isArray(row.demand_attributes)
+    ? row.demand_attributes
+    : (Array.isArray(row.demandAttributes) ? row.demandAttributes : []);
+  const attributes: Array<{ label: string; value: string }> = [];
+  for (const attr of rawAttrs) {
+    if (!isRecord(attr)) continue;
+    const def = isRecord(attr.definition) ? attr.definition : null;
+    const label = cleanStr(attr.label) || cleanStr(attr.name) || (def ? cleanStr(def.label) || cleanStr(def.name) : "");
+    if (!label) continue;
+    const val = attr.value != null && String(attr.value).trim() !== ""
+      ? String(attr.value).trim()
+      : formatRange(attr.min_value, attr.max_value, (v) => (v == null || v === "" ? "" : String(v)));
+    if (val) attributes.push({ label, value: val });
+  }
+
+  return {
+    id,
+    statusLabel: cleanStr(row.status_label) || demandStatusLabel(row.status),
+    typeLabel: demandTypeLabel(row.type) || "—",
+    categories: formatCategoryNames(row) || "—",
+    contactId: contactObj && contactObj.id != null ? String(contactObj.id) : "",
+    contactName: cleanStr(row.contact_name) || formatPerson(contactObj) || "—",
+    contactPhone: contactObj ? cleanStr(contactObj.phone) : "",
+    contactEmail: contactObj ? cleanStr(contactObj.email) : "",
+    consultantName: cleanStr(row.consultant_name) || formatPerson(assignedObj) || "—",
+    locations: formatDemandLocationEntries(row),
+    budget,
+    size,
+    purpose,
+    roiYears: row.roi_years == null || row.roi_years === "" ? "—" : `${row.roi_years} yıl`,
+    pets,
+    maxBuildingAge,
+    createdAt: formatTrDate(row.created_at),
+    expiresAt: row.expires_at ? formatTrDate(row.expires_at) : "—",
+    notes: cleanStr(row.notes),
+    attributes,
+  };
 }

@@ -706,13 +706,15 @@ export function readShowcaseRows(payload: unknown): ShowcaseRow[] {
     if (!/^\d+$/.test(id)) return [];
     const area = textOf(row.m2) || textOf(row.gross_m2) || textOf(row.net_m2) || textOf(row.area);
     const status = textOf(row.status) || textOf(row.state);
+    const explicitLabel = textOf(row.status_label);
+    const mappedStatus = explicitLabel || (optionLabel(PROJECT_STATUSES, status) === status ? statusLabel(status) : optionLabel(PROJECT_STATUSES, status));
     return [{
       id,
       title: textOf(row.title) || textOf(row.name) || `Portföy ${id}`,
       price: formatMoney(row.price, row.currency),
       area: area ? `${area} m²` : "",
       date: formatDay(row.created_at ?? row.listed_at ?? row.published_at ?? row.updated_at),
-      status: optionLabel(PROJECT_STATUSES, status) === status ? statusLabel(status) : optionLabel(PROJECT_STATUSES, status),
+      status: mappedStatus,
       photo: firstPhoto(row),
     }];
   });
@@ -946,11 +948,20 @@ function statusLabel(status: string): string {
     active: "Aktif",
     published: "Yayında",
     draft: "Taslak",
+    prospect: "Aday",
+    incomplete_data: "Eksik Bilgi",
     pending: "Onay bekliyor",
+    pending_approval: "Onay bekliyor",
+    sold: "Satıldı",
+    rented: "Kiralandı",
     closed: "Kapalı",
     passive: "Pasif",
+    cancelled: "İptal",
+    archived: "Arşiv",
+    expired: "Süresi doldu",
   };
-  return labels[status] ?? status;
+  const key = status.trim().toLowerCase();
+  return labels[key] ?? status;
 }
 
 function firstPhoto(row: Record<string, unknown>): string {

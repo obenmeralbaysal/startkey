@@ -6,19 +6,19 @@ import { useEffect, useRef, useState } from "react";
 import { EmptyState, ErrorNote, FilterBar } from "@/components/portal/common";
 import { canDeleteRecords, roleOf } from "@/components/portal/office/access";
 import { isRecord, OfficeError, officeCall, one, rows, text, type OfficeRecord } from "@/components/portal/office/api";
-import { ConfirmButton, ConfirmDialog, PageFrame, RecordTable, RecordView, Skeleton, useOffice } from "@/components/portal/office/ui";
+import { ConfirmButton, ConfirmDialog, PageFrame, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 import { VoiceDraft } from "@/components/portal/office/work";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
 import {
-  appendDemandLocations,
-  appendWholeDistrict,
+  addDemandLocationsWithNotice,
+  formatDemandDetail,
+  formatDemandListRow,
   applyDemandVoiceDraft,
   createIdempotencyKey,
   demandAttributeSchemaPath,
   demandFormBlocks,
-  demandChoiceLabel,
   demandLocationKey,
   demandPayload,
   demandSaveFailureMessage,
@@ -122,7 +122,6 @@ export function DemandList() {
 
 function DemandRows({ path }: { path: string }) {
   const { officeId, locale } = useOffice();
-  const copy = PORTAL_UX_COPY[locale];
   const [data, setData] = useState<unknown>(undefined);
   const [failed, setFailed] = useState("");
   const [version, setVersion] = useState(0);
@@ -148,7 +147,40 @@ function DemandRows({ path }: { path: string }) {
   if (data === undefined) return <Skeleton label="Talepler yükleniyor" />;
   const list = rows(data);
   if (list.length === 0) return <EmptyState message={path === "demands" ? "Talep yok." : "Bu filtreyle talep yok."} />;
-  return <RecordTable rows={list} href={(row) => withLang(`/portal/office/demands/${row.id}`, locale)} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />;
+  return (
+    <div className="ux-table-wrap">
+      <table className="ux-table">
+        <thead>
+          <tr>
+            <th>Talep</th>
+            <th>Müşteri</th>
+            <th>Konum</th>
+            <th>Bütçe</th>
+            <th>Tarih</th>
+            <th>Durum</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((raw) => {
+            const item = formatDemandListRow(raw);
+            return (
+              <tr key={item.id || item.title}>
+                <td data-label="Talep">
+                  <Link href={withLang(`/portal/office/demands/${item.id}`, locale)}>{item.title}</Link>
+                  {item.note ? <div className="glass-muted">{item.note}</div> : null}
+                </td>
+                <td data-label="Müşteri">{item.contact}</td>
+                <td data-label="Konum">{item.location}</td>
+                <td data-label="Bütçe">{item.budget}</td>
+                <td data-label="Tarih">{item.date}</td>
+                <td data-label="Durum">{item.statusLabel}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export function useMergedDemandAttributes(categoryIds: number[]): DemandAttributeDef[] {
@@ -318,6 +350,7 @@ export function DemandForm() {
   const [ready, setReady] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState("");
   const [pending, setPending] = useState(false);
+  const [formError, setFormError] = useState("");
   const submitLock = useRef(false);
   const keyRef = useRef<string | null>(null);
   const holdTimer = useRef<number | null>(null);
@@ -347,12 +380,13 @@ export function DemandForm() {
   }
 
   function addLocations(cityId: number | null, districtId: number | null, neighborhoodIds: number[], wholeDistrict: boolean) {
-    setDraft((current) => ({
-      ...current,
-      locations: wholeDistrict
-        ? appendWholeDistrict(current.locations, cityId, districtId)
-        : appendDemandLocations(current.locations, cityId, districtId, neighborhoodIds),
-    }));
+    let conflictNotice = "";
+    setDraft((current) => {
+      const result = addDemandLocationsWithNotice(current.locations, cityId, districtId, neighborhoodIds, wholeDistrict);
+      conflictNotice = result.notice;
+      return { ...current, locations: result.locations };
+    });
+    if (conflictNotice) notice(conflictNotice);
   }
 
   function releaseSave(delay: number) {
@@ -371,9 +405,15 @@ export function DemandForm() {
 
   async function save() {
     if (submitLock.current) return;
+    const blocks = demandFormBlocks(draft);
+    if (blocks.length > 0) {
+      setFormError(blocks[0]);
+      notice(blocks[0]);
+      return;
+    }
+    setFormError("");
     submitLock.current = true;
     setPending(true);
-    demandFormBlocks(draft);
     const key = keyRef.current ?? createIdempotencyKey();
     keyRef.current = key;
     try {
@@ -395,6 +435,7 @@ export function DemandForm() {
       <VoiceDraft kind="demand" onDemandResolved={(resolved) => setDraft((current) => applyDemandVoiceDraft(current, resolved))} />
       <section className="glass-card" data-screen="demand-form">
         <h2>Yeni talep</h2>
+        {formError ? <p role="alert" className="glass-error">{formError}</p> : null}
         <label className="ux-field">
           <span>Kişi</span>
           <select value={draft.contact_id ?? ""} onChange={(event) => setDraft((current) => ({ ...current, contact_id: optionalNumber(event.target.value) }))}>
@@ -512,7 +553,7 @@ export function DemandDetail({ id }: { id: string }) {
     return (
       <section className="glass-card">
         <h2>Talep</h2>
-        <RecordView value={undefined} />
+        <Skeleton label="Talep yükleniyor" />
       </section>
     );
   }
@@ -535,11 +576,42 @@ export function DemandDetail({ id }: { id: string }) {
       .then(() => item.reload())
       .catch((error: Error) => notice(`Hata: ${error.message}`));
   }
+  const detail = formatDemandDetail(record ?? {});
   return (
     <section className="glass-card">
-      <h2>Talep</h2>
-      <RecordView value={item.data} />
-      <DemandCriteria record={record} />
+      <h2>{detail.id ? `Talep #${detail.id}` : "Talep"}</h2>
+      <dl className="glass-fields">
+        <div><dt>Durum</dt><dd>{detail.statusLabel}</dd></div>
+        <div><dt>İşlem Türü</dt><dd>{detail.typeLabel}</dd></div>
+        <div><dt>Kategori</dt><dd>{detail.categories}</dd></div>
+        <div>
+          <dt>Müşteri</dt>
+          <dd>
+            {detail.contactId ? (
+              <Link href={withLang(`/portal/office/contacts/${detail.contactId}`, locale)}>{detail.contactName}</Link>
+            ) : detail.contactName}
+            {detail.contactPhone ? ` · ${detail.contactPhone}` : ""}
+            {detail.contactEmail ? ` · ${detail.contactEmail}` : ""}
+          </dd>
+        </div>
+        <div><dt>Danışman</dt><dd>{detail.consultantName}</dd></div>
+        <div>
+          <dt>Konumlar</dt>
+          <dd>{detail.locations.length > 0 ? detail.locations.join(", ") : "—"}</dd>
+        </div>
+        <div><dt>Bütçe</dt><dd>{detail.budget}</dd></div>
+        <div><dt>Alan (m²)</dt><dd>{detail.size}</dd></div>
+        <div><dt>Talep Amacı</dt><dd>{detail.purpose}</dd></div>
+        <div><dt>ROI (yıl)</dt><dd>{detail.roiYears}</dd></div>
+        <div><dt>Evcil Hayvan</dt><dd>{detail.pets}</dd></div>
+        <div><dt>Maksimum Bina Yaşı</dt><dd>{detail.maxBuildingAge}</dd></div>
+        <div><dt>Eklenme Tarihi</dt><dd>{detail.createdAt}</dd></div>
+        <div><dt>Geçerlilik</dt><dd>{detail.expiresAt}</dd></div>
+        {detail.notes ? <div><dt>Notlar</dt><dd>{detail.notes}</dd></div> : null}
+        {detail.attributes.map((attr) => (
+          <div key={attr.label}><dt>{attr.label}</dt><dd>{attr.value}</dd></div>
+        ))}
+      </dl>
       <div className="glass-actions">
         <button className="glass-btn-lite" type="button" onClick={() => { setResult("success"); setNote(""); setCloseOpen(true); }}>Kapat</button>
         {canDeleteRecords(roleOf(office)) ? <ConfirmButton label="Sil" message="Talep kalıcı olarak silinir." onConfirm={() => officeCall(`demands/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/demands"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
@@ -562,21 +634,3 @@ export function DemandDetail({ id }: { id: string }) {
   );
 }
 
-function ownText(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function DemandCriteria({ record }: { record: OfficeRecord | null }) {
-  if (!record) return null;
-  const purpose = ownText(record.purpose_label) || demandChoiceLabel("purpose", record.purpose);
-  const pets = ownText(record.pets_label) || demandChoiceLabel("pets", record.pets);
-  const age = ownText(record.max_building_age_label) || (record.max_building_age == null ? "—" : demandChoiceLabel("age", record.max_building_age));
-  return (
-    <dl className="glass-fields">
-      <div><dt>Talep Amacı</dt><dd>{purpose}</dd></div>
-      <div><dt>ROI (yıl)</dt><dd>{record.roi_years == null || record.roi_years === "" ? "—" : String(record.roi_years)}</dd></div>
-      <div><dt>Evcil Hayvan</dt><dd>{pets}</dd></div>
-      <div><dt>Maksimum Bina Yaşı</dt><dd>{age}</dd></div>
-    </dl>
-  );
-}

@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  addDemandLocationsWithNotice,
   appendDemandLocations,
   appendWholeDistrict,
+  EMPTY_DEMAND_ERROR,
+  formatDemandDetail,
+  formatDemandListRow,
   applyDemandVoiceDraft,
   createIdempotencyKey,
   demandAttributeSchemaPath,
@@ -22,9 +26,9 @@ import {
   withIdempotencyKey,
 } from "./demand-form.ts";
 
-test("empty draft posts no required fields and is never blocked", () => {
+test("empty draft is blocked with a Turkish validation error", () => {
   const draft = emptyDemandDraft();
-  assert.deepEqual(demandFormBlocks(draft), []);
+  assert.deepEqual(demandFormBlocks(draft), [EMPTY_DEMAND_ERROR]);
   assert.deepEqual(demandPayload(draft), {
     match_network: false,
     price_tolerance_percent: 10,
@@ -139,14 +143,27 @@ test("selected neighborhoods are added once each and a repeat is ignored", () =>
   assert.deepEqual(removeDemandLocation(second, 0).map((row) => row.neighborhood_id), [11, 12]);
 });
 
-test("the whole district is one null neighborhood row and is not added twice", () => {
+test("the whole district is one null neighborhood row and resolves conflicts with neighborhoods of the same district", () => {
   const once = appendWholeDistrict([], 34, 9);
   assert.deepEqual(once, [{ city_id: 34, district_id: 9, neighborhood_id: null, complex_id: null }]);
   assert.deepEqual(appendWholeDistrict(once, 34, 9), once);
   assert.deepEqual(appendWholeDistrict(once, 34, null), once);
-  const withNeighborhood = appendDemandLocations(once, 34, 9, [3]);
-  assert.equal(withNeighborhood.length, 2);
-  assert.equal(withNeighborhood[1]?.neighborhood_id, 3);
+
+  // Adding a neighborhood in the same district replaces the whole-district row
+  const replacedByNeighborhood = addDemandLocationsWithNotice(once, 34, 9, [3], false);
+  assert.deepEqual(replacedByNeighborhood.locations, [
+    { city_id: 34, district_id: 9, neighborhood_id: 3, complex_id: null },
+  ]);
+  assert.ok(replacedByNeighborhood.notice.includes("tüm ilçe"));
+
+  // Keep a neighborhood in another district (district 10) untouched when adding whole district 9
+  const multi = appendDemandLocations(replacedByNeighborhood.locations, 34, 10, [50]);
+  const replacedByWhole = addDemandLocationsWithNotice(multi, 34, 9, [], true);
+  assert.deepEqual(replacedByWhole.locations, [
+    { city_id: 34, district_id: 10, neighborhood_id: 50, complex_id: null },
+    { city_id: 34, district_id: 9, neighborhood_id: null, complex_id: null },
+  ]);
+  assert.ok(replacedByWhole.notice.includes("tekil mahalleler"));
   assert.equal(formatDemandLocationLabel({ city: "İstanbul", district: "Kadıköy", neighborhood: "", wholeDistrict: true }), "İstanbul / Kadıköy (tüm ilçe)");
 });
 
@@ -222,4 +239,49 @@ test("attribute schema path uses demand context and parses definitions", () => {
   assert.equal(defs[1]?.kind, "range");
   assert.deepEqual(toggleCategoryId([1], 2), [1, 2]);
   assert.deepEqual(toggleCategoryId([1, 2], 1), [2]);
+});
+
+test("demand list and detail formatters produce clean Turkish summaries without technical keys", () => {
+  const raw = {
+    id: 17,
+    office_id: 258,
+    idempotency_key: "secret-key-123",
+    type: "sale",
+    status: "active",
+    min_price: 2500000,
+    max_price: 4000000,
+    min_size: 90,
+    max_size: 140,
+    notes: "Deniz manzaralı 3+1",
+    created_at: "2026-12-19T09:06:45Z",
+    contact: { id: 5, first_name: "Ayşe", last_name: "Yılmaz", phone: "0555 111 22 33" },
+    assigned_to: { id: 8, first_name: "Can", last_name: "Demir" },
+    categories: [{ id: 1, name: "Konut", slug: "konut-slug", path: "/1/", icon_emoji: "🏠" }],
+    locations: [
+      { city_id: 34, district_id: 1, neighborhood_id: 10, city_name: "İSTANBUL", district_name: "ADALAR", neighborhood_name: "BURGAZADA MAH" },
+      { city_id: 34, district_id: 2, neighborhood_id: null, city_name: "İSTANBUL", district_name: "BEŞİKTAŞ" },
+    ],
+  };
+
+  const row = formatDemandListRow(raw);
+  assert.equal(row.id, "17");
+  assert.equal(row.title, "#17 · Satılık · Konut");
+  assert.equal(row.contact, "Ayşe Yılmaz");
+  assert.equal(row.location, "İSTANBUL / ADALAR / BURGAZADA MAH (+1)");
+  assert.equal(row.statusLabel, "Aktif");
+  assert.ok(row.budget.includes("TL"));
+
+  const detail = formatDemandDetail(raw);
+  assert.equal(detail.typeLabel, "Satılık");
+  assert.equal(detail.categories, "Konut");
+  assert.equal(detail.contactName, "Ayşe Yılmaz");
+  assert.equal(detail.consultantName, "Can Demir");
+  assert.deepEqual(detail.locations, [
+    "İSTANBUL / ADALAR / BURGAZADA MAH",
+    "İSTANBUL / BEŞİKTAŞ (tüm ilçe)",
+  ]);
+  const serialized = JSON.stringify(detail);
+  assert.equal(serialized.includes("idempotency_key"), false);
+  assert.equal(serialized.includes("konut-slug"), false);
+  assert.equal(serialized.includes("icon_emoji"), false);
 });

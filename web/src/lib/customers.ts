@@ -264,3 +264,68 @@ function scorePayload(payload: unknown): { note?: unknown } | null {
 function record(value: unknown): Record<string, unknown> | null {
   return value != null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
+
+export type CustomerListRowView = {
+  id: string;
+  name: string;
+  stage: string;
+  customerNo: string;
+  addedOn: string;
+  office: string;
+  consultant: string;
+  email: string;
+  phone: string;
+};
+
+function cleanField(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function asObj(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function personDisplay(value: unknown): string {
+  const obj = asObj(value);
+  if (!obj) return "";
+  const full = `${cleanField(obj.first_name)} ${cleanField(obj.last_name)}`.trim();
+  return full || cleanField(obj.name);
+}
+
+export function formatCustomerListRow(row: Record<string, unknown>): CustomerListRowView {
+  const id = row.id != null ? String(row.id) : "";
+  const fullName = `${cleanField(row.first_name)} ${cleanField(row.last_name)}`.trim() || cleanField(row.name) || "—";
+  const stage = cleanField(row.stage_label) || stageLabel(row.stage) || "—";
+  const customerNo =
+    cleanField(row.customer_no)
+    || cleanField(row.contact_no)
+    || (typeof row.customer_no === "number" ? String(row.customer_no) : "")
+    || (typeof row.contact_no === "number" ? String(row.contact_no) : "")
+    || id
+    || "—";
+  const officeObj = asObj(row.office);
+  const office = cleanField(row.office_name) || (officeObj ? cleanField(officeObj.name) : "") || cleanField(row.office) || "—";
+  const consultant =
+    cleanField(row.consultant_name)
+    || cleanField(row.assigned_name)
+    || cleanField(row.agent_name)
+    || personDisplay(row.assigned_to)
+    || personDisplay(row.creator)
+    || "—";
+  const email = cleanField(row.email) || "—";
+  const phone = cleanField(row.phone) || "—";
+
+  return {
+    id,
+    name: fullName,
+    stage,
+    customerNo,
+    addedOn: formatAddedOn(row.created_at),
+    office,
+    consultant,
+    email,
+    phone,
+  };
+}

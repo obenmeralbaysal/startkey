@@ -13,6 +13,7 @@ import {
   presentationFileName,
   presentationLimitMessage,
   projectsPath,
+  readShowcaseRows,
   servicesExportFileName,
   templateTaskTitle,
   togglePortfolioSelection,
@@ -100,5 +101,24 @@ test("project list path stays on portfolio-extras", () => {
   assert.equal(
     projectsPath(true, { ...PROJECT_FILTER_DEFAULTS, q: "Örnek", type: "konut", city_id: "34" }, 2),
     "portfolio-extras/projects/pool?q=%C3%96rnek&type=konut&status=active&city_id=34&page=2&per_page=20",
+  );
+});
+
+test("TV presentation showcase rows map all portfolio statuses to Turkish labels", () => {
+  const rows = readShowcaseRows({
+    data: [
+      { id: 1, title: "A", status: "prospect" },
+      { id: 2, title: "B", status: "incomplete_data" },
+      { id: 3, title: "C", status: "active" },
+      { id: 4, title: "D", status: "closed" },
+      { id: 5, title: "E", status: "draft" },
+      { id: 6, title: "F", status: "pending_approval" },
+      { id: 7, title: "G", status: "sold" },
+      { id: 8, title: "H", status: "rented" },
+    ],
+  });
+  assert.deepEqual(
+    rows.map((r) => r.status),
+    ["Aday", "Eksik Bilgi", "Aktif", "Kapalı", "Taslak", "Onay bekliyor", "Satıldı", "Kiralandı"],
   );
 });
