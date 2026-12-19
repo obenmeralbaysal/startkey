@@ -1,3 +1,7 @@
+## [2026-12-17]
+
+- **[Portal]**: Aktife alma ile web yayını ayrıldı. Aktife alma yalnız durum `active` gönderir. Aktif ilanda rozet «Yayında değil», «Yayın onayı bekliyor» veya «Yayında» olur. «Yayına gönder» ve «Yayından kaldır» ofis vekili üzerinden yayın uçlarına gider; metin ve durum Reonix yanıtından okunur. Onay beklerken yeniden gönderme yoktur.
+
 ## [2026-12-15]
 
 - **[Portal]**: Genel Merkez franchise admini inceleme uçlarında ve toplu katalog onayında işlem yapabilir; franchise personeli ve ofis sahibi 403 almaya devam eder. Portal vekili Reonix'in 403, 404 ve 422 hatalarını Türkçe gösterir: Reonix Türkçe mesaj verdiyse o, yoksa «Bu işlem için yetkiniz yok.», «Kayıt bulunamadı.» ya da «Gönderilen bilgiler geçersiz.».

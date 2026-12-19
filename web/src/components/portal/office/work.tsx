@@ -31,7 +31,15 @@ import {
   type PortfolioPrimaryKind,
 } from "@/lib/portfolio-list";
 import { canClosePortfolio, canShareShowcase, PORTFOLIO_DENIED, portfolioAccessDenied } from "@/lib/portfolio-permissions";
-import { publishActionEnabled, readPublishDecision, showcaseDecisionFromPayload, showcaseLinkEnabled, showcaseLinkReason } from "@/lib/publish-decision";
+import {
+  isListedFlag,
+  listingButton,
+  listingErrorMessage,
+  listingStatusLabel,
+  listingSuccessMessage,
+  listingView,
+} from "@/lib/listing-publish";
+import { readPublishDecision, showcaseDecisionFromPayload, showcaseLinkEnabled, showcaseLinkReason } from "@/lib/publish-decision";
 import { officeSectionDenied, withLang } from "@/lib/portal-ux";
 import {
   contactCreateBody,
@@ -824,15 +832,19 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
   const missing = isRecord(portfolio?.completeness) && Array.isArray(portfolio.completeness.missing_labels)
     ? portfolio.completeness.missing_labels.filter((label): label is string => typeof label === "string")
     : [];
-  const listed = portfolio?.is_listed === true || portfolio?.is_listed === 1;
   const decision = readPublishDecision(portfolio);
-  const publishHeld = status === "active" && !publishActionEnabled(decision?.decision ?? null);
-  const formHidden = !portfolio || status === "closed" || status === "pending_closing_approval" || (status === "active" && listed && missing.length === 0);
+  const formHidden = !portfolio || status === "closed" || status === "pending_closing_approval" || (status === "active" && isListedFlag(portfolio?.is_listed) && missing.length === 0);
   if (!portfolio) {
     return null;
   }
+  const listing = status === "active" ? <ListingControl id={id} portfolio={portfolio} onSaved={onSaved} /> : null;
   if (formHidden) {
-    return decision ? <PublishDecisionNote decision={decision} /> : null;
+    return (
+      <>
+        {listing}
+        {decision ? <PublishDecisionNote decision={decision} /> : null}
+      </>
+    );
   }
 
   async function saveFields(form: FormData) {
@@ -896,27 +908,15 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
   }
 
   return (
+    <>
+    {listing}
     <form className="glass-form" onSubmit={(event) => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const publish = event.nativeEvent.submitter?.getAttribute("name") === "publish";
       saveFields(form).then(async () => {
-        if (!publish) {
+        if (!publish || status === "active") {
           notice("Alanlar kaydedildi.");
-          onSaved();
-          return;
-        }
-        if (status === "active") {
-          if (publishHeld) {
-            return;
-          }
-          try {
-            await officeCall(`portfolios/${id}`, officeId, { method: "PUT", body: { is_listed: true } });
-          } catch (error) {
-            notice(error instanceof Error ? error.message : "Yayın tamamlanamadı.");
-            return;
-          }
-          notice("İlan yayına alındı.");
           onSaved();
           return;
         }
@@ -994,10 +994,47 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
       <input name="eids_expires_at" type="date" defaultValue={typeof portfolio.eids_expires_at === "string" ? portfolio.eids_expires_at.slice(0, 10) : ""} />
       <div className="glass-actions">
         <button className="glass-btn-lite" type="submit">Kaydet</button>
-        <button className="glass-btn" id="portfolio-publish" name="publish" type="submit" disabled={publishHeld}>{status === "active" ? "Yayına al" : "Aktife al"}</button>
+        {status === "active" ? null : <button className="glass-btn" id="portfolio-publish" name="publish" type="submit">Aktife al</button>}
       </div>
       {status === "active" && decision ? <PublishDecisionNote decision={decision} /> : null}
     </form>
+    </>
+  );
+}
+
+function ListingControl({ id, portfolio, onSaved }: { id: string; portfolio: OfficeRecord; onSaved: () => void }) {
+  const { officeId, notice } = useOffice();
+  const [pending, setPending] = useState(false);
+  const view = listingView(portfolio);
+  const button = listingButton(view);
+  return (
+    <div className="glass-actions" data-listing={view}>
+      <span className="ux-port-pill" data-listing-status={view}>{listingStatusLabel(view)}</span>
+      <button
+        className="glass-btn"
+        id="portfolio-listing"
+        type="button"
+        disabled={pending}
+        onClick={() => {
+          setPending(true);
+          officeCall(`portfolios/${id}/${button.action}`, officeId, { method: "POST", body: {} })
+            .then((payload) => {
+              notice(listingSuccessMessage(payload, button.action));
+              onSaved();
+            })
+            .catch((error: unknown) => {
+              if (error instanceof OfficeError) {
+                notice(`Hata: ${listingErrorMessage({ message: error.message, errors: error.fields })}`);
+                return;
+              }
+              notice(`Hata: ${error instanceof Error ? error.message : "Yayın tamamlanamadı."}`);
+            })
+            .finally(() => setPending(false));
+        }}
+      >
+        {button.label}
+      </button>
+    </div>
   );
 }
 
@@ -1333,17 +1370,17 @@ function PortfolioSummary({
         <h3>{portfolioTitle(row)}</h3>
         <p className="ux-port-meta">{[portfolioCode(row), shown, consultant].filter(Boolean).join(" · ")}</p>
         {status ? <span className="ux-port-pill" data-tab={tab ?? "all"}>{status}</span> : null}
-        {primary ? <button className="glass-btn" type="button" disabled={primaryDisabled} title={primaryTitle ?? undefined} aria-label={primaryTitle ? `${primaryLabel(primary, String(row.status ?? ""))}. ${primaryTitle}` : undefined} onClick={() => onPrimary(primary)}>{primaryLabel(primary, String(row.status ?? ""))}</button> : null}
+        {primary ? <button className="glass-btn" type="button" disabled={primaryDisabled} title={primaryTitle ?? undefined} aria-label={primaryTitle ? `${primaryLabel(primary)}. ${primaryTitle}` : undefined} onClick={() => onPrimary(primary)}>{primaryLabel(primary)}</button> : null}
       </div>
     </article>
   );
 }
 
-function primaryLabel(kind: PortfolioPrimaryKind, status: string): string {
+function primaryLabel(kind: PortfolioPrimaryKind): string {
   if (kind === "approve") return "Onayla";
   if (kind === "sahibinden") return "Sahibinden kodu";
   if (kind === "showcase") return "Vitrin bağlantısı";
-  return status === "active" ? "Yayına al" : "Aktife al";
+  return "Aktife al";
 }
 
 function PublishDecisionNote({ decision }: { decision: NonNullable<ReturnType<typeof readPublishDecision>> }) {
