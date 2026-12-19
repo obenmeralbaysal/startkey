@@ -122,6 +122,7 @@ function HqDeskChrome({
   const links = hqDeskLinks({
     lang,
     canSeeHq: user.canSeeHq,
+    role: user.role,
     contentLabel: PORTAL_CONTENT_COPY[lang].menu,
     current,
     portfolioPending,

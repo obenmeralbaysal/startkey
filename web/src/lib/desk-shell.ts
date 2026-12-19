@@ -103,16 +103,32 @@ export function portalDeskHref(landing: string | null | undefined, lang?: string
 }
 
 /** Same HQ desk chrome as DeskApp: Panel through Ofis, with İçerik before Ofis. */
+/**
+ * HQ «Marka Talepleri» is read-only (list, detail panel, matches, export).
+ * franchise_staff reads it without gaining any other HQ admin screen or write permission.
+ */
+export function canReadDeskDemands(user: { canSeeHq: boolean; role: string }): boolean {
+  return user.canSeeHq || user.role === "franchise_staff";
+}
+
+const STAFF_READABLE_ADMIN_SECTIONS: ReadonlySet<string> = new Set(["talepler"]);
+
 export function hqDeskLinks(options: {
   lang: string;
   canSeeHq: boolean;
+  /** Desk role; franchise_staff additionally sees the read-only «Marka Talepleri» item. */
+  role?: string;
   contentLabel: string;
   current: DeskSection | "icerik";
   portfolioPending?: number | null;
 }): DeskShellLink[] {
   const pending = options.portfolioPending ?? 0;
   return [
-    ...MENU.filter((item) => options.canSeeHq || !item.adminOnly).map((item) => ({
+    ...MENU.filter((item) =>
+      options.canSeeHq
+      || !item.adminOnly
+      || (options.role === "franchise_staff" && STAFF_READABLE_ADMIN_SECTIONS.has(item.section)),
+    ).map((item) => ({
       href: withLang(deskPath(item.section), options.lang),
       label: item.label,
       icon: item.icon,

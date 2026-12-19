@@ -23,7 +23,7 @@ import { FinanceDesk } from "@/components/portal/desk/finance/FinanceDesk";
 import { DuesApp } from "@/components/portal/dues";
 import { useOffice } from "@/components/portal/office/ui";
 import type { DeskSection, OfficeTab } from "@/lib/desk-routes";
-import type { HqDeskAccount } from "@/lib/desk-shell";
+import { canReadDeskDemands, type HqDeskAccount } from "@/lib/desk-shell";
 import { canWriteEducation } from "@/lib/education";
 import type { Locale } from "@/lib/locales";
 
@@ -57,7 +57,7 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   bildirimler: ({ canWrite }) => (canWrite ? <BulkScreen mode="hq" /> : <DeskDenied />),
   mesajlar: () => <MessagesScreen />,
   eposta: () => <EmailScreen />,
-  talepler: ({ canWrite }) => (canWrite ? <DeskDemands /> : <DeskDenied />),
+  talepler: ({ canWrite, user }) => (canReadDeskDemands({ canSeeHq: canWrite, role: user.role }) ? <DeskDemands /> : <DeskDenied />),
   "gelen-kutusu": ({ canWrite }) => (canWrite ? <InboxScreen /> : <DeskDenied />),
   yorumlar: ({ canWrite }) => (canWrite ? <ReviewsScreen /> : <DeskDenied />),
   website: ({ canWrite, namedTab, lang, user }) => (canWrite ? <WebsiteScreen tab={namedTab} lang={lang} isSuperAdmin={user.is_admin} user={user} /> : <DeskDenied />),
