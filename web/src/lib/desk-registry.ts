@@ -44,6 +44,7 @@ export const DESK_SECTION_DEFS = [
   { section: "ekip", label: "Ekip Yönetimi", icon: "people", adminOnly: true, aliases: ["danismanlar", "consultants"], sub: "none", tabs: ["kullanicilar", "portfoy-aktarimi", "unvanlar", "roller"] },
   { section: "bolgeler", label: "Ofis/Bölge Yönetimi", icon: "grid", adminOnly: true, aliases: [], sub: "none" },
   { section: "portfoyler", label: "Portföyler", icon: "tag", adminOnly: true, aliases: [], sub: "none" },
+  { section: "talepler", label: "Marka Talepleri", icon: "inbox", adminOnly: true, aliases: [], sub: "none" },
   { section: "raporlar", label: "Raporlar", icon: "chart", adminOnly: true, aliases: ["raporlar", "rapor"], sub: "none" },
   { section: "finans", label: "Finans", icon: "wallet", adminOnly: true, aliases: [], sub: "none" },
   { section: "aidat", label: "Aidat", icon: "receipt", adminOnly: true, aliases: [], sub: "office-id" },

@@ -129,6 +129,7 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   } else {
     work.push(item("reports", "/portal/office/reports", copy.reports, "work", "chart"));
   }
+  work.push(item("musteri-raporu", "/portal/office/musteri-raporu", "Müşteri Raporu", "work", "chart"));
   work.push(item("collaborations", "/portal/office/collaborations", copy.collaborations, "work", "swap"));
   work.push(item("lease", "/portal/office/lease", copy.lease, "work", "key"));
 
@@ -189,6 +190,7 @@ export function menuCurrent(id: string, parts: readonly string[], separateEarnin
   if (id === "notifications") return parts[0] === "settings" && parts[1] === "notifications";
   if (id === "reports" && !separateEarnings) return parts[0] === "reports" || parts[0] === "earnings";
   if (id === "portfolios") return parts[0] === "portfolios" || parts[0] === "listings";
+  if (id === "contacts") return parts[0] === "contacts" || parts[0] === "musteri-aktar";
   return parts[0] === id;
 }
 
@@ -247,6 +249,8 @@ export function portalSectionTitle(parts: readonly string[], locale: Locale): st
     presentations: copy.presentations,
     "portfolio-tasks": copy.portfolioTasks,
     reports: copy.reports,
+    "musteri-raporu": "Müşteri Raporu",
+    "musteri-aktar": "Excel'den Aktar",
     earnings: copy.earnings,
     collaborations: copy.collaborations,
     lease: copy.lease,

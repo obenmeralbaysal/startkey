@@ -72,6 +72,9 @@
 - **[Portal]**: Genel Merkez masasının araç çubuğunda bildirim zili vardır. Tüm bildirimler bağlantısı HQ'da gizlidir. #3025
 - **[Bugfix]**: Mobil gelen kutusu ve yorum ret penceresi sayfa gövdesinde açılır. Masaüstünde ret paneli satırın altında tam genişliktedir. Aday listesinde başvuru durumu kolonu ve filtresi yoktur; olay satırı kalır. Görüşme ve hatırlatma metni olayın `to` ve `note` alanındandır. Eski eğitim değeri listeden seçilemez. Yeni adayda doğum tarihi ve geliş kaynağı detayı isteğe bağlıdır. Bülten sözleşmesi Reonix hız sınırını ve aynı e-postanın `200` cevabını yazar. #3025
 - **[Portal]**: Genel Merkez masasına Finans eklendi: ofis faturaları, cari ekstre, banka hesapları, çek ve senet. Bölüm Aidat ile aynı `canWrite` kapısındadır; ağ okuyucusu yazamaz. Fatura ödemesi mevcut aidat tahsilatına (EFT/havale) gider; tutar fatura kalanı ile cari açık borcun küçüğüdür, açık borç yoksa kayıt kapalıdır. Tahsilattan sonra fatura listesi ve cari satırı yenilenir. Ofis faturalama ekranı aktif IBAN ve yazdırılabilir cari ekstre gösterir. #3023
+- **[UI]**: Excel aktarım önizlemesi hata nedenini (alan ve ileti) ve 50 satırın ötesindeki hataları gösterir. Aynı dosya yeniden seçilebilir; indirme hatası bildirilir. Müşteri ve aktarım danışmanı ile marka talebi ofisi adlı seçicidir. HQ talep kartında serbest not yoktur. #3031
+- **[Bugfix]**: Müşteri listesinde «Eklenme» Europe/Istanbul saatine göre gg.aa.yyyy gösterilir. Aktarım ipucu doğum tarihi, tutar ayracı ve CSV kodlamasını söyler. #3030
+- **[Portal]**: Ofiste müşteri arama ve filtre, aşama ve puan, Excel içe/dışa aktarma (önizleme, hata raporu, geri al) ve müşteri raporu eklendi. Talebe amaç, ROI, evcil hayvan ve bina yaşı eklendi. Genel Merkezde «Marka Talepleri» listelenir; yeni talep açılmaz. #3030
 
 ## [2026-12-02]
 

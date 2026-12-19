@@ -1,24 +1,17 @@
 "use client";
 
-import Link from "next/link";
-
 import { canDeleteRecords, roleOf } from "@/components/portal/office/access";
-import { officeCall, one, rows } from "@/components/portal/office/api";
-import { ConfirmButton, PageFrame, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
+import { officeCall, one } from "@/components/portal/office/api";
+import { CustomerFacts } from "@/components/portal/office/screens/customers/CustomerFacts";
+import { CustomerFormFields } from "@/components/portal/office/screens/customers/CustomerFields";
+import { CustomerList } from "@/components/portal/office/screens/customers/CustomerList";
+import { ConfirmButton, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Form, useData } from "@/components/portal/office/work-shared";
-import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { contactBody } from "@/lib/customers";
 import { FOREIGN_NATIONAL_HELP } from "@/lib/foreign-national";
-import { withLang } from "@/lib/portal-ux";
 
 export function ContactList() {
-  const { locale } = useOffice();
-  const copy = PORTAL_UX_COPY[locale];
-  const list = useData("contacts");
-  return (
-    <PageFrame title={copy.contacts} action={<Link className="ux-create" href={withLang("/portal/office/contacts/new", locale)}>+ {copy.newContact}</Link>}>
-      <RecordTable rows={rows(list.data)} loading={list.data === undefined} href={(row) => withLang(`/portal/office/contacts/${row.id}`, locale)} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
-    </PageFrame>
-  );
+  return <CustomerList />;
 }
 
 export function ContactForm() {
@@ -27,16 +20,7 @@ export function ContactForm() {
     <Form
       title="Yeni kişi"
       onSubmit={async (form) => {
-        const payload = await officeCall("contacts", officeId, {
-          method: "POST",
-          body: {
-            first_name: form.get("first_name"),
-            last_name: form.get("last_name"),
-            phone: form.get("phone"),
-            email: form.get("email") || null,
-            is_foreign_national: form.get("is_foreign_national") === "1",
-          },
-        });
+        const payload = await officeCall("contacts", officeId, { method: "POST", body: { ...contactBody(form), is_foreign_national: form.get("is_foreign_national") === "1" } });
         notice("Kişi kaydedildi.");
         const id = one(payload)?.id;
         if (id) window.location.href = `/portal/office/contacts/${id}`;
@@ -46,6 +30,7 @@ export function ContactForm() {
       <input name="last_name" placeholder="Soyad" required />
       <input name="phone" placeholder="Telefon" required />
       <input name="email" type="email" placeholder="E-posta" />
+      <CustomerFormFields />
       <ForeignNational />
     </Form>
   );
@@ -61,6 +46,7 @@ export function ContactDetail({ id }: { id: string }) {
     <section className="glass-card">
       <h2>Kişi</h2>
       <RecordView value={item.data} />
+      <CustomerFacts record={one(item.data)} />
       {contact ? (
         <form className="glass-form" onSubmit={(event) => {
           event.preventDefault();

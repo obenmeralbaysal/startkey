@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { CustomerImportScreen } from "@/components/portal/office/screens/customers/CustomerImportScreen";
+import { CustomerReportScreen } from "@/components/portal/office/screens/customers/CustomerReportScreen";
 import { Activities } from "./activities";
 import { Meetings } from "./meetings";
 import { PortfolioTasksScreen } from "./p7-portfolio-tasks";
@@ -13,6 +15,8 @@ export type OfficeScreenProps = { parts: string[]; tab: string };
 
 /** P1–P15: add ONE line here per new office section: "<url-segment>": Component */
 export const OFFICE_SCREENS: Readonly<Record<string, (props: OfficeScreenProps) => ReactNode>> = {
+  "musteri-aktar": CustomerImportScreen,
+  "musteri-raporu": CustomerReportScreen,
   tasks: Tasks,
   meetings: Meetings,
   activities: Activities,

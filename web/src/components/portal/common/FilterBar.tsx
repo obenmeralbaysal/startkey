@@ -45,19 +45,23 @@ export function FilterBar<T extends Record<string, string>>({
   filterKey,
   defaults,
   children,
+  after,
 }: {
   filterKey: string;
   defaults: T;
   children: (filters: { values: T; setValues: (next: T) => void }) => ReactNode;
+  after?: (filters: { values: T; setValues: (next: T) => void }) => ReactNode;
 }) {
   const filters = usePersistentFilters(filterKey, defaults);
+  const api = { values: filters.values, setValues: filters.setValues };
   return (
     <section className="sk-filter" aria-label="Filtrele">
       <h2 className="sk-filter-title">Filtrele</h2>
-      <div className="sk-filter-fields">{children({ values: filters.values, setValues: filters.setValues })}</div>
+      <div className="sk-filter-fields">{children(api)}</div>
       <button className="glass-btn-lite" type="button" onClick={filters.clear}>
         Temizle
       </button>
+      {after ? <div className="sk-filter-after">{after(api)}</div> : null}
     </section>
   );
 }
