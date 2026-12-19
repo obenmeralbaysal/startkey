@@ -138,6 +138,7 @@ function HqDeskChrome({
         officeId: 0,
         office: { role: user.role, role_slug: user.role },
         isAdmin: user.is_admin,
+        isSuperAdmin: false,
         firstName: user.first_name,
         jobTitle: "",
         locale: lang,

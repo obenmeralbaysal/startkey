@@ -8,7 +8,9 @@ import {
   isShareAttributeList,
   SHARE_ATTRIBUTE_LABELS,
   shareAttributeLabel,
+  intakeCategoryOptions,
   intakeDisplayRecord,
+  UNNAMED_CATEGORY,
   shareDocumentTitle,
   shareErrorMessage,
   shareFieldCovered,
@@ -399,7 +401,7 @@ test("intake share markup lists category names only", () => {
   });
 });
 
-test("intake display record leaves other kinds unchanged and drops empty categories", () => {
+test("intake, showcase and presentation records show category names only and drop empty categories", () => {
   const categories = [
     { id: 2, name: " Konut " },
     " Daire ",
@@ -410,8 +412,8 @@ test("intake display record leaves other kinds unchanged and drops empty categor
     null,
   ];
   const record = { title: "İlan", categories };
-  assert.equal(intakeDisplayRecord(record, "presentation"), record);
-  assert.equal(intakeDisplayRecord(record, "showcase"), record);
+  assert.deepEqual(intakeDisplayRecord(record, "presentation"), { title: "İlan", categories: ["Konut", "Daire"] });
+  assert.deepEqual(intakeDisplayRecord(record, "showcase"), { title: "İlan", categories: ["Konut", "Daire"] });
   const plain = { title: "İlan" };
   assert.equal(intakeDisplayRecord(plain, "intake"), plain);
   const textCategories = { categories: "Konut" };
@@ -441,4 +443,77 @@ test("an invalid showcase token says the showcase is missing", () => {
   assert.equal(shareErrorMessage("showcase", 410, "Bu sunum linkinin süresi dolmuş."), "Bu sunum linkinin süresi dolmuş.");
   assert.equal(shareErrorMessage("presentation", 404, "Sunum bulunamadı."), "Sunum bulunamadı.");
   assert.equal(shareErrorMessage("intake", 404, "Bağlantı bulunamadı."), "Bağlantı bulunamadı.");
+});
+
+test("intake category select removes duplicate ids, not duplicate names", () => {
+  const categories = [
+    { id: 2, name: "Konut", depth: 0 },
+    { id: 2, name: "Konut" },
+    { id: 13, name: "" },
+    { id: 14, depth: 1 },
+    "Daire",
+    { id: 8, name: "Arsa" },
+    null,
+  ];
+  assert.deepEqual(intakeCategoryOptions(categories), [
+    { id: "2", label: "Konut" },
+    { id: "13", label: "Adsız kategori" },
+    { id: "14", label: "Adsız kategori" },
+    { id: "8", label: "Arsa" },
+  ].map((option, index) => index === 1 ? { ...option, label: "Adsız kategori (#13)" } : index === 2 ? { ...option, label: "Adsız kategori (#14)" } : option));
+  assert.equal(UNNAMED_CATEGORY, "Adsız kategori");
+  assert.deepEqual(intakeCategoryOptions(undefined), []);
+});
+
+test("same name with different ids is told apart by the parent category", () => {
+  const categories = [
+    { id: 1, parent_id: null, path: "/", name: "Konut", slug: "konut" },
+    { id: 4, parent_id: null, path: "/", name: "İşyeri", slug: "isyeri" },
+    { id: 2, parent_id: 1, path: "/1/2/", name: "Daire", slug: "daire" },
+    { id: 5, parent_id: null, path: "/4/5/", name: "Daire", slug: "daire-2" },
+    { id: 9, parent_id: 1, path: "/1/9/", name: "Arsa", slug: "arsa" },
+  ];
+  assert.deepEqual(intakeCategoryOptions(categories), [
+    { id: "1", label: "Konut" },
+    { id: "4", label: "İşyeri" },
+    { id: "2", label: "Konut › Daire" },
+    { id: "5", label: "İşyeri › Daire" },
+    { id: "9", label: "Arsa" },
+  ]);
+});
+
+test("same name without a findable parent shows the slug", () => {
+  assert.deepEqual(intakeCategoryOptions([
+    { id: 2, parent_id: null, path: "/", name: "Daire", slug: "daire" },
+    { id: 5, parent_id: 99, path: "/99/5/", name: "Daire", slug: "daire-2" },
+    { id: 6, parent_id: null, path: "/", name: "Daire", slug: "" },
+  ]), [
+    { id: "2", label: "Daire (daire)" },
+    { id: "5", label: "Daire (daire-2)" },
+    { id: "6", label: "Daire (#6)" },
+  ]);
+});
+
+test("showcase and presentation markup lists category names only", () => {
+  for (const kind of ["showcase", "presentation"]) {
+    const record = {
+      title: "İlan",
+      categories: [
+        { id: 2, depth: 1, path: "/2/", name: "Konut", slug: "konut", icon_emoji: "x", sort_order: 3 },
+        { id: 3, name: "Daire" },
+      ],
+    };
+    const html = renderToStaticMarkup(createElement(ShareRecordView, {
+      value: intakeDisplayRecord(record, kind),
+      labelFor: shareFieldLabel,
+      omitKeys: ["token"],
+      formatScalar: shareScalarText,
+    }));
+    assert.match(html, /Kategoriler/);
+    assert.match(html, /Konut/);
+    assert.match(html, /Daire/);
+    for (const hidden of ["Derinlik", "Yol", "Kısa ad", "Sıra", "Simge", "/2/"]) {
+      assert.equal(html.includes(hidden), false, `${kind}: ${hidden}`);
+    }
+  }
 });

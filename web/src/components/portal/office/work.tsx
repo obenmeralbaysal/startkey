@@ -30,7 +30,7 @@ import {
   rowTab,
   type PortfolioPrimaryKind,
 } from "@/lib/portfolio-list";
-import { canClosePortfolio, canShareShowcase } from "@/lib/portfolio-permissions";
+import { canClosePortfolio, canShareShowcase, PORTFOLIO_DENIED, portfolioAccessDenied } from "@/lib/portfolio-permissions";
 import {
   isListedFlag,
   listingButton,
@@ -1059,7 +1059,7 @@ function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
 }
 
 function PortfolioDetail({ id }: { id: string }) {
-  const { officeId, office, locale, notice, userId, isAdmin } = useOffice();
+  const { officeId, office, locale, notice, userId, isSuperAdmin } = useOffice();
   const item = useData(`portfolios/${id}`);
   const role = roleOf(office);
   async function act(path: string, body?: unknown) {
@@ -1072,7 +1072,8 @@ function PortfolioDetail({ id }: { id: string }) {
     }
   }
   const portfolio = one(item.data);
-  const showcaseAllowed = canShareShowcase(portfolio ?? {}, userId, isAdmin, { role, officeId });
+  const denied = portfolioAccessDenied(item.failed, item.status, portfolio);
+  const showcaseAllowed = canShareShowcase(portfolio ?? {}, userId, isSuperAdmin, { role, officeId });
   const decisionRemote = useData(`portfolios/${id}/publish-decision`);
   const showcaseDecision = decisionRemote.data === undefined ? null : showcaseDecisionFromPayload(decisionRemote.data);
   const showcaseOpen = showcaseLinkEnabled(showcaseDecision, showcaseAllowed);
@@ -1099,6 +1100,17 @@ function PortfolioDetail({ id }: { id: string }) {
     if (button instanceof HTMLButtonElement && !button.disabled) {
       button.click();
     }
+  }
+  if (denied) {
+    return (
+      <section className="glass-card" data-state="portfolio-denied">
+        <h2>Portföy</h2>
+        <p className="glass-notice" data-tone="error" role="status">{PORTFOLIO_DENIED}</p>
+        <div className="glass-actions">
+          <Link className="glass-btn-lite" href="/portal/office/portfolios">Portföylere dön</Link>
+        </div>
+      </section>
+    );
   }
   return (
     <section className="glass-card">
@@ -1134,11 +1146,11 @@ function PortfolioDetail({ id }: { id: string }) {
 }
 
 function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeRecord | null; onDone: () => void }) {
-  const { officeId, office, notice, userId, isAdmin } = useOffice();
+  const { officeId, office, notice, userId, isSuperAdmin } = useOffice();
   const status = String(portfolio?.status ?? "");
   const rent = String(portfolio?.type ?? "") === "rent";
   const stage = rent ? "close_rent" : "close_sale";
-  const mayClose = portfolio != null && canClosePortfolio(portfolio, userId, isAdmin, { role: roleOf(office), officeId });
+  const mayClose = portfolio != null && canClosePortfolio(portfolio, userId, isSuperAdmin, { role: roleOf(office), officeId });
   const closeReads = status !== "closed" && mayClose;
   const contacts = useData(closeReads ? "contacts?limit=100" : "");
   const demands = useData(closeReads ? `portfolios/${id}/closable-demands` : "");

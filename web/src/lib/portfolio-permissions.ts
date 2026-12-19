@@ -41,34 +41,42 @@ function isListingOfficeOwner(row: Record<string, unknown>, viewer: PortfolioVie
   return true;
 }
 
-/** Admin, creator, unknown creator, or an owner of the listing's office. */
+/** Super admin, creator, unknown creator, or an owner of the listing's office. */
 function mayActOnPortfolio(
   row: Record<string, unknown>,
   userId: number | null | undefined,
-  isAdmin: boolean,
+  isSuperAdmin: boolean,
   viewer?: PortfolioViewer | null,
 ): boolean {
-  if (isAdmin) return true;
+  if (isSuperAdmin) return true;
   if (isPortfolioCreator(row, userId) !== false) return true;
   return isListingOfficeOwner(row, viewer);
 }
 
-/** Admin, creator, unknown creator, or an owner of the listing's office. */
+/** Super admin, creator, unknown creator, or an owner of the listing's office. */
 export function canShareShowcase(
   row: Record<string, unknown>,
   userId: number | null | undefined,
-  isAdmin = false,
+  isSuperAdmin = false,
   viewer?: PortfolioViewer | null,
 ): boolean {
-  return mayActOnPortfolio(row, userId, isAdmin, viewer);
+  return mayActOnPortfolio(row, userId, isSuperAdmin, viewer);
 }
 
-/** Admin, creator, unknown creator, or an owner of the listing's office. */
+/** Super admin, creator, unknown creator, or an owner of the listing's office. */
 export function canClosePortfolio(
   row: Record<string, unknown>,
   userId: number | null | undefined,
-  isAdmin: boolean,
+  isSuperAdmin: boolean,
   viewer?: PortfolioViewer | null,
 ): boolean {
-  return mayActOnPortfolio(row, userId, isAdmin, viewer);
+  return mayActOnPortfolio(row, userId, isSuperAdmin, viewer);
+}
+
+export const PORTFOLIO_DENIED = "Bu portföye erişim yetkiniz yok veya portföy bulunamadı.";
+
+/** The portfolio load answered 403 or 404 and no portfolio came back: show the denied screen, no action buttons. */
+export function portfolioAccessDenied(failed: boolean, status: number, portfolio: unknown): boolean {
+  if (!failed || (portfolio !== null && portfolio !== undefined)) return false;
+  return status === 403 || status === 404;
 }

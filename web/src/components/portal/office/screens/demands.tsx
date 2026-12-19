@@ -1,28 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { canDeleteRecords, roleOf } from "@/components/portal/office/access";
-import { isRecord, officeCall, one, rows, text, type OfficeRecord } from "@/components/portal/office/api";
+import { isRecord, OfficeError, officeCall, one, rows, text, type OfficeRecord } from "@/components/portal/office/api";
 import { ConfirmButton, ConfirmDialog, PageFrame, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 import { VoiceDraft } from "@/components/portal/office/work";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
 import {
+  appendDemandLocations,
+  appendWholeDistrict,
   applyDemandVoiceDraft,
+  createIdempotencyKey,
   demandAttributeSchemaPath,
   demandFormBlocks,
+  demandLocationKey,
   demandPayload,
+  demandSaveFailureMessage,
+  demandSaveHoldMs,
+  demandSaveIsUncertain,
   emptyDemandDraft,
-  emptyLocation,
+  formatDemandLocationLabel,
   parseDemandAttributes,
+  removeDemandLocation,
+  shouldRotateIdempotencyKey,
   toggleCategoryId,
+  withIdempotencyKey,
   type DemandAttributeDef,
   type DemandAttributeValue,
   type DemandDraft,
   type DemandLocation,
+  type DemandSaveFailure,
 } from "@/lib/demand-form";
 import { contactOptions, flattenCategories, searchCategories } from "@/lib/manual-listing";
 import { withLang } from "@/lib/portal-ux";
@@ -99,34 +110,97 @@ export function optionalNumber(value: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function placeName(list: OfficeRecord[], id: number | null): string {
+  if (id == null) return "";
+  const match = list.find((item) => Number(item.id) === id);
+  return match ? text(match, ["name"]) : String(id);
+}
+
 export function DemandLocationRow({
   row,
   cities,
-  onChange,
   onRemove,
 }: {
   row: DemandLocation;
   cities: OfficeRecord[];
-  onChange: (row: DemandLocation) => void;
   onRemove: () => void;
 }) {
   const districts = useData(row.city_id ? `locations/districts?city_id=${row.city_id}` : "");
-  const neighborhoods = useData(row.district_id ? `locations/neighborhoods?district_id=${row.district_id}` : "");
+  const neighborhoods = useData(row.district_id && row.neighborhood_id ? `locations/neighborhoods?district_id=${row.district_id}` : "");
+  const label = formatDemandLocationLabel({
+    city: placeName(cities, row.city_id),
+    district: placeName(rows(districts.data), row.district_id),
+    neighborhood: placeName(rows(neighborhoods.data), row.neighborhood_id),
+    wholeDistrict: row.district_id != null && row.neighborhood_id == null,
+  });
   return (
     <div className="ux-location-row">
-      <select value={row.city_id ?? ""} onChange={(event) => onChange({ city_id: optionalNumber(event.target.value), district_id: null, neighborhood_id: null, complex_id: null })}>
-        <option value="">İl</option>
-        {cities.map((city) => <option key={String(city.id)} value={String(city.id)}>{text(city, ["name"])}</option>)}
-      </select>
-      <select value={row.district_id ?? ""} onChange={(event) => onChange({ ...row, district_id: optionalNumber(event.target.value), neighborhood_id: null, complex_id: null })}>
-        <option value="">İlçe</option>
-        {rows(districts.data).map((item) => <option key={String(item.id)} value={String(item.id)}>{text(item, ["name"])}</option>)}
-      </select>
-      <select value={row.neighborhood_id ?? ""} onChange={(event) => onChange({ ...row, neighborhood_id: optionalNumber(event.target.value), complex_id: null })}>
-        <option value="">Mahalle</option>
-        {rows(neighborhoods.data).map((item) => <option key={String(item.id)} value={String(item.id)}>{text(item, ["name"])}</option>)}
-      </select>
+      <span>{label || "Konum"}</span>
       <button className="glass-btn-lite" type="button" onClick={onRemove}>Konumu kaldır</button>
+    </div>
+  );
+}
+
+export function DemandLocationPicker({
+  cities,
+  onAdd,
+}: {
+  cities: OfficeRecord[];
+  onAdd: (cityId: number | null, districtId: number | null, neighborhoodIds: number[], wholeDistrict: boolean) => void;
+}) {
+  const [cityId, setCityId] = useState<number | null>(null);
+  const [districtId, setDistrictId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [query, setQuery] = useState("");
+  const districts = useData(cityId ? `locations/districts?city_id=${cityId}` : "");
+  const neighborhoods = useData(districtId ? `locations/neighborhoods?district_id=${districtId}` : "");
+  const needle = query.trim().toLocaleLowerCase("tr-TR");
+  const neighborhoodRows = rows(neighborhoods.data).filter((item) => {
+    if (!needle) return true;
+    return text(item, ["name"]).toLocaleLowerCase("tr-TR").includes(needle);
+  });
+
+  function clearNeighborhoods() {
+    setSelected([]);
+  }
+
+  return (
+    <div className="ux-location-row">
+      <label className="ux-field">
+        <span>İl</span>
+        <select value={cityId ?? ""} onChange={(event) => { setCityId(optionalNumber(event.target.value)); setDistrictId(null); clearNeighborhoods(); }}>
+          <option value="">İl</option>
+          {cities.map((city) => <option key={String(city.id)} value={String(city.id)}>{text(city, ["name"])}</option>)}
+        </select>
+      </label>
+      <label className="ux-field">
+        <span>İlçe</span>
+        <select value={districtId ?? ""} onChange={(event) => { setDistrictId(optionalNumber(event.target.value)); clearNeighborhoods(); }}>
+          <option value="">İlçe</option>
+          {rows(districts.data).map((item) => <option key={String(item.id)} value={String(item.id)}>{text(item, ["name"])}</option>)}
+        </select>
+      </label>
+      {districtId ? (
+        <div className="ux-field">
+          <span>Mahalle</span>
+          <input value={query} placeholder="Mahalle ara" onChange={(event) => setQuery(event.target.value)} />
+          <div className="ux-choices">
+            {neighborhoodRows.map((item) => {
+              const id = Number(item.id);
+              return (
+                <label key={String(item.id)}>
+                  <input type="checkbox" checked={selected.includes(id)} onChange={() => setSelected((current) => toggleCategoryId(current, id))} />
+                  {text(item, ["name"])}
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+      <div className="glass-actions">
+        <button className="glass-btn-lite" type="button" onClick={() => { onAdd(cityId, districtId, selected, false); clearNeighborhoods(); }}>Ekle</button>
+        {districtId ? <button className="glass-btn-lite" type="button" onClick={() => { onAdd(cityId, districtId, [], true); clearNeighborhoods(); }}>Bu ilçenin tümünü ekle</button> : null}
+      </div>
     </div>
   );
 }
@@ -171,6 +245,9 @@ export function DemandForm() {
   const [ready, setReady] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState("");
   const [pending, setPending] = useState(false);
+  const submitLock = useRef(false);
+  const keyRef = useRef<string | null>(null);
+  const holdTimer = useRef<number | null>(null);
   const attributeDefs = useMergedDemandAttributes(draft.category_ids);
   const contactList = contactOptions(contacts.data);
   const categoryList = searchCategories(flattenCategories(categories.data), categoryQuery);
@@ -185,6 +262,10 @@ export function DemandForm() {
     setReady(true);
   }, [me.data, ready]);
 
+  useEffect(() => () => {
+    if (holdTimer.current != null) window.clearTimeout(holdTimer.current);
+  }, []);
+
   function setAttribute(row: DemandAttributeValue) {
     setDraft((current) => {
       const others = current.attributes.filter((item) => item.definition_id !== row.definition_id);
@@ -192,18 +273,47 @@ export function DemandForm() {
     });
   }
 
+  function addLocations(cityId: number | null, districtId: number | null, neighborhoodIds: number[], wholeDistrict: boolean) {
+    setDraft((current) => ({
+      ...current,
+      locations: wholeDistrict
+        ? appendWholeDistrict(current.locations, cityId, districtId)
+        : appendDemandLocations(current.locations, cityId, districtId, neighborhoodIds),
+    }));
+  }
+
+  function releaseSave(delay: number) {
+    if (delay <= 0) {
+      submitLock.current = false;
+      setPending(false);
+      return;
+    }
+    if (holdTimer.current != null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = window.setTimeout(() => {
+      holdTimer.current = null;
+      submitLock.current = false;
+      setPending(false);
+    }, delay);
+  }
+
   async function save() {
-    if (pending) return;
-    demandFormBlocks(draft);
+    if (submitLock.current) return;
+    submitLock.current = true;
     setPending(true);
+    demandFormBlocks(draft);
+    const key = keyRef.current ?? createIdempotencyKey();
+    keyRef.current = key;
     try {
-      await officeCall("demands", officeId, { method: "POST", body: demandPayload(draft) });
+      await officeCall("demands", officeId, { method: "POST", body: withIdempotencyKey(demandPayload(draft), key) });
+      keyRef.current = null;
       notice("Talep kaydedildi.");
       window.location.href = withLang("/portal/office/demands", locale);
     } catch (error) {
-      notice(`Hata: ${error instanceof Error ? error.message : "Talep kaydedilemedi."}`);
-    } finally {
-      setPending(false);
+      const failure = demandSaveFailureOf(error);
+      if (shouldRotateIdempotencyKey(failure)) keyRef.current = null;
+      const server = error instanceof Error ? error.message : "";
+      notice(`Hata: ${demandSaveFailureMessage(server, demandSaveIsUncertain(failure))}`);
+      releaseSave(demandSaveHoldMs(failure));
     }
   }
 
@@ -245,16 +355,15 @@ export function DemandForm() {
         </fieldset>
         <fieldset className="ux-field">
           <legend>Konumlar</legend>
+          <DemandLocationPicker cities={rows(cities.data)} onAdd={addLocations} />
           {draft.locations.map((row, index) => (
             <DemandLocationRow
-              key={index}
+              key={`${demandLocationKey(row)}:${index}`}
               row={row}
               cities={rows(cities.data)}
-              onChange={(next) => setDraft((current) => ({ ...current, locations: current.locations.map((item, itemIndex) => itemIndex === index ? next : item) }))}
-              onRemove={() => setDraft((current) => ({ ...current, locations: current.locations.filter((_, itemIndex) => itemIndex !== index) }))}
+              onRemove={() => setDraft((current) => ({ ...current, locations: removeDemandLocation(current.locations, index) }))}
             />
           ))}
-          <button className="glass-btn-lite" type="button" onClick={() => setDraft((current) => ({ ...current, locations: [...current.locations, emptyLocation()] }))}>Konum ekle</button>
         </fieldset>
         <label className="ux-field"><span>Alt fiyat</span><input type="number" value={draft.min_price ?? ""} onChange={(event) => setDraft((current) => ({ ...current, min_price: optionalNumber(event.target.value) }))} /></label>
         <label className="ux-field"><span>Üst fiyat</span><input type="number" value={draft.max_price ?? ""} onChange={(event) => setDraft((current) => ({ ...current, max_price: optionalNumber(event.target.value) }))} /></label>
@@ -280,11 +389,16 @@ export function DemandForm() {
           Diğer StartKey portföyleri ile eşleşsin
         </label>
         <div className="glass-actions">
-          <button className="glass-btn" type="button" disabled={pending} onClick={() => { void save(); }}>Kaydet</button>
+          <button className="glass-btn" type="button" disabled={pending} aria-busy={pending} onClick={() => { void save(); }}>Kaydet</button>
         </div>
       </section>
     </PageFrame>
   );
+}
+
+function demandSaveFailureOf(error: unknown): DemandSaveFailure {
+  if (error instanceof OfficeError) return { status: error.status, network: false, json: error.json, message: error.message };
+  return { status: 0, network: true, json: false };
 }
 
 export function DemandDetail({ id }: { id: string }) {

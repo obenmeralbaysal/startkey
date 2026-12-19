@@ -5,7 +5,9 @@ import type { ReactNode } from "react";
 
 import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
 import { BasvurularScreen } from "@/components/portal/desk/applications";
-import { DeskConsultants, DeskPortfolios } from "@/components/portal/desk/hq-pages";
+import { BolgelerScreen } from "@/components/portal/desk/bolgeler/BolgelerScreen";
+import { EkipScreen } from "@/components/portal/desk/ekip/EkipScreen";
+import { DeskPortfolioScreen } from "@/components/portal/desk/import-review";
 import { InboxScreen } from "@/components/portal/desk/p4/InboxScreen";
 import { ReviewsScreen } from "@/components/portal/desk/p4/ReviewsScreen";
 import { WebsiteScreen } from "@/components/portal/desk/website/WebsiteScreen";
@@ -35,8 +37,9 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
     <BasvurularScreen applicationId={officeId} namedTab={namedTab} canWrite={canWrite} showPackage={user.is_admin} lang={lang} />
   ),
   ofisler: ({ officeId, officeTab, canWrite }) => <FranchiseDesk officeId={officeId} officeTab={officeTab} searchable readOnly={!canWrite} />,
-  danismanlar: ({ canWrite }) => (canWrite ? <DeskConsultants /> : <DeskDenied />),
-  portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolios /> : <DeskDenied />),
+  ekip: ({ canWrite }) => (canWrite ? <EkipScreen /> : <DeskDenied />),
+  bolgeler: ({ canWrite }) => (canWrite ? <BolgelerScreen /> : <DeskDenied />),
+  portfoyler: ({ canWrite }) => (canWrite ? <DeskPortfolioScreen /> : <DeskDenied />),
   raporlar: ({ canWrite }) => (canWrite ? <DeskReports /> : <DeskDenied />),
   finans: ({ canWrite, notice }) => (canWrite ? <FinanceDesk notice={notice} /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),

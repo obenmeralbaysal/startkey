@@ -18,7 +18,7 @@ class AuthenticatePortalSession
             : null;
 
         if (! is_array($session) || ! is_string($session['token'] ?? null)) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 401);
+            return response()->json(['message' => \App\Support\PortalTurkishErrors::UNAUTHENTICATED], 401);
         }
 
         $user = is_array($session['user'] ?? null) ? $session['user'] : [];
@@ -26,8 +26,9 @@ class AuthenticatePortalSession
         if (! $p4
             && ! in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true)
             && PortalNetworkAccess::isReader($user)
-            && ! PortalNetworkAccess::canWriteFinance($user, $request->path())) {
-            return response()->json(['message' => __('messages.portal.forbidden')], 403);
+            && ! PortalNetworkAccess::canWriteFinance($user, $request->path())
+            && ! PortalNetworkAccess::canWriteHqReview($user, $request->path())) {
+            return response()->json(['message' => \App\Support\PortalTurkishErrors::FORBIDDEN], 403);
         }
 
         return $next($request);
