@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { hqDeskAccount, hqDeskLinks, portalDeskHref } from "./desk-shell.ts";
+import { canReadDeskDemands, hqDeskAccount, hqDeskLinks, portalDeskHref } from "./desk-shell.ts";
 
 test("hq desk admits admins and franchise readers, and bounces office context", () => {
   const admin = hqDeskAccount(
@@ -57,4 +57,58 @@ test("portal desk gate falls back to the HQ panel when landing is missing", () =
   assert.equal(portalDeskHref(null, "tr"), "/portal/desk/panel");
   assert.equal(portalDeskHref(undefined, "en"), "/portal/desk/panel?lang=en");
   assert.equal(portalDeskHref("/portal/office?lang=de", "en"), "/portal/office?lang=de");
+});
+
+test("franchise staff sees Marka Talepleri in the HQ menu and no other admin-only item", () => {
+  const links = hqDeskLinks({
+    lang: "tr",
+    canSeeHq: false,
+    role: "franchise_staff",
+    contentLabel: "İçerik",
+    current: "talepler",
+  });
+  const labels = links.map((link) => link.label);
+  assert.equal(labels.includes("Marka Talepleri"), true);
+  assert.equal(links.find((link) => link.label === "Marka Talepleri")?.current, true);
+  for (const hidden of ["Ekip Yönetimi", "Ofis/Bölge Yönetimi", "Portföyler", "Toplu Bildirim", "Raporlar", "Finans", "Aidat", "Gelen Kutusu", "Danışman Müşteri Yorumları", "Website Yönetimi"]) {
+    assert.equal(labels.includes(hidden), false, hidden);
+  }
+  const sections = labels;
+  const raporlar = sections.indexOf("Raporlar");
+  assert.equal(raporlar, -1);
+  assert.equal(sections.at(-1), "Ofis");
+  assert.equal(sections.at(-2), "İçerik");
+  assert.ok(sections.indexOf("Marka Talepleri") < sections.indexOf("Eğitim/Seminer"));
+
+  const withoutRole = hqDeskLinks({ lang: "tr", canSeeHq: false, contentLabel: "İçerik", current: "panel" }).map((link) => link.label);
+  assert.equal(withoutRole.includes("Marka Talepleri"), false);
+});
+
+test("HQ admins keep the full menu in order: Raporlar, Finans, Aidat, Website last", () => {
+  const labels = hqDeskLinks({ lang: "tr", canSeeHq: true, role: "franchise_admin", contentLabel: "İçerik", current: "panel" }).map((link) => link.label);
+  assert.equal(labels.includes("Marka Talepleri"), true);
+  const start = labels.indexOf("Raporlar");
+  assert.deepEqual(labels.slice(start, start + 3), ["Raporlar", "Finans", "Aidat"]);
+  assert.deepEqual(labels.slice(-3), ["Website Yönetimi", "İçerik", "Ofis"]);
+});
+
+test("Marka Talepleri screen is readable by HQ admins and franchise staff only", () => {
+  assert.equal(canReadDeskDemands({ canSeeHq: true, role: "franchise_admin" }), true);
+  assert.equal(canReadDeskDemands({ canSeeHq: false, role: "franchise_staff" }), true);
+  assert.equal(canReadDeskDemands({ canSeeHq: false, role: "owner" }), false);
+  assert.equal(canReadDeskDemands({ canSeeHq: false, role: "office_manager" }), false);
+  assert.equal(canReadDeskDemands({ canSeeHq: false, role: "agent" }), false);
+  assert.equal(canReadDeskDemands({ canSeeHq: false, role: "" }), false);
+
+  const staff = hqDeskAccount(
+    { role: "franchise_staff", context: "network" },
+    { role: "franchise_staff", context: "network" },
+  );
+  assert.ok(staff);
+  assert.equal(staff.canSeeHq, false);
+  assert.equal(canReadDeskDemands(staff), true);
+
+  assert.equal(hqDeskAccount({ role: "franchise_staff", context: "office" }, { role: "franchise_staff", context: "office" }), null);
+  assert.equal(hqDeskAccount({ role: "office_manager" }, { role: "office_manager" }), null);
+  assert.equal(hqDeskAccount({ role: "agent", context: "office" }, { role: "agent" }), null);
 });
