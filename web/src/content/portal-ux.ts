@@ -8,6 +8,13 @@ export type PortalUxCopy = {
   demands: string;
   matches: string;
   calendar: string;
+  tasks: string;
+  meetings: string;
+  activities: string;
+  projects: string;
+  additionalServices: string;
+  presentations: string;
+  portfolioTasks: string;
   reports: string;
   reportsAndEarnings: string;
   performance: string;
@@ -25,6 +32,7 @@ export type PortalUxCopy = {
   officeSettings: string;
   officeSettingsOwnerNote: string;
   team: string;
+  permissionSettings: string;
   branches: string;
   notifications: string;
   settings: string;
@@ -210,7 +218,14 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     contacts: "Kişiler",
     demands: "Talepler",
     matches: "Eşleşmeler",
-    calendar: "Takvim",
+    calendar: "Etkinlik Takvimi",
+    tasks: "Görevler",
+    meetings: "Görüşmeler",
+    activities: "Tamamlanmış Aktiviteler",
+    projects: "Projeler",
+    additionalServices: "Ek Hizmetler",
+    presentations: "Portföy TV Sunumu",
+    portfolioTasks: "Portföy Görevleri",
     reports: "Raporlar",
     reportsAndEarnings: "Raporlar",
     performance: "Performansım",
@@ -228,6 +243,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     officeSettings: "Ofis ayarları",
     officeSettingsOwnerNote: "Bu ayarları Ofis Sahibi düzenleyebilir",
     team: "Ekip",
+    permissionSettings: "Ofis yetki ayarları",
     branches: "Şubeler",
     notifications: "Bildirim tercihleri",
     settings: "Ayarlar",
@@ -416,7 +432,14 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     contacts: "Contacts",
     demands: "Demands",
     matches: "Matches",
-    calendar: "Calendar",
+    calendar: "Event calendar",
+    tasks: "Tasks",
+    meetings: "Meetings",
+    activities: "Completed activities",
+    projects: "Projeler",
+    additionalServices: "Ek Hizmetler",
+    presentations: "Portföy TV Sunumu",
+    portfolioTasks: "Portföy Görevleri",
     reports: "Reports",
     reportsAndEarnings: "Reports",
     performance: "My performance",
@@ -434,6 +457,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     officeSettings: "Office settings",
     officeSettingsOwnerNote: "The office owner can edit these settings",
     team: "Team",
+    permissionSettings: "Office permissions",
     branches: "Branches",
     notifications: "Notification preferences",
     settings: "Settings",
@@ -622,7 +646,14 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     contacts: "Kontakte",
     demands: "Anfragen",
     matches: "Treffer",
-    calendar: "Kalender",
+    calendar: "Aktivitätskalender",
+    tasks: "Aufgaben",
+    meetings: "Gespräche",
+    activities: "Abgeschlossene Aktivitäten",
+    projects: "Projeler",
+    additionalServices: "Ek Hizmetler",
+    presentations: "Portföy TV Sunumu",
+    portfolioTasks: "Portföy Görevleri",
     reports: "Berichte",
     reportsAndEarnings: "Berichte",
     performance: "Meine Leistung",
@@ -640,6 +671,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
     officeSettings: "Büroeinstellungen",
     officeSettingsOwnerNote: "Diese Einstellungen kann der Büroinhaber bearbeiten",
     team: "Team",
+    permissionSettings: "Büroberechtigungen",
     branches: "Filialen",
     notifications: "Benachrichtigungen",
     settings: "Einstellungen",

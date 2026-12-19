@@ -100,7 +100,7 @@ trait SeedsAcademyFixtures
                     'submitLabel' => 'Bize Ulaşın',
                     'captchaError' => 'Captcha boş bırakılamaz!',
                     'mapHref' => 'https://maps.app.goo.gl/9idmLMGy95nsj4WK8',
-                    'mapSrc' => "https://www.google.com/maps/embed?pb=test&#39;nin",
+                    'mapSrc' => 'https://www.google.com/maps/embed?pb=test&#39;nin',
                     'mapTitle' => '',
                 ],
             ],

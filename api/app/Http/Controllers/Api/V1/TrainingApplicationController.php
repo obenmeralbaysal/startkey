@@ -4,34 +4,33 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\TrainingApplicationRequest;
-use App\Models\CmsTraining;
-use App\Models\TrainingApplication;
 use App\Services\CaptchaVerifier;
 use App\Services\ReonixContent;
+use App\Services\ReonixException;
+use App\Services\ReonixInboxRelay;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Log;
 
 class TrainingApplicationController extends Controller
 {
-    public function __construct(private readonly CaptchaVerifier $captcha)
-    {
+    public function __construct(
+        private readonly CaptchaVerifier $captcha,
+        private readonly ReonixInboxRelay $relay,
+    ) {
     }
 
     /**
-     * Stores a seminar pre-application. The live site posts to the detail URL;
-     * this API keeps the same fields and does not invent a private CRM workflow.
+     * Relays a seminar pre-application. The training gate stays; no local application row is stored.
      */
     public function store(TrainingApplicationRequest $request, int $externalId): JsonResponse
     {
+        if ((string) config('reonix.base_url') === '' || (string) config('reonix.portal_key') === '') {
+            return $this->relay->unavailable();
+        }
+
         $gate = app(ReonixContent::class)->trainingGate($externalId);
         if ($gate === null || ! $gate['published'] || $gate['group'] !== 'ongoing') {
             return response()->json(['message' => 'Not Found'], 404);
         }
-
-        $training = CmsTraining::query()->updateOrCreate(
-            ['external_id' => $externalId],
-            ['group' => $gate['group'], 'published' => true, 'position' => 0],
-        );
 
         if (! $this->captcha->verify($request->input('captcha_token'), $request->ip(), null, 'training')) {
             $message = __('messages.captcha_failed');
@@ -42,23 +41,27 @@ class TrainingApplicationController extends Controller
             ], 422);
         }
 
-        $record = TrainingApplication::query()->create([
-            'cms_training_id' => $training->id,
-            'locale' => $request->string('locale')->value(),
-            'first_name' => trim($request->string('first_name')->value()),
-            'last_name' => trim($request->string('last_name')->value()),
-            'email' => mb_strtolower(trim($request->string('email')->value())),
-            'phone' => trim($request->string('phone')->value()),
-            'gender_id' => $request->integer('gender_id'),
-            'ip_address' => $request->ip(),
-        ]);
+        $name = trim($request->string('first_name')->value().' '.$request->string('last_name')->value());
+        $email = mb_strtolower(trim($request->string('email')->value()));
+        $phone = trim($request->string('phone')->value());
 
-        Log::info('Training application stored.', [
-            'training_application_id' => $record->id,
-            'external_id' => $training->external_id,
-            'locale' => $record->locale,
-        ]);
+        try {
+            $remote = $this->relay->deliver('inbox/training', [
+                'full_name' => $name !== '' ? $name : $email,
+                'email' => $email,
+                'phone' => $phone !== '' ? $phone : null,
+                'subject' => 'Eğitim başvurusu',
+                'payload' => [
+                    'locale' => $request->string('locale')->value(),
+                    'gender_id' => $request->integer('gender_id'),
+                    'training_external_id' => $externalId,
+                ],
+                'source_site' => 'startkey',
+            ], $request->ip());
+        } catch (ReonixException $exception) {
+            return $this->relay->failed($exception);
+        }
 
-        return response()->json(['data' => ['id' => $record->id]], 201);
+        return $this->relay->created($remote);
     }
 }

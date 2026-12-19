@@ -14,8 +14,10 @@ use App\Models\CmsPageTranslation;
 use App\Models\CmsPerson;
 use App\Models\CmsPersonTranslation;
 use App\Models\LookupItem;
+use App\Services\LookupLabel;
 use App\Services\ReonixCatalogue;
 use App\Services\ReonixContent;
+use App\Services\ReonixSiteRecords;
 use Illuminate\Support\Str;
 
 /**
@@ -29,6 +31,10 @@ class CorporateResolver
     {
         $path = $this->normalisePath($path);
         $pageIndex = max(1, $pageIndex);
+
+        if ($p5 = app(P5PublicPages::class)->payload($locale, $path)) {
+            return $p5;
+        }
 
         if ($consultant = app(ConsultantApplicationPage::class)->payload($locale, $path)) {
             return $consultant;
@@ -108,7 +114,72 @@ class CorporateResolver
         return '/'.$targetLocale;
     }
 
+    /**
+     * Corporate static pages are read from Reonix (#3040). The seeded local
+     * rows are read only while Reonix has no page yet or cannot be read; this
+     * resolver never writes them.
+     */
     private function cmsPage(string $locale, string $path): ?array
+    {
+        $remote = app(ReonixSiteRecords::class)->pages();
+        if (is_array($remote) && $remote !== []) {
+            return $this->remoteCmsPage($remote, $locale, $path);
+        }
+
+        return $this->localCmsPage($locale, $path);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $pages
+     */
+    private function remoteCmsPage(array $pages, string $locale, string $path): ?array
+    {
+        $match = null;
+        $matchedLocale = null;
+        foreach ($pages as $page) {
+            foreach ($page['locales'] as $pageLocale => $row) {
+                if (is_array($row) && ($row['url_path'] ?? null) === $path) {
+                    $match = $page;
+                    $matchedLocale = (string) $pageLocale;
+                    break 2;
+                }
+            }
+        }
+        if ($match === null) {
+            $key = $this->aliasKey($locale, $path);
+            if ($key !== null) {
+                foreach ($pages as $page) {
+                    if (($page['key'] ?? null) === $key && is_array($page['locales'][$locale] ?? null)) {
+                        $match = $page;
+                        $matchedLocale = $locale;
+                        break;
+                    }
+                }
+            }
+        }
+        if ($match === null) {
+            return null;
+        }
+
+        $row = $match['locales'][$locale] ?? $match['locales'][$matchedLocale];
+        $alternates = [];
+        foreach ($match['locales'] as $pageLocale => $localeRow) {
+            if (is_array($localeRow) && is_string($localeRow['url_path'] ?? null) && $localeRow['url_path'] !== '') {
+                $alternates[(string) $pageLocale] = $localeRow['url_path'];
+            }
+        }
+
+        return $this->pagePayload((string) ($match['key'] ?? ''), [
+            'url_path' => (string) ($row['url_path'] ?? ''),
+            'heading' => (string) ($row['heading'] ?? ''),
+            'body_html' => $row['body_html'] ?? null,
+            'breadcrumb' => is_array($row['breadcrumb'] ?? null) ? $row['breadcrumb'] : null,
+            'meta' => is_array($row['meta'] ?? null) ? $row['meta'] : null,
+            'payload' => is_array($row['payload'] ?? null) ? $row['payload'] : null,
+        ], $alternates);
+    }
+
+    private function localCmsPage(string $locale, string $path): ?array
     {
         $translation = CmsPageTranslation::query()
             ->where('url_path', $path)
@@ -127,35 +198,55 @@ class CorporateResolver
         $page = $translation->page;
         $local = $page->translations()->where('locale', $locale)->first() ?? $translation;
 
-        if ($page->key === 'contact') {
-            return $this->contactPayload($page, $local);
+        return $this->pagePayload($page->key, [
+            'url_path' => $local->url_path,
+            'heading' => $local->heading,
+            'body_html' => $local->body_html,
+            'breadcrumb' => $local->breadcrumb,
+            'meta' => $local->meta,
+            'payload' => $local->payload,
+        ], $this->pageAlternates($page->id));
+    }
+
+    /**
+     * @param  array{url_path: string, heading: string, body_html: ?string, breadcrumb: ?array, meta: ?array, payload: ?array}  $local
+     * @param  array<string, string>  $alternates
+     */
+    private function pagePayload(string $key, array $local, array $alternates): array
+    {
+        if ($key === 'contact') {
+            return $this->contactPayload($local, $alternates);
         }
 
-        if ($page->key === 'franchise') {
-            return $this->franchisePayload($page, $local);
+        if ($key === 'franchise') {
+            return $this->franchisePayload($local, $alternates);
         }
 
         return [
             'kind' => 'cms-page',
-            'key' => $page->key,
-            'heading' => $local->heading,
-            'bodyHtml' => AboutCaption::present((string) $local->body_html),
-            'breadcrumb' => $local->breadcrumb ?? ['heading' => $local->heading, 'trail' => []],
-            'meta' => $local->meta ?? [],
-            'alternates' => $this->pageAlternates($page->id),
+            'key' => $key,
+            'heading' => $local['heading'],
+            'bodyHtml' => AboutCaption::present((string) ($local['body_html'] ?? '')),
+            'breadcrumb' => $local['breadcrumb'] ?? ['heading' => $local['heading'], 'trail' => []],
+            'meta' => $local['meta'] ?? [],
+            'alternates' => $alternates,
         ];
     }
 
-    private function contactPayload(CmsPage $page, CmsPageTranslation $local): array
+    /**
+     * @param  array{url_path: string, heading: string, body_html: ?string, breadcrumb: ?array, meta: ?array, payload: ?array}  $local
+     * @param  array<string, string>  $alternates
+     */
+    private function contactPayload(array $local, array $alternates): array
     {
-        $payload = $local->payload ?? [];
+        $payload = $local['payload'] ?? [];
 
         return [
             'kind' => 'contact',
             'key' => 'contact',
-            'heading' => $local->heading,
-            'breadcrumb' => $local->breadcrumb ?? ['heading' => $local->heading, 'trail' => []],
-            'meta' => $local->meta ?? [],
+            'heading' => $local['heading'],
+            'breadcrumb' => $local['breadcrumb'] ?? ['heading' => $local['heading'], 'trail' => []],
+            'meta' => $local['meta'] ?? [],
             'items' => $payload['items'] ?? [],
             'kicker' => $payload['kicker'] ?? '',
             'pageHeading' => $payload['heading'] ?? '',
@@ -171,19 +262,23 @@ class CorporateResolver
             'mapHref' => html_entity_decode((string) ($payload['mapHref'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'mapSrc' => html_entity_decode((string) ($payload['mapSrc'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'mapTitle' => $payload['mapTitle'] ?? '',
-            'alternates' => $this->pageAlternates($page->id),
+            'alternates' => $alternates,
         ];
     }
 
-    private function franchisePayload(CmsPage $page, CmsPageTranslation $local): array
+    /**
+     * @param  array{url_path: string, heading: string, body_html: ?string, breadcrumb: ?array, meta: ?array, payload: ?array}  $local
+     * @param  array<string, string>  $alternates
+     */
+    private function franchisePayload(array $local, array $alternates): array
     {
-        $payload = $local->payload ?? [];
+        $payload = $local['payload'] ?? [];
 
         return [
             'kind' => 'franchise',
             'key' => 'franchise',
-            'heading' => $local->heading,
-            'urlPath' => $local->url_path,
+            'heading' => $local['heading'],
+            'urlPath' => $local['url_path'],
             'formHeading' => $payload['formHeading'] ?? '',
             'placeholders' => $payload['placeholders'] ?? [],
             'required' => $payload['required'] ?? [],
@@ -192,24 +287,32 @@ class CorporateResolver
             'submitLabel' => $payload['submitLabel'] ?? '',
             'captchaError' => $payload['captchaError'] ?? '',
             'widgetCss' => $payload['widgetCss'] ?? '',
-            'bodyHtml' => $local->body_html,
-            'breadcrumb' => $local->breadcrumb ?? ['heading' => $local->heading, 'trail' => []],
-            'meta' => $local->meta ?? [],
-            'alternates' => $this->pageAlternates($page->id),
+            'bodyHtml' => $local['body_html'],
+            'breadcrumb' => $local['breadcrumb'] ?? ['heading' => $local['heading'], 'trail' => []],
+            'meta' => $local['meta'] ?? [],
+            'alternates' => $alternates,
         ];
+    }
+
+    private function aliasKey(string $locale, string $path): ?string
+    {
+        foreach (['contact', 'franchise', 'terms', 'kvkk'] as $key) {
+            if ($this->pathMatches($path, config('site.corporate.'.$key.'.lists.'.$locale, []))) {
+                return $key;
+            }
+        }
+
+        return null;
     }
 
     private function cmsPageByAlias(string $locale, string $path): ?CmsPage
     {
-        foreach (['contact', 'franchise', 'terms', 'kvkk'] as $key) {
-            if (! $this->pathMatches($path, config('site.corporate.'.$key.'.lists.'.$locale, []))) {
-                continue;
-            }
-
-            return CmsPage::query()->where('key', $key)->where('published', true)->first();
+        $key = $this->aliasKey($locale, $path);
+        if ($key === null) {
+            return null;
         }
 
-        return null;
+        return CmsPage::query()->where('key', $key)->where('published', true)->first();
     }
 
     private function peopleList(string $locale, string $path): ?array
@@ -534,7 +637,7 @@ class CorporateResolver
             ];
         }
 
-        return [
+        return PublishBadge::scrub([
             'kind' => 'listing-detail',
             'externalId' => $listing->external_id,
             'urlPath' => $translation->url_path,
@@ -546,6 +649,7 @@ class CorporateResolver
             'descriptionHeading' => $detail['descriptionHeading'] ?? '',
             'descriptionHtml' => $detail['descriptionHtml'] ?? '',
             'eids' => $detail['eids'] ?? null,
+            'publishBadge' => PublishBadge::label($detail['publish_badge'] ?? ($card['publish_badge'] ?? null)),
             'featureGroups' => $detail['featureGroups'] ?? [],
             'map' => $detail['map'] ?? [],
             'agent' => $agent,
@@ -555,7 +659,7 @@ class CorporateResolver
             'breadcrumb' => $translation->breadcrumb ?? ['heading' => $translation->title, 'trail' => []],
             'meta' => $translation->meta ?? [],
             'alternates' => $this->listingAlternates($listing->id),
-        ];
+        ]);
     }
 
     /**
@@ -612,7 +716,7 @@ class CorporateResolver
 
         $card = $translation->card ?? [];
 
-        return [
+        $payload = [
             'externalId' => $listing->external_id,
             'urlPath' => $card['urlPath'] ?? $translation->url_path,
             'image' => $this->publicImage($card['image'] ?? '', 'property'),
@@ -629,7 +733,10 @@ class CorporateResolver
             'features' => $card['features'] ?? [],
             'detailLabel' => $card['detailLabel'] ?? '',
             'style' => $style,
+            'publishBadge' => PublishBadge::label($card['publish_badge'] ?? null),
         ];
+
+        return PublishBadge::scrub($payload);
     }
 
     private function applyListingFilters($query, string $locale, array $filters): void
@@ -1192,10 +1299,12 @@ class CorporateResolver
     /** @param  array<string, mixed>  $row */
     private function catalogueOfficeMatches(array $row, string $ofis): bool
     {
+        $ofis = trim($ofis);
         $needle = TurkishFold::fold($ofis);
+        $needleId = mb_strtolower($ofis, 'UTF-8');
         $ids = [];
         $names = [];
-        $officeRow = ($row['type'] ?? '') === 'office' || ! array_key_exists('office_id', $row);
+        $officeRow = ConsultantPeople::isOfficeRow($row) || ! array_key_exists('office_id', $row);
         if ($officeRow) {
             $ids[] = (string) ($row['id'] ?? '');
             $ids[] = (string) ($row['office_id'] ?? '');
@@ -1211,10 +1320,15 @@ class CorporateResolver
                 $names[] = (string) ($office['office_name'] ?? '');
             }
         }
-        if (in_array($ofis, $ids, true)) {
+        $ids = array_values(array_filter(array_map(
+            fn (string $id): string => mb_strtolower(trim($id), 'UTF-8'),
+            $ids,
+        ), fn (string $id): bool => $id !== ''));
+        if ($needleId !== '' && in_array($needleId, $ids, true)) {
             return true;
         }
         foreach ($names as $name) {
+            $name = trim($name);
             if ($name !== '' && (TurkishFold::fold($name) === $needle || Str::slug($name) === Str::slug($ofis))) {
                 return true;
             }
@@ -1434,18 +1548,14 @@ class CorporateResolver
             return [];
         }
         $labels = [];
-        $items = LookupItem::query()
-            ->where('group', 'counties')
-            ->whereIn('external_id', $ids)
-            ->with('translations')
-            ->get();
-        foreach ($items as $item) {
-            $label = $item->translations->firstWhere('locale', 'tr')?->label
-                ?? $item->translations->first()?->label
-                ?? '';
-            $label = trim((string) $label);
-            if ($label !== '') {
-                $labels[(string) $item->external_id] = $label;
+        $lookup = app(LookupLabel::class);
+        foreach ($ids as $id) {
+            if (! is_numeric($id)) {
+                continue;
+            }
+            $label = $lookup->find('counties', (int) $id, 'tr');
+            if (is_string($label) && $label !== '') {
+                $labels[(string) $id] = $label;
             }
         }
 
@@ -1583,7 +1693,7 @@ class CorporateResolver
             if (! is_array($row)) {
                 continue;
             }
-            if (($row['type'] ?? 'consultant') === 'office') {
+            if (ConsultantPeople::isOfficeRow($row)) {
                 $out[] = $row;
 
                 continue;
@@ -1603,15 +1713,20 @@ class CorporateResolver
         return $out;
     }
 
+    /**
+     * Office rows are left out. Rows that share a person key count once.
+     *
+     * @param  array<mixed>  $rows
+     */
+    public function countConsultantPeople(array $rows): int
+    {
+        return ConsultantPeople::count($rows);
+    }
+
     /** @param  array<string, mixed>  $row */
     private function consultantPersonKey(array $row): string
     {
-        $userId = (int) ($row['user_id'] ?? 0);
-        if ($userId <= 0 && preg_match('/^(\d+)-\d+$/', (string) ($row['id'] ?? ''), $match)) {
-            $userId = (int) $match[1];
-        }
-
-        return $userId > 0 ? (string) $userId : trim((string) ($row['id'] ?? ''));
+        return ConsultantPeople::personKey($row);
     }
 
     /**
@@ -1808,7 +1923,7 @@ class CorporateResolver
         return match ($locale) {
             'en' => [
                 'heading' => 'Our Offices',
-                'title' => '| Our Offices',
+                'title' => SiteDocumentTitle::apply('| Our Offices', 'en'),
                 'homeHref' => '/en',
                 'homeLabel' => 'Home',
                 'searchHeading' => 'Search Office :',
@@ -1818,7 +1933,7 @@ class CorporateResolver
             ],
             'de' => [
                 'heading' => 'Unsere buros',
-                'title' => '| Unsere buros',
+                'title' => SiteDocumentTitle::apply('| Unsere buros', 'de'),
                 'homeHref' => '/de',
                 'homeLabel' => 'Startseite',
                 'searchHeading' => 'Suchbüro :',
@@ -1861,7 +1976,7 @@ class CorporateResolver
             ],
         ];
         $meta = is_array($payload['meta'] ?? null) ? $payload['meta'] : [];
-        $meta['title'] = $locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading;
+        $meta['title'] = SiteDocumentTitle::apply($locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading, $locale);
         $payload['meta'] = $meta;
         $total = $payload['pagination']['total'] ?? null;
         if ($total !== null) {
@@ -2122,7 +2237,7 @@ class CorporateResolver
             'de' => 'Unsere Portfolios',
             default => 'Portföylerimiz',
         };
-        $title = $locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading;
+        $title = SiteDocumentTitle::apply($locale === 'tr' ? 'Startkey Türkiye | '.$heading : '| '.$heading, $locale);
         $chrome = $this->listingFilterChrome($locale);
         $home = $this->listingListDefaults($locale);
 
@@ -2199,7 +2314,7 @@ class CorporateResolver
             'kind' => 'consultant-list',
             'heading' => $heading,
             'breadcrumb' => ['heading' => $heading, 'trail' => []],
-            'meta' => ['title' => $heading],
+            'meta' => ['title' => SiteDocumentTitle::apply($heading, $locale)],
             'filter' => [
                 'action' => $canonical,
                 'searchHeading' => match ($locale) {
@@ -2453,6 +2568,21 @@ class CorporateResolver
         };
 
         if ($groups !== []) {
+            $records = app(ReonixSiteRecords::class);
+            $remoteKnown = false;
+            foreach ($groups as $group) {
+                $remote = $records->lookupLabel($group, $value, $locale);
+                if ($remote === null) {
+                    continue;
+                }
+                $remoteKnown = true;
+                if ($remote !== '') {
+                    return $remote;
+                }
+            }
+        }
+
+        if ($groups !== [] && ! ($remoteKnown ?? false)) {
             $item = LookupItem::query()
                 ->whereIn('group', $groups)
                 ->where('external_id', $value)

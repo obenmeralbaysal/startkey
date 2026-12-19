@@ -1,14 +1,38 @@
 import type { HomepageContent } from "@/content/types";
 import { defaultLocale, isLocale } from "@/lib/locales";
 import { portalLoginHref } from "@/lib/portal";
+import type { ContactLine } from "@/lib/site-cms";
 
 const WIDGET_COLUMN_CLASSES = [
   "w-full sm:w-1/2 lg:w-1/2 xl:w-1/6",
   "w-full sm:w-1/2 lg:w-1/2 xl:w-1/4 xl:pl-[calc(3rem*var(--sk-scale,1))]",
 ];
 
-export function Footer({ content }: { content: HomepageContent }) {
-  const { footer } = content;
+export function Footer({
+  content,
+  descriptionHtml,
+  copyrightHtml,
+  mapLink,
+  social,
+  widgets,
+  contactLines,
+}: {
+  content: HomepageContent;
+  descriptionHtml?: string;
+  copyrightHtml?: string;
+  mapLink?: string;
+  social?: HomepageContent["footer"]["social"];
+  widgets?: HomepageContent["footer"]["widgets"];
+  contactLines?: ContactLine[];
+}) {
+  const footer = {
+    ...content.footer,
+    descriptionHtml: descriptionHtml || content.footer.descriptionHtml,
+    copyrightHtml: copyrightHtml || content.footer.copyrightHtml,
+    mapLink: mapLink || content.footer.mapLink,
+    social: social && social.length > 0 ? social : content.footer.social,
+    widgets: widgets && widgets.length > 0 ? widgets : content.footer.widgets,
+  };
   const locale = isLocale(content.lang) ? content.lang : defaultLocale;
 
   return (
@@ -37,6 +61,19 @@ export function Footer({ content }: { content: HomepageContent }) {
                   className="[margin:calc(25px_*_var(--sk-scale,_1))_0_calc(16px_*_var(--sk-scale,_1))] [padding-right:calc(10px_*_var(--sk-scale,_1))] [color:rgba(255,_255,_255,_0.8)] max-md:[font-size:calc(14px_*_var(--sk-scale,_1))] max-md:[padding-right:calc(10px_*_var(--sk-scale,_1))] max-md:[margin:calc(12px_*_var(--sk-scale,_1))_0_calc(12px_*_var(--sk-scale,_1))] md:max-lg:[padding-right:calc(40px_*_var(--sk-scale,_1))] md:max-lg:[margin:calc(15px_*_var(--sk-scale,_1))_0_calc(15px_*_var(--sk-scale,_1))] lg:max-xl:[padding-right:calc(25px_*_var(--sk-scale,_1))] xl:[padding-right:calc(30px_*_var(--sk-scale,_1))]"
                   dangerouslySetInnerHTML={{ __html: footer.descriptionHtml }}
                 />
+                {contactLines && contactLines.length > 0 ? (
+                  <ul className="m-0 list-none p-0 [margin-bottom:calc(16px_*_var(--sk-scale,_1))] [color:rgba(255,_255,_255,_0.8)]">
+                    {contactLines.map((line) => (
+                      <li key={line.label} className="max-w-full break-words [margin-bottom:calc(6px_*_var(--sk-scale,_1))]">
+                        {line.href ? (
+                          <a href={line.href}>{line.label}: {line.text}</a>
+                        ) : (
+                          <span>{line.label}: {line.text}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
                 <a
                   href={portalLoginHref(locale)}
                   className="sk-btn sk-btn-brand"

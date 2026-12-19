@@ -1,0 +1,137 @@
+.sk-finance {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.sk-finance-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.sk-finance button,
+.sk-statement button {
+  min-height: var(--tap);
+}
+
+@media (max-width: 719px) {
+  .sk-finance .ux-table tfoot,
+  .sk-finance .ux-table tfoot tr,
+  .sk-finance .ux-table tfoot td {
+    display: block;
+    width: auto;
+  }
+}
+
+.sk-finance input,
+.sk-finance select,
+.sk-finance textarea,
+.sk-finance button {
+  max-width: 100%;
+}
+
+.sk-finance .sk-filter {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.sk-finance .sk-filter-title {
+  order: 0;
+}
+
+.sk-finance .sk-filter-fields {
+  display: contents;
+}
+
+.sk-finance .sk-filter-fields > :not(.sk-finance-body) {
+  order: 1;
+}
+
+.sk-finance .sk-filter > .glass-btn-lite {
+  order: 2;
+}
+
+.sk-finance-body {
+  order: 3;
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sk-finance-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.sk-iban {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sk-finance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 390px) {
+  .sk-finance,
+  .sk-finance-wrap,
+  .sk-finance .ux-table-wrap {
+    overflow-x: hidden;
+  }
+
+  .sk-finance label,
+  .sk-statement label {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .sk-finance input,
+  .sk-finance select,
+  .sk-statement input,
+  .sk-statement select {
+    width: 100%;
+  }
+
+  .sk-finance-actions,
+  .sk-finance-tabs {
+    align-items: stretch;
+  }
+
+  .sk-finance-actions > button,
+  .sk-finance-tabs > button {
+    flex: 1 1 auto;
+  }
+}
+
+@media print {
+  .glass-sidebar,
+  .glass-topbar,
+  .glass-tabbar,
+  .glass-toasts,
+  .ux-backdrop,
+  .glass-side-foot,
+  .sk-no-print {
+    display: none !important;
+  }
+
+  .glass-app,
+  .glass-main,
+  .glass-view {
+    display: block !important;
+    overflow: visible !important;
+    width: auto !important;
+  }
+
+  .sk-statement {
+    display: block !important;
+  }
+}
