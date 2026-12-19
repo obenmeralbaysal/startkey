@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { NotificationBell as PortalNotificationBell } from "@/components/portal/common/NotificationBell";
 import { officeCall } from "@/components/portal/office/api";
 import { useOffice } from "@/components/portal/office/ui";
-import { Icon, initials } from "@/components/portal/shell";
-import { notificationBadge, notificationLines, officeRoleBadge, readSearchGroups, SEARCH_DEBOUNCE_MS, searchPath, withLang, type SearchGroups } from "@/lib/portal-ux";
+import { initials } from "@/components/portal/shell";
+import { officeRoleBadge, readSearchGroups, SEARCH_DEBOUNCE_MS, searchPath, withLang, type SearchGroups } from "@/lib/portal-ux";
 import type { Locale } from "@/lib/locales";
 
 export function PortalSearch({ label, placeholder }: { label: string; placeholder: string }) {
@@ -67,53 +66,7 @@ export function UserChip({ first, last, role, locale }: { first: string; last: s
 }
 
 export function NotificationBell({ allHref }: { allHref?: string | null } = {}) {
-  const { officeId, locale } = useOffice();
-  const copy = PORTAL_UX_COPY[locale];
-  const [open, setOpen] = useState(false);
-  const [payload, setPayload] = useState<unknown>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    officeCall("notifications", officeId)
-      .then((body) => {
-        if (!cancelled) setPayload(body);
-      })
-      .catch(() => {
-        if (!cancelled) setPayload(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [officeId]);
-
-  const badge = notificationBadge(payload);
-  const lines = notificationLines(payload);
-  const listHref = allHref === undefined ? withLang("/portal/office/settings/notifications", locale) : allHref;
-
-  return (
-    <div className="ux-bell-wrap">
-      <button className="ux-bell" type="button" aria-label={copy.notificationsTitle} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <Icon name="bell" />
-        {badge != null && badge > 0 ? <span className="ux-bell-count">{badge > 9 ? "9+" : badge}</span> : null}
-      </button>
-      {open ? (
-        <div className="ux-note">
-          <header>
-            <h2>{copy.notificationsTitle}</h2>
-          </header>
-          {lines.length === 0 ? <p className="ux-muted">{copy.noNotifications}</p> : (
-            <ul>
-              {lines.slice(0, 6).map((line) => (
-                <li key={line.id}>
-                  {line.href ? <Link href={line.href} onClick={() => setOpen(false)}>{line.title}</Link> : <strong>{line.title}</strong>}
-                  {line.meta ? <small className="ux-muted">{line.meta}</small> : null}
-                </li>
-              ))}
-            </ul>
-          )}
-          {listHref ? <Link href={listHref} onClick={() => setOpen(false)}>{copy.allNotifications}</Link> : null}
-        </div>
-      ) : null}
-    </div>
-  );
+  const { locale } = useOffice();
+  const listHref = allHref === undefined ? withLang("/portal/office/eposta#tercihler", locale) : allHref;
+  return <PortalNotificationBell listHref={listHref} />;
 }

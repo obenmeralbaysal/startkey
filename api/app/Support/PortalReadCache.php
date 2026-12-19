@@ -32,7 +32,7 @@ final class PortalReadCache
     {
         $key = self::key($sessionId, $officeId, $path, $query);
         $ttl = self::ttl($path);
-        if ($key === null || $ttl === null) {
+        if ($key === null || $ttl === null || $ttl <= 0) {
             return;
         }
         Cache::put($key, $body, $ttl);
@@ -54,7 +54,8 @@ final class PortalReadCache
      */
     private static function key(string $sessionId, ?string $officeId, string $path, array $query): ?string
     {
-        if (self::ttl($path) === null || $sessionId === '') {
+        $ttl = self::ttl($path);
+        if ($ttl === null || $ttl <= 0 || $sessionId === '') {
             return null;
         }
         foreach (['_', 't', 'ts', 'timestamp', 'nonce', 'request_id'] as $volatile) {
@@ -75,6 +76,10 @@ final class PortalReadCache
 
     private static function ttl(string $path): ?int
     {
+        if (self::volatile($path)) {
+            return 0;
+        }
+
         return match (true) {
             $path === 'me' => 20,
             $path === 'categories' || str_starts_with($path, 'categories/') => 300,
@@ -90,6 +95,25 @@ final class PortalReadCache
             $path === 'portfolios' => 20,
             default => null,
         };
+    }
+
+    private static function volatile(string $path): bool
+    {
+        foreach ([
+            'notifications',
+            'bulk-notifications',
+            'conversations',
+            'messaging',
+            'outbound-emails',
+            'email-settings',
+            'notification-preferences',
+        ] as $prefix) {
+            if ($path === $prefix || str_starts_with($path, $prefix.'/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function shared(string $path): bool

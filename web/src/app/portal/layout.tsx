@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PanelPopup } from "@/components/portal/common/PanelPopup";
 import "./portal.css";
 import "./portal-common.css";
+import "./portal-p12.css";
 import "@/styles/watermark-badge.css";
 
 export const metadata: Metadata = {

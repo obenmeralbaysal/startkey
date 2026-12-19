@@ -4,6 +4,9 @@ import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { FranchiseDesk } from "@/components/portal/FranchiseDesk";
+import { BulkScreen } from "@/components/portal/desk/p12/bulk";
+import { EmailScreen } from "@/components/portal/desk/p12/email";
+import { MessagesScreen } from "@/components/portal/desk/p12/messages";
 import { BasvurularScreen } from "@/components/portal/desk/applications";
 import { BolgelerScreen } from "@/components/portal/desk/bolgeler/BolgelerScreen";
 import { EkipScreen } from "@/components/portal/desk/ekip/EkipScreen";
@@ -44,6 +47,9 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   raporlar: ({ canWrite }) => (canWrite ? <DeskReports /> : <DeskDenied />),
   finans: ({ canWrite, notice }) => (canWrite ? <FinanceDesk notice={notice} /> : <DeskDenied />),
   aidat: ({ canWrite, officeId, lang, notice }) => (canWrite ? <DuesApp officeId={officeId} canWrite={canWrite} lang={lang} onNotice={notice} /> : <DeskDenied />),
+  bildirimler: ({ canWrite }) => (canWrite ? <BulkScreen mode="hq" /> : <DeskDenied />),
+  mesajlar: () => <MessagesScreen />,
+  eposta: () => <EmailScreen />,
   talepler: ({ canWrite }) => (canWrite ? <DeskDemands /> : <DeskDenied />),
   "gelen-kutusu": ({ canWrite }) => (canWrite ? <InboxScreen /> : <DeskDenied />),
   yorumlar: ({ canWrite }) => (canWrite ? <ReviewsScreen /> : <DeskDenied />),
