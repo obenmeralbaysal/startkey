@@ -45,6 +45,18 @@ test("desk path and parse round-trip every section", () => {
   });
 });
 
+test("ekip tabs replace the danismanlar section", () => {
+  assert.equal(DESK_SECTION_DEFS.some((item) => item.section === "danismanlar"), false);
+  const ekip = DESK_SECTION_DEFS.find((item) => item.section === "ekip");
+  assert.ok(ekip);
+  assert.deepEqual(ekip.tabs, ["kullanicilar", "portfoy-aktarimi", "unvanlar", "roller"]);
+  assert.deepEqual(ekip.aliases, ["danismanlar", "consultants"]);
+  assert.equal(deskPath("ekip"), "/portal/desk/ekip/kullanicilar");
+  assert.deepEqual(parseDeskParts(["ekip", "roller"]), { section: "ekip", officeId: null, officeTab: null });
+  assert.equal(parseDeskParts(["ekip", "x"]), null);
+  assert.equal(parseDeskParts(["danismanlar"]), null);
+});
+
 test("office tabs keep the current order", () => {
   assert.deepEqual([...OFFICE_TABS], ["genel", "danismanlar", "gorseller", "paket", "aidat"]);
   assert.deepEqual(OFFICE_TAB_DEFS.map((item) => item.label), ["Genel bilgi", "Danışmanlar", "Görseller", "Paket-limit", "Aidat"]);

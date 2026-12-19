@@ -42,6 +42,7 @@
 
 ## [2026-12-03]
 
+- **[Portal]**: Danışmanlar ekranı Ekip Yönetimi ile birleşti. Menüde tek madde kalır; Kullanıcılar, Toplu Portföy Aktarımı, Ünvan Yönetimi ve Roller kendi adreslerine gider. Eski `/portal/desk/danismanlar` kalıcı olarak Kullanıcılar sekmesine döner. #3024
 - **[Bugfix]**: Ofise Döndür onayı sayfa gövdesinde açılır. Kartın filtre ve yükseliş animasyonu sabit pencereyi görünümün dışına itmez. #3025
 - **[Bugfix]**: Popup görseli kayıtta depolama yolunu, önizlemede görsel adresini kullanır. İçerik Sayfaları, Website Yönetimi içinde ikinci masa kabuğu açmaz. Haber türü Türkçe görünür ve yayın saati İstanbul saatine göre yazılır. #3026
 - **[Portal]**: Popup dilleri ve hazır hedefler, yorum/başarı/ekip/haber düzenleme, GM dosya rol notu, kariyer ve ekspertiz form iletileri ve ofis menüsünde GM dosyalarının Çalışma grubuna alınması. #3026
@@ -55,15 +56,16 @@
 
 ## [2026-12-02]
 
+- **[Portal]**: Genel Merkez masasına Ekip Yönetimi ve Ofis/Bölge Yönetimi eklendi. Ofis kartında telefon dahil profil alanları yerinde düzenlenir. Kullanıcı pasife alma, portföy devri, MYK belgesi ve bölge bağlantısı StartKey üzerinden Reonix’e gider. #3024
+- **[Bugfix]**: Toplu portföy aktarımı ofis üyelerini 50 kayıtlık sayfalarla yükler. Son ofis sahibinin çıkarılamaması Reonix cümlesiyle gösterilir. Ekip, bölge ve ofis profili düğmeleri en az 44px dokunma alanına çıkar. #3024
+- **[Bugfix]**: Son ofis sahibi Düzenle ekranında hem uyarıda hem Yetkisi altında görünür. Pasife alma ve arşive göndermede aynı cümle yalnız alan notunda durur. #3024
+- **[Portal]**: Toplu Portföy Aktarımı varsayılan olarak tüm portföyleri taşır; listeden tek tek veya seçili portföyler de aktarılabilir. #3024
 - **[Bugfix]**: Form iletimi ziyaretçi adresini `client_ip` olarak gönderir. Reonix `429` cevabı aynı durum ve Türkçe mesajla döner; yerel kayıt yazılmaz. Kariyer ve ekspertiz hata metni, istekte dil yoksa uygulama dilinden bağımsız Türkçedir. #3025
 - **[Portal]**: İletişim, bülten, eğitim, kariyer ve ekspertiz gönderimleri yerel satır yazmadan Reonix'e iletilir. Eğitim ve geliş kaynağı seçenekleri `hq/p4/options` ucundan gelir. Hatırlatma alanına panel bildirimi notu eklendi. #3025
 - **[Portal]**: Gelen kutusu kopyası portal anahtarıyla `integrations/portal` uçlarına gider; ziyaretçi adresi `client_ip` olur ve ağ kimliği gönderilmez. Satış uzmanı atanabilir listeden seçilir. Kariyer ve ekspertiz rozetleri kutu sayaçlarındandır. Ad, e-posta ve telefon ayrı filtrelenir. #3025
 - **[Portal]**: Genel Merkez masasına Gelen Kutusu, Franchise Müşterileri ve Danışman Müşteri Yorumları eklendi. İletişim, bülten ve eğitim formları yerel kaydı tutup portala iletir. Kariyer ve ekspertiz için public API eklendi. #3025
 - **[Portal]**: Rapor yüzdesi kesir olarak gösterilir (`0.15` → %15) ve Excel `0.00%` kullanır. Kapama, portföy, talep, müşteri, ödeme ve ciro filtreleri Reonix’in kabul ettiği değerlerle seçilir. #3022
 - **[Portal]**: Genel Merkez masasına «Raporlar» eklendi: dokuz rapor, kalıcı filtre, toplam şeridi ve aynı filtreyle Excel. Ofis kapama listesi tarih ve durumla süzülür; Excel formül metni tek tırnakla etkisizleştirilir. #3022
-
-
-
 
 
 ## [2026-12-01]
