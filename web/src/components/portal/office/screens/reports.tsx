@@ -22,10 +22,22 @@ export function ReportsHub({ parts, tab }: { parts: string[]; tab: string }) {
   const role = roleOf(office);
   const [legacy, setLegacy] = useState(false);
   // Ofis geneli «Kapanış ve Hakediş»: API yalnız finansal rapor yetkisine göre karar verir; 403'te bugünkü liste kalır.
-  const officeWideCandidate = role === "owner" || role === "manager" || role === "office_manager";
+  const managerRole = role === "manager" || role === "office_manager";
+  // Ayar bilgisi oturumda varsa kapalı müdür için yeni uç hiç çağrılmaz (gereksiz 403 olmaz).
+  const financialOff = managerRole && office?.managers_can_view_financial_reports === false;
+  const officeWideCandidate = (role === "owner" || managerRole) && !financialOff;
+  // Eski kapanış listesi hakediş ayarı kapalı müdüre 403 döner; bu durumda ikinci 403 çağrısı yapılmaz.
+  const legacyBlocked = managerRole && office?.managers_can_view_earnings !== true;
+  const showSettlement = officeWideCandidate && !legacy;
   return (
-    <PageFrame title={officeWideCandidate && !legacy ? "Kapanış ve Hakediş" : copy.reports} crumb={[copy.office, copy.reports]}>
-      {officeWideCandidate && !legacy ? <ClosingSettlementReport onForbidden={() => setLegacy(true)} /> : <ReportRows />}
+    <PageFrame title={showSettlement ? "Kapanış ve Hakediş" : copy.reports} crumb={[copy.office, copy.reports]}>
+      {showSettlement ? (
+        <ClosingSettlementReport onForbidden={() => setLegacy(true)} />
+      ) : legacyBlocked ? (
+        <EmptyState message="Bu raporu görüntüleme yetkiniz yok." />
+      ) : (
+        <ReportRows />
+      )}
     </PageFrame>
   );
 }

@@ -244,7 +244,7 @@ export function ClosingSettlementReport({ onForbidden }: { onForbidden?: () => v
             </select></label>
           <label className="ux-field"><span>Fatura durumu</span>
             <select value={f.invoice} onChange={(e) => set({ invoice: e.target.value })}>
-              <option value="">Tümü</option><option value="issued">Fatura kesildi</option><option value="not_issued">Kesilmedi</option><option value="partial">Kısmi faturalı</option>
+              <option value="">Tümü</option><option value="issued">Fatura kesildi</option><option value="not_issued">Kesilmedi</option>{seeNon ? <option value="partial">Kısmi faturalı</option> : null}
             </select></label>
           <label className="ux-field"><span>Sonuç</span>
             <select value={f.result} onChange={(e) => set({ result: e.target.value })}>
@@ -298,7 +298,7 @@ export function ClosingSettlementReport({ onForbidden }: { onForbidden?: () => v
 
       {rows.length > 0 ? (
         <div className="sk-settlement-desktop" style={{ overflowX: "auto" }}>
-          <table className="ux-table" style={{ width: "100%", fontSize: 12 }}>
+          <table className="ux-table sk-settlement-table" style={{ fontSize: 12 }}>
             <thead>
               <tr>
                 {["İşlem No", "Tarih", "Portföy / İşlem", "İlçe", "Tür", "Kapatan Danışman"].map((h) => <th key={h}>{h}</th>)}
@@ -360,7 +360,7 @@ export function ClosingSettlementReport({ onForbidden }: { onForbidden?: () => v
       ) : null}
 
       {rows.length > 0 ? (
-        <div className="sk-settlement-mobile" style={{ display: "grid", gap: 8 }}>
+        <div className="sk-settlement-mobile">
           {rows.map((r) => (
             <button type="button" key={"m-" + r.source + "-" + r.id} className="ux-card" onClick={() => setDrawer({ source: r.source, id: r.id })} style={{ textAlign: "left", padding: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700 }}><span>{dateTr(r.closed_at)} · {r.title ?? r.deal_no} · {r.deal_type === "rent" ? "K" : r.deal_type === "sale" ? "S" : ""}</span>{r.adjusted ? <span>✎</span> : null}</div>
@@ -382,7 +382,18 @@ export function ClosingSettlementReport({ onForbidden }: { onForbidden?: () => v
         </div>
       ) : null}
 
-      <style>{".sk-settlement-mobile{display:none}@media (max-width:767px){.sk-settlement-desktop{display:none!important}.sk-settlement-mobile{display:grid!important}}"}</style>
+      <style>{`
+.sk-settlement-mobile{display:none;gap:8px}
+@media (max-width:767px){.sk-settlement-desktop{display:none!important}.sk-settlement-mobile{display:grid!important}}
+.sk-settlement .sk-filter-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 12px;align-items:end;width:100%}
+.sk-settlement .sk-filter-fields .ux-field{min-width:0;max-width:none}
+.sk-settlement .sk-filter-fields input,.sk-settlement .sk-filter-fields select{width:100%;min-width:0}
+@media (max-width:767px){.sk-settlement .sk-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sk-settlement-desktop{overflow-x:auto;max-width:100%}
+.sk-settlement-table{table-layout:auto;width:max-content;min-width:100%}
+.sk-settlement-table th,.sk-settlement-table td{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.sk-settlement-table th:last-child,.sk-settlement-table td:last-child{position:sticky;right:0;background:var(--ux-card,#fff);z-index:1}
+`}</style>
 
       {drawer ? <Drawer target={drawer} officeId={officeId} canAdjust={perms.can_adjust} seeNon={seeNon} onClose={() => setDrawer(null)} onSaved={() => setVersion((v) => v + 1)} /> : null}
     </div>
