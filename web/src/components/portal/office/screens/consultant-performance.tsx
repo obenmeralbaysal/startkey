@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { officeCall, OfficeError } from "@/components/portal/office/api";
 import { EmptyState, Skeleton, useOffice } from "@/components/portal/office/ui";
@@ -67,7 +68,7 @@ export function ConsultantPerformanceReport({ onForbidden, closingsHref }: { onF
       })
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
-  }, [query, officeId, reload]);
+  }, [query, officeId, reload, onForbidden]);
 
   const set = (patch: Record<string, string>) => filters.setValues({ ...f, ...patch });
   const seeNon = meta?.permissions.can_view_non_invoiced === true;
@@ -107,7 +108,7 @@ export function ConsultantPerformanceReport({ onForbidden, closingsHref }: { onF
       <section aria-label="Filtreler" className="ux-card" style={{ padding: 12, display: "grid", gap: 10 }}>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {[["this_year", "Bu yıl"], ["last_year", "Geçen yıl"], ["last_12", "Son 12 ay"]].map(([k, label]) => (
-            <button key={k} type="button" className={!f.year && (f.period || "this_year") === k ? "glass-btn" : "glass-btn-lite"} onClick={() => set({ period: k, year: "" })}>{label}</button>
+            <button key={k} type="button" className={"sk-perf-chip " + (!f.year && (f.period || "this_year") === k ? "glass-btn" : "glass-btn-lite")} onClick={() => set({ period: k, year: "" })}>{label}</button>
           ))}
         </div>
         <div className="sk-perf-filters">
@@ -141,7 +142,7 @@ export function ConsultantPerformanceReport({ onForbidden, closingsHref }: { onF
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <span className="glass-muted">Görünüm:</span>
           {[["portfolio", "Portföy"], ["deals", "İşlem ve Ciro"], ["owner", "Mülk sahibi dönüşümü"], ["buyer", "Alıcı/kiracı dönüşümü"], ["all", "Tümü"]].map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={block === k} className={block === k ? "glass-btn" : "glass-btn-lite"} onClick={() => set({ block: k })}>{label}</button>
+            <button key={k} type="button" aria-pressed={block === k} className={"sk-perf-chip " + (block === k ? "glass-btn" : "glass-btn-lite")} onClick={() => set({ block: k })}>{label}</button>
           ))}
           <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
             <input type="checkbox" checked={allStates} onChange={(e) => set({ all_states: e.target.checked ? "1" : "" })} /> Tüm durumlar
@@ -175,7 +176,7 @@ export function ConsultantPerformanceReport({ onForbidden, closingsHref }: { onF
                 <div className="glass-muted">MS dön. {pct(r.totals.owner_conversion.rate)} · AK dön. {pct(r.totals.buyer_conversion.rate)}</div>
               </button>
             ))}
-            <p style={{ fontWeight: 700 }}>Ofis toplamı: İşlem {num(meta.office_total.deals.count)} · Ciro {money(meta.office_total.deals.revenue_try)}</p>
+            <p style={{ fontWeight: 700 }}>Ofis toplamı: İşlem {num(meta.office_total.deals.count)} · {seeNon ? "Ciro" : "Ciro (faturalı)"} {money(meta.office_total.deals.revenue_try)}</p>
           </div>
         </>
       ) : null}
@@ -205,6 +206,7 @@ const PERF_CSS = [
 ".sk-perf-card{text-align:left;padding:12px;display:grid;gap:4px}",
 ".sk-perf-strip{display:flex;flex-wrap:wrap;gap:6px;font-size:11px}",
 ".sk-perf-foot td{font-weight:700}",
+".sk-perf-chip{width:auto;flex:0 0 auto}",
 ".sk-perf-tabs{display:flex;gap:4px;border-bottom:1px solid rgba(0,33,114,.12);margin-bottom:12px;flex-wrap:wrap}",
 ".sk-perf-tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;font:inherit;cursor:pointer}",
 ".sk-perf-tabs button[aria-selected=true]{border-bottom-color:var(--ux-navy,#002172);font-weight:700}",
@@ -227,47 +229,47 @@ function Kpi({ title, value, sub }: { title: string; value: string; sub?: string
   );
 }
 
-type Sub = { label: string; get: (c: Cell) => string; total: (t: Totals, shares?: Row["shares"]) => string };
+type Sub = { label: string; get: (c: Cell) => string; getAvg: (c: Cell) => string; total: (t: Totals, shares?: Row["shares"]) => string };
 
 function subsFor(block: string, seeNon: boolean, allStates: boolean): { title: string; subs: Sub[] } {
   if (block === "portfolio") {
     const subs: Sub[] = [
-      { label: "Aktif", get: (c) => num(c.portfolio?.active_end), total: (t) => num(t.portfolio.active_avg, 1) + " / " + num(t.portfolio.active_last) },
-      { label: "Eklenen", get: (c) => num(c.portfolio?.added), total: (t) => num(t.portfolio.added) },
-      { label: "Başarılı", get: (c) => num(c.portfolio?.closed_success), total: (t) => num(t.portfolio.closed_success) },
-      { label: "Dönüşüm", get: (c) => pct(c.portfolio?.closing_conversion), total: (t) => pct(t.portfolio.closing_conversion) },
+      { label: "Aktif", get: (c) => num(c.portfolio?.active_end), getAvg: (c) => num(c.portfolio?.active_end, 1), total: (t) => num(t.portfolio.active_avg, 1) + " / " + num(t.portfolio.active_last) },
+      { label: "Eklenen", get: (c) => num(c.portfolio?.added), getAvg: (c) => num(c.portfolio?.added, 1), total: (t) => num(t.portfolio.added) },
+      { label: "Başarılı", get: (c) => num(c.portfolio?.closed_success), getAvg: (c) => num(c.portfolio?.closed_success, 1), total: (t) => num(t.portfolio.closed_success) },
+      { label: "Dönüşüm", get: (c) => pct(c.portfolio?.closing_conversion), getAvg: (c) => pct(c.portfolio?.closing_conversion), total: (t) => pct(t.portfolio.closing_conversion) },
     ];
     if (allStates) {
       subs.push(
-        { label: "Başarısız", get: (c) => num(c.portfolio?.closed_failure), total: (t) => num(t.portfolio.closed_failure) },
-        { label: "Potansiyel", get: (c) => num(c.portfolio?.prospect_end), total: (t) => num(t.portfolio.prospect_end) },
-        { label: "Giriş dön.", get: (c) => pct(c.portfolio?.intake_conversion), total: (t) => pct(t.portfolio.intake_conversion) },
+        { label: "Başarısız", get: (c) => num(c.portfolio?.closed_failure), getAvg: (c) => num(c.portfolio?.closed_failure, 1), total: (t) => num(t.portfolio.closed_failure) },
+        { label: "Potansiyel", get: (c) => num(c.portfolio?.prospect_end), getAvg: (c) => num(c.portfolio?.prospect_end, 1), total: (t) => num(t.portfolio.prospect_end) },
+        { label: "Giriş dön.", get: (c) => pct(c.portfolio?.intake_conversion), getAvg: (c) => pct(c.portfolio?.intake_conversion), total: (t) => pct(t.portfolio.intake_conversion) },
       );
     }
     return { title: "Portföy", subs };
   }
   if (block === "deals") {
     const subs: Sub[] = [
-      { label: "İşlem", get: (c) => num(c.deals?.count), total: (t, sh) => num(t.deals.count) + (sh && sh.deals_pct !== null ? " · " + pct(sh.deals_pct) : "") },
-      { label: seeNon ? "Ciro" : "Ciro (faturalı)", get: (c) => money(c.deals?.revenue_try), total: (t, sh) => money(t.deals.revenue_try) + (sh && sh.revenue_pct !== null ? " · " + pct(sh.revenue_pct) : "") },
-      { label: "Hakediş", get: (c) => money(c.deals?.agent_earning), total: (t) => money(t.deals.agent_earning) },
+      { label: "İşlem", get: (c) => num(c.deals?.count), getAvg: (c) => num(c.deals?.count, 1), total: (t, sh) => num(t.deals.count) + (sh && sh.deals_pct !== null ? " · " + pct(sh.deals_pct) : "") },
+      { label: seeNon ? "Ciro" : "Ciro (faturalı)", get: (c) => money(c.deals?.revenue_try), getAvg: (c) => money(c.deals?.revenue_try), total: (t, sh) => money(t.deals.revenue_try) + (sh && sh.revenue_pct !== null ? " · " + pct(sh.revenue_pct) : "") },
+      { label: "Hakediş", get: (c) => money(c.deals?.agent_earning), getAvg: (c) => money(c.deals?.agent_earning), total: (t) => money(t.deals.agent_earning) },
     ];
-    if (seeNon) subs.push({ label: "Faturasız", get: (c) => money(c.deals?.non_invoiced_revenue_try ?? 0), total: (t) => money(t.deals.non_invoiced_revenue_try ?? 0) });
+    if (seeNon) subs.push({ label: "Faturasız", get: (c) => money(c.deals?.non_invoiced_revenue_try ?? 0), getAvg: (c) => money(c.deals?.non_invoiced_revenue_try ?? 0), total: (t) => money(t.deals.non_invoiced_revenue_try ?? 0) });
     return { title: "İşlem ve Ciro", subs };
   }
   if (block === "owner") {
     return { title: "Mülk sahibi dönüşümü", subs: [
-      { label: "Görüşülen sahip", get: (c) => num(c.owner_conversion?.owners_met), total: (t) => num(t.owner_conversion.owners_met) },
-      { label: "Görüşme", get: (c) => num(c.owner_conversion?.meetings), total: (t) => num(t.owner_conversion.meetings) },
-      { label: "Kazanılan portföy", get: (c) => num(c.owner_conversion?.portfolios_won), total: (t) => num(t.owner_conversion.portfolios_won) },
-      { label: "Dönüşüm", get: (c) => pct(c.owner_conversion?.rate) + (c.owner_conversion?.maturing ? " ◷" : ""), total: (t) => pct(t.owner_conversion.rate) },
+      { label: "Görüşülen sahip", get: (c) => num(c.owner_conversion?.owners_met), getAvg: (c) => num(c.owner_conversion?.owners_met, 1), total: (t) => num(t.owner_conversion.owners_met) },
+      { label: "Görüşme", get: (c) => num(c.owner_conversion?.meetings), getAvg: (c) => num(c.owner_conversion?.meetings, 1), total: (t) => num(t.owner_conversion.meetings) },
+      { label: "Kazanılan portföy", get: (c) => num(c.owner_conversion?.portfolios_won), getAvg: (c) => num(c.owner_conversion?.portfolios_won, 1), total: (t) => num(t.owner_conversion.portfolios_won) },
+      { label: "Dönüşüm", get: (c) => pct(c.owner_conversion?.rate) + (c.owner_conversion?.maturing ? " ◷" : ""), getAvg: (c) => pct(c.owner_conversion?.rate) + (c.owner_conversion?.maturing ? " ◷" : ""), total: (t) => pct(t.owner_conversion.rate) },
     ] };
   }
   return { title: "Alıcı/kiracı dönüşümü", subs: [
-    { label: "Görüşülen alıcı/kiracı", get: (c) => num(c.buyer_conversion?.buyers_met), total: (t) => num(t.buyer_conversion.buyers_met) },
-    { label: "Başarılı kapanış", get: (c) => num(c.buyer_conversion?.successful_closings), total: (t) => num(t.buyer_conversion.successful_closings) },
-    { label: "Dönüşüm", get: (c) => pct(c.buyer_conversion?.rate) + (c.buyer_conversion?.maturing ? " ◷" : ""), total: (t) => pct(t.buyer_conversion.rate) },
-    { label: seeNon ? "Ciro" : "Ciro (faturalı)", get: (c) => money(c.buyer_conversion?.revenue_try), total: (t) => money(t.buyer_conversion.revenue_try) },
+    { label: "Görüşülen alıcı/kiracı", get: (c) => num(c.buyer_conversion?.buyers_met), getAvg: (c) => num(c.buyer_conversion?.buyers_met, 1), total: (t) => num(t.buyer_conversion.buyers_met) },
+    { label: "Başarılı kapanış", get: (c) => num(c.buyer_conversion?.successful_closings), getAvg: (c) => num(c.buyer_conversion?.successful_closings, 1), total: (t) => num(t.buyer_conversion.successful_closings) },
+    { label: "Dönüşüm", get: (c) => pct(c.buyer_conversion?.rate) + (c.buyer_conversion?.maturing ? " ◷" : ""), getAvg: (c) => pct(c.buyer_conversion?.rate) + (c.buyer_conversion?.maturing ? " ◷" : ""), total: (t) => pct(t.buyer_conversion.rate) },
+    { label: seeNon ? "Ciro" : "Ciro (faturalı)", get: (c) => money(c.buyer_conversion?.revenue_try), getAvg: (c) => money(c.buyer_conversion?.revenue_try), total: (t) => money(t.buyer_conversion.revenue_try) },
   ] };
 }
 
@@ -278,14 +280,14 @@ function BlockTable({ block, rows, meta, months, seeNon, allStates, highlight, o
   const { title, subs } = subsFor(block, seeNon, allStates);
   const n = subs.length;
   const hl = (k: string) => (highlight === k ? "sk-perf-hl" : undefined);
-  const foot = (label: string, t: Totals) => (
+  const foot = (label: string, t: Totals, avg = false) => (
     <tr className="sk-perf-foot">
       <td>{label}</td>
       {months.map((m, i) => subs.map((sb, j) => {
         const c = t.months?.[i];
-        return <td key={m.key + j} className={hl(m.key)}>{!c || c.portfolio === null ? "—" : sb.get(c)}</td>;
+        return <td key={m.key + j} className={hl(m.key)}>{!c || c.portfolio === null ? "—" : avg ? sb.getAvg(c) : sb.get(c)}</td>;
       }))}
-      <td colSpan={n} className="sk-perf-total">{subs.map((sb) => sb.total(t)).join(" · ")}</td>
+      <td className="sk-perf-total">{subs.map((sb) => sb.total(t)).join(" · ")}</td>
     </tr>
   );
   return (
@@ -327,7 +329,7 @@ function BlockTable({ block, rows, meta, months, seeNon, allStates, highlight, o
           </tbody>
           <tfoot>
             {foot("Ofis toplamı", meta.office_total)}
-            {foot("Danışman ortalaması", meta.office_average)}
+            {foot("Danışman ortalaması", meta.office_average, true)}
           </tfoot>
         </table>
       </div>
@@ -351,8 +353,9 @@ function Drawer({ userId, officeId, query, meta, closingsHref, onClose }: { user
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   const seeNon = meta.permissions.can_view_non_invoiced;
-  return (
-    <div role="dialog" aria-modal="true" onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.35)", zIndex: 60, display: "flex", justifyContent: "flex-end" }}>
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div role="dialog" aria-modal="true" onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.35)", zIndex: 1000, display: "flex", justifyContent: "flex-end" }}>
       <aside className="sk-perf-drawer" onClick={(e) => e.stopPropagation()} style={{ width: 760, maxWidth: "100%", height: "100%", overflowY: "auto", background: "var(--ux-card,#fff)", padding: 16, display: "grid", gap: 12, alignContent: "start" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <h3 style={{ margin: 0 }}>{row?.name ?? "Danışman"} · {meta.period.year}{row && MEMBERSHIP[row.membership] ? <span className="sk-perf-badge">{MEMBERSHIP[row.membership]}</span> : null}</h3>
@@ -395,6 +398,7 @@ function Drawer({ userId, officeId, query, meta, closingsHref, onClose }: { user
           </div>
         ) : null}
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

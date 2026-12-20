@@ -13,6 +13,7 @@ import { roleOf } from "@/components/portal/office/access";
 import { ClosingSettlementReport } from "@/components/portal/office/screens/closing-settlement";
 import { ConsultantPerformanceReport } from "@/components/portal/office/screens/consultant-performance";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { tabSwitchQuery } from "@/lib/report-tabs";
 
 const CLOSING_FILTERS = { from: "", to: "", status: "" };
 
@@ -134,10 +135,8 @@ function OfficeReportTabs({ onForbidden }: { onForbidden: () => void }) {
   const search = useSearchParams();
   const view = search.get("view") === "performance" ? "performance" : "closings";
   const go = (next: string) => {
-    const params = new URLSearchParams(search.toString());
-    if (next === "performance") params.set("view", "performance");
-    else params.delete("view");
-    const q = params.toString();
+    // Sekmeye özel filtreler URL'de diğer sekmeye taşınmaz (422 önlenir); her sekme kendi localStorage'ından geri yükler.
+    const q = tabSwitchQuery(next === "performance" ? "performance" : "closings");
     router.replace(q ? pathname + "?" + q : pathname, { scroll: false });
   };
   return (
