@@ -9,17 +9,35 @@ import { FilterBar, usePersistentFilters } from "@/components/portal/common/Filt
 import { EmptyState, PageFrame, RecordTable, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { roleOf } from "@/components/portal/office/access";
+import { ClosingSettlementReport } from "@/components/portal/office/screens/closing-settlement";
 
 const CLOSING_FILTERS = { from: "", to: "", status: "" };
 
 export function ReportsHub({ parts, tab }: { parts: string[]; tab: string }) {
   void parts;
   void tab;
-  const { locale } = useOffice();
+  const { locale, office } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
+  const role = roleOf(office);
+  const [legacy, setLegacy] = useState(false);
+  // Ofis geneli «Kapanış ve Hakediş»: API yalnız finansal rapor yetkisine göre karar verir; 403'te bugünkü liste kalır.
+  const managerRole = role === "manager" || role === "office_manager";
+  // Ayar bilgisi oturumda varsa kapalı müdür için yeni uç hiç çağrılmaz (gereksiz 403 olmaz).
+  const financialOff = managerRole && office?.managers_can_view_financial_reports === false;
+  const officeWideCandidate = (role === "owner" || managerRole) && !financialOff;
+  // Eski kapanış listesi hakediş ayarı kapalı müdüre 403 döner; bu durumda ikinci 403 çağrısı yapılmaz.
+  const legacyBlocked = managerRole && office?.managers_can_view_earnings !== true;
+  const showSettlement = officeWideCandidate && !legacy;
   return (
-    <PageFrame title={copy.reports} crumb={[copy.office, copy.reports]}>
-      <ReportRows />
+    <PageFrame title={showSettlement ? "Kapanış ve Hakediş" : copy.reports} crumb={[copy.office, copy.reports]}>
+      {showSettlement ? (
+        <ClosingSettlementReport onForbidden={() => setLegacy(true)} />
+      ) : legacyBlocked ? (
+        <EmptyState message="Bu raporu görüntüleme yetkiniz yok." />
+      ) : (
+        <ReportRows />
+      )}
     </PageFrame>
   );
 }

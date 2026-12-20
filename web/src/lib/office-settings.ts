@@ -34,6 +34,7 @@ export type OfficeRules = {
   require_owner_approval: boolean;
   requires_closing_verification: boolean;
   managers_can_view_earnings: boolean;
+  managers_can_view_financial_reports: boolean;
 };
 
 export type OfficeSettingsGroup = OfficeProfileInput & {
@@ -58,13 +59,14 @@ export function officeFieldError(input: OfficeProfileInput, messages: OfficeFiel
   return null;
 }
 
-export function officeSettingsBody(input: OfficeProfileInput, rules: OfficeRules): {
+/** Finansal rapor anahtarını yalnız ofis sahibi gönderir; diğer roller mevcut değeri değiştirmez. */
+export function officeSettingsBody(input: OfficeProfileInput, rules: OfficeRules, includeFinancialReports = false): {
   name: string;
   phone: string;
   address: string;
   sahibinden_store_url: string;
   ttbs_no: string;
-  rules: OfficeRules;
+  rules: Omit<OfficeRules, "managers_can_view_financial_reports"> & { managers_can_view_financial_reports?: boolean };
 } {
   return {
     name: input.name.trim(),
@@ -76,6 +78,7 @@ export function officeSettingsBody(input: OfficeProfileInput, rules: OfficeRules
       require_owner_approval: rules.require_owner_approval,
       requires_closing_verification: rules.requires_closing_verification,
       managers_can_view_earnings: rules.managers_can_view_earnings,
+      ...(includeFinancialReports ? { managers_can_view_financial_reports: rules.managers_can_view_financial_reports } : {}),
     },
   };
 }
@@ -106,6 +109,7 @@ export function readOfficeSettings(payload: unknown): OfficeSettingsView {
       require_owner_approval: boolAt(group, ["require_owner_approval", "rules.require_owner_approval"]),
       requires_closing_verification: boolAt(group, ["requires_closing_verification", "rules.requires_closing_verification"]),
       managers_can_view_earnings: boolAt(group, ["managers_can_view_earnings", "rules.managers_can_view_earnings"]),
+      managers_can_view_financial_reports: boolAt(group, ["managers_can_view_financial_reports", "rules.managers_can_view_financial_reports"]),
     },
     logoUrl: stringAt(group, ["logo_url", "logo", "brand_logo_url"]),
     brandColor: stringAt(group, ["brand_color", "brand_colour", "color"]),
