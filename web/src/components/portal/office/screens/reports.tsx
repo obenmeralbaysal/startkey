@@ -9,17 +9,23 @@ import { FilterBar, usePersistentFilters } from "@/components/portal/common/Filt
 import { EmptyState, PageFrame, RecordTable, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { roleOf } from "@/components/portal/office/access";
+import { ClosingSettlementReport } from "@/components/portal/office/screens/closing-settlement";
 
 const CLOSING_FILTERS = { from: "", to: "", status: "" };
 
 export function ReportsHub({ parts, tab }: { parts: string[]; tab: string }) {
   void parts;
   void tab;
-  const { locale } = useOffice();
+  const { locale, office } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
+  const role = roleOf(office);
+  const [legacy, setLegacy] = useState(false);
+  // Ofis geneli «Kapanış ve Hakediş»: API yalnız finansal rapor yetkisine göre karar verir; 403'te bugünkü liste kalır.
+  const officeWideCandidate = role === "owner" || role === "manager" || role === "office_manager";
   return (
-    <PageFrame title={copy.reports} crumb={[copy.office, copy.reports]}>
-      <ReportRows />
+    <PageFrame title={officeWideCandidate && !legacy ? "Kapanış ve Hakediş" : copy.reports} crumb={[copy.office, copy.reports]}>
+      {officeWideCandidate && !legacy ? <ClosingSettlementReport onForbidden={() => setLegacy(true)} /> : <ReportRows />}
     </PageFrame>
   );
 }

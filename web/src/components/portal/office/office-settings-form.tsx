@@ -33,6 +33,7 @@ const EMPTY_RULES: OfficeRules = {
   require_owner_approval: false,
   requires_closing_verification: false,
   managers_can_view_earnings: false,
+  managers_can_view_financial_reports: false,
 };
 
 type Tab = "general" | "rules" | "branches" | "integrations";
@@ -110,7 +111,7 @@ export function OfficeSettingsForm() {
     setFieldError({});
     setPending(true);
     try {
-      const body = officeSettingsBody(profile, rules);
+      const body = officeSettingsBody(profile, rules, role === "owner");
       body.ttbs_no = savedTtbs;
       if (profile.ttbs_no.trim() !== savedTtbs.trim()) {
         await officeCall(HQ_REQUESTS_PATH, officeId, {
@@ -227,6 +228,12 @@ export function OfficeSettingsForm() {
           <form className="ux-office-form" onSubmit={saveProfile}>
             <Rule label={copy.ruleOwnerApproval} checked={rules.require_owner_approval} disabled={!editable} onChange={(checked) => setRules({ ...rules, require_owner_approval: checked })} />
             <Rule label={copy.ruleClosing} checked={rules.requires_closing_verification} disabled={!editable} onChange={(checked) => setRules({ ...rules, requires_closing_verification: checked })} />
+            {role === "owner" ? (
+              <>
+                <Rule label="Yöneticiler Finansal Raporları Görebilir" checked={rules.managers_can_view_financial_reports} disabled={!editable} onChange={(checked) => setRules({ ...rules, managers_can_view_financial_reports: checked })} />
+                <p className="glass-muted">Açık: Yöneticiler kapanış raporları, Kapanış ve Hakediş ve ofis finansal özetini görür; hakediş ve ofis payını gerekçeyle düzeltebilir. Faturasız hizmet bedeli yalnız ofis sahibine açıktır.</p>
+              </>
+            ) : null}
             {editable ? <button className="ux-create" type="submit" disabled={pending}>{pending ? copy.saved : copy.save}</button> : null}
           </form>
         ) : null}
