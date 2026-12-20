@@ -11,6 +11,8 @@ import { useData } from "@/components/portal/office/work-shared";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { roleOf } from "@/components/portal/office/access";
 import { ClosingSettlementReport } from "@/components/portal/office/screens/closing-settlement";
+import { ConsultantPerformanceReport } from "@/components/portal/office/screens/consultant-performance";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 const CLOSING_FILTERS = { from: "", to: "", status: "" };
 
@@ -30,9 +32,9 @@ export function ReportsHub({ parts, tab }: { parts: string[]; tab: string }) {
   const legacyBlocked = managerRole && office?.managers_can_view_earnings !== true;
   const showSettlement = officeWideCandidate && !legacy;
   return (
-    <PageFrame title={showSettlement ? "Kapanış ve Hakediş" : copy.reports} crumb={[copy.office, copy.reports]}>
+    <PageFrame title={showSettlement ? "Raporlar" : copy.reports} crumb={[copy.office, copy.reports]}>
       {showSettlement ? (
-        <ClosingSettlementReport onForbidden={() => setLegacy(true)} />
+        <OfficeReportTabs onForbidden={() => setLegacy(true)} />
       ) : legacyBlocked ? (
         <EmptyState message="Bu raporu görüntüleme yetkiniz yok." />
       ) : (
@@ -123,4 +125,36 @@ function closingSearch(values: { from: string; to: string; status: string }): st
   if (values.status) params.set("result", values.status);
   const query = params.toString();
   return query ? `?${query}` : "";
+}
+
+/** İki sekmeli şerit: «Kapanış ve Hakediş» · «12 Aylık Danışman Gerçekleşen». Seçili sekme URL'de (?view=). */
+function OfficeReportTabs({ onForbidden }: { onForbidden: () => void }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const view = search.get("view") === "performance" ? "performance" : "closings";
+  const go = (next: string) => {
+    const params = new URLSearchParams(search.toString());
+    if (next === "performance") params.set("view", "performance");
+    else params.delete("view");
+    const q = params.toString();
+    router.replace(q ? pathname + "?" + q : pathname, { scroll: false });
+  };
+  return (
+    <div>
+      <div className="sk-perf-tabs" role="tablist" aria-label="Rapor sekmeleri">
+        <button type="button" role="tab" aria-selected={view === "closings"} onClick={() => go("closings")}>Kapanış ve Hakediş</button>
+        <button type="button" role="tab" aria-selected={view === "performance"} onClick={() => go("performance")}>12 Aylık Danışman Gerçekleşen</button>
+      </div>
+      <style>{".sk-perf-tabs{display:flex;gap:4px;border-bottom:1px solid rgba(0,33,114,.12);margin-bottom:12px;flex-wrap:wrap}.sk-perf-tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;font:inherit;cursor:pointer}.sk-perf-tabs button[aria-selected=true]{border-bottom-color:var(--ux-navy,#002172);font-weight:700}"}</style>
+      {view === "performance" ? (
+        <ConsultantPerformanceReport
+          onForbidden={onForbidden}
+          closingsHref={(agentId, from, to) => pathname + "?agent_id=" + agentId + "&from=" + from + "&to=" + to + "&period=all"}
+        />
+      ) : (
+        <ClosingSettlementReport onForbidden={onForbidden} />
+      )}
+    </div>
+  );
 }
