@@ -84,6 +84,8 @@ export function ExpenseLedgerReport({ onForbidden }: { onForbidden?: () => void 
   const query = useMemo(() => expenseQuery(f, page), [f, page]);
   const set = (patch: Record<string, string>) => { setPage(1); setValues({ ...f, ...patch }); };
   const canWrite = meta?.permissions.can_write ?? false;
+  // Açık çekmece, kategori çekmecesi, silme onayı veya mobil filtre sayfası varken mobil «+ Gider Ekle» düğmesi gizlenir.
+  const overlayOpen = drawer !== null || categoriesOpen || confirmDelete !== null || mobileFilters;
 
   useEffect(() => {
     if (!toast) return;
@@ -412,8 +414,12 @@ export function ExpenseLedgerReport({ onForbidden }: { onForbidden?: () => void 
         </>
       ) : null}
 
-      {canWrite ? (
-        <button type="button" className="exp-btn exp-primary exp-fab" onClick={() => setDrawer({ mode: "new" })}>+ Gider Ekle</button>
+      {canWrite && !overlayOpen && typeof document !== "undefined" ? createPortal(
+        <div className="exp-portal exp-fab-portal">
+          <style>{EXP_CSS}</style>
+          <button type="button" className="exp-btn exp-primary exp-fab" onClick={() => setDrawer({ mode: "new" })}>+ Gider Ekle</button>
+        </div>,
+        document.body,
       ) : null}
 
       {drawer !== null && meta ? (
@@ -949,7 +955,7 @@ export const EXPENSE_LEDGER_CSS = [
   ".exp-edited{font-size:10px;color:#666;margin-left:4px;font-style:italic}.exp-muted{color:#777}",
   ".exp-cards{display:none;list-style:none;padding:0;margin:0;gap:8px}",
   ".exp-card{width:100%;text-align:left;border:1px solid #e5e7eb;border-radius:10px;background:#fff;padding:10px;display:grid;gap:4px;font:inherit;cursor:pointer}.exp-card-title{font-weight:700;display:flex;justify-content:space-between;gap:8px}.exp-card-meta{font-size:12px}.exp-card-total{padding:8px;font-size:13px}",
-  ".exp-mobile-bar{display:none;gap:8px}.exp-mobile-bar select{flex:1;min-width:0;font:inherit;padding:6px;border:1px solid #ccd;border-radius:6px}.exp-more{display:none}.exp-fab{display:none}",
+  ".exp-mobile-bar{display:none;gap:8px}.exp-mobile-bar select{flex:1;min-width:0;font:inherit;padding:6px;border:1px solid #ccd;border-radius:6px}.exp-more{display:none}.exp-fab{display:none}.exp-fab-portal{display:contents}",
   ".exp-pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}",
   ".exp-err{color:#b91c1c}.exp-alert{padding:12px;border:1px solid #f3c2c2;border-radius:8px;background:#fff5f5}",
   ".exp-empty,.exp-skeleton{padding:16px;border:1px dashed #ccd;border-radius:8px;display:grid;gap:8px;justify-items:start}",
@@ -959,10 +965,10 @@ export const EXPENSE_LEDGER_CSS = [
   ".exp-drawer-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.exp-drawer-head h3{margin:0}",
   ".exp-form{display:grid;gap:10px}.exp-form label,.exp-more-fields label{display:grid;gap:4px;font-size:12px}",
   ".exp-form input,.exp-form select,.exp-form textarea,.exp-newcat input{font:inherit;padding:6px;border:1px solid #ccd;border-radius:6px;min-width:0;width:100%;box-sizing:border-box}",
-  ".exp-form input[type=checkbox]{width:auto}",
+  ".exp-form input[type=checkbox],.exp-check input[type=checkbox]{width:16px!important;height:16px!important;min-width:16px;min-height:16px;flex:0 0 auto!important;margin:0!important;padding:0!important;-webkit-appearance:auto!important;appearance:auto!important;position:static!important;border-radius:3px;background:none;accent-color:#002172}.exp-check input[type=checkbox]::after,.exp-check input[type=checkbox]::before{content:none!important;display:none!important}",
   ".exp-more-toggle{justify-self:start}.exp-more-fields{display:grid;gap:10px}",
   ".exp-newcat{display:flex;gap:6px;align-items:center}.exp-newcat input{flex:1}",
-  ".exp-vat{display:grid;gap:6px}.exp-check{display:flex!important;align-items:center;gap:6px}.exp-vat-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px}",
+  ".exp-vat{display:grid;gap:6px}.exp-check{display:inline-flex!important;align-items:center;gap:8px!important;justify-self:start;cursor:pointer}.exp-vat-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:6px}",
   ".exp-attach{display:flex;gap:8px;align-items:center;flex-wrap:wrap}",
   ".exp-drawer-actions{display:flex;gap:8px;flex-wrap:wrap}.exp-drawer-delete{display:flex;justify-content:flex-start;border-top:1px solid #eee;padding-top:10px}",
   ".exp-history h4{margin:0 0 4px;font-size:13px;color:#555}.exp-history ul{margin:0;padding-left:18px;font-size:12px}",
@@ -975,7 +981,7 @@ export const EXPENSE_LEDGER_CSS = [
   ".exp-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:8px;z-index:1003}",
   "@media (max-width: 1023px){.exp-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}",
   "@media (max-width: 420px){.exp-range-field{grid-column:span 1}}",
-  "@media (max-width: 767px){.exp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.exp-kpis>.exp-kpi:last-child{grid-column:span 2}.exp-desktop-table,.exp-desktop-filters,.exp-desktop-periods,.exp-desktop-pager,.exp-head-actions{display:none}.exp-cards{display:grid}.exp-mobile-bar{display:flex}.exp-more{display:inline-block}.exp-drawer{width:100%}.exp-fab{display:inline-block;position:fixed;right:16px;bottom:80px;z-index:50;box-shadow:0 4px 12px rgba(0,0,0,.2)}}",
+  "@media (max-width: 767px){.exp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.exp-kpis>.exp-kpi:last-child{grid-column:span 2}.exp-desktop-table,.exp-desktop-filters,.exp-desktop-periods,.exp-desktop-pager,.exp-head-actions{display:none}.exp-cards{display:grid}.exp-mobile-bar{display:flex}.exp-more{display:inline-block}.exp-drawer{width:100%}.exp-fab{display:inline-flex;align-items:center;position:fixed;right:16px;bottom:20px;z-index:950;box-shadow:0 4px 12px rgba(0,0,0,.2)}}",
 ].join("\n");
 
 const EXP_CSS = EXPENSE_LEDGER_CSS;
