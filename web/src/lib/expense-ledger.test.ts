@@ -59,7 +59,7 @@ test("mobil «+ Gider Ekle» düğmesi document.body portalında, çekmece altı
   assert.doesNotMatch(src, /\{canWrite \? \(\s*<button[^>]*exp-fab/);
   assert.match(src, /canWrite && !overlayOpen && typeof document !== "undefined" \? createPortal\(\s*<div className="exp-portal exp-fab-portal">\s*<style>\{EXP_CSS\}<\/style>\s*<button[^>]*exp-fab[\s\S]*?document\.body,/);
   assert.ok(src.includes("const overlayOpen = drawer !== null || categoriesOpen || confirmDelete !== null || mobileFilters;"));
-  assert.ok(src.includes(".exp-fab{display:inline-flex;align-items:center;position:fixed;right:16px;bottom:20px;z-index:950"));
+  assert.ok(src.includes(".exp-fab{display:inline-flex;align-items:center;position:fixed;right:16px;bottom:80px;z-index:950"));
   assert.ok(src.includes(".exp-more{display:none}.exp-fab{display:none}"));
   assert.ok(src.includes("width:16px!important;height:16px!important"));
   assert.ok(src.includes("appearance:auto!important;position:static!important"));

@@ -981,7 +981,7 @@ export const EXPENSE_LEDGER_CSS = [
   ".exp-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:8px;z-index:1003}",
   "@media (max-width: 1023px){.exp-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}",
   "@media (max-width: 420px){.exp-range-field{grid-column:span 1}}",
-  "@media (max-width: 767px){.exp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.exp-kpis>.exp-kpi:last-child{grid-column:span 2}.exp-desktop-table,.exp-desktop-filters,.exp-desktop-periods,.exp-desktop-pager,.exp-head-actions{display:none}.exp-cards{display:grid}.exp-mobile-bar{display:flex}.exp-more{display:inline-block}.exp-drawer{width:100%}.exp-fab{display:inline-flex;align-items:center;position:fixed;right:16px;bottom:20px;z-index:950;box-shadow:0 4px 12px rgba(0,0,0,.2)}}",
+  "@media (max-width: 767px){.exp-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.exp-kpis>.exp-kpi:last-child{grid-column:span 2}.exp-desktop-table,.exp-desktop-filters,.exp-desktop-periods,.exp-desktop-pager,.exp-head-actions{display:none}.exp-cards{display:grid}.exp-mobile-bar{display:flex}.exp-more{display:inline-block}.exp-drawer{width:100%}.exp-fab{display:inline-flex;align-items:center;position:fixed;right:16px;bottom:80px;z-index:950;box-shadow:0 4px 12px rgba(0,0,0,.2)}}",
 ].join("\n");
 
 const EXP_CSS = EXPENSE_LEDGER_CSS;
