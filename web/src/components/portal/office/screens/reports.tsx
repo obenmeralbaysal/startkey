@@ -15,6 +15,7 @@ import { ConsultantPerformanceReport } from "@/components/portal/office/screens/
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { reportTabFromView, tabSwitchQuery } from "@/lib/report-tabs";
 import { AdvisorListReport } from "@/components/portal/office/screens/advisor-list";
+import { ExpenseLedgerReport } from "@/components/portal/office/screens/expense-ledger";
 
 const CLOSING_FILTERS = { from: "", to: "", status: "" };
 
@@ -137,7 +138,7 @@ function OfficeReportTabs({ onForbidden }: { onForbidden: () => void }) {
   const view = reportTabFromView(search.get("view"));
   const go = (next: string) => {
     // Sekmeye özel filtreler URL'de diğer sekmeye taşınmaz (422 önlenir); her sekme kendi localStorage'ından geri yükler.
-    const q = tabSwitchQuery(next === "performance" || next === "advisors" ? next : "closings");
+    const q = tabSwitchQuery(next === "performance" || next === "advisors" || next === "expenses" ? next : "closings");
     router.replace(q ? pathname + "?" + q : pathname, { scroll: false });
   };
   return (
@@ -146,9 +147,12 @@ function OfficeReportTabs({ onForbidden }: { onForbidden: () => void }) {
         <button type="button" role="tab" aria-selected={view === "closings"} onClick={() => go("closings")}>Kapanış ve Hakediş</button>
         <button type="button" role="tab" aria-selected={view === "performance"} onClick={() => go("performance")}>12 Aylık Danışman Gerçekleşen</button>
         <button type="button" role="tab" aria-selected={view === "advisors"} onClick={() => go("advisors")}>Danışman Listesi</button>
+        <button type="button" role="tab" aria-selected={view === "expenses"} onClick={() => go("expenses")}>Gider Defteri</button>
       </div>
       <style>{".sk-perf-tabs{display:flex;gap:4px;border-bottom:1px solid rgba(0,33,114,.12);margin-bottom:12px;flex-wrap:wrap}.sk-perf-tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;font:inherit;cursor:pointer}.sk-perf-tabs button[aria-selected=true]{border-bottom-color:var(--ux-navy,#002172);font-weight:700}"}</style>
-      {view === "advisors" ? (
+      {view === "expenses" ? (
+        <ExpenseLedgerReport onForbidden={onForbidden} />
+      ) : view === "advisors" ? (
         <AdvisorListReport onForbidden={onForbidden} />
       ) : view === "performance" ? (
         <ConsultantPerformanceReport
