@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  IMPORT_REVIEW_RULE_NOTE,
   importReviewBatchMessage,
   importReviewKindLabel,
   importReviewListQuery,
@@ -80,4 +82,13 @@ test("import review counts and batch toast", () => {
     "İncelenen 1, yayınlanabilir 1, hâlâ bekleyen 0, engelli 0, atlanan 0.",
   );
   assert.equal(importReviewBatchMessage({ id: 8 }), null);
+});
+
+test("HQ review rule note is exported and rendered at the top of the review screen", () => {
+  assert.equal(IMPORT_REVIEW_RULE_NOTE, "İnceleme, hiç girilmemiş zorunlu kontrolleri yapılmış sayar; olumsuz veya süresi dolmuş kontrolleri etkilemez.");
+  const src = readFileSync(new URL("../components/portal/desk/import-review.tsx", import.meta.url), "utf8");
+  const heading = src.indexOf("<h2>İnceleme bekleyenler</h2>");
+  const note = src.indexOf("{IMPORT_REVIEW_RULE_NOTE}");
+  assert.ok(heading > 0 && note > heading);
+  assert.match(src, /overflowWrap: "anywhere"/);
 });

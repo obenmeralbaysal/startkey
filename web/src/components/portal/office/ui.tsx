@@ -8,6 +8,7 @@ import type { OfficeMembership } from "@/components/portal/office/access";
 import { isRecord, text, type OfficeRecord } from "@/components/portal/office/api";
 import { displayCell } from "@/lib/office-settings";
 import { ShareRecordView } from "@/lib/share-record";
+import { recordViewEntries } from "@/components/portal/office/record-view-keys";
 import { hasWatermarkedMedia, WatermarkBadge } from "@/components/portal/office/watermark";
 import { Icon, Sheet } from "@/components/portal/shell";
 
@@ -63,7 +64,8 @@ export function RecordView({
   if (!isRecord(value)) {
     return value == null || value === "" ? null : <p className="glass-value">{String(value)}</p>;
   }
-  const entries = Object.entries(value).filter(([key, item]) => !SKIP.has(key) && item != null && typeof item !== "function");
+  // omitKeys, labelFor verilmese de her zaman uygulanır (iç içe kayıtlarda da).
+  const entries = recordViewEntries(value, SKIP, omitKeys);
   if (entries.length === 0) {
     return null;
   }
@@ -72,7 +74,7 @@ export function RecordView({
       {entries.map(([key, item]) => (
         <div key={key}>
           <dt>{key}</dt>
-          <dd>{isRecord(item) || Array.isArray(item) ? <RecordView value={item} /> : format(item)}</dd>
+          <dd>{isRecord(item) || Array.isArray(item) ? <RecordView value={item} omitKeys={omitKeys} /> : format(item)}</dd>
         </div>
       ))}
     </dl>

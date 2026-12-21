@@ -1,3 +1,6 @@
+/** HQ «İnceleme bekleyenler» kural açıklaması (kriter 25). */
+export const IMPORT_REVIEW_RULE_NOTE = "İnceleme, hiç girilmemiş zorunlu kontrolleri yapılmış sayar; olumsuz veya süresi dolmuş kontrolleri etkilemez.";
+
 export type ImportReviewFilter = "pending" | "reviewed" | "all";
 
 export type ImportReviewKind = "all" | "imported" | "exempt" | "declared_exempt";

@@ -7,6 +7,7 @@ import { DeskDenied } from "@/components/portal/desk/panel";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { useToast } from "@/components/portal/shell";
 import {
+  IMPORT_REVIEW_RULE_NOTE,
   importReviewBatchMessage,
   importReviewOneMessage,
   importReviewListQuery,
@@ -152,6 +153,13 @@ export function ImportReview() {
   return (
     <section className="glass-card" data-screen="desk-import-review" aria-busy={list.loading}>
       <h2>İnceleme bekleyenler</h2>
+      <p
+        className="glass-muted"
+        data-import-review-rule
+        style={{ margin: "4px 0 12px", maxWidth: "100%", overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "normal", lineHeight: 1.45 }}
+      >
+        {IMPORT_REVIEW_RULE_NOTE}
+      </p>
       <nav className="glass-lang-row" aria-label="İnceleme durumu">
         {REVIEW_TABS.map((tab) => (
           <button
