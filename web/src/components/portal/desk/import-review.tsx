@@ -8,6 +8,7 @@ import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { useToast } from "@/components/portal/shell";
 import {
   importReviewBatchMessage,
+  importReviewOneMessage,
   importReviewListQuery,
   mapImportReviewRows,
   readImportReviewCounts,
@@ -116,7 +117,7 @@ export function ImportReview() {
         toast(response.message, "error");
         return;
       }
-      toast(importReviewBatchMessage(response.data) || "İnceleme kaydedildi.");
+      toast(importReviewOneMessage(response.data));
       if (!dryRun) {
         setSelected([]);
         list.reload();
@@ -195,7 +196,8 @@ export function ImportReview() {
           >
             <option value="all">Tümü</option>
             <option value="imported">İçe aktarılan</option>
-            <option value="exempt">Muaf</option>
+            <option value="exempt">Eski muaf kayıt</option>
+            <option value="declared_exempt">Muafiyet beyanı</option>
           </select>
         </label>
         <label>
@@ -260,6 +262,9 @@ export function ImportReview() {
             </p>
             <span className="glass-muted">{row.importKey} · {row.batchId}</span>
             <span data-label="Tür"><span className="glass-muted">Tür</span> {row.kindLabel}</span>
+            {row.checkLabels.length > 0 ? (
+              <span className="glass-muted" data-label="Kontroller">{row.checkLabels.join(" · ")}</span>
+            ) : null}
             <span>{row.listedLabel}</span>
             <span>
               {row.decisionLabel}

@@ -26,7 +26,7 @@ test("import review query keeps review, search, office, and kind", () => {
 
 test("import review kind labels", () => {
   assert.equal(importReviewKindLabel("imported"), "İçe aktarılan");
-  assert.equal(importReviewKindLabel("exempt"), "Muaf");
+  assert.equal(importReviewKindLabel("exempt"), "Eski muaf kayıt");
   assert.equal(importReviewKindLabel("other"), "—");
   assert.equal(importReviewKindLabel(null), "—");
 });
@@ -54,7 +54,7 @@ test("import review rows keep decision labels and skip a bad id", () => {
   assert.equal(rows[0].officeName, "Berlin");
   assert.equal(rows[0].importKey, "ext-1");
   assert.equal(rows[0].batchId, "3");
-  assert.equal(rows[0].kindLabel, "Muaf");
+  assert.equal(rows[0].kindLabel, "Eski muaf kayıt");
   assert.equal(rows[0].listedLabel, "Listede · Herkese açık değil");
   assert.equal(rows[0].decisionLabel, "Engelli");
   assert.deepEqual(rows[0].reasonLabels, ["EİDS eksik"]);

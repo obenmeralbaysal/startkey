@@ -1,6 +1,6 @@
 export type ImportReviewFilter = "pending" | "reviewed" | "all";
 
-export type ImportReviewKind = "all" | "imported" | "exempt";
+export type ImportReviewKind = "all" | "imported" | "exempt" | "declared_exempt";
 
 export type ImportReviewCounts = { pending: number; reviewed: number };
 
@@ -15,6 +15,7 @@ export type ImportReviewRow = {
   decisionLabel: string;
   reasonLabels: string[];
   reviewLabel: string;
+  checkLabels: string[];
 };
 
 export function importReviewListQuery(input: {
@@ -39,7 +40,8 @@ export function importReviewListQuery(input: {
 export function importReviewKindLabel(value: unknown): string {
   const code = text(value);
   if (code === "imported") return "İçe aktarılan";
-  if (code === "exempt") return "Muaf";
+  if (code === "exempt") return "Eski muaf kayıt";
+  if (code === "declared_exempt") return "Muafiyet beyanı";
   return "—";
 }
 
@@ -60,6 +62,7 @@ export function mapImportReviewRows(rows: unknown[]): ImportReviewRow[] {
       decisionLabel: publishDecisionLabel(record.publish_decision),
       reasonLabels: reasonLabels(record.publish_reasons),
       reviewLabel: reviewStateLabel(record),
+      checkLabels: requiredCheckLabels(record.required_checks),
     }];
   });
 }
@@ -140,4 +143,24 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
+}
+
+/** «İstisna belgesi: girilmemiş» gibi kısa kontrol durumları (Reonix required_checks). */
+export function requiredCheckLabels(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const record = asRecord(item);
+    const label = text(record.label) || text(record.type);
+    const status = text(record.status_label) || text(record.result);
+    return label ? [status ? label + ": " + status : label] : [];
+  });
+}
+
+/** Tekil inceleme sonrası bildirim: satırdaki karar ve nedenleri söyler. */
+export function importReviewOneMessage(data: unknown): string {
+  const record = asRecord(data);
+  const decision = text(record.publish_decision);
+  if (!decision) return "İnceleme kaydedildi.";
+  const reasons = reasonLabels(record.publish_reasons);
+  return "İnceleme kaydedildi. Karar: " + publishDecisionLabel(decision) + (reasons.length ? " — " + reasons.join(" ") : "");
 }

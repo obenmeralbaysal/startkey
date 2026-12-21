@@ -278,12 +278,54 @@ export function eidsWarningCount(payload: unknown): number {
   return count != null && count > 0 ? count : 0;
 }
 
+function eidsExportLabel(row: Record<string, unknown>, authorized: unknown): string {
+  if (eidsHidden(row)) return "—";
+  const pill = eidsStatePill(row);
+  if (pill) return pill;
+  if (row.eids_status === "exempt" && eidsDisplayState(row) === null && row.publish_badge !== "exempt") {
+    // Eski sunucu yanıtı: muaf durumdaki kayıt «Evet» sayılmaz.
+    return "Eski muaf kayıt";
+  }
+  return authorized === true ? "Evet" : authorized === false ? "Hayır" : "—";
+}
+
 export function eidsExportFields(row: Record<string, unknown>): Record<string, string> {
   const view = eidsRowView(row);
   const authorized = row.eids_authorized;
   return {
-    eids_authorized_label: authorized === true ? "Evet" : authorized === false ? "Hayır" : "—",
+    eids_authorized_label: eidsExportLabel(row, authorized),
     eids_expires_label: view.date,
     eids_expiry_state: view.expired ? "Yetki süresi doldu" : view.warningText,
   };
 }
+
+export type EidsDisplayState = "authorized" | "exempt" | "legacy_exempt" | "none";
+
+/**
+ * Ofis içi EİDS gösterim durumu. Değer Reonix yanıtından okunur (eids_display_state);
+ * alan yoksa eski yanıtlarda yalnız karar rozeti «exempt» ise «Muaf» gösterilir.
+ * Gizlenmiş satırda (başka danışman) null.
+ */
+export function eidsDisplayState(row: Record<string, unknown>): EidsDisplayState | null {
+  if (eidsHidden(row)) return null;
+  const state = row.eids_display_state;
+  if (state === "authorized" || state === "exempt" || state === "legacy_exempt" || state === "none") return state;
+  if (row.publish_badge === "exempt") return "exempt";
+  return null;
+}
+
+/** Liste/kart pili: «Muaf» veya «Eski muaf kayıt»; diğerlerinde null (✓ gösterimi sürer). */
+export function eidsStatePill(row: Record<string, unknown>): "Muaf" | "Eski muaf kayıt" | null {
+  const state = eidsDisplayState(row);
+  if (state === "exempt") return "Muaf";
+  if (state === "legacy_exempt") return "Eski muaf kayıt";
+  return null;
+}
+
+export const EIDS_STATE_OPTIONS: ReadonlyArray<readonly [string, string]> = [
+  ["", "Hepsi"],
+  ["authorized", "Yetkili"],
+  ["exempt", "Muaf"],
+  ["legacy_exempt", "Eski muaf kayıt"],
+  ["none", "Yetkisiz"],
+];

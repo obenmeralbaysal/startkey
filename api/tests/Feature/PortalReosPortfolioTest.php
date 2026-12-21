@@ -394,6 +394,38 @@ class PortalReosPortfolioTest extends TestCase
         return $cookie;
     }
 
+    public function test_eids_state_filter_and_publish_fields_pass_through_proxy(): void
+    {
+        $cookie = $this->login('is_admin', [
+            'http://reonix.test/api/v1/integrations/portal/desk/reos/portfolios?*' => Http::response([
+                'data' => [
+                    ['id' => 8, 'eids_status' => 'exempt', 'eids_authorized' => true, 'publish_badge' => null, 'eids_display_state' => 'legacy_exempt'],
+                    ['id' => 9, 'eids_status' => null, 'eids_authorized' => false, 'publish_badge' => 'exempt', 'eids_display_state' => 'exempt'],
+                ],
+                'meta' => ['current_page' => 1, 'last_page' => 1, 'per_page' => 25, 'total' => 2],
+            ], 200),
+        ]);
+
+        $this->callWith($cookie)
+            ->getJson('/api/v1/portal/hq/reos/portfolios?eids_state=legacy_exempt&eids_authorized=1')
+            ->assertOk()
+            ->assertJsonPath('data.0.eids_display_state', 'legacy_exempt')
+            ->assertJsonPath('data.0.publish_badge', null)
+            ->assertJsonPath('data.1.publish_badge', 'exempt')
+            ->assertJsonPath('data.1.eids_display_state', 'exempt');
+
+        Http::assertSent(function ($request) {
+            $parts = parse_url($request->url());
+            if (($parts['path'] ?? '') !== '/api/v1/integrations/portal/desk/reos/portfolios') {
+                return false;
+            }
+            parse_str((string) ($parts['query'] ?? ''), $query);
+
+            return ($query['eids_state'] ?? null) === 'legacy_exempt'
+                && ($query['eids_authorized'] ?? null) === '1';
+        });
+    }
+
     private function callWith(\Symfony\Component\HttpFoundation\Cookie $cookie): self
     {
         return $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
