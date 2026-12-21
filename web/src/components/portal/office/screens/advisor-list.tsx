@@ -119,9 +119,10 @@ export function AdvisorListReport({ onForbidden }: { onForbidden?: () => void })
           <option value="missing">Eksik</option>
           <option value="expiring">Süresi yaklaşan</option>
           <option value="expired">Süresi dolmuş</option>
+          <option value="expiring_or_expired">Süresi yaklaşan / dolmuş</option>
         </select>
       </label>
-      <label>Üyelik başlangıcı
+      <label className="adv-range-field">Üyelik başlangıcı
         <span className="adv-range">
           <input type="date" aria-label="Üyelik başlangıcı başlangıç" value={f.joined_from} onChange={(e) => set({ joined_from: e.target.value })} />
           <span>–</span>
@@ -147,7 +148,7 @@ export function AdvisorListReport({ onForbidden }: { onForbidden?: () => void })
     { label: "Askıda", value: k?.suspended, apply: { status: "suspended" } },
     { label: "Ayrılan", value: k?.left, apply: { status: "left" } },
     { label: "Belgesi eksik", value: k?.missing_document, apply: { document_status: "missing" } },
-    { label: "Süresi yaklaşan / dolmuş", value: k?.expiring_or_expired, apply: { document_status: "expiring" } },
+    { label: "Süresi yaklaşan / dolmuş", value: k?.expiring_or_expired, apply: { document_status: "expiring_or_expired", ...(f.status === "left" ? { status: "all" } : {}) } },
   ];
 
   return (
@@ -377,9 +378,11 @@ const ADV_CSS = [
   ".adv-status{display:flex;gap:6px;align-items:center;flex-wrap:wrap}",
   ".adv-chip{border:1px solid rgba(0,33,114,.25);background:#fff;border-radius:999px;padding:4px 12px;font:inherit;cursor:pointer;width:auto;flex:0 0 auto}.adv-chip-on{background:#002172;color:#fff}",
   ".adv-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;align-items:end}",
+  ".adv-filters>label{min-width:0}",
+  ".adv-range-field{grid-column:span 2}",
   ".adv-filters label{display:grid;gap:4px;font-size:12px}.adv-filters select,.adv-filters input{font:inherit;padding:6px;border:1px solid #ccd;border-radius:6px;min-width:0;width:100%;box-sizing:border-box}",
   ".adv-filters select[multiple]{min-height:38px;height:38px}",
-  ".adv-range{display:flex;gap:4px;align-items:center}",
+  ".adv-range{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px;align-items:center}.adv-range input{min-width:0}",
   ".adv-scroll{overflow-x:auto}",
   ".adv-table{width:100%;border-collapse:collapse;table-layout:auto;font-size:13px}",
   ".adv-table th,.adv-table td{padding:8px;border-bottom:1px solid #e5e7eb;text-align:left;white-space:nowrap}",
@@ -403,6 +406,7 @@ const ADV_CSS = [
   ".adv-drawer h4{margin:0 0 4px;font-size:13px;color:#555}.adv-drawer p{margin:2px 0}.adv-drawer-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.adv-drawer-head h3{margin:0}",
   ".adv-id{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.adv-links{display:flex;gap:8px;flex-wrap:wrap}",
   "@media (max-width: 1023px){.adv-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}",
+  "@media (max-width: 420px){.adv-range-field{grid-column:span 1}}",
   "@media (max-width: 767px){.adv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.adv-desktop-table,.adv-desktop-filters,.adv-status,.adv-desktop-pager{display:none}.adv-cards{display:grid}.adv-mobile-bar{display:flex}.adv-more{display:inline-block}.adv-drawer{width:100%}}",
 ].join("\n");
 
