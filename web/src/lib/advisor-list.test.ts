@@ -28,3 +28,15 @@ test("çekmece derin bağlantıları aynı danışmanla ilgili sekmeyi açar", (
   assert.equal(performanceLink(12, "/ofis/raporlar"), "/ofis/raporlar?view=performance&agent_ids=12");
   assert.equal(closingsLink(12, "/ofis/raporlar"), "/ofis/raporlar?agent_id=12&period=all");
 });
+
+test("mobil filtre alt sayfası ve karartma katmanı document.body üzerine portal ile açılır", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../components/portal/office/screens/advisor-list.tsx", import.meta.url), "utf8");
+  const sheet = src.indexOf('className="adv-sheet-bg adv-portal"');
+  assert.ok(sheet > -1);
+  const before = src.slice(0, sheet);
+  assert.ok(before.lastIndexOf('typeof document !== "undefined" ? createPortal(') > before.lastIndexOf("{mobileFilters"));
+  assert.ok(src.slice(sheet, sheet + 400).includes("<style>{ADV_CSS}</style>"));
+  assert.match(src, /\{mobileFilters && typeof document !== "undefined" \? createPortal\([\s\S]*?document\.body,\s*\) : null\}/);
+  assert.ok(src.includes(".adv-sheet-bg{position:fixed;inset:0;"));
+});

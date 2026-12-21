@@ -186,13 +186,15 @@ export function AdvisorListReport({ onForbidden }: { onForbidden?: () => void })
         </select>
         <button type="button" className="adv-btn" onClick={() => setMobileFilters(true)}>Filtrele ({filterCount})</button>
       </div>
-      {mobileFilters ? (
-        <div className="adv-sheet-bg" onClick={() => setMobileFilters(false)}>
+      {mobileFilters && typeof document !== "undefined" ? createPortal(
+        <div className="adv-sheet-bg adv-portal" onClick={() => setMobileFilters(false)}>
+          <style>{ADV_CSS}</style>
           <div className="adv-sheet" role="dialog" aria-modal="true" aria-label="Filtreler" onClick={(e) => e.stopPropagation()}>
             {filtersUi}
             <button type="button" className="adv-btn adv-primary" onClick={() => setMobileFilters(false)}>Uygula</button>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
 
       {error && error.status !== 403 ? (
@@ -399,7 +401,8 @@ const ADV_CSS = [
   ".adv-pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}",
   ".adv-err{color:#b91c1c}.adv-alert{padding:12px;border:1px solid #f3c2c2;border-radius:8px;background:#fff5f5}",
   ".adv-empty,.adv-skeleton{padding:16px;border:1px dashed #ccd;border-radius:8px}",
-  ".adv-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1000;display:flex;align-items:flex-end}",
+  ".adv-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1001;display:flex;align-items:flex-end}",
+  ".adv-portal{font:inherit;color:inherit;box-sizing:border-box}.adv-portal *,.adv-portal *::before,.adv-portal *::after{box-sizing:border-box}",
   ".adv-sheet{background:#fff;width:100%;max-height:85vh;overflow:auto;padding:16px;border-radius:16px 16px 0 0;display:grid;gap:12px}",
   ".adv-drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:1000;display:flex;justify-content:flex-end}",
   ".adv-drawer{width:520px;max-width:100%;height:100%;overflow-y:auto;background:#fff;padding:16px;display:grid;gap:10px;align-content:start}",
