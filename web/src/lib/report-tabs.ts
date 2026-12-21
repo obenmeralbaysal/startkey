@@ -1,7 +1,7 @@
-export type ReportTab = "closings" | "performance" | "advisors";
+export type ReportTab = "closings" | "performance" | "advisors" | "expenses";
 
 export function reportTabFromView(view: string | null): ReportTab {
-  return view === "performance" || view === "advisors" ? view : "closings";
+  return view === "performance" || view === "advisors" || view === "expenses" ? view : "closings";
 }
 
 /** Rapor sekmeleri arasında geçişte URL sorgusu: yalnız hedef sekmeyi belirten view kalır. */
