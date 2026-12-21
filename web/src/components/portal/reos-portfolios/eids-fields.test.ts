@@ -5,7 +5,9 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  EIDS_STATE_OPTIONS,
   EIDS_SECTION_BANNER,
+  eidsStatePill,
   TAPU_TIPI_HINT,
   UAVT_HELPER,
   blockRecord,
@@ -166,4 +168,16 @@ test("PortfolioCompletion uses the hidden-aware EİDS body", () => {
   const work = readFileSync(join(dir, "../office/work.tsx"), "utf8");
   assert.equal(work.includes("completionEidsBody("), true);
   assert.equal(work.includes("eidsHidden("), true);
+});
+
+test("exempt and legacy exempt rows get pills instead of the authorized check", () => {
+  assert.equal(eidsStatePill({ eids_display_state: "exempt", eids_status: "exempt", eids_authorized: true }), "Muaf");
+  assert.equal(eidsStatePill({ eids_display_state: "legacy_exempt", eids_status: "exempt", eids_authorized: true }), "Eski muaf kayıt");
+  assert.equal(eidsStatePill({ eids_display_state: "authorized", eids_authorized: true }), null);
+  assert.equal(eidsStatePill({ eids_display_state: null, publish_badge: "exempt", eids_hidden: true }), null);
+  assert.equal(eidsExportFields({ eids_display_state: "exempt", eids_authorized: true }).eids_authorized_label, "Muaf");
+  assert.equal(eidsExportFields({ eids_display_state: "legacy_exempt", eids_status: "exempt", eids_authorized: true }).eids_authorized_label, "Eski muaf kayıt");
+  assert.equal(eidsExportFields({ eids_status: "exempt", eids_authorized: true }).eids_authorized_label, "Eski muaf kayıt");
+  assert.equal(eidsExportFields({ eids_display_state: "authorized", eids_authorized: true }).eids_authorized_label, "Evet");
+  assert.deepEqual(EIDS_STATE_OPTIONS.map((item) => item[0]), ["", "authorized", "exempt", "legacy_exempt", "none"]);
 });

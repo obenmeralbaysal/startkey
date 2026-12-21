@@ -78,6 +78,64 @@ const SOURCES = [
   ["local_review", "Yerel inceleme"],
 ] as const;
 
+const EXEMPTION_OPTIONS_FALLBACK = [
+  ["legal_exception", "Mevzuatta tanımlı istisna kapsamında"],
+  ["not_subject", "EİDS yetki doğrulamasına tabi değil"],
+  ["other", "Diğer (açıklama zorunlu)"],
+] as const;
+
+const EXEMPTION_CODES = new Set(["legal_exception", "not_subject", "other"]);
+
+const EXEMPTION_NOTE = "Muafiyet yalnız ofis beyanıyla başlar. Beyan, gereken kontroller tamamlanınca “Muaf” olarak görünür.";
+
+const CHECK_LABELS: Record<string, string> = {
+  standard_owner_permission: "Malik izni",
+  ownership_representation: "Mülkiyet / temsil",
+  foreign_owner_status: "Yabancı malik",
+  business_authority: "İşletme yetki belgesi",
+  exemption_document: "İstisna belgesi",
+};
+
+const RESULT_LABELS: Record<string, string> = {
+  not_done: "girilmemiş",
+  success: "başarılı",
+  negative: "olumsuz",
+  review_pending: "incelemede",
+  expired: "süresi dolmuş",
+  technical_error: "teknik hata",
+};
+
+const EXEMPTION_CHECK_TYPES = ["exemption_document", "business_authority", "ownership_representation"];
+
+const COUNTRY_CODES = "TR DE AT NL BE FR GB US CA AU CH IT ES PT GR BG RO RU UA AZ KZ KG UZ TM GE IQ IR SY SA AE QA KW BH OM JO LB EG LY TN DZ MA CY IL IN PK CN JP KR SE NO DK FI PL CZ HU IE LU XK RS BA MK AL HR SI SK ME MD AM BY AF".split(" ");
+
+function countryOptions(current: string): Array<[string, string]> {
+  let names: Intl.DisplayNames | null = null;
+  try {
+    names = new Intl.DisplayNames(["tr"], { type: "region" });
+  } catch {
+    names = null;
+  }
+  const codes = current && !COUNTRY_CODES.includes(current) ? [...COUNTRY_CODES, current] : COUNTRY_CODES;
+  return codes.map((code) => {
+    let label = code;
+    try {
+      label = names?.of(code) ?? code;
+    } catch {
+      label = code;
+    }
+    return [code, code === "TR" ? "Türkiye" : label];
+  });
+}
+
+function checkStatus(checks: unknown, type: string): string {
+  if (!checks || typeof checks !== "object" || Array.isArray(checks)) return "girilmemiş";
+  const row = (checks as Record<string, unknown>)[type];
+  if (!row || typeof row !== "object") return "girilmemiş";
+  const result = (row as Record<string, unknown>).result;
+  return typeof result === "string" ? RESULT_LABELS[result] ?? result : "girilmemiş";
+}
+
 const PENDING_NOTE = "Özel kategori seçildi. Karar «Bekliyor» kalır; onaylanana kadar yayımlanmaz.";
 
 export function PublishFactsPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
@@ -107,6 +165,9 @@ function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }
   const editable = publishInfoFormEnabled(loaded?.can_edit_publish_info, roleOf(office));
   const pending = selectionStaysPending(fields);
   const results = checkType === "standard_owner_permission" ? RESULTS.filter(([value]) => value !== "success") : RESULTS;
+  const country = fields.owner_country.trim().toUpperCase();
+  const foreignOwner = facts?.contact_is_foreign === true || (country !== "" && country !== "TR")
+    || (!!loaded?.checks && typeof loaded.checks === "object" && !Array.isArray(loaded.checks) && Object.prototype.hasOwnProperty.call(loaded.checks, "foreign_owner_status"));
 
   function setFact(key: FactKey, value: string) {
     setFields((current) => (current ? { ...current, [key]: value } : current));
@@ -118,10 +179,7 @@ function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }
       {editable ? null : <p className="glass-muted">{PUBLISH_INFO_DENIED}</p>}
       <Select label="Tapu durumu" value={fields.deed_status} options={DEED} disabled={!editable} onChange={(value) => setFact("deed_status", value)} />
       <Select label="Malik tipi" value={fields.owner_type} options={OWNERS} disabled={!editable} onChange={(value) => setFact("owner_type", value)} />
-      <label>
-        Malik ülkesi
-        <input value={fields.owner_country} maxLength={2} placeholder="TR" disabled={!editable} onChange={(event) => setFact("owner_country", event.target.value)} />
-      </label>
+      <Select label="Malik ülkesi" value={fields.owner_country.toUpperCase()} options={countryOptions(fields.owner_country.toUpperCase())} disabled={!editable} onChange={(value) => setFact("owner_country", value)} />
       <Select label="Özel işlem" value={fields.special_transaction} options={TRANSACTIONS} disabled={!editable} onChange={(value) => setFact("special_transaction", value)} />
       <Select label="İlan sahibi ilişkisi" value={fields.lister_owner_relation} options={RELATIONS} disabled={!editable} onChange={(value) => setFact("lister_owner_relation", value)} />
       <Select label="Bölge" value={fields.region} options={REGIONS} disabled={!editable} onChange={(value) => setFact("region", value)} />
@@ -129,10 +187,18 @@ function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }
         Taşınmaz numarası
         <input value={fields.parcel_number} disabled={!editable} onChange={(event) => setFact("parcel_number", event.target.value)} />
       </label>
-      <label>
-        Muafiyet gerekçesi
-        <input value={fields.exemption_reason} disabled={!editable} onChange={(event) => setFact("exemption_reason", event.target.value)} />
-      </label>
+      <h4>Muafiyet beyanı (ofis beyanı)</h4>
+      <ExemptionReason
+        value={fields.exemption_reason}
+        note={fields.exemption_reason_note}
+        label={typeof facts?.exemption_reason_label === "string" ? facts.exemption_reason_label : null}
+        options={exemptionOptions(loaded?.exemption_reason_options)}
+        disabled={!editable}
+        onChange={(value) => setFact("exemption_reason", value)}
+        onNote={(value) => setFact("exemption_reason_note", value)}
+      />
+      <p className="glass-muted">{EXEMPTION_NOTE}</p>
+      {loaded?.legacy_exempt === true ? <p className="glass-muted">Eski muaf kayıt: ofis beyanı yok. «Muaf» rozeti yalnız ofis beyanıyla çıkar.</p> : null}
       {pending ? <p className="glass-muted">{PENDING_NOTE}</p> : null}
       {editable ? <div className="glass-actions">
         <button className="glass-btn" type="button" onClick={() => {
@@ -145,8 +211,25 @@ function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }
             .catch((error: Error) => notice(`Hata: ${error.message}`));
         }}>Kaydet</button>
       </div> : null}
-      <h3>Yayın kontrolü</h3>
-      <Select label="Kontrol" value={checkType} options={CHECKS} disabled={!editable} onChange={setCheckType} />
+      <h3>Yayın kontrolleri</h3>
+      <ul className="publish-check-status" data-publish-checks>
+        <li><strong>e-Devlet malik izni:</strong> {checkStatus(loaded?.checks, "standard_owner_permission")} (EİDS) — EİDS kodu yoluyla kaydedilir, buradan girilmez</li>
+        <li>
+          <strong>Muafiyet kontrolleri:</strong>{" "}
+          {EXEMPTION_CHECK_TYPES.map((type) => CHECK_LABELS[type] + ": " + checkStatus(loaded?.checks, type)).join(" · ")}
+        </li>
+        {foreignOwner ? (
+          <li>
+            <strong>Yabancı malik kontrolü:</strong> {checkStatus(loaded?.checks, "foreign_owner_status")}
+            {facts?.contact_is_foreign === true ? " (kişi kartında «Yabancı uyruklu» işaretli)" : ""}
+          </li>
+        ) : null}
+      </ul>
+      <h4>Kontrol ekle</h4>
+      <Select label="Kontrol" value={checkType} options={CHECKS} disabled={!editable} onChange={(value) => {
+          setCheckType(value);
+          setResult("review_pending");
+        }} />
       <Select label="Sonuç" value={results.some(([value]) => value === result) ? result : "review_pending"} options={results} disabled={!editable} onChange={setResult} />
       <Select label="Kaynak" value={source} options={SOURCES} disabled={!editable} onChange={(value) => setSource(value === "local_review" ? "local_review" : "office_document")} />
       <label>
@@ -174,6 +257,50 @@ function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }
         }}>Kontrolü kaydet</button>
       </div> : null}
     </div>
+  );
+}
+
+function exemptionOptions(raw: unknown): Array<readonly [string, string]> {
+  if (!Array.isArray(raw)) return [...EXEMPTION_OPTIONS_FALLBACK];
+  const out: Array<readonly [string, string]> = [];
+  for (const row of raw) {
+    if (row && typeof row === "object") {
+      const code = (row as Record<string, unknown>).code;
+      const label = (row as Record<string, unknown>).label;
+      if (typeof code === "string" && typeof label === "string") out.push([code, label]);
+    }
+  }
+  return out.length ? out : [...EXEMPTION_OPTIONS_FALLBACK];
+}
+
+function ExemptionReason({ value, note, label, options, disabled, onChange, onNote }: {
+  value: string;
+  note: string;
+  label: string | null;
+  options: Array<readonly [string, string]>;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+  onNote: (value: string) => void;
+}) {
+  const legacy = value !== "" && !EXEMPTION_CODES.has(value);
+  return (
+    <>
+      <label>
+        Muafiyet gerekçesi
+        <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+          <option value="">Muaf değil</option>
+          {legacy ? <option value={value}>{label ?? "Diğer (eski kayıt): " + value}</option> : null}
+          {options.map(([code, text]) => <option key={code} value={code}>{text}</option>)}
+        </select>
+      </label>
+      {legacy ? <p className="glass-muted">Eski serbest metin kayıt korunuyor. Değiştirmek için listeden seçin.</p> : null}
+      {value === "other" ? (
+        <label>
+          Açıklama (zorunlu)
+          <textarea value={note} maxLength={500} required disabled={disabled} onChange={(event) => onNote(event.target.value)} />
+        </label>
+      ) : null}
+    </>
   );
 }
 

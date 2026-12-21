@@ -20,7 +20,7 @@ class PortalReosPortfolioController extends Controller
         'owner_contact_id', 'country_id', 'city_id', 'district_id', 'neighborhood_id', 'street',
         'site_name', 'floor', 'building_age_min', 'building_age_max', 'rooms', 'area_min', 'area_max',
         'price_min', 'price_max', 'currency', 'installment', 'swap', 'luxury', 'has_tenant',
-        'office_id', 'user_id', 'eids_authorized', 'eids_expiring', 'eids_expires_before',
+        'office_id', 'user_id', 'eids_authorized', 'eids_state', 'eids_expiring', 'eids_expires_before',
         'eids_expires_after', 'contract_type', 'wet_signed', 'stale',
         'auto_passived', 'sort', 'page', 'per_page', 'export',
     ];
@@ -31,7 +31,7 @@ class PortalReosPortfolioController extends Controller
         'owner_contact_id', 'country_id', 'city_id', 'district_id', 'neighborhood_id', 'street',
         'site_name', 'floor', 'building_age_min', 'building_age_max', 'rooms', 'area_min', 'area_max',
         'price_min', 'price_max', 'currency', 'installment', 'swap', 'luxury', 'has_tenant',
-        'office_id', 'user_id', 'eids_authorized', 'eids_expiring', 'eids_expires_before',
+        'office_id', 'user_id', 'eids_authorized', 'eids_state', 'eids_expiring', 'eids_expires_before',
         'eids_expires_after', 'contract_type', 'wet_signed', 'stale',
         'auto_passived', 'sort', 'page', 'per_page', 'export', 'limit',
     ];

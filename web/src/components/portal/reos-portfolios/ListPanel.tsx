@@ -13,7 +13,7 @@ import { buildXlsx } from "@/lib/xlsx";
 
 import { CloneDraftButton } from "./CloneDraftButton";
 import { ReosError, reosCall } from "./client";
-import { eidsRowView, eidsWarningCount } from "./eids-fields";
+import { EIDS_STATE_OPTIONS, eidsHidden, eidsRowView, eidsStatePill, eidsWarningCount } from "./eids-fields";
 import { ConsultantField, useConsultants, useHqOffices, type Choice } from "./lookups";
 import {
   CONTRACT_TYPE_CHIPS,
@@ -274,7 +274,7 @@ export function ListPanel({
                   lookup={consultants}
                   onChange={(user_id) => setValues({ ...values, [`${prefix}user_id`]: user_id, [`${prefix}page`]: "" })}
                 />
-                <Select label="EİDS Yetkilendirilmesi" value={values[`${prefix}eids_authorized`] ?? ""} onChange={(eids_authorized) => setValues({ ...values, [`${prefix}eids_authorized`]: eids_authorized, [`${prefix}page`]: "" })} options={YES_NO.map((item) => [item.value, item.label])} />
+                <Select label="EİDS durumu" value={values[`${prefix}eids_state`] ?? ""} onChange={(eids_state) => setValues({ ...values, [`${prefix}eids_state`]: eids_state, [`${prefix}page`]: "" })} options={EIDS_STATE_OPTIONS.map((item) => [item[0], item[1]])} />
                 <label className={styles.field}>
                   <span>Yetki bitişi (en erken)</span>
                   <input type="date" value={values[`${prefix}eids_expires_after`] ?? ""} onChange={(event) => setValues({ ...values, [`${prefix}eids_expires_after`]: event.target.value, [`${prefix}page`]: "" })} />
@@ -364,10 +364,13 @@ export function ListPanel({
 
 function EidsMarks({ row }: { row: Record<string, unknown> }) {
   const view = eidsRowView(row);
-  if (!view.authorized && !view.warningText && !view.expired) return null;
+  const pill = eidsStatePill(row);
+  const legacyExempt = row.eids_status === "exempt" && !eidsHidden(row);
+  if (!pill && !legacyExempt && !view.authorized && !view.warningText && !view.expired) return null;
   return (
     <span className={styles.rowActions}>
-      {view.authorized ? <span className={styles.badge} aria-label="EİDS yetkilendirildi">✓</span> : null}
+      {pill ? <span className={styles.badge} data-eids-state={pill === "Muaf" ? "exempt" : "legacy_exempt"}>{pill}</span> : null}
+      {!pill && !legacyExempt && view.authorized ? <span className={styles.badge} aria-label="EİDS yetkilendirildi">✓</span> : null}
       {view.warningText ? <span className={`${styles.badge} ${styles.badgeWarn}`}>{view.warningText}</span> : null}
       {view.expired ? <span className={`${styles.badge} ${styles.badgeDanger}`}>Yetki süresi doldu</span> : null}
     </span>

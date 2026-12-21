@@ -69,6 +69,7 @@ export const FACT_KEYS = [
   "region",
   "parcel_number",
   "exemption_reason",
+  "exemption_reason_note",
 ] as const;
 
 export type FactKey = (typeof FACT_KEYS)[number];

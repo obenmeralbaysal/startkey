@@ -7,7 +7,9 @@ import { DeskDenied } from "@/components/portal/desk/panel";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { useToast } from "@/components/portal/shell";
 import {
+  IMPORT_REVIEW_RULE_NOTE,
   importReviewBatchMessage,
+  importReviewOneMessage,
   importReviewListQuery,
   mapImportReviewRows,
   readImportReviewCounts,
@@ -116,7 +118,7 @@ export function ImportReview() {
         toast(response.message, "error");
         return;
       }
-      toast(importReviewBatchMessage(response.data) || "İnceleme kaydedildi.");
+      toast(importReviewOneMessage(response.data));
       if (!dryRun) {
         setSelected([]);
         list.reload();
@@ -151,6 +153,13 @@ export function ImportReview() {
   return (
     <section className="glass-card" data-screen="desk-import-review" aria-busy={list.loading}>
       <h2>İnceleme bekleyenler</h2>
+      <p
+        className="glass-muted"
+        data-import-review-rule
+        style={{ margin: "4px 0 12px", maxWidth: "100%", overflowWrap: "anywhere", wordBreak: "break-word", whiteSpace: "normal", lineHeight: 1.45 }}
+      >
+        {IMPORT_REVIEW_RULE_NOTE}
+      </p>
       <nav className="glass-lang-row" aria-label="İnceleme durumu">
         {REVIEW_TABS.map((tab) => (
           <button
@@ -195,7 +204,8 @@ export function ImportReview() {
           >
             <option value="all">Tümü</option>
             <option value="imported">İçe aktarılan</option>
-            <option value="exempt">Muaf</option>
+            <option value="exempt">Eski muaf kayıt</option>
+            <option value="declared_exempt">Muafiyet beyanı</option>
           </select>
         </label>
         <label>
@@ -260,6 +270,9 @@ export function ImportReview() {
             </p>
             <span className="glass-muted">{row.importKey} · {row.batchId}</span>
             <span data-label="Tür"><span className="glass-muted">Tür</span> {row.kindLabel}</span>
+            {row.checkLabels.length > 0 ? (
+              <span className="glass-muted" data-label="Kontroller">{row.checkLabels.join(" · ")}</span>
+            ) : null}
             <span>{row.listedLabel}</span>
             <span>
               {row.decisionLabel}

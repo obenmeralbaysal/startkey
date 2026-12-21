@@ -845,7 +845,7 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
     return (
       <>
         {listing}
-        {decision ? <PublishDecisionNote decision={decision} /> : null}
+        {status === "active" && decision ? <PublishDecisionNote decision={decision} /> : null}
       </>
     );
   }
@@ -1398,6 +1398,7 @@ function primaryLabel(kind: PortfolioPrimaryKind): string {
 function PublishDecisionNote({ decision }: { decision: NonNullable<ReturnType<typeof readPublishDecision>> }) {
   return (
     <p className="glass-muted" data-publish-decision={decision.decision}>
+      {decision.badge === "Muaf" ? <span className="ux-port-pill" data-publish-badge="exempt">Muaf</span> : null}{" "}
       <span className="ux-port-pill">{decision.label}</span>
       {decision.reasons.length > 0 ? ` ${decision.reasons.join(" ")}` : ""}
     </p>

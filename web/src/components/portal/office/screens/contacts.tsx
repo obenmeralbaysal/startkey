@@ -8,7 +8,7 @@ import { CustomerList } from "@/components/portal/office/screens/customers/Custo
 import { ConfirmButton, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Form, useData } from "@/components/portal/office/work-shared";
 import { contactBody } from "@/lib/customers";
-import { FOREIGN_NATIONAL_HELP } from "@/lib/foreign-national";
+import { FOREIGN_NATIONAL_HELP, contactSavedMessage } from "@/lib/foreign-national";
 
 export function ContactList() {
   return <CustomerList />;
@@ -45,7 +45,7 @@ export function ContactDetail({ id }: { id: string }) {
   return (
     <section className="glass-card">
       <h2>Kişi</h2>
-      <RecordView value={item.data} />
+      <RecordView value={item.data} omitKeys={["is_foreign_national"]} />
       <CustomerFacts record={one(item.data)} />
       {contact ? (
         <form className="glass-form" onSubmit={(event) => {
@@ -54,8 +54,9 @@ export function ContactDetail({ id }: { id: string }) {
           officeCall(`contacts/${id}`, officeId, {
             method: "PUT",
             body: { is_foreign_national: form.get("is_foreign_national") === "1" },
-          }).then(() => {
-            notice("Kişi kaydedildi.");
+          }).then((payload) => {
+            const effect = (one(payload) as { publish_effect?: { reevaluated?: number; taken_down?: number } } | null)?.publish_effect;
+            notice(contactSavedMessage(effect));
             item.reload();
           }).catch((error: Error) => notice(`Hata: ${error.message}`));
         }}>
