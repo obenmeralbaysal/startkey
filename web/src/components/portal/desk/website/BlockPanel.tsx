@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createSubmitLock } from "@/lib/application-phone";
 
 import { getHomepageContent } from "@/content/homepage";
 import { ConfirmDialog, Skeleton } from "@/components/portal/office/ui";
+import { Sheet } from "@/components/portal/shell";
 import {
   ANALYTICS_HINT,
   HOMEPAGE_SECTION_KEYS,
@@ -478,6 +480,7 @@ function KeywordField({ keywords, onChange }: { keywords: string[]; onChange: (n
 
 function FaqEditor({ draft, setDraft }: { draft: Record<string, unknown>; setDraft: (next: Record<string, unknown>) => void }) {
   const items = arrayOf(draft.items);
+  const [removing, setRemoving] = useState<number | null>(null);
   return (
     <div className="web-stack">
       {items.length === 0 ? <p>Henüz kayıt yok.</p> : null}
@@ -485,9 +488,35 @@ function FaqEditor({ draft, setDraft }: { draft: Record<string, unknown>; setDra
         <div className="web-stack" key={`q-${index}`}>
           <input aria-label="Soru" value={textOf(item, "question")} onChange={(event) => setDraft({ ...draft, items: updateAt(items, index, { ...item, question: event.target.value }) })} />
           <textarea aria-label="Cevap" value={textOf(item, "answer")} onChange={(event) => setDraft({ ...draft, items: updateAt(items, index, { ...item, answer: event.target.value }) })} />
+          <div className="web-row">
+            <button className="glass-btn-danger" type="button" aria-haspopup="dialog" onClick={() => setRemoving(index)}>Sil</button>
+          </div>
         </div>
       ))}
       <button className="glass-btn-lite" type="button" onClick={() => setDraft({ ...draft, items: [...items, { question: "", answer: "" }] })}>Soru ekle</button>
+      {typeof document !== "undefined" && removing !== null ? createPortal(
+        <div style={{ position: "relative", zIndex: 10000 }}>
+          <Sheet open title="Soruyu sil" onClose={() => setRemoving(null)} className="glass-confirm">
+            <p>
+              {textOf(items[removing] ?? {}, "question").trim() || "Bu soru"} listeden kaldırılacak. Değişikliğin sitede geçerli olması için «Kaydet» ile kaydedin.
+            </p>
+            <div className="glass-actions">
+              <button className="glass-btn-lite" type="button" onClick={() => setRemoving(null)}>Vazgeç</button>
+              <button
+                className="glass-btn-danger"
+                type="button"
+                onClick={() => {
+                  setDraft({ ...draft, items: items.filter((_, i) => i !== removing) });
+                  setRemoving(null);
+                }}
+              >
+                Sil
+              </button>
+            </div>
+          </Sheet>
+        </div>,
+        document.body,
+      ) : null}
     </div>
   );
 }

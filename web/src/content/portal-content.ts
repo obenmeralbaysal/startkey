@@ -23,6 +23,13 @@ export const PORTAL_CONTENT_COPY: Record<Locale, {
   unpublish: string;
   unpublishConfirm: string;
   unpublished: string;
+  delete: string;
+  deleteConfirm: string;
+  deleteWarning: string;
+  deleting: string;
+  deleted: string;
+  deleteFailed: string;
+  cancel: string;
   forbidden: string;
   key: string;
   empty: string;
@@ -55,6 +62,13 @@ export const PORTAL_CONTENT_COPY: Record<Locale, {
     unpublish: "Yayından kaldır",
     unpublishConfirm: "Bu kayıt yayından kaldırılacak.",
     unpublished: "Yayından kaldırıldı.",
+    delete: "Sil",
+    deleteConfirm: "Bu kayıt kalıcı olarak silinecek:",
+    deleteWarning: "Bu işlem geri alınamaz.",
+    deleting: "Siliniyor…",
+    deleted: "Kayıt silindi.",
+    deleteFailed: "Kayıt silinemedi.",
+    cancel: "Vazgeç",
     forbidden: "Bu işlem için yetkiniz yok.",
     key: "Anahtar",
     empty: "Henüz kayıt yok.",
@@ -87,6 +101,13 @@ export const PORTAL_CONTENT_COPY: Record<Locale, {
     unpublish: "Unpublish",
     unpublishConfirm: "This item will be unpublished.",
     unpublished: "Unpublished.",
+    delete: "Delete",
+    deleteConfirm: "This item will be permanently deleted:",
+    deleteWarning: "This action cannot be undone.",
+    deleting: "Deleting…",
+    deleted: "Item deleted.",
+    deleteFailed: "The item could not be deleted.",
+    cancel: "Cancel",
     forbidden: "You do not have permission for this action.",
     key: "Key",
     empty: "No records yet.",
@@ -119,6 +140,13 @@ export const PORTAL_CONTENT_COPY: Record<Locale, {
     unpublish: "Veröffentlichung aufheben",
     unpublishConfirm: "Dieser Eintrag wird aus der Veröffentlichung genommen.",
     unpublished: "Veröffentlichung aufgehoben.",
+    delete: "Löschen",
+    deleteConfirm: "Dieser Eintrag wird endgültig gelöscht:",
+    deleteWarning: "Diese Aktion kann nicht rückgängig gemacht werden.",
+    deleting: "Wird gelöscht…",
+    deleted: "Eintrag gelöscht.",
+    deleteFailed: "Der Eintrag konnte nicht gelöscht werden.",
+    cancel: "Abbrechen",
     forbidden: "Sie haben keine Berechtigung für diese Aktion.",
     key: "Schlüssel",
     empty: "Noch keine Einträge.",

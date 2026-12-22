@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createSubmitLock } from "@/lib/application-phone";
 
 import { HqDeskShell } from "@/components/portal/desk/HqDeskShell";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
-import { useToast } from "@/components/portal/shell";
+import { Icon, Sheet, useToast } from "@/components/portal/shell";
 import { PORTAL_CONTENT_COPY } from "@/content/portal-content";
 import {
   articleType,
@@ -184,6 +185,9 @@ function ContentList({
   const copy = PORTAL_CONTENT_COPY[lang];
   const toast = useToast();
   const [pending, setPending] = useState<ContentItem | null>(null);
+  const [deleting, setDeleting] = useState<ContentItem | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const deleteLock = useRef(createSubmitLock());
   const isPage = tab === "pages";
   const heading = copy[tab === "pages" ? "pages" : tab];
 
@@ -209,6 +213,31 @@ function ContentList({
     }
     toast(copy.unpublished);
     await onReload();
+  }
+
+  async function remove(item: ContentItem) {
+    if (!deleteLock.current.acquire()) return;
+    setDeleteBusy(true);
+    try {
+      const url = "/api/v1/portal/desk/content/" + (isPage ? "pages" : "articles") + "/" + item.id;
+      const response = await fetch(url, { method: "DELETE", credentials: "include", headers: { Accept: "application/json" } });
+      if (response.status === 403) {
+        toast(copy.forbidden, "error");
+        return;
+      }
+      if (!response.ok) {
+        toast(copy.deleteFailed, "error");
+        return;
+      }
+      toast(copy.deleted);
+      await onReload();
+    } catch {
+      toast(copy.deleteFailed, "error");
+    } finally {
+      setDeleteBusy(false);
+      setDeleting(null);
+      deleteLock.current.release();
+    }
   }
 
   return (
@@ -267,6 +296,19 @@ function ContentList({
                         >
                           {copy.unpublish}
                         </button>
+                        {canWrite ? (
+                          <button
+                            className="glass-btn-danger glass-btn-sm"
+                            type="button"
+                            aria-haspopup="dialog"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setDeleting(item);
+                            }}
+                          >
+                            {copy.delete}
+                          </button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -288,6 +330,29 @@ function ContentList({
           if (item) void unpublish(item);
         }}
       />
+      {typeof document !== "undefined" && deleting !== null ? createPortal(
+        <div className="desk-content-delete-layer" style={{ position: "relative", zIndex: 10000 }}>
+          <Sheet
+            open
+            title={copy.delete}
+            onClose={() => {
+              if (!deleteBusy) setDeleting(null);
+            }}
+            className="glass-confirm"
+          >
+            <div className="glass-hero-icon"><Icon name="alert" /></div>
+            <p>{copy.deleteConfirm} {itemTitle(deleting, lang)}</p>
+            <p className="glass-muted">{copy.deleteWarning}</p>
+            <div className="glass-actions">
+              <button className="glass-btn-lite" type="button" disabled={deleteBusy} onClick={() => setDeleting(null)}>{copy.cancel}</button>
+              <button className="glass-btn-danger" type="button" disabled={deleteBusy} aria-busy={deleteBusy} onClick={() => void remove(deleting)}>
+                {deleteBusy ? copy.deleting : copy.delete}
+              </button>
+            </div>
+          </Sheet>
+        </div>,
+        document.body,
+      ) : null}
     </section>
   );
 }

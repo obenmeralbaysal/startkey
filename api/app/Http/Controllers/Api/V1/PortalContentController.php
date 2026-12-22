@@ -181,6 +181,53 @@ class PortalContentController extends Controller
         return response()->json(['data' => $this->presentArticle($saved)]);
     }
 
+    public function destroyPage(Request $request, int $id): JsonResponse
+    {
+        return $this->destroy($request, $id, ['page']);
+    }
+
+    public function destroyArticle(Request $request, int $id): JsonResponse
+    {
+        return $this->destroy($request, $id, CmsContentAccess::ARTICLE_TYPES);
+    }
+
+    /**
+     * Deletes one content row of the portal network. The row is looked up first
+     * so a page cannot be deleted through the article route (and vice versa);
+     * Reonix limits the delete to networks the caller administers.
+     *
+     * @param  list<string>  $kinds
+     */
+    private function destroy(Request $request, int $id, array $kinds): JsonResponse
+    {
+        $row = $this->find($request, $id, $kinds);
+        if ($row instanceof JsonResponse) {
+            return $row;
+        }
+
+        try {
+            $upstream = $this->reonix->exchange('delete', 'admin/network-content/'.$id, [
+                'network_slug' => $this->networkSlug(),
+            ], null, [], $this->token($request));
+        } catch (ReonixException) {
+            return $this->unavailable();
+        }
+        if (in_array($upstream->status(), [401, 403], true)) {
+            return response()->json(['message' => __('messages.portal.forbidden')], 403);
+        }
+        if ($upstream->status() === 404) {
+            return response()->json(['message' => 'Not Found'], 404);
+        }
+        if ($upstream->failed()) {
+            return $this->unavailable();
+        }
+        if (in_array('page', $kinds, true)) {
+            $this->records->forgetPages();
+        }
+
+        return response()->json(['data' => ['id' => $id, 'deleted' => true]]);
+    }
+
     public function storeMedia(Request $request): JsonResponse
     {
         $request->validate([
