@@ -96,7 +96,20 @@ class OfficeProxyController extends Controller
             return response()->json(['message' => __('messages.portal.unavailable')], 422);
         }
 
-        return $this->reply($upstream, $remotePath, $session, $sessionId, $request->method(), $officeId, $query);
+        $response = $this->reply($upstream, $remotePath, $session, $sessionId, $request->method(), $officeId, $query);
+        if (self::isAdvisorKvkkPath($remotePath)) {
+            // Kişisel veri içeren yanıtlar tarayıcı önbelleğinde tutulmaz.
+            $response->headers->set('Cache-Control', 'no-store, private');
+            $response->headers->set('Pragma', 'no-cache');
+        }
+
+        return $response;
+    }
+
+    /** Danışman Listesi KVKK paketi yolları (reports/advisors/kvkk/..., reports/advisors/{id}/kvkk...). */
+    public static function isAdvisorKvkkPath(string $path): bool
+    {
+        return preg_match('#^reports/advisors/(kvkk(/|$)|[0-9]+/kvkk(/|$))#', $path) === 1;
     }
 
     /**
