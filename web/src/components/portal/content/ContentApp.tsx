@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createSubmitLock } from "@/lib/application-phone";
 
 import { HqDeskShell } from "@/components/portal/desk/HqDeskShell";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
@@ -318,6 +319,7 @@ function ContentForm({
   });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const saveLock = useRef(createSubmitLock());
 
   function patch(code: Locale, field: keyof Translation, value: string) {
     setRows((current) => ({ ...current, [code]: { ...current[code], [field]: value } }));
@@ -338,6 +340,16 @@ function ContentForm({
 
   async function save() {
     if (!canWrite) return;
+    setMessage("");
+    // Client-side check: an empty title in every language is rejected here with a
+    // Turkish message instead of sending a request that the API answers with 422.
+    const titleKey = isPage ? "heading" : "title";
+    const hasTitle = LOCALES.some((code) => String(rows[code]?.[titleKey] ?? "").trim() !== "");
+    if (!hasTitle) {
+      setMessage("En az bir dilde başlık girin.");
+      return;
+    }
+    if (!saveLock.current.acquire()) return;
     setBusy(true);
     setMessage("");
     const translations: Record<string, Translation> = {};
@@ -351,13 +363,22 @@ function ContentForm({
     const url = item
       ? `/api/v1/portal/desk/content/${isPage ? "pages" : "articles"}/${item.id}`
       : `/api/v1/portal/desk/content/${isPage ? "pages" : "articles"}`;
-    const response = await fetch(url, {
+    let response: Response;
+    try {
+      response = await fetch(url, {
       method: item ? "PUT" : "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(payload),
-    });
+      });
+    } catch {
+      setBusy(false);
+      saveLock.current.release();
+      setMessage("Kaydedilemedi, tekrar deneyin.");
+      return;
+    }
     setBusy(false);
+    saveLock.current.release();
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       const errors = body.errors ? Object.values(body.errors).flat() : [];
@@ -422,7 +443,7 @@ function ContentForm({
       ) : null}
       {message ? <p>{message}</p> : null}
       {canWrite ? (
-        <button className="glass-btn" type="button" disabled={busy} onClick={() => void save()}>{copy.save}</button>
+        <button className="glass-btn" type="button" disabled={busy} onClick={() => void save()}>{busy ? "Kaydediliyor…" : copy.save}</button>
       ) : <p>{copy.readOnly}</p>}
     </section>
   );

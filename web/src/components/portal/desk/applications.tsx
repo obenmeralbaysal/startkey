@@ -122,6 +122,7 @@ function ConsultantApplications({ canWrite }: { canWrite: boolean }) {
   const [rejecting, setRejecting] = useState<ConsultantRow | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectError, setRejectError] = useState("");
+  const [accepting, setAccepting] = useState<ConsultantRow | null>(null);
   const locks = useRef(new Map<number, ReturnType<typeof createSubmitLock>>());
   const toast = useToast();
 
@@ -266,9 +267,10 @@ function ConsultantApplications({ canWrite }: { canWrite: boolean }) {
                 className="glass-btn-lite"
                 type="button"
                 disabled={busy}
-                onClick={() => void accept(row)}
+                aria-busy={busy}
+                onClick={() => setAccepting(row)}
               >
-                Kabul et
+                {busy ? "Kaydediliyor…" : "Kabul et"}
               </button>
             ) : null}
             {canWrite && row.status === "new" ? (
@@ -327,6 +329,38 @@ function ConsultantApplications({ canWrite }: { canWrite: boolean }) {
                   {rejectBusy ? "Kaydediliyor…" : "Reddet"}
                 </button>
                 <button className="glass-btn-lite" type="button" disabled={rejectBusy} onClick={() => setRejecting(null)}>
+                  Vazgeç
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </P4Sheet>
+        <P4Sheet
+          open={accepting !== null}
+          title="Danışman başvurusunu kabul et"
+          onClose={() => {
+            if (busyId === null) setAccepting(null);
+          }}
+        >
+          {accepting ? (
+            <div className="glass-fields">
+              <p>
+                <strong>{accepting.first_name} {accepting.last_name}</strong> ({accepting.email}) başvurusu kabul edilecek.
+              </p>
+              <div className="p4-actions">
+                <button
+                  className="glass-btn"
+                  type="button"
+                  disabled={busyId !== null}
+                  aria-busy={busyId === accepting.id}
+                  onClick={() => {
+                    const row = accepting;
+                    void accept(row).finally(() => setAccepting(null));
+                  }}
+                >
+                  {busyId === accepting.id ? "Kaydediliyor…" : "Kabul et"}
+                </button>
+                <button className="glass-btn-lite" type="button" disabled={busyId !== null} onClick={() => setAccepting(null)}>
                   Vazgeç
                 </button>
               </div>

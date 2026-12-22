@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useEffect } from "react";
+import { createSubmitLock } from "@/lib/application-phone";
 
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
 import { ConfirmDialog, Skeleton } from "@/components/portal/office/ui";
@@ -163,7 +164,24 @@ function PopupForm({ row, onClose, onSaved }: { row: Record<string, unknown> | n
     else setError(failureText(response.status, response.body));
   }
 
+  const [saving, setSaving] = useState(false);
+  const saveLock = useRef(createSubmitLock());
+
   async function save(status: "active" | "passive") {
+    // Drop the second click of a double click before React re-renders.
+    if (!saveLock.current.acquire()) return;
+    setSaving(true);
+    try {
+      await savePopup(status);
+    } catch {
+      setError("Kaydedilemedi, tekrar deneyin.");
+    } finally {
+      setSaving(false);
+      saveLock.current.release();
+    }
+  }
+
+  async function savePopup(status: "active" | "passive") {
     if (!drafts.tr.title.trim()) {
       setLang("tr");
       setError("Alanları kontrol edin.");
@@ -239,8 +257,8 @@ function PopupForm({ row, onClose, onSaved }: { row: Record<string, unknown> | n
       </aside>
       </div>
       <div className="web-row">
-        <button className="glass-btn" type="submit">Kaydet ve yayınla</button>
-        <button className="glass-btn-lite" type="button" onClick={() => void save("passive")}>Taslak olarak kaydet</button>
+        <button className="glass-btn" type="submit" disabled={saving} aria-busy={saving}>{saving ? "Kaydediliyor…" : "Kaydet ve yayınla"}</button>
+        <button className="glass-btn-lite" type="button" disabled={saving} onClick={() => void save("passive")}>Taslak olarak kaydet</button>
         <button className="glass-btn-lite" type="button" onClick={onClose}>Kapat</button>
       </div>
     </form>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createSubmitLock } from "@/lib/application-phone";
 
 import { ErrorNote, EmptyState } from "@/components/portal/common";
 import { hqCall, readOffices, type OfficeOption } from "@/components/portal/desk/ekip/api";
@@ -25,6 +26,9 @@ export function BolgelerScreen() {
   const [removing, setRemoving] = useState<RegionRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
+  const [officesLoading, setOfficesLoading] = useState(true);
+  const [officesFailed, setOfficesFailed] = useState(false);
+  const saveLock = useRef(createSubmitLock());
 
   function load() {
     setLoading(true);
@@ -43,14 +47,21 @@ export function BolgelerScreen() {
   useEffect(() => {
     load();
     hqCall<unknown[]>("/api/v1/portal/desk/offices").then((result) => {
-      if (result.ok) setOffices(readOffices(result.data));
+      if (result.ok) {
+        setOffices(readOffices(result.data));
+        setOfficesFailed(false);
+      } else {
+        setOfficesFailed(true);
+      }
+      setOfficesLoading(false);
     });
   }, []);
 
   async function save() {
-    if (!draft || busy) return;
+    if (!draft || busy || !saveLock.current.acquire()) return;
     if (draft.name.trim() === "" || draft.name.trim().length > 120) {
       setFieldErrors({ name: "Bölge adı zorunlu ve en fazla 120 karakter." });
+      saveLock.current.release();
       return;
     }
     setBusy(true);
@@ -60,11 +71,20 @@ export function BolgelerScreen() {
       district: draft.district.trim(),
       office_ids: draft.officeIds,
     };
-    const result = await hqCall<Record<string, unknown>>(
+    let result: Awaited<ReturnType<typeof hqCall<Record<string, unknown>>>>;
+    try {
+      result = await hqCall<Record<string, unknown>>(
       draft.id === null ? "/api/v1/portal/hq/regions" : `/api/v1/portal/hq/regions/${draft.id}`,
       { method: draft.id === null ? "POST" : "PUT", body },
-    );
+      );
+    } catch {
+      setBusy(false);
+      saveLock.current.release();
+      setError("Bölge kaydedilemedi. Yeniden deneyin.");
+      return;
+    }
     setBusy(false);
+    saveLock.current.release();
     if (!result.ok) {
       setFieldErrors(result.errors);
       const onField = Boolean(result.errors.name || result.errors.province || result.errors.district);
@@ -167,7 +187,9 @@ export function BolgelerScreen() {
               <input value={query} placeholder="Ofis ara" onChange={(event) => setQuery(event.target.value)} />
             </label>
             <div className={styles.picker}>
-              {visibleOffices.length === 0 ? <p className="glass-muted">Ofis bulunamadı.</p> : null}
+              {officesLoading ? <p className="glass-muted" role="status">Ofisler yükleniyor…</p> : null}
+              {!officesLoading && officesFailed ? <p className="glass-notice" data-tone="error" role="alert">Ofis listesi alınamadı. Pencereyi kapatıp yeniden açın.</p> : null}
+              {!officesLoading && !officesFailed && visibleOffices.length === 0 ? <p className="glass-muted">Ofis bulunamadı.</p> : null}
               {visibleOffices.map((office) => {
                 const checked = draft.officeIds.includes(office.id);
                 return (

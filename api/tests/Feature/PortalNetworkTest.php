@@ -214,6 +214,21 @@ class PortalNetworkTest extends TestCase
     #[DataProvider('writes')]
     public function test_franchise_roles_cannot_write(string $role, string $method, string $url): void
     {
+        if ($role === 'franchise_admin' && in_array($url, ['/api/v1/portal/offices/1/agents', '/api/v1/portal/offices/1/location'], true)) {
+            // Office management by the franchise admin is forwarded to Reonix.
+            $cookie = $this->login($role);
+            Http::fake(['http://reonix.test/*' => Http::response(['data' => []], 200)]);
+            $call = $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+            $response = $method === 'put' ? $call->putJson($url, ['latitude' => 41, 'longitude' => 29]) : $call->postJson($url, ['first_name' => 'A']);
+            $this->assertNotSame(403, $response->status());
+
+            return;
+        }
+        $this->assertFranchiseWriteForbidden($role, $method, $url);
+    }
+
+    private function assertFranchiseWriteForbidden(string $role, string $method, string $url): void
+    {
         $cookie = $this->login($role);
         Http::fake();
         $call = $this->withCredentials()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());

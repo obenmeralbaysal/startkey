@@ -77,7 +77,7 @@ class EducationProxyTest extends TestCase
         });
     }
 
-    public function test_franchise_admin_reads_but_middleware_blocks_writes(): void
+    public function test_franchise_admin_reads_and_writes_education(): void
     {
         $cookie = $this->login('franchise_admin');
         Http::fake([
@@ -88,8 +88,9 @@ class EducationProxyTest extends TestCase
         ]);
 
         $this->callWith($cookie)->getJson('/api/v1/portal/desk/education/trainings')->assertOk();
-        $this->callWith($cookie)->postJson('/api/v1/portal/desk/education/trainings', $this->training())->assertForbidden();
-        Http::assertNotSent(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), '/desk/trainings'));
+        // franchise_admin manages education from the desk; the write is forwarded.
+        $this->callWith($cookie)->postJson('/api/v1/portal/desk/education/trainings', $this->training())->assertSuccessful();
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), '/desk/trainings'));
     }
 
     public function test_grant_list_is_proxied_to_desk_awards(): void

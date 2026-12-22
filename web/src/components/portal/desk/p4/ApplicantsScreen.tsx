@@ -353,6 +353,11 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   const [rejectError, setRejectError] = useState("");
   const [historyVersion, setHistoryVersion] = useState(0);
   const followLock = useRef(createSubmitLock());
+  const stepLock = useRef(createSubmitLock());
+  const convertLock = useRef(createSubmitLock());
+  const [stepBusy, setStepBusy] = useState<string | null>(null);
+  const [convertBusy, setConvertBusy] = useState(false);
+  const [converted, setConverted] = useState(false);
   const toast = useToast();
 
   const load = useCallback(async () => {
@@ -371,7 +376,13 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   }, [load]);
 
   async function send(path: string, method: string, body: unknown): Promise<boolean> {
-    const response = await p4(path, { method, body });
+    let response: Awaited<ReturnType<typeof p4>>;
+    try {
+      response = await p4(path, { method, body });
+    } catch {
+      setError("İşlem kaydedilemedi.");
+      return false;
+    }
     if (!response.ok) {
       setError(messageOf(response.body, "İşlem kaydedilemedi."));
       return false;
@@ -379,6 +390,30 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
     await load();
     setHistoryVersion((value) => value + 1);
     return true;
+  }
+
+  /** Step complete/pending: a synchronous lock drops the second click of a double click. */
+  async function moveStep(stepId: string, action: "complete" | "pending") {
+    if (!stepLock.current.acquire()) return;
+    setStepBusy(stepId);
+    try {
+      await send("hq/applications/" + id + "/steps/" + stepId + "/" + action, "POST", { note: null });
+    } finally {
+      setStepBusy(null);
+      stepLock.current.release();
+    }
+  }
+
+  async function convert(body: { office_name: string; package?: string }) {
+    if (!convertLock.current.acquire()) return;
+    setConvertBusy(true);
+    try {
+      const ok = await send("hq/applications/" + id + "/convert-to-office", "POST", body);
+      if (ok) setConverted(true);
+    } finally {
+      setConvertBusy(false);
+      convertLock.current.release();
+    }
   }
 
   function fieldError(body: unknown, field: string): string {
@@ -465,8 +500,8 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
         <p>Atanan: {textOf(row, "assigned_user_name") || "—"}</p>
         <p className="glass-muted">Adımlar {bar.completed}/{bar.total}</p>
       </article>
-      <NextStep canWrite={canWrite} nextKey={bar.nextKey} steps={steps} onComplete={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/complete`, "POST", { note: null })} />
-      <StepList canWrite={canWrite} nextKey={bar.nextKey} steps={steps} onComplete={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/complete`, "POST", { note: null })} onPending={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/pending`, "POST", { note: null })} />
+      <NextStep canWrite={canWrite} nextKey={bar.nextKey} steps={steps} busy={stepBusy !== null} onComplete={(stepId) => void moveStep(stepId, "complete")} />
+      <StepList canWrite={canWrite} nextKey={bar.nextKey} steps={steps} busy={stepBusy !== null} busyStep={stepBusy} onComplete={(stepId) => void moveStep(stepId, "complete")} onPending={(stepId) => void moveStep(stepId, "pending")} />
       {canWrite ? (
         <div className="glass-fields">
           <form
@@ -533,7 +568,11 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
             <input name="reminder_note" placeholder="Not" />
             <button className="glass-btn-lite" type="submit">Kaydet</button>
           </form>
-          <ConvertToOffice onSend={(body) => void send(`hq/applications/${id}/convert-to-office`, "POST", body)} />
+          <ConvertToOffice
+            busy={convertBusy}
+            blockedReason={convertBlockReason(row, converted)}
+            onSend={(body) => void convert(body)}
+          />
         </div>
       ) : null}
       {editing && canWrite ? (
@@ -616,7 +655,25 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   );
 }
 
-function ConvertToOffice({ onSend }: { onSend: (body: { office_name: string; package?: string }) => void }) {
+const CONVERT_NEGATIVE_FOLLOW_UPS: Record<string, string> = { kara_liste: "Kara Liste", cop_kutusu: "Çöp Kutusu", reddedildi: "Reddedildi" };
+
+/** Why an application cannot be converted to an office, or "" when it can. Mirrors the backend rule. */
+export function convertBlockReason(row: Record<string, unknown>, convertedLocally = false): string {
+  const office = row.office;
+  if (convertedLocally || row.office_formed === true || (row.office_id !== null && row.office_id !== undefined && row.office_id !== "") || (office !== null && typeof office === "object")) {
+    return "Bu başvuru zaten bir ofise dönüştürüldü.";
+  }
+  const followUp = textOf(row, "follow_up_status");
+  if (CONVERT_NEGATIVE_FOLLOW_UPS[followUp]) {
+    return "«" + CONVERT_NEGATIVE_FOLLOW_UPS[followUp] + "» durumundaki başvuru ofise dönüştürülemez. Önce takip durumunu değiştirin.";
+  }
+  if (textOf(row, "status") === "rejected") {
+    return "«Reddedildi» durumundaki başvuru ofise dönüştürülemez. Önce başvuru durumunu değiştirin.";
+  }
+  return "";
+}
+
+function ConvertToOffice({ onSend, busy, blockedReason }: { onSend: (body: { office_name: string; package?: string }) => void; busy: boolean; blockedReason: string }) {
   const [open, setOpen] = useState(false);
   const [officeName, setOfficeName] = useState("");
   const [packageCode, setPackageCode] = useState("");
@@ -655,7 +712,14 @@ function ConvertToOffice({ onSend }: { onSend: (body: { office_name: string; pac
 
   return (
     <>
-      <button className="glass-btn-danger" type="button" aria-haspopup="dialog" onClick={() => { setLocalError(""); setOpen(true); }}>Ofise Döndür</button>
+      {blockedReason ? (
+        <>
+          <button className="glass-btn-danger" type="button" disabled aria-disabled="true">Ofise Döndür</button>
+          <p className="glass-muted" role="note">{blockedReason}</p>
+        </>
+      ) : (
+        <button className="glass-btn-danger" type="button" aria-haspopup="dialog" disabled={busy} aria-busy={busy} onClick={() => { setLocalError(""); setOpen(true); }}>{busy ? "Dönüştürülüyor…" : "Ofise Döndür"}</button>
+      )}
       {/* Portaled: .glass-card keeps -webkit-backdrop-filter and .glass-view's glass-rise transform traps position:fixed inside the tall card. */}
       <P4Sheet open={open} onClose={() => setOpen(false)} title="" className="glass-confirm">
         <div className="glass-hero-icon"><Icon name="alert" /></div>
@@ -669,7 +733,7 @@ function ConvertToOffice({ onSend }: { onSend: (body: { office_name: string; pac
         {localError ? <p className="glass-muted">{localError}</p> : null}
         <div className="glass-actions">
           <button className="glass-btn-lite" type="button" onClick={() => setOpen(false)}>Vazgeç</button>
-          <button className="glass-btn-danger" type="button" onClick={confirm}>Ofise Döndür</button>
+          <button className="glass-btn-danger" type="button" disabled={busy} onClick={confirm}>Ofise Döndür</button>
         </div>
       </P4Sheet>
     </>
@@ -713,25 +777,27 @@ function EditForm({ row, education, sources, onSave }: { row: Record<string, unk
   );
 }
 
-function NextStep({ canWrite, nextKey, steps, onComplete }: { canWrite: boolean; nextKey: string | null; steps: Record<string, unknown>[]; onComplete: (stepId: string) => void }) {
+function NextStep({ canWrite, nextKey, steps, busy, onComplete }: { canWrite: boolean; nextKey: string | null; steps: Record<string, unknown>[]; busy: boolean; onComplete: (stepId: string) => void }) {
   if (!nextKey) return <p>Tüm adımlar tamamlandı</p>;
   const next = steps.find((step) => textOf(step, "key") === nextKey);
   const name = next ? textOf(next, "name") || nextKey : nextKey;
   const stepId = next ? textOf(next, "id") : "";
   if (canWrite && stepId) {
     return (
-      <button className="glass-btn p4-tap" type="button" onClick={() => onComplete(stepId)}>
-        Sıradaki adım: {name} → <span>Tamamla</span>
+      <button className="glass-btn p4-tap" type="button" disabled={busy} aria-busy={busy} onClick={() => onComplete(stepId)}>
+        Sıradaki adım: {name} → <span>{busy ? "Kaydediliyor…" : "Tamamla"}</span>
       </button>
     );
   }
   return <p>Sıradaki adım: {name}</p>;
 }
 
-function StepList({ canWrite, nextKey, steps, onComplete, onPending }: {
+function StepList({ canWrite, nextKey, steps, busy, busyStep, onComplete, onPending }: {
   canWrite: boolean;
   nextKey: string | null;
   steps: Record<string, unknown>[];
+  busy: boolean;
+  busyStep: string | null;
   onComplete: (stepId: string) => void;
   onPending: (stepId: string) => void;
 }) {
@@ -747,7 +813,7 @@ function StepList({ canWrite, nextKey, steps, onComplete, onPending }: {
               <li key={stepId || textOf(step, "key")} className="p4-step">
                 <strong>{textOf(step, "name")}</strong>
                 <span className="glass-pill">Beklemede</span>
-                {canWrite && stepId ? <button className="glass-btn-lite p4-tap" type="button" onClick={() => onComplete(stepId)}>Tamamla</button> : null}
+                {canWrite && stepId ? <button className="glass-btn-lite p4-tap" type="button" disabled={busy} aria-busy={busyStep === stepId} onClick={() => onComplete(stepId)}>{busyStep === stepId ? "Kaydediliyor…" : "Tamamla"}</button> : null}
               </li>
             );
           })}
@@ -763,7 +829,7 @@ function StepList({ canWrite, nextKey, steps, onComplete, onPending }: {
                 <li key={stepId || textOf(step, "key")} className="p4-step">
                   <strong>{textOf(step, "name")}</strong>
                   <span className="glass-muted">{textOf(step, "completed_by_name")} {textOf(step, "completed_at").slice(0, 16).replace("T", " ")}</span>
-                  {canWrite && stepId ? <button className="glass-btn-lite p4-tap" type="button" onClick={() => onPending(stepId)}>Beklemede</button> : null}
+                  {canWrite && stepId ? <button className="glass-btn-lite p4-tap" type="button" disabled={busy} aria-busy={busyStep === stepId} onClick={() => onPending(stepId)}>{busyStep === stepId ? "Kaydediliyor…" : "Beklemede"}</button> : null}
                 </li>
               );
             })}
