@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { officeCall, OfficeError } from "@/components/portal/office/api";
 import { useOffice } from "@/components/portal/office/ui";
 import { ExportButton } from "@/components/portal/common/ExportButton";
+import { KvkkAuditDrawer, KvkkExportButton, KvkkSection, useKvkkAccess } from "@/components/portal/office/screens/advisor-kvkk";
 import {
   ADVISOR_DEFAULTS, STATUS_BADGE, STATUS_LABEL, activeFilterCount, advisorExportQuery, advisorQuery, closingsLink, documentBadge, fmtDate, performanceLink, rateText,
   type AdvisorMeta, type AdvisorRow,
@@ -52,6 +53,8 @@ function errorText(e: unknown): { status: number; message: string; fields: Recor
 
 export function AdvisorListReport({ onForbidden }: { onForbidden?: () => void }) {
   const { officeId } = useOffice();
+  const canKvkk = useKvkkAccess(officeId);
+  const [audit, setAudit] = useState<{ open: boolean; subject: number | null }>({ open: false, subject: null });
   const { values: f, ready, setValues, clear } = useAdvisorFilters();
   const [page, setPage] = useState(1);
   const [rows, setRows] = useState<AdvisorRow[]>([]);
@@ -156,11 +159,19 @@ export function AdvisorListReport({ onForbidden }: { onForbidden?: () => void })
       <style>{ADV_CSS}</style>
       <header className="adv-head">
         <h2>Danışman Listesi</h2>
+        <div className="adv-head-actions">
+        {canKvkk ? (
+          <>
+            <button type="button" className="adv-btn" onClick={() => setAudit({ open: true, subject: null })}>Erişim Geçmişi</button>
+            <KvkkExportButton filters={f} total={total} officeId={officeId} />
+          </>
+        ) : null}
         {total > 0 ? (
           <ExportButton report="danisman-listesi" href={"/api/v1/portal/office/reports/advisors/export?" + advisorExportQuery(f)} headers={officeId ? { "X-Portal-Office": String(officeId) } : undefined} />
         ) : (
           <button type="button" className="adv-btn adv-primary" disabled>Excel&apos;e Aktar</button>
         )}
+        </div>
       </header>
 
       <section className="adv-kpis" aria-label="Özet">
@@ -293,12 +304,13 @@ export function AdvisorListReport({ onForbidden }: { onForbidden?: () => void })
         </>
       ) : null}
 
-      {drawer !== null ? <AdvisorDrawer userId={drawer} officeId={officeId} onClose={() => setDrawer(null)} /> : null}
+      {drawer !== null ? <AdvisorDrawer userId={drawer} officeId={officeId} onClose={() => setDrawer(null)} canKvkk={canKvkk} onOpenHistory={(id) => setAudit({ open: true, subject: id })} /> : null}
+      {canKvkk && audit.open ? <KvkkAuditDrawer subjectId={audit.subject} officeId={officeId} onClose={() => setAudit({ open: false, subject: null })} /> : null}
     </div>
   );
 }
 
-function AdvisorDrawer({ userId, officeId, onClose }: { userId: number; officeId: number | null; onClose: () => void }) {
+function AdvisorDrawer({ userId, officeId, onClose, canKvkk, onOpenHistory }: { userId: number; officeId: number | null; onClose: () => void; canKvkk: boolean; onOpenHistory: (subjectId: number) => void }) {
   const pathname = usePathname();
   const [row, setRow] = useState<AdvisorRow | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -345,6 +357,7 @@ function AdvisorDrawer({ userId, officeId, onClose }: { userId: number; officeId
               <p>MYK belgesi: {b ? <span className={"adv-badge adv-doc-" + b.tone}>{b.text}</span> : null}{row.myk_document?.uploaded_at ? " · Yüklenme: " + fmtDate(row.myk_document.uploaded_at) : ""}</p>
             </section>
             <section>
+              {canKvkk ? <KvkkSection userId={row.user_id} officeId={officeId} onOpenHistory={onOpenHistory} /> : null}
               <h4>Üyelik</h4>
               <p>Üyelik başlangıcı: {fmtDate(row.joined_at)}</p>
               {row.suspended_at ? <p>Askıya alınma: {fmtDate(row.suspended_at)}{row.suspended_reason ? " · " + row.suspended_reason : ""}</p> : null}
