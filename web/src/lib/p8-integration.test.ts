@@ -32,8 +32,8 @@ import {
 
 test("status labels and icons stay distinct without relying on a single shape", () => {
   assert.equal(statusLabel("sent"), "Gönderildi");
-  assert.equal(statusLabel("queued"), "Gönderim Aşamasında");
-  assert.equal(statusLabel("sending"), "Gönderim Aşamasında");
+  assert.equal(statusLabel("queued"), "Sırada");
+  assert.equal(statusLabel("sending"), "Gönderiliyor");
   assert.equal(statusLabel("failed"), "Hata");
   assert.equal(statusLabel("not_sent"), "Gönderilmedi");
   assert.equal(statusLabel("other"), "Gönderilmedi");
@@ -41,8 +41,8 @@ test("status labels and icons stay distinct without relying on a single shape", 
   assert.equal(new Set(icons).size, icons.length);
   assert.deepEqual(STATUS_FILTERS.map((item) => item.label), [
     "Gönderilmedi",
-    "Gönderim Aşamasında",
-    "Gönderim Aşamasında",
+    "Sırada",
+    "Gönderiliyor",
     "Gönderildi",
     "Hata",
   ]);

@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ConfirmDialog, EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { ReosPortfoliosApp } from "@/components/portal/reos-portfolios/ReosPortfoliosApp";
 import { isScreenTab, visibleTabs } from "@/components/portal/reos-portfolios/logic";
+import { officeRows } from "@/components/portal/desk/ekip/api";
 import { Sheet, useToast } from "@/components/portal/shell";
 import { SiteImageField } from "@/components/portal/desk/SiteImageField";
 import { refreshPortfolioPending } from "@/lib/desk-shell";
@@ -900,7 +901,7 @@ export function useDeskOffices(): { offices: OfficeOption[]; ready: boolean } {
       .then(async (response) => (await response.json().catch(() => ({}))) as JsonBody)
       .then((body) => {
         if (cancelled) return;
-        setOffices(Array.isArray(body.data) ? mapOffices(body.data) : []);
+        setOffices(mapOffices(officeRows(body)));
         setReady(true);
       })
       .catch(() => {

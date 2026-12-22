@@ -56,46 +56,10 @@ function fallbackMessage(status: number): string {
   return "İşlem tamamlanamadı. Yeniden deneyin.";
 }
 
-export type OfficeOption = { id: number; name: string };
+export { officeRows, readOffices, readRoles, SYSTEM_ROLES, type OfficeOption, type RoleOption } from "@/lib/desk-office-options";
 
-export function readOffices(value: unknown): OfficeOption[] {
-  if (!Array.isArray(value)) return [];
-  const offices: OfficeOption[] = [];
-  for (const item of value) {
-    if (!item || typeof item !== "object") continue;
-    const record = item as Record<string, unknown>;
-    const id = Number(record.id);
-    const name = typeof record.name === "string" ? record.name.trim() : "";
-    if (!Number.isFinite(id) || id < 1 || name === "") continue;
-    offices.push({ id, name });
-  }
-  return offices;
-}
-
-export type RoleOption = { value: string; label: string };
-
-const SYSTEM_ROLES: RoleOption[] = [
-  { value: "owner", label: "Broker" },
-  { value: "agent", label: "Danışman" },
-  { value: "office_manager", label: "Ofis yöneticisi" },
-  { value: "manager", label: "Yönetici" },
-];
+import { SYSTEM_ROLES } from "@/lib/desk-office-options";
 
 export function roleLabel(role: string): string {
   return SYSTEM_ROLES.find((item) => item.value === role)?.label ?? (role || "—");
-}
-
-export function readRoles(value: unknown): RoleOption[] {
-  const custom: RoleOption[] = [];
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      if (!item || typeof item !== "object") continue;
-      const record = item as Record<string, unknown>;
-      const id = Number(record.id);
-      const name = typeof record.name === "string" ? record.name.trim() : "";
-      if (!Number.isFinite(id) || id < 1 || name === "") continue;
-      custom.push({ value: name, label: name });
-    }
-  }
-  return [...SYSTEM_ROLES, ...custom];
 }

@@ -1,3 +1,5 @@
+import { APPLICATION_PHONE_MESSAGE, isValidApplicationEmail, isValidApplicationPhone } from "../../lib/application-phone.ts";
+
 export type ConsultantField =
   | "FirstName"
   | "LastName"
@@ -47,6 +49,12 @@ export function consultantFieldErrors(
     if (!values[field].trim()) {
       errors[field] = required[field] ?? "";
     }
+  }
+  if (!errors.Email && values.Email.trim() && !isValidApplicationEmail(values.Email)) {
+    errors.Email = "Geçerli bir e-posta adresi girin.";
+  }
+  if (!errors.Phone && values.Phone.trim() && !isValidApplicationPhone(values.Phone)) {
+    errors.Phone = APPLICATION_PHONE_MESSAGE;
   }
   return errors;
 }
@@ -121,7 +129,7 @@ export function applicationErrorMessage(
   if (status === 422) {
     const email = body.errors?.email?.[0] ?? "";
     const office = body.errors?.office_id?.[0] ?? "";
-    const message = body.message || (body.code === "duplicate_email" ? messages.duplicate : messages.invalid);
+    const message = stripEnglishErrorSuffix(body.message) || (body.code === "duplicate_email" ? messages.duplicate : messages.invalid);
     return {
       message,
       email: email || (body.code === "duplicate_email" ? message : ""),
@@ -129,4 +137,10 @@ export function applicationErrorMessage(
     };
   }
   return { message: body.message || messages.failed, email: "", office: "" };
+}
+
+/** Laravel appends an English "(and N more errors)" suffix; show a Turkish one instead. */
+export function stripEnglishErrorSuffix(message: string | undefined): string {
+  if (!message) return "";
+  return message.replace(/\s*\(and (\d+) more errors?\)\s*$/i, (_match, count: string) => " (ve " + count + " hata daha)");
 }

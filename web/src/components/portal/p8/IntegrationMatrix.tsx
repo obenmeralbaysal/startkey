@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { EmptyState, ErrorNote, ExportButton, FilterBar, usePersistentFilters } from "@/components/portal/common";
+import { officeRows } from "@/components/portal/desk/ekip/api";
 import { officeCall, rows, text } from "@/components/portal/office/api";
 import { ConfirmDialog, PageFrame, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
@@ -378,8 +379,9 @@ function FilterFields({
       .then((response) => response.json().catch(() => ({})))
       .then((body: unknown) => {
         if (cancelled) return;
-        const list = Array.isArray(body) ? body : rows(body);
-        setOffices(list.flatMap((row) => {
+        const list = officeRows(body);
+        setOffices(list.flatMap((item: unknown) => {
+          const row = (item && typeof item === "object" ? item : {}) as Parameters<typeof text>[0];
           const id = text(row, ["id"]);
           if (!/^[1-9]\d*$/.test(id)) return [];
           return [{ id, name: text(row, ["name"]) || id }];

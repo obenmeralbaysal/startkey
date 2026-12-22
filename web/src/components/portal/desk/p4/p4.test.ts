@@ -177,7 +177,7 @@ test("inline row controls use the 44px p4 tap class", () => {
   const inbox = readFileSync(join(dir, "InboxScreen.tsx"), "utf8");
   const reviews = readFileSync(join(dir, "ReviewsScreen.tsx"), "utf8");
   assert.match(applicants, /className="p4-tap"[\s\S]*?>Detay ve Yönetim/);
-  assert.match(applicants, /className="glass-btn p4-tap"[\s\S]*?>Tamamla</);
+  assert.match(applicants, /className="glass-btn p4-tap"[\s\S]*?<span>\{busy \? "Kaydediliyor…" : "Tamamla"\}<\/span>/);
   assert.match(applicants, /className="glass-btn-lite p4-tap"[\s\S]*?>Beklemede</);
   assert.match(inbox, /className="glass-btn-lite p4-tap"[\s\S]*?>Okunmadı yap</);
   assert.match(inbox, /className="glass-btn-lite p4-tap"[\s\S]*?>\s*CV indir/);
@@ -251,6 +251,6 @@ test("p4 desk sections stay at the end and parse an applicant id", () => {
   assert.equal(applicants.includes('deskPath("adaylar"'), false);
   assert.match(applicants, /deskPath\("basvurular"/);
   assert.match(applicants, /\/api\/v1\/portal\/packages/);
-  assert.match(applicants, /hq\/applications\/\$\{id\}\/convert-to-office/);
+  assert.ok(applicants.includes(String.raw`"hq/applications/" + id + "/convert-to-office"`));
   assert.equal(applicants.includes("ConfirmButton"), false);
 });

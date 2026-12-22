@@ -58,4 +58,66 @@ final class PortalNetworkAccess
 
         return str_starts_with(ltrim($path, '/'), 'api/v1/portal/desk/finance/');
     }
+
+    /**
+     * Bulk notifications (recipient preview and send) belong to the network
+     * admin, who has no office of its own. franchise_staff stays blocked.
+     * Reonix still authorizes the sender.
+     *
+     * @param  array<string, mixed>  $user
+     */
+    public static function canWriteBulkNotifications(array $user, string $path): bool
+    {
+        if (($user['role'] ?? null) !== 'franchise_admin') {
+            return false;
+        }
+
+        $path = ltrim($path, '/');
+
+        return $path === 'api/v1/portal/office/bulk-notifications'
+            || $path === 'api/v1/portal/office/bulk-notifications/preview';
+    }
+
+    /**
+     * HQ desk writes a franchise admin performs from the StartKey desk. The
+     * request is forwarded to Reonix, which authorizes it again.
+     * franchise_staff and other network readers stay blocked. Office-level
+     * paths under portal/office/ (except bulk notifications), office reports,
+     * closings, expense ledger, advisor dues and advisor KVKK are not listed.
+     *
+     * @var list<string>
+     */
+    private const HQ_WRITE_PATTERNS = [
+        '#^api/v1/portal/p5/hq/site(?:/|$)#',
+        '#^api/v1/portal/desk/education(?:/|$)#',
+        '#^api/v1/portal/hq/(?:regions|titles|users|offices)(?:/|$)#',
+        '#^api/v1/portal/hq/reos/(?:portfolios|contracts|stale-settings|import)(?:/|$)#',
+        '#^api/v1/portal/(?:desk/)?consultant-applications/\d+/(?:accept|reject)$#',
+        '#^api/v1/portal/applications/\d+/open-office$#',
+        '#^api/v1/portal/desk/(?:offices|consultants|roles|titles)$#',
+        '#^api/v1/portal/offices/\d+/(?:package|presence|currency|location|logo|brokers|agents|invoices|limit-requests)$#',
+        '#^api/v1/portal/offices/\d+/users/\d+(?:/password|/photo)?$#',
+        '#^api/v1/portal/portfolios/\d+/catalogue$#',
+        '#^api/v1/portal/desk/portfolios/\d+/approve$#',
+        '#^api/v1/portal/invoices/\d+/payments$#',
+    ];
+
+    /**
+     * @param  array<string, mixed>  $user
+     */
+    public static function canWriteHqDesk(array $user, string $path): bool
+    {
+        if (($user['role'] ?? null) !== 'franchise_admin') {
+            return false;
+        }
+
+        $path = ltrim($path, '/');
+        foreach (self::HQ_WRITE_PATTERNS as $pattern) {
+            if (preg_match($pattern, $path) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

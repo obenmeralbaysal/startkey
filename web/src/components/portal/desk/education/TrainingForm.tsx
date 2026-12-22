@@ -97,7 +97,7 @@ export function TrainingForm({
   }
 
   return (
-    <FormSheet open={open} title={row ? "Eğitimi düzenle" : "Yeni eğitim"} onClose={onClose}>
+    <FormSheet open={open} title={row ? (formKind === "seminer" ? "Semineri düzenle" : "Eğitimi düzenle") : formKind === "seminer" ? "Yeni seminer" : "Yeni eğitim"} onClose={onClose}>
       <Notice message={banner} error />
       <form className="glass-form" onSubmit={(event) => void submit(event)}>
         <div className={styles.fields}>

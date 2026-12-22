@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createSubmitLock } from "@/lib/application-phone";
 
 import { getHomepageContent } from "@/content/homepage";
 import { ConfirmDialog, Skeleton } from "@/components/portal/office/ui";
@@ -47,6 +48,8 @@ export function BlockPanel({ block, showBanners = false }: { block: string; show
   const [notice, setNotice] = useState("");
   const [pendingLocale, setPendingLocale] = useState<string | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const saveLock = useRef(createSubmitLock());
   const dirty = JSON.stringify({ draft, banners }) !== baseline;
 
   useEffect(() => {
@@ -92,6 +95,20 @@ export function BlockPanel({ block, showBanners = false }: { block: string; show
   }
 
   async function save() {
+    // Drop the second click of a double click before React re-renders.
+    if (!saveLock.current.acquire()) return;
+    setSaving(true);
+    try {
+      await saveBlock();
+    } catch {
+      setError("Kaydedilemedi, tekrar deneyin.");
+    } finally {
+      setSaving(false);
+      saveLock.current.release();
+    }
+  }
+
+  async function saveBlock() {
     setError("");
     setNotice("");
     let data = draft;
@@ -168,8 +185,8 @@ export function BlockPanel({ block, showBanners = false }: { block: string; show
         />
       ) : null}
       <div className="web-row">
-        <button className="glass-btn" type="button" onClick={() => void save()}>{block === "slider" ? "Yayına al" : "Kaydet"}</button>
-        <button className="glass-btn-lite" type="button" onClick={() => setResetOpen(true)}>Varsayılana dön</button>
+        <button className="glass-btn" type="button" disabled={saving} aria-busy={saving} onClick={() => void save()}>{saving ? "Kaydediliyor…" : block === "slider" ? "Yayına al" : "Kaydet"}</button>
+        <button className="glass-btn-lite" type="button" disabled={saving} onClick={() => setResetOpen(true)}>Varsayılana dön</button>
       </div>
       <ConfirmDialog
         open={pendingLocale !== null}

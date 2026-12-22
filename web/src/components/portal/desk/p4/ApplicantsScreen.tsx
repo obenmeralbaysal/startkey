@@ -1,21 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { EmptyState } from "@/components/portal/common/EmptyState";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
 import { Skeleton } from "@/components/portal/office/ui";
-import { Icon } from "@/components/portal/shell";
+import { Icon, useToast } from "@/components/portal/shell";
 import { deskPath } from "@/lib/desk-routes";
 import { withLang } from "@/lib/portal-ux";
 import type { Locale } from "@/lib/locales";
 
 import { messageOf, p4, recordOf, rowsOf, textOf } from "./api";
 import { P4Sheet } from "./P4Sheet";
-import { EDUCATION_LEVELS, FOLLOW_UPS, SOURCES, labelOf } from "./catalog";
+import { EDUCATION_LEVELS, FOLLOW_UPS, NEGATIVE_FOLLOW_UPS, SOURCES, labelOf } from "./catalog";
+import { createSubmitLock } from "@/lib/application-phone";
 import { eventSentence, formatTrDateTime } from "./events";
 import { optionPairs, pairsWithCurrent } from "./options";
 import "./p4.css";
@@ -200,7 +201,14 @@ function FilterFields({ values, setValues, onClear, people, sources }: { values:
     setValues({ ...values, [key]: value });
   }
   return (
-    <section className="sk-filter" aria-label="Filtrele">
+    <form
+      className="sk-filter"
+      aria-label="Filtrele"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setValues({ ...values });
+      }}
+    >
       <h2 className="sk-filter-title">Filtrele</h2>
       <div className="sk-filter-fields">
         <label>Ad<input value={values.name} onChange={(event) => set("name", event.target.value)} /></label>
@@ -217,8 +225,11 @@ function FilterFields({ values, setValues, onClear, people, sources }: { values:
         <label>Başlangıç<input type="date" value={values.date_from} onChange={(event) => set("date_from", event.target.value)} /></label>
         <label>Bitiş<input type="date" value={values.date_to} onChange={(event) => set("date_to", event.target.value)} /></label>
       </div>
-      <button className="glass-btn-lite" type="button" onClick={onClear}>Temizle</button>
-    </section>
+      <div className="p4-actions">
+        <button className="glass-btn" type="submit">Filtrele</button>
+        <button className="glass-btn-lite" type="button" onClick={onClear}>Temizle</button>
+      </div>
+    </form>
   );
 }
 
@@ -333,6 +344,21 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   const [row, setRow] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [followError, setFollowError] = useState("");
+  const [followNote, setFollowNote] = useState("");
+  const [followStatus, setFollowStatus] = useState("");
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectNote, setRejectNote] = useState("");
+  const [rejectError, setRejectError] = useState("");
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const followLock = useRef(createSubmitLock());
+  const stepLock = useRef(createSubmitLock());
+  const convertLock = useRef(createSubmitLock());
+  const [stepBusy, setStepBusy] = useState<string | null>(null);
+  const [convertBusy, setConvertBusy] = useState(false);
+  const [converted, setConverted] = useState(false);
+  const toast = useToast();
 
   const load = useCallback(async () => {
     const response = await p4(`hq/applications/${id}`);
@@ -349,13 +375,84 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
     void load();
   }, [load]);
 
-  async function send(path: string, method: string, body: unknown) {
-    const response = await p4(path, { method, body });
+  async function send(path: string, method: string, body: unknown): Promise<boolean> {
+    let response: Awaited<ReturnType<typeof p4>>;
+    try {
+      response = await p4(path, { method, body });
+    } catch {
+      setError("İşlem kaydedilemedi.");
+      return false;
+    }
     if (!response.ok) {
       setError(messageOf(response.body, "İşlem kaydedilemedi."));
-      return;
+      return false;
     }
     await load();
+    setHistoryVersion((value) => value + 1);
+    return true;
+  }
+
+  /** Step complete/pending: a synchronous lock drops the second click of a double click. */
+  async function moveStep(stepId: string, action: "complete" | "pending") {
+    if (!stepLock.current.acquire()) return;
+    setStepBusy(stepId);
+    try {
+      await send("hq/applications/" + id + "/steps/" + stepId + "/" + action, "POST", { note: null });
+    } finally {
+      setStepBusy(null);
+      stepLock.current.release();
+    }
+  }
+
+  async function convert(body: { office_name: string; package?: string }) {
+    if (!convertLock.current.acquire()) return;
+    setConvertBusy(true);
+    try {
+      const ok = await send("hq/applications/" + id + "/convert-to-office", "POST", body);
+      if (ok) setConverted(true);
+    } finally {
+      setConvertBusy(false);
+      convertLock.current.release();
+    }
+  }
+
+  function fieldError(body: unknown, field: string): string {
+    const errors = body && typeof body === "object" ? (body as { errors?: Record<string, unknown> }).errors : undefined;
+    const list = errors?.[field];
+    return Array.isArray(list) && typeof list[0] === "string" ? list[0] : "";
+  }
+
+  async function saveFollowUp(status: string, note: string, kind: "follow" | "reject"): Promise<boolean> {
+    if (!followLock.current.acquire()) return false;
+    const setLocalError = kind === "reject" ? setRejectError : setFollowError;
+    setLocalError("");
+    if (NEGATIVE_FOLLOW_UPS.includes(status) && note.trim() === "") {
+      setLocalError("Olumsuz kapanış (Kara Liste, Çöp Kutusu, Reddedildi) için açıklama zorunludur.");
+      followLock.current.release();
+      return false;
+    }
+    setFollowBusy(true);
+    try {
+      const response = await p4("hq/applications/" + id + "/follow-up", { method: "PUT", body: { follow_up_status: status, note: note.trim() || null } });
+      if (!response.ok) {
+        setLocalError(fieldError(response.body, "note") || messageOf(response.body, "İşlem kaydedilemedi."));
+        return false;
+      }
+      // The save response already carries the refreshed detail and history.
+      const fresh = recordOf(response.body);
+      if (fresh && Object.keys(fresh).length > 0) setRow(fresh);
+      else await load();
+      setHistoryVersion((value) => value + 1);
+      setError("");
+      toast(kind === "reject" ? "Başvuru reddedildi." : "Takip durumu kaydedildi.");
+      return true;
+    } catch {
+      setLocalError("İşlem kaydedilemedi.");
+      return false;
+    } finally {
+      setFollowBusy(false);
+      followLock.current.release();
+    }
   }
 
   if (!row && !error) return <Skeleton />;
@@ -370,6 +467,22 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
       <div className="p4-actions">
         <Link className="glass-btn-lite" href={withLang(deskPath("basvurular"), lang)}>Listeye dön</Link>
         {canWrite ? <button className="glass-btn-lite" type="button" onClick={() => setEditing((value) => !value)}>Bilgileri Düzenle</button> : null}
+        {canWrite && textOf(row, "follow_up_status") !== "reddedildi" ? (
+          <button
+            className="glass-btn"
+            type="button"
+            data-reject-application=""
+            disabled={followBusy}
+            onClick={() => {
+              setRejectNote("");
+              setRejectError("");
+              setRejectOpen(true);
+            }}
+          >
+            Reddet
+          </button>
+        ) : null}
+        {textOf(row, "follow_up_status") === "reddedildi" ? <span className="glass-pill">Reddedildi</span> : null}
       </div>
       {error ? <ErrorNote message={error} onRetry={() => void load()} /> : null}
       {options.error ? (
@@ -387,19 +500,36 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
         <p>Atanan: {textOf(row, "assigned_user_name") || "—"}</p>
         <p className="glass-muted">Adımlar {bar.completed}/{bar.total}</p>
       </article>
-      <NextStep canWrite={canWrite} nextKey={bar.nextKey} steps={steps} onComplete={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/complete`, "POST", { note: null })} />
-      <StepList canWrite={canWrite} nextKey={bar.nextKey} steps={steps} onComplete={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/complete`, "POST", { note: null })} onPending={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/pending`, "POST", { note: null })} />
+      <NextStep canWrite={canWrite} nextKey={bar.nextKey} steps={steps} busy={stepBusy !== null} onComplete={(stepId) => void moveStep(stepId, "complete")} />
+      <StepList canWrite={canWrite} nextKey={bar.nextKey} steps={steps} busy={stepBusy !== null} busyStep={stepBusy} onComplete={(stepId) => void moveStep(stepId, "complete")} onPending={(stepId) => void moveStep(stepId, "pending")} />
       {canWrite ? (
         <div className="glass-fields">
-          <form onSubmit={(event) => {
-            event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            void send(`hq/applications/${id}/follow-up`, "PUT", { follow_up_status: form.get("follow_up_status"), note: form.get("note") || null });
-          }}>
+          <form
+            aria-busy={followBusy}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const status = followStatus || textOf(row, "follow_up_status") || "basvuru_formu";
+              void saveFollowUp(status, followNote, "follow").then((ok) => {
+                if (ok) setFollowNote("");
+              });
+            }}
+          >
             <h3>Takip Durumu</h3>
-            <select name="follow_up_status" defaultValue={textOf(row, "follow_up_status")}>{FOLLOW_UPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-            <input name="note" placeholder="Açıklama" />
-            <button className="glass-btn-lite" type="submit">Kaydet</button>
+            <select
+              name="follow_up_status"
+              value={followStatus || textOf(row, "follow_up_status")}
+              onChange={(event) => setFollowStatus(event.target.value)}
+            >
+              {FOLLOW_UPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+            <input
+              name="note"
+              placeholder={NEGATIVE_FOLLOW_UPS.includes(followStatus || textOf(row, "follow_up_status")) ? "Açıklama (zorunlu)" : "Açıklama"}
+              value={followNote}
+              onChange={(event) => setFollowNote(event.target.value)}
+            />
+            <button className="glass-btn-lite" type="submit" disabled={followBusy} aria-busy={followBusy}>{followBusy ? "Kaydediliyor…" : "Kaydet"}</button>
+            {followError ? <p className="glass-notice" data-tone="error" role="alert">{followError}</p> : null}
           </form>
           <form onSubmit={(event) => { event.preventDefault(); const note = new FormData(event.currentTarget).get("note"); void send(`hq/applications/${id}/notes`, "POST", { note }); }}>
             <h3>Not</h3>
@@ -438,7 +568,11 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
             <input name="reminder_note" placeholder="Not" />
             <button className="glass-btn-lite" type="submit">Kaydet</button>
           </form>
-          <ConvertToOffice onSend={(body) => void send(`hq/applications/${id}/convert-to-office`, "POST", body)} />
+          <ConvertToOffice
+            busy={convertBusy}
+            blockedReason={convertBlockReason(row, converted)}
+            onSend={(body) => void convert(body)}
+          />
         </div>
       ) : null}
       {editing && canWrite ? (
@@ -462,12 +596,49 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
           }}
         />
       ) : null}
+      <P4Sheet
+        open={rejectOpen}
+        title="Franchise başvurusunu reddet"
+        onClose={() => {
+          if (!followBusy) setRejectOpen(false);
+        }}
+      >
+        <div className="glass-fields">
+          <p>
+            <strong>{textOf(row, "applicant_name")}</strong> başvurusu <strong>Reddedildi</strong> durumuna alınacak.
+          </p>
+          <label>
+            Ret gerekçesi (zorunlu)
+            <textarea rows={3} maxLength={4000} value={rejectNote} onChange={(event) => setRejectNote(event.target.value)} />
+          </label>
+          {rejectError ? <p className="glass-notice" data-tone="error" role="alert">{rejectError}</p> : null}
+          <div className="p4-actions">
+            <button
+              className="glass-btn"
+              type="button"
+              disabled={followBusy}
+              aria-busy={followBusy}
+              onClick={() => {
+                void saveFollowUp("reddedildi", rejectNote, "reject").then((ok) => {
+                  if (ok) {
+                    setRejectOpen(false);
+                    setFollowStatus("");
+                  }
+                });
+              }}
+            >
+              {followBusy ? "Kaydediliyor…" : "Reddet"}
+            </button>
+            <button className="glass-btn-lite" type="button" disabled={followBusy} onClick={() => setRejectOpen(false)}>Vazgeç</button>
+          </div>
+        </div>
+      </P4Sheet>
       <h3>Olay geçmişi</h3>
       {events.length === 0 ? <EmptyState message="Olay yok." /> : (
         <div className="ux-table-wrap">
           <table className="ux-table">
             <thead><tr><th>Durum</th><th>İşlemi yapan</th><th>Açıklama</th><th>Tarih</th></tr></thead>
-            <tbody>
+            <tbody key={historyVersion}>
               {events.map((event) => (
                 <tr key={textOf(event, "id")}>
                   <td data-label="Durum">{eventSentence(event, people)}</td>
@@ -484,7 +655,25 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   );
 }
 
-function ConvertToOffice({ onSend }: { onSend: (body: { office_name: string; package?: string }) => void }) {
+const CONVERT_NEGATIVE_FOLLOW_UPS: Record<string, string> = { kara_liste: "Kara Liste", cop_kutusu: "Çöp Kutusu", reddedildi: "Reddedildi" };
+
+/** Why an application cannot be converted to an office, or "" when it can. Mirrors the backend rule. */
+export function convertBlockReason(row: Record<string, unknown>, convertedLocally = false): string {
+  const office = row.office;
+  if (convertedLocally || row.office_formed === true || (row.office_id !== null && row.office_id !== undefined && row.office_id !== "") || (office !== null && typeof office === "object")) {
+    return "Bu başvuru zaten bir ofise dönüştürüldü.";
+  }
+  const followUp = textOf(row, "follow_up_status");
+  if (CONVERT_NEGATIVE_FOLLOW_UPS[followUp]) {
+    return "«" + CONVERT_NEGATIVE_FOLLOW_UPS[followUp] + "» durumundaki başvuru ofise dönüştürülemez. Önce takip durumunu değiştirin.";
+  }
+  if (textOf(row, "status") === "rejected") {
+    return "«Reddedildi» durumundaki başvuru ofise dönüştürülemez. Önce başvuru durumunu değiştirin.";
+  }
+  return "";
+}
+
+function ConvertToOffice({ onSend, busy, blockedReason }: { onSend: (body: { office_name: string; package?: string }) => void; busy: boolean; blockedReason: string }) {
   const [open, setOpen] = useState(false);
   const [officeName, setOfficeName] = useState("");
   const [packageCode, setPackageCode] = useState("");
@@ -523,7 +712,14 @@ function ConvertToOffice({ onSend }: { onSend: (body: { office_name: string; pac
 
   return (
     <>
-      <button className="glass-btn-danger" type="button" aria-haspopup="dialog" onClick={() => { setLocalError(""); setOpen(true); }}>Ofise Döndür</button>
+      {blockedReason ? (
+        <>
+          <button className="glass-btn-danger" type="button" disabled aria-disabled="true">Ofise Döndür</button>
+          <p className="glass-muted" role="note">{blockedReason}</p>
+        </>
+      ) : (
+        <button className="glass-btn-danger" type="button" aria-haspopup="dialog" disabled={busy} aria-busy={busy} onClick={() => { setLocalError(""); setOpen(true); }}>{busy ? "Dönüştürülüyor…" : "Ofise Döndür"}</button>
+      )}
       {/* Portaled: .glass-card keeps -webkit-backdrop-filter and .glass-view's glass-rise transform traps position:fixed inside the tall card. */}
       <P4Sheet open={open} onClose={() => setOpen(false)} title="" className="glass-confirm">
         <div className="glass-hero-icon"><Icon name="alert" /></div>
@@ -537,7 +733,7 @@ function ConvertToOffice({ onSend }: { onSend: (body: { office_name: string; pac
         {localError ? <p className="glass-muted">{localError}</p> : null}
         <div className="glass-actions">
           <button className="glass-btn-lite" type="button" onClick={() => setOpen(false)}>Vazgeç</button>
-          <button className="glass-btn-danger" type="button" onClick={confirm}>Ofise Döndür</button>
+          <button className="glass-btn-danger" type="button" disabled={busy} onClick={confirm}>Ofise Döndür</button>
         </div>
       </P4Sheet>
     </>
@@ -581,25 +777,27 @@ function EditForm({ row, education, sources, onSave }: { row: Record<string, unk
   );
 }
 
-function NextStep({ canWrite, nextKey, steps, onComplete }: { canWrite: boolean; nextKey: string | null; steps: Record<string, unknown>[]; onComplete: (stepId: string) => void }) {
+function NextStep({ canWrite, nextKey, steps, busy, onComplete }: { canWrite: boolean; nextKey: string | null; steps: Record<string, unknown>[]; busy: boolean; onComplete: (stepId: string) => void }) {
   if (!nextKey) return <p>Tüm adımlar tamamlandı</p>;
   const next = steps.find((step) => textOf(step, "key") === nextKey);
   const name = next ? textOf(next, "name") || nextKey : nextKey;
   const stepId = next ? textOf(next, "id") : "";
   if (canWrite && stepId) {
     return (
-      <button className="glass-btn p4-tap" type="button" onClick={() => onComplete(stepId)}>
-        Sıradaki adım: {name} → <span>Tamamla</span>
+      <button className="glass-btn p4-tap" type="button" disabled={busy} aria-busy={busy} onClick={() => onComplete(stepId)}>
+        Sıradaki adım: {name} → <span>{busy ? "Kaydediliyor…" : "Tamamla"}</span>
       </button>
     );
   }
   return <p>Sıradaki adım: {name}</p>;
 }
 
-function StepList({ canWrite, nextKey, steps, onComplete, onPending }: {
+function StepList({ canWrite, nextKey, steps, busy, busyStep, onComplete, onPending }: {
   canWrite: boolean;
   nextKey: string | null;
   steps: Record<string, unknown>[];
+  busy: boolean;
+  busyStep: string | null;
   onComplete: (stepId: string) => void;
   onPending: (stepId: string) => void;
 }) {
@@ -615,7 +813,7 @@ function StepList({ canWrite, nextKey, steps, onComplete, onPending }: {
               <li key={stepId || textOf(step, "key")} className="p4-step">
                 <strong>{textOf(step, "name")}</strong>
                 <span className="glass-pill">Beklemede</span>
-                {canWrite && stepId ? <button className="glass-btn-lite p4-tap" type="button" onClick={() => onComplete(stepId)}>Tamamla</button> : null}
+                {canWrite && stepId ? <button className="glass-btn-lite p4-tap" type="button" disabled={busy} aria-busy={busyStep === stepId} onClick={() => onComplete(stepId)}>{busyStep === stepId ? "Kaydediliyor…" : "Tamamla"}</button> : null}
               </li>
             );
           })}
@@ -631,7 +829,7 @@ function StepList({ canWrite, nextKey, steps, onComplete, onPending }: {
                 <li key={stepId || textOf(step, "key")} className="p4-step">
                   <strong>{textOf(step, "name")}</strong>
                   <span className="glass-muted">{textOf(step, "completed_by_name")} {textOf(step, "completed_at").slice(0, 16).replace("T", " ")}</span>
-                  {canWrite && stepId ? <button className="glass-btn-lite p4-tap" type="button" onClick={() => onPending(stepId)}>Beklemede</button> : null}
+                  {canWrite && stepId ? <button className="glass-btn-lite p4-tap" type="button" disabled={busy} aria-busy={busyStep === stepId} onClick={() => onPending(stepId)}>{busyStep === stepId ? "Kaydediliyor…" : "Beklemede"}</button> : null}
                 </li>
               );
             })}

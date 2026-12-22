@@ -10,7 +10,11 @@ export const FOLLOW_UPS = [
   ["cevapsiz", "Cevapsız"],
   ["kara_liste", "Kara Liste"],
   ["cop_kutusu", "Çöp Kutusu"],
+  ["reddedildi", "Reddedildi"],
 ] as const;
+
+/** Negative closings need a written reason. */
+export const NEGATIVE_FOLLOW_UPS: readonly string[] = ["kara_liste", "cop_kutusu", "reddedildi"];
 
 /** Backup copy of the Reonix education list. Screens read `hq/p4/options`. */
 export const EDUCATION_LEVELS = [
