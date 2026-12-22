@@ -103,8 +103,8 @@ export type ExportColumn = { key: string; label: string; type: "text" };
 
 const STATUS_LABEL: Record<PublicationStatus, string> = {
   not_sent: "Gönderilmedi",
-  queued: "Gönderim Aşamasında",
-  sending: "Gönderim Aşamasında",
+  queued: "Sırada",
+  sending: "Gönderiliyor",
   sent: "Gönderildi",
   failed: "Hata",
 };

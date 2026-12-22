@@ -1,21 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { EmptyState } from "@/components/portal/common/EmptyState";
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { usePersistentFilters } from "@/components/portal/common/FilterBar";
 import { Skeleton } from "@/components/portal/office/ui";
-import { Icon } from "@/components/portal/shell";
+import { Icon, useToast } from "@/components/portal/shell";
 import { deskPath } from "@/lib/desk-routes";
 import { withLang } from "@/lib/portal-ux";
 import type { Locale } from "@/lib/locales";
 
 import { messageOf, p4, recordOf, rowsOf, textOf } from "./api";
 import { P4Sheet } from "./P4Sheet";
-import { EDUCATION_LEVELS, FOLLOW_UPS, SOURCES, labelOf } from "./catalog";
+import { EDUCATION_LEVELS, FOLLOW_UPS, NEGATIVE_FOLLOW_UPS, SOURCES, labelOf } from "./catalog";
+import { createSubmitLock } from "@/lib/application-phone";
 import { eventSentence, formatTrDateTime } from "./events";
 import { optionPairs, pairsWithCurrent } from "./options";
 import "./p4.css";
@@ -200,7 +201,14 @@ function FilterFields({ values, setValues, onClear, people, sources }: { values:
     setValues({ ...values, [key]: value });
   }
   return (
-    <section className="sk-filter" aria-label="Filtrele">
+    <form
+      className="sk-filter"
+      aria-label="Filtrele"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setValues({ ...values });
+      }}
+    >
       <h2 className="sk-filter-title">Filtrele</h2>
       <div className="sk-filter-fields">
         <label>Ad<input value={values.name} onChange={(event) => set("name", event.target.value)} /></label>
@@ -217,8 +225,11 @@ function FilterFields({ values, setValues, onClear, people, sources }: { values:
         <label>Başlangıç<input type="date" value={values.date_from} onChange={(event) => set("date_from", event.target.value)} /></label>
         <label>Bitiş<input type="date" value={values.date_to} onChange={(event) => set("date_to", event.target.value)} /></label>
       </div>
-      <button className="glass-btn-lite" type="button" onClick={onClear}>Temizle</button>
-    </section>
+      <div className="p4-actions">
+        <button className="glass-btn" type="submit">Filtrele</button>
+        <button className="glass-btn-lite" type="button" onClick={onClear}>Temizle</button>
+      </div>
+    </form>
   );
 }
 
@@ -333,6 +344,16 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   const [row, setRow] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [followError, setFollowError] = useState("");
+  const [followNote, setFollowNote] = useState("");
+  const [followStatus, setFollowStatus] = useState("");
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectNote, setRejectNote] = useState("");
+  const [rejectError, setRejectError] = useState("");
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const followLock = useRef(createSubmitLock());
+  const toast = useToast();
 
   const load = useCallback(async () => {
     const response = await p4(`hq/applications/${id}`);
@@ -349,13 +370,54 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
     void load();
   }, [load]);
 
-  async function send(path: string, method: string, body: unknown) {
+  async function send(path: string, method: string, body: unknown): Promise<boolean> {
     const response = await p4(path, { method, body });
     if (!response.ok) {
       setError(messageOf(response.body, "İşlem kaydedilemedi."));
-      return;
+      return false;
     }
     await load();
+    setHistoryVersion((value) => value + 1);
+    return true;
+  }
+
+  function fieldError(body: unknown, field: string): string {
+    const errors = body && typeof body === "object" ? (body as { errors?: Record<string, unknown> }).errors : undefined;
+    const list = errors?.[field];
+    return Array.isArray(list) && typeof list[0] === "string" ? list[0] : "";
+  }
+
+  async function saveFollowUp(status: string, note: string, kind: "follow" | "reject"): Promise<boolean> {
+    if (!followLock.current.acquire()) return false;
+    const setLocalError = kind === "reject" ? setRejectError : setFollowError;
+    setLocalError("");
+    if (NEGATIVE_FOLLOW_UPS.includes(status) && note.trim() === "") {
+      setLocalError("Olumsuz kapanış (Kara Liste, Çöp Kutusu, Reddedildi) için açıklama zorunludur.");
+      followLock.current.release();
+      return false;
+    }
+    setFollowBusy(true);
+    try {
+      const response = await p4("hq/applications/" + id + "/follow-up", { method: "PUT", body: { follow_up_status: status, note: note.trim() || null } });
+      if (!response.ok) {
+        setLocalError(fieldError(response.body, "note") || messageOf(response.body, "İşlem kaydedilemedi."));
+        return false;
+      }
+      // The save response already carries the refreshed detail and history.
+      const fresh = recordOf(response.body);
+      if (fresh && Object.keys(fresh).length > 0) setRow(fresh);
+      else await load();
+      setHistoryVersion((value) => value + 1);
+      setError("");
+      toast(kind === "reject" ? "Başvuru reddedildi." : "Takip durumu kaydedildi.");
+      return true;
+    } catch {
+      setLocalError("İşlem kaydedilemedi.");
+      return false;
+    } finally {
+      setFollowBusy(false);
+      followLock.current.release();
+    }
   }
 
   if (!row && !error) return <Skeleton />;
@@ -370,6 +432,22 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
       <div className="p4-actions">
         <Link className="glass-btn-lite" href={withLang(deskPath("basvurular"), lang)}>Listeye dön</Link>
         {canWrite ? <button className="glass-btn-lite" type="button" onClick={() => setEditing((value) => !value)}>Bilgileri Düzenle</button> : null}
+        {canWrite && textOf(row, "follow_up_status") !== "reddedildi" ? (
+          <button
+            className="glass-btn"
+            type="button"
+            data-reject-application=""
+            disabled={followBusy}
+            onClick={() => {
+              setRejectNote("");
+              setRejectError("");
+              setRejectOpen(true);
+            }}
+          >
+            Reddet
+          </button>
+        ) : null}
+        {textOf(row, "follow_up_status") === "reddedildi" ? <span className="glass-pill">Reddedildi</span> : null}
       </div>
       {error ? <ErrorNote message={error} onRetry={() => void load()} /> : null}
       {options.error ? (
@@ -391,15 +469,32 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
       <StepList canWrite={canWrite} nextKey={bar.nextKey} steps={steps} onComplete={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/complete`, "POST", { note: null })} onPending={(stepId) => void send(`hq/applications/${id}/steps/${stepId}/pending`, "POST", { note: null })} />
       {canWrite ? (
         <div className="glass-fields">
-          <form onSubmit={(event) => {
-            event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            void send(`hq/applications/${id}/follow-up`, "PUT", { follow_up_status: form.get("follow_up_status"), note: form.get("note") || null });
-          }}>
+          <form
+            aria-busy={followBusy}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const status = followStatus || textOf(row, "follow_up_status") || "basvuru_formu";
+              void saveFollowUp(status, followNote, "follow").then((ok) => {
+                if (ok) setFollowNote("");
+              });
+            }}
+          >
             <h3>Takip Durumu</h3>
-            <select name="follow_up_status" defaultValue={textOf(row, "follow_up_status")}>{FOLLOW_UPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-            <input name="note" placeholder="Açıklama" />
-            <button className="glass-btn-lite" type="submit">Kaydet</button>
+            <select
+              name="follow_up_status"
+              value={followStatus || textOf(row, "follow_up_status")}
+              onChange={(event) => setFollowStatus(event.target.value)}
+            >
+              {FOLLOW_UPS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+            <input
+              name="note"
+              placeholder={NEGATIVE_FOLLOW_UPS.includes(followStatus || textOf(row, "follow_up_status")) ? "Açıklama (zorunlu)" : "Açıklama"}
+              value={followNote}
+              onChange={(event) => setFollowNote(event.target.value)}
+            />
+            <button className="glass-btn-lite" type="submit" disabled={followBusy} aria-busy={followBusy}>{followBusy ? "Kaydediliyor…" : "Kaydet"}</button>
+            {followError ? <p className="glass-notice" data-tone="error" role="alert">{followError}</p> : null}
           </form>
           <form onSubmit={(event) => { event.preventDefault(); const note = new FormData(event.currentTarget).get("note"); void send(`hq/applications/${id}/notes`, "POST", { note }); }}>
             <h3>Not</h3>
@@ -462,12 +557,49 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
           }}
         />
       ) : null}
+      <P4Sheet
+        open={rejectOpen}
+        title="Franchise başvurusunu reddet"
+        onClose={() => {
+          if (!followBusy) setRejectOpen(false);
+        }}
+      >
+        <div className="glass-fields">
+          <p>
+            <strong>{textOf(row, "applicant_name")}</strong> başvurusu <strong>Reddedildi</strong> durumuna alınacak.
+          </p>
+          <label>
+            Ret gerekçesi (zorunlu)
+            <textarea rows={3} maxLength={4000} value={rejectNote} onChange={(event) => setRejectNote(event.target.value)} />
+          </label>
+          {rejectError ? <p className="glass-notice" data-tone="error" role="alert">{rejectError}</p> : null}
+          <div className="p4-actions">
+            <button
+              className="glass-btn"
+              type="button"
+              disabled={followBusy}
+              aria-busy={followBusy}
+              onClick={() => {
+                void saveFollowUp("reddedildi", rejectNote, "reject").then((ok) => {
+                  if (ok) {
+                    setRejectOpen(false);
+                    setFollowStatus("");
+                  }
+                });
+              }}
+            >
+              {followBusy ? "Kaydediliyor…" : "Reddet"}
+            </button>
+            <button className="glass-btn-lite" type="button" disabled={followBusy} onClick={() => setRejectOpen(false)}>Vazgeç</button>
+          </div>
+        </div>
+      </P4Sheet>
       <h3>Olay geçmişi</h3>
       {events.length === 0 ? <EmptyState message="Olay yok." /> : (
         <div className="ux-table-wrap">
           <table className="ux-table">
             <thead><tr><th>Durum</th><th>İşlemi yapan</th><th>Açıklama</th><th>Tarih</th></tr></thead>
-            <tbody>
+            <tbody key={historyVersion}>
               {events.map((event) => (
                 <tr key={textOf(event, "id")}>
                   <td data-label="Durum">{eventSentence(event, people)}</td>

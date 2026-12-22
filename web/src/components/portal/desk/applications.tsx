@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ErrorNote } from "@/components/portal/common/ErrorNote";
 import { ExportButton } from "@/components/portal/common/ExportButton";
 import { ApplicantsScreen } from "@/components/portal/desk/p4/ApplicantsScreen";
+import { P4Sheet } from "@/components/portal/desk/p4/P4Sheet";
+import { createSubmitLock } from "@/lib/application-phone";
+import { consultantStatusLabel } from "@/lib/consultant-status";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { useToast } from "@/components/portal/shell";
 import { BASVURULAR_CONSULTANT_TAB } from "@/lib/desk-registry";
@@ -28,12 +31,40 @@ type ConsultantRow = {
   first_name: string;
   last_name: string;
   email: string;
+  phone?: string | null;
+  city?: string | null;
+  district?: string | null;
+  notes?: string | null;
+  nationwide?: boolean;
   office_name: string | null;
   position: number;
   status: string;
   ip?: string | null;
   read_at?: string | null;
+  created_at?: string | null;
 };
+
+async function sendJson(url: string, payload: unknown, method = "POST"): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }> {
+  const response = await fetch(url, {
+    method,
+    credentials: "include",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  return { ok: response.ok, status: response.status, body };
+}
+
+function errorText(body: Record<string, unknown>, fallback: string): string {
+  if (typeof body.message === "string" && body.message) return body.message;
+  const errors = body.errors;
+  if (errors && typeof errors === "object") {
+    for (const value of Object.values(errors as Record<string, unknown>)) {
+      if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+    }
+  }
+  return fallback;
+}
 
 type PackageOption = { code: string; name: string };
 
@@ -86,7 +117,22 @@ export function BasvurularScreen({
 function ConsultantApplications({ canWrite }: { canWrite: boolean }) {
   const [consultants, setConsultants] = useState<ConsultantRow[] | null>(null);
   const [consultantError, setConsultantError] = useState("");
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [detailId, setDetailId] = useState<number | null>(null);
+  const [rejecting, setRejecting] = useState<ConsultantRow | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectError, setRejectError] = useState("");
+  const locks = useRef(new Map<number, ReturnType<typeof createSubmitLock>>());
   const toast = useToast();
+
+  function lockFor(id: number) {
+    let lock = locks.current.get(id);
+    if (!lock) {
+      lock = createSubmitLock();
+      locks.current.set(id, lock);
+    }
+    return lock;
+  }
 
   const loadConsultants = useCallback(() => {
     const url = canWrite ? "/api/v1/portal/p4/hq/consultant-applications?per_page=100" : "/api/v1/portal/consultant-applications";
@@ -108,6 +154,80 @@ function ConsultantApplications({ canWrite }: { canWrite: boolean }) {
     loadConsultants();
   }, [loadConsultants]);
 
+  function patchRow(id: number, patch: Partial<ConsultantRow>) {
+    setConsultants((rows) => (rows ? rows.map((row) => (row.id === id ? { ...row, ...patch } : row)) : rows));
+  }
+
+  async function toggleRead(row: ConsultantRow) {
+    const lock = lockFor(row.id);
+    if (!lock.acquire()) return;
+    const read = !row.read_at;
+    setBusyId(row.id);
+    try {
+      const result = await sendJson("/api/v1/portal/p4/hq/consultant-applications/" + row.id + "/" + (read ? "read" : "unread"), {});
+      if (!result.ok) {
+        toast(errorText(result.body, "İşlem kaydedilemedi."));
+        return;
+      }
+      const data = result.body.data && typeof result.body.data === "object" ? (result.body.data as Partial<ConsultantRow>) : null;
+      patchRow(row.id, { read_at: data && "read_at" in data ? data.read_at ?? null : read ? new Date().toISOString() : null });
+      toast(read ? "Başvuru okundu olarak işaretlendi." : "Başvuru okunmadı olarak işaretlendi.");
+    } catch {
+      toast("İşlem kaydedilemedi.");
+    } finally {
+      setBusyId(null);
+      lock.release();
+    }
+  }
+
+  async function accept(row: ConsultantRow) {
+    const lock = lockFor(row.id);
+    if (!lock.acquire()) return;
+    setBusyId(row.id);
+    try {
+      const result = await sendJson("/api/v1/portal/consultant-applications/" + row.id + "/accept", {});
+      if (!result.ok) {
+        toast(errorText(result.body, "Başvuru kabul edilemedi."));
+        return;
+      }
+      patchRow(row.id, { status: "accepted", read_at: row.read_at ?? new Date().toISOString() });
+      toast(typeof result.body.message === "string" && result.body.message ? result.body.message : "Başvuru kabul edildi.");
+    } catch {
+      toast("Başvuru kabul edilemedi.");
+    } finally {
+      setBusyId(null);
+      lock.release();
+    }
+  }
+
+  async function reject() {
+    const row = rejecting;
+    if (!row) return;
+    const lock = lockFor(row.id);
+    if (!lock.acquire()) return;
+    setBusyId(row.id);
+    setRejectError("");
+    try {
+      const result = await sendJson("/api/v1/portal/p4/hq/consultant-applications/" + row.id + "/reject", { reason: rejectReason.trim() || null });
+      if (!result.ok) {
+        setRejectError(errorText(result.body, "Başvuru reddedilemedi."));
+        return;
+      }
+      patchRow(row.id, { status: "rejected", read_at: row.read_at ?? new Date().toISOString() });
+      setRejecting(null);
+      setRejectReason("");
+      toast("Başvuru reddedildi.");
+    } catch {
+      setRejectError("Başvuru reddedilemedi.");
+    } finally {
+      setBusyId(null);
+      lock.release();
+    }
+  }
+
+  const detail = detailId === null ? null : (consultants ?? []).find((row) => row.id === detailId) ?? null;
+  const rejectBusy = rejecting !== null && busyId === rejecting.id;
+
   return (
       <section className="glass-card" id="danisman" data-screen="desk-consultants">
         <h2>Danışman başvuruları</h2>
@@ -115,42 +235,104 @@ function ConsultantApplications({ canWrite }: { canWrite: boolean }) {
         {canWrite && consultants && consultants.length > 0 ? <ExportButton report="danisman-basvurulari" href="/api/v1/portal/p4/hq/consultant-applications/export" /> : null}
         {consultantError ? <ErrorNote message={consultantError} onRetry={loadConsultants} /> : null}
         {consultants === null ? <Skeleton /> : consultants.length === 0 ? <EmptyState /> : null}
-        {(consultants ?? []).map((row) => (
-          <div key={row.id} className="glass-item">
+        {(consultants ?? []).map((row) => {
+          const busy = busyId === row.id;
+          return (
+          <div key={row.id} className="glass-item" data-consultant-id={row.id}>
             <p>
               <strong>{row.first_name} {row.last_name}</strong>
               <span className="glass-muted"> · {row.office_name} · {positionLabel(row.position)}</span>
             </p>
-            <span className="glass-pill">{row.status}</span>
-            {canWrite ? <span className="glass-pill">{row.read_at ? "Okundu" : "Okunmadı"}</span> : null}
+            {row.email ? <p className="glass-muted" data-consultant-email="">{row.email}{row.phone ? " · " + row.phone : ""}</p> : null}
+            <span className="glass-pill" data-consultant-status={row.status}>{consultantStatusLabel(row.status)}</span>
+            {canWrite ? <span className="glass-pill" data-consultant-read={row.read_at ? "1" : "0"}>{row.read_at ? "Okundu" : "Okunmadı"}</span> : null}
             {canWrite ? <span className="glass-muted">IP {row.ip || "—"}</span> : null}
+            <button className="glass-btn-lite" type="button" onClick={() => setDetailId(row.id)}>
+              Detay
+            </button>
             {canWrite ? (
               <button
                 className="glass-btn-lite"
                 type="button"
-                onClick={() => {
-                  const action = row.read_at ? "unread" : "read";
-                  portalSend(`/api/v1/portal/p4/hq/consultant-applications/${row.id}/${action}`, {}).then(() => loadConsultants());
-                }}
+                disabled={busy}
+                aria-busy={busy}
+                onClick={() => void toggleRead(row)}
               >
-                {row.read_at ? "Okunmadı yap" : "Okundu işaretle"}
+                {busy ? "Kaydediliyor…" : row.read_at ? "Okunmadı yap" : "Okundu işaretle"}
               </button>
             ) : null}
             {canWrite && row.status === "new" ? (
               <button
                 className="glass-btn-lite"
                 type="button"
-                onClick={() =>
-                  portalSend(`/api/v1/portal/consultant-applications/${row.id}/accept`, {}).then((body) =>
-                    toast(body.message || "Başvuru kabul edildi."),
-                  )
-                }
+                disabled={busy}
+                onClick={() => void accept(row)}
               >
                 Kabul et
               </button>
             ) : null}
+            {canWrite && row.status === "new" ? (
+              <button
+                className="glass-btn-lite"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setRejectError("");
+                  setRejectReason("");
+                  setRejecting(row);
+                }}
+              >
+                Reddet
+              </button>
+            ) : null}
           </div>
-        ))}
+          );
+        })}
+        <P4Sheet open={detail !== null} title="Danışman başvurusu detayı" onClose={() => setDetailId(null)}>
+          {detail ? (
+            <dl className="glass-fields" data-consultant-detail="">
+              <dt>Ad Soyad</dt><dd>{detail.first_name} {detail.last_name}</dd>
+              <dt>E-posta</dt><dd>{detail.email || "—"}</dd>
+              <dt>Telefon</dt><dd>{detail.phone || "—"}</dd>
+              <dt>İl / İlçe</dt><dd>{detail.city || "—"}{detail.district ? " / " + detail.district : ""}</dd>
+              <dt>Ofis</dt><dd>{detail.office_name || (detail.nationwide ? "Türkiye geneli" : "—")}</dd>
+              <dt>Pozisyon</dt><dd>{positionLabel(detail.position)}</dd>
+              <dt>Durum</dt><dd>{consultantStatusLabel(detail.status)}</dd>
+              <dt>Okunma</dt><dd>{detail.read_at ? "Okundu" : "Okunmadı"}</dd>
+              <dt>Başvuru tarihi</dt><dd>{detail.created_at ? new Date(detail.created_at).toLocaleString("tr-TR") : "—"}</dd>
+              <dt>Not</dt><dd>{detail.notes || "—"}</dd>
+              {canWrite ? <><dt>IP</dt><dd>{detail.ip || "—"}</dd></> : null}
+            </dl>
+          ) : null}
+        </P4Sheet>
+        <P4Sheet
+          open={rejecting !== null}
+          title="Danışman başvurusunu reddet"
+          onClose={() => {
+            if (!rejectBusy) setRejecting(null);
+          }}
+        >
+          {rejecting ? (
+            <div className="glass-fields">
+              <p>
+                <strong>{rejecting.first_name} {rejecting.last_name}</strong> ({rejecting.email}) başvurusu reddedilecek.
+              </p>
+              <label>
+                Ret gerekçesi (isteğe bağlı)
+                <textarea rows={3} maxLength={2000} value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} />
+              </label>
+              {rejectError ? <p className="glass-notice" data-tone="error" role="alert">{rejectError}</p> : null}
+              <div className="p4-actions">
+                <button className="glass-btn" type="button" disabled={rejectBusy} aria-busy={rejectBusy} onClick={() => void reject()}>
+                  {rejectBusy ? "Kaydediliyor…" : "Reddet"}
+                </button>
+                <button className="glass-btn-lite" type="button" disabled={rejectBusy} onClick={() => setRejecting(null)}>
+                  Vazgeç
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </P4Sheet>
       </section>
   );
 }

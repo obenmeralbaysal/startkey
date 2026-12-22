@@ -37,7 +37,7 @@ class FranchiseApplicationRequest extends FormRequest
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email:rfc', 'max:190'],
-            'phone' => ['required', 'string', 'max:40'],
+            'phone' => ['required', 'string', 'max:40', \App\Support\ApplicationPhone::rule()],
             'city_id' => ['required', 'integer'],
             'county_id' => ['required', 'integer'],
             'notes' => ['nullable', 'string', 'max:5000'],

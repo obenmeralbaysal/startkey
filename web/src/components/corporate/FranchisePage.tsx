@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { ApplicationConsent, consentRequiredMessage } from "@/components/corporate/ApplicationConsent";
 import { ApplicationError, ApplicationReceived } from "@/components/corporate/ApplicationReceived";
 import { applicationErrorMessage } from "@/components/corporate/consultant-form";
 import { Breadcrumb } from "@/components/corporate/Breadcrumb";
@@ -9,6 +10,7 @@ import { CaptchaNotice } from "@/components/forms/CaptchaNotice";
 import { publicFormStatus } from "@/content/public-form-status";
 import type { CorporatePayload } from "@/lib/corporate";
 import { executeRecaptchaV3Action } from "@/lib/recaptcha-v3";
+import { APPLICATION_PHONE_MESSAGE, createSubmitLock, isValidApplicationEmail, isValidApplicationPhone } from "@/lib/application-phone";
 import type { Locale } from "@/lib/locales";
 
 type FranchiseData = Extract<CorporatePayload, { kind: "franchise" }>;
@@ -71,9 +73,17 @@ function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }
   const [status, setStatus] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [captchaError, setCaptchaError] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [ready, setReady] = useState(false);
+  const lock = useRef(createSubmitLock());
+
+  useEffect(() => {
+    setReady(true);
+  }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!lock.current.acquire()) return;
     const formData = new FormData(event.currentTarget);
 
     let captchaToken: string | null = null;
@@ -81,6 +91,7 @@ function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }
       captchaToken = await executeRecaptchaV3Action("franchise");
     } catch {
       setCaptchaError(data.captchaError);
+      lock.current.release();
       return;
     }
     setCaptchaError("");
@@ -92,9 +103,21 @@ function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }
         nextErrors[field] = message;
       }
     }
+    const email = String(formData.get("Email") ?? "").trim();
+    if (!nextErrors.Email && email && !isValidApplicationEmail(email)) {
+      nextErrors.Email = "Geçerli bir e-posta adresi girin.";
+    }
+    const phone = String(formData.get("Phone") ?? "").trim();
+    if (!nextErrors.Phone && phone && !isValidApplicationPhone(phone)) {
+      nextErrors.Phone = APPLICATION_PHONE_MESSAGE;
+    }
+    if (!consent) {
+      nextErrors.Consent = consentRequiredMessage(locale);
+    }
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
       setStatus(messages.invalid);
+      lock.current.release();
       return;
     }
 
@@ -131,6 +154,7 @@ function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }
       setStatus(messages.failed);
     } finally {
       setSubmitting(false);
+      lock.current.release();
     }
   }
 
@@ -141,7 +165,7 @@ function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }
   return (
     <>
       {status ? <ApplicationError message={status} /> : null}
-    <form method="post" id="form" className="block sk-filter-form" action={data.urlPath} onSubmit={handleSubmit}>
+    <form method="post" id="form" className="block sk-filter-form" action={data.urlPath} noValidate aria-busy={submitting} onSubmit={handleSubmit}>
       <div className="sk-form-row flex flex-wrap">
         <div className="w-full md:w-1/3 mb-[calc(15px*var(--sk-scale,1))]">
           <input
@@ -249,6 +273,15 @@ function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }
             {fieldErrors.Notes}
           </span>
         </div>
+        <ApplicationConsent
+          locale={locale}
+          checked={consent}
+          onChange={(value) => {
+            setConsent(value);
+            if (value) setFieldErrors((current) => { const next = { ...current }; delete next.Consent; return next; });
+          }}
+          error={fieldErrors.Consent}
+        />
         {captchaError ? (
           <span id="captchaError" className="text text-brand">
             {captchaError}
@@ -258,9 +291,8 @@ function FranchiseForm({ data, locale }: { data: FranchiseData; locale: Locale }
         <div className="w-full">
           <div className="mb-[calc(15px*var(--sk-scale,1))]">
             <div className="send-btn text-center">
-              <button type="submit" className="relative z-[1] inline-block overflow-hidden whitespace-nowrap border border-transparent bg-brand text-center text-white rounded-[calc(5px*var(--sk-scale,1))] px-[calc(35px*var(--sk-scale,1))] py-[calc(14px*var(--sk-scale,1))] leading-[calc(26px*var(--sk-scale,1))] font-normal transition-all duration-[700ms] before:absolute before:top-0 before:left-0 before:z-[-1] before:h-0 before:w-1/2 before:bg-navy before:invisible before:opacity-0 before:transition-all before:duration-[400ms] after:absolute after:right-0 after:bottom-0 after:z-[-1] after:h-0 after:w-1/2 after:bg-navy after:invisible after:opacity-0 after:transition-all after:duration-[400ms] hover:text-white hover:before:visible hover:before:h-full hover:before:w-full hover:before:opacity-100 hover:after:visible hover:after:h-full hover:after:w-full hover:after:opacity-100 uppercase" disabled={submitting}>
-                {data.submitLabel}
-              </button>
+              <button type="submit" className="relative z-[1] inline-block overflow-hidden whitespace-nowrap border border-transparent bg-brand text-center text-white rounded-[calc(5px*var(--sk-scale,1))] px-[calc(35px*var(--sk-scale,1))] py-[calc(14px*var(--sk-scale,1))] leading-[calc(26px*var(--sk-scale,1))] font-normal transition-all duration-[700ms] before:absolute before:top-0 before:left-0 before:z-[-1] before:h-0 before:w-1/2 before:bg-navy before:invisible before:opacity-0 before:transition-all before:duration-[400ms] after:absolute after:right-0 after:bottom-0 after:z-[-1] after:h-0 after:w-1/2 after:bg-navy after:invisible after:opacity-0 after:transition-all after:duration-[400ms] hover:text-white hover:before:visible hover:before:h-full hover:before:w-full hover:before:opacity-100 hover:after:visible hover:after:h-full hover:after:w-full hover:after:opacity-100 uppercase" disabled={!ready || submitting} aria-busy={submitting}>
+                {submitting ? "Gönderiliyor…" : data.submitLabel}</button>
             </div>
           </div>
         </div>

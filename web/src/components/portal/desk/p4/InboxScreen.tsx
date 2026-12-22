@@ -17,10 +17,12 @@ import { useNarrowDesk } from "./viewport";
 
 type Filters = InboxFilters & { tab: string };
 
+const INBOX_ALIASES = { search: ["q"] };
+
 const DEFAULTS: Filters = { tab: "contact", read: "", date_from: "", date_to: "", search: "" };
 
 export function InboxScreen() {
-  const filters = usePersistentFilters("p4-gelen-kutusu", DEFAULTS);
+  const filters = usePersistentFilters("p4-gelen-kutusu", DEFAULTS, { aliases: INBOX_ALIASES });
   return (
     <section className="glass-card p4-screen" data-screen="desk-inbox">
       <h2>Gelen Kutusu</h2>

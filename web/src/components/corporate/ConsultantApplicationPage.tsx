@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { ApplicationConsent, consentRequiredMessage } from "@/components/corporate/ApplicationConsent";
 import { ApplicationError, ApplicationReceived } from "@/components/corporate/ApplicationReceived";
 import {
   type ConsultantField,
@@ -19,6 +20,7 @@ import { bindIntlPhones, destroyIntlPhone, readPhoneNumber } from "@/components/
 import { publicFormStatus } from "@/content/public-form-status";
 import type { CorporatePayload } from "@/lib/corporate";
 import { executeRecaptchaV3Action } from "@/lib/recaptcha-v3";
+import { createSubmitLock } from "@/lib/application-phone";
 import type { Locale } from "@/lib/locales";
 
 type ConsultantData = Extract<CorporatePayload, { kind: "consultant-application" }>;
@@ -87,6 +89,13 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
   const [status, setStatus] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [captchaError, setCaptchaError] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [ready, setReady] = useState(false);
+  const lock = useRef(createSubmitLock());
+
+  useEffect(() => {
+    setReady(true);
+  }, []);
 
   useEffect(() => {
     fetch(`/api/v1/lookups/cities?locale=${locale}`)
@@ -120,12 +129,17 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!lock.current.acquire()) return;
     const phone = readPhoneNumber(phoneRef.current) || values.Phone;
     const nextValues = { ...values, Phone: phone };
     const nextErrors = consultantFieldErrors(nextValues, data.required);
+    if (!consent) {
+      nextErrors.Consent = consentRequiredMessage(locale);
+    }
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
       setStatus(messages.invalid);
+      lock.current.release();
       return;
     }
     let captchaToken: string | null = null;
@@ -133,6 +147,7 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
       captchaToken = await executeRecaptchaV3Action("consultant");
     } catch {
       setCaptchaError(data.captchaError);
+      lock.current.release();
       return;
     }
     setCaptchaError("");
@@ -160,6 +175,7 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
       setStatus(messages.failed);
     } finally {
       setSubmitting(false);
+      lock.current.release();
     }
   }
 
@@ -168,7 +184,7 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
   }
 
   return (
-    <form className="block sk-filter-form" id="form" data-consultant-form="" noValidate onSubmit={handleSubmit}>
+    <form className="block sk-filter-form" id="form" data-consultant-form="" noValidate aria-busy={submitting} onSubmit={handleSubmit}>
       {status ? <ApplicationError message={status} /> : null}
       <div className="flex flex-wrap mx-[calc(-12px*var(--sk-scale,1))] [&>div]:box-border [&>div]:px-[calc(12px*var(--sk-scale,1))]">
         <Field id="FirstName" name="FirstName" placeholder={data.placeholders.FirstName} error={fieldErrors.FirstName} required={data.required.FirstName} value={values.FirstName} onChange={(value) => setField("FirstName", value)} />
@@ -220,13 +236,22 @@ function ConsultantForm({ data, locale }: { data: ConsultantData; locale: Locale
           <textarea id="Notes" name="Notes" rows={3} placeholder={data.placeholders.Notes} value={values.Notes} onChange={(event) => setField("Notes", event.target.value)} />
         </div>
       </div>
+        <ApplicationConsent
+        locale={locale}
+        checked={consent}
+        onChange={(value) => {
+          setConsent(value);
+          if (value) setFieldErrors((current) => { const next = { ...current }; delete next.Consent; return next; });
+        }}
+        error={fieldErrors.Consent}
+      />
       {captchaError ? (
         <span id="captchaError" className="text text-brand">
           {captchaError}
         </span>
       ) : null}
       <CaptchaNotice locale={locale} />
-      <button className="relative z-[1] inline-block overflow-hidden whitespace-nowrap border border-transparent bg-brand uppercase text-center text-white rounded-[calc(5px*var(--sk-scale,1))] px-[calc(35px*var(--sk-scale,1))] py-[calc(14px*var(--sk-scale,1))] leading-[calc(26px*var(--sk-scale,1))] font-normal transition-all duration-[700ms] before:absolute before:top-0 before:left-0 before:z-[-1] before:h-0 before:w-1/2 before:bg-navy before:invisible before:opacity-0 before:transition-all before:duration-[400ms] after:absolute after:right-0 after:bottom-0 after:z-[-1] after:h-0 after:w-1/2 after:bg-navy after:invisible after:opacity-0 after:transition-all after:duration-[400ms] hover:text-white hover:before:visible hover:before:h-full hover:before:w-full hover:before:opacity-100 hover:after:visible hover:after:h-full hover:after:w-full hover:after:opacity-100" type="submit" disabled={submitting}>{data.submitLabel}</button>
+      <button className="relative z-[1] inline-block overflow-hidden whitespace-nowrap border border-transparent bg-brand uppercase text-center text-white rounded-[calc(5px*var(--sk-scale,1))] px-[calc(35px*var(--sk-scale,1))] py-[calc(14px*var(--sk-scale,1))] leading-[calc(26px*var(--sk-scale,1))] font-normal transition-all duration-[700ms] before:absolute before:top-0 before:left-0 before:z-[-1] before:h-0 before:w-1/2 before:bg-navy before:invisible before:opacity-0 before:transition-all before:duration-[400ms] after:absolute after:right-0 after:bottom-0 after:z-[-1] after:h-0 after:w-1/2 after:bg-navy after:invisible after:opacity-0 after:transition-all after:duration-[400ms] hover:text-white hover:before:visible hover:before:h-full hover:before:w-full hover:before:opacity-100 hover:after:visible hover:after:h-full hover:after:w-full hover:after:opacity-100" type="submit" disabled={!ready || submitting} aria-busy={submitting}>{submitting ? "Gönderiliyor…" : data.submitLabel}</button>
     </form>
   );
 }
