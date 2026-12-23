@@ -15,7 +15,7 @@ import {
 } from "@/components/portal/office/access";
 import { EmptyState, OfficeProvider } from "@/components/portal/office/ui";
 import { OfficeWork } from "@/components/portal/office/work";
-import { AppShell, Icon, initials, ToastProvider, useToast, type IconName, type ShellLink } from "@/components/portal/shell";
+import { AppShell, Icon, initials, ToastProvider, useToast, isValidationNotice, type IconName, type ShellLink } from "@/components/portal/shell";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import type { Locale } from "@/lib/locales";
 import {
@@ -68,7 +68,7 @@ function OfficeScreen({ parts, lang, tab }: { parts: string[]; lang: Locale; tab
   const [userName, setUserName] = useState({ first: "", last: "", title: "" });
   const [userId, setUserId] = useState(0);
   const toast = useToast();
-  const notice = useCallback((value: string) => toast(value), [toast]);
+  const notice = useCallback((value: string, tone?: "info" | "error") => toast(value, tone ?? (isValidationNotice(value) ? "error" : undefined)), [toast]);
   const noticeRef = useRef(notice);
   noticeRef.current = notice;
 

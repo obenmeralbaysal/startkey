@@ -204,7 +204,7 @@ export function PortfolioList() {
           </button>
         ))}
       </div>
-      {toolsOpen ? <ReosPortfoliosApp mount="office" apiBase="/api/v1/portal/office/portfolios/reos" embedded /> : (
+      {toolsOpen ? <ReosPortfoliosApp mount="office" apiBase="/api/v1/portal/office/portfolios/reos" embedded onlyOwn={scope === "mine"} /> : (
       <>
       <div className="ux-port-filters">
         <label className="ux-field">

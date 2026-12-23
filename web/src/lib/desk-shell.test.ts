@@ -77,7 +77,10 @@ test("franchise staff sees Marka Talepleri in the HQ menu and no other admin-onl
   const raporlar = sections.indexOf("Raporlar");
   assert.equal(raporlar, -1);
   assert.equal(sections.at(-1), "Ofis");
-  assert.equal(sections.at(-2), "İçerik");
+  // #3171: franchise_staff cannot read content, so İçerik and Başvurular are hidden.
+  assert.equal(sections.includes("İçerik"), false);
+  assert.equal(sections.includes("Başvurular"), false);
+  assert.equal(sections.at(-2), "Kulüpler");
   assert.ok(sections.indexOf("Marka Talepleri") < sections.indexOf("Eğitim/Seminer"));
 
   const withoutRole = hqDeskLinks({ lang: "tr", canSeeHq: false, contentLabel: "İçerik", current: "panel" }).map((link) => link.label);

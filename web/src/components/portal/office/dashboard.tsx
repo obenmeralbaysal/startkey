@@ -92,14 +92,17 @@ export function OfficeDashboard() {
   const { office, firstName, jobTitle, locale } = useOffice();
   const role = roleOf(office);
   const copy = PORTAL_UX_COPY[locale];
-  const officeStats = useOfficeData("dashboard/stats");
-  const personalStats = useOfficeData(officeStats.denied ? "dashboard/agent-stats" : null);
-  const stats = officeStats.denied ? personalStats : officeStats;
+  // #3184: consultants never call the office-wide stats endpoint (403).
+  const consultant = role === "agent";
+  const officeStats = useOfficeData(consultant ? null : "dashboard/stats");
+  const personalStats = useOfficeData(consultant || officeStats.denied ? "dashboard/agent-stats" : null);
+  const stats = consultant || officeStats.denied ? personalStats : officeStats;
+  const statsDenied = consultant || officeStats.denied;
   const listCounts = useOfficeRaw(portfolioListPath("all"));
   const meta = dashboardMeta(officeStats.data);
-  const pendingAllowed = showPendingCard(meta, role, officeStats.denied);
+  const pendingAllowed = showPendingCard(meta, role, statsDenied);
   const pending = useOfficeData(pendingAllowed ? "dashboard/pending-approvals" : null);
-  const pendingClosed = officeStats.denied || pending.denied;
+  const pendingClosed = statsDenied || pending.denied;
   const showPending = pendingAllowed && !pending.denied;
   const appointments = useOfficeData("appointments");
   const figures = figuresWithListCounts(
@@ -108,7 +111,7 @@ export function OfficeDashboard() {
   );
   const loading = stats.data === undefined;
   const personalDenied = personalStats.denied || personalStats.data == null;
-  const kpisHidden = hideDashboardKpis(officeStats.denied, personalDenied, personalStats.settled);
+  const kpisHidden = hideDashboardKpis(statsDenied, personalDenied, personalStats.settled);
   const showMatches = figures.matches != null;
   const showClosingsCard = figures.closings != null;
   const today = appointmentLines(appointments.data, new Date(), locale);

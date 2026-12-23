@@ -128,7 +128,7 @@ function TrainingList({
       <Notice message={banner.message} error={banner.error} />
       {list.loading ? <p>Yükleniyor…</p> : null}
       {list.error ? <ErrorNote message={list.error} onRetry={list.reload} /> : null}
-      {!list.loading && !list.error && list.rows.length === 0 ? <EmptyState message="Kayıt yok." hint="Filtreyi temizleyin veya yeni kayıt ekleyin." /> : null}
+      {!list.loading && !list.error && list.rows.length === 0 ? <EmptyState message="Kayıt yok." hint={canWrite ? "Filtreyi temizleyin veya yeni kayıt ekleyin." : "Filtreyi temizleyin."} /> : null}
       {list.rows.length > 0 ? (
         <div className="ux-table-wrap">
           <table className="ux-table">

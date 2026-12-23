@@ -40,6 +40,18 @@ const CONTACT_FORM_CSS = `
     }
 `;
 
+const LEGACY_CONTACT_REQUIRED: Record<string, string> = {
+  "İş e-postası Gereklidir.": "E-posta adresi zorunludur.",
+  "Yorumlar Gereklidir.": "Mesaj zorunludur.",
+  "Adı Gereklidir.": "Ad zorunludur.",
+  "Soyadı Gereklidir.": "Soyad zorunludur.",
+};
+
+/** #3186: replace legacy template validation texts with current Turkish wording. */
+function contactRequiredMessage(_field: string, message: string): string {
+  return LEGACY_CONTACT_REQUIRED[message.trim()] ?? message;
+}
+
 export function ContactPage({ data, locale }: { data: ContactData; locale: Locale }) {
   return (
     <>
@@ -152,7 +164,7 @@ function ContactForm({ data, locale }: { data: ContactData; locale: Locale }) {
     for (const [field, message] of Object.entries(data.required)) {
       const value = String(formData.get(field) ?? "").trim();
       if (!value) {
-        nextErrors[field] = message;
+        nextErrors[field] = contactRequiredMessage(field, message);
       }
     }
     if (Object.keys(nextErrors).length > 0) {

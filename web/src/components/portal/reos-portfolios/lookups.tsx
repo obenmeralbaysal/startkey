@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { isRecord, officeCall, rows } from "@/components/portal/office/api";
+import { roleOf } from "@/components/portal/office/access";
+import { useOffice } from "@/components/portal/office/ui";
 
 import {
   CONSULTANT_SEARCH_MIN,
@@ -55,6 +57,7 @@ export function useHqOffices(enabled: boolean): Choice[] | null {
 }
 
 export function useConsultants(mount: "hq" | "office", officeId: number | null, selectedOffice: string): ConsultantLookup {
+  const office = useOffice();
   const [lookup, setLookup] = useState<ConsultantLookup>(LOADING);
   useEffect(() => {
     let cancelled = false;
@@ -64,7 +67,8 @@ export function useConsultants(mount: "hq" | "office", officeId: number | null, 
     };
     setLookup(LOADING);
     if (mount === "office") {
-      if (!officeId) {
+      // #3184: consultants cannot read the office team list (403); skip the request.
+      if (!officeId || roleOf(office.office) === "agent") {
         finish([]);
         return () => {
           cancelled = true;

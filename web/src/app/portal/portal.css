@@ -4761,3 +4761,59 @@ button.portfolio-choice {
   max-width: 100%;
   -webkit-overflow-scrolling: touch;
 }
+
+/* #3180 #3181: sheets render in document.body above main and the bottom tab bar. */
+.glass-backdrop {
+  z-index: 120;
+}
+
+@media (max-width: 900px) {
+  .glass-backdrop {
+    align-items: flex-end;
+    padding: 0 0 calc(84px + env(safe-area-inset-bottom));
+  }
+
+  /* #3167: mobile office drawer shows office selector, user/role and Çıkış. */
+  .glass-app-ux .glass-sidebar .glass-brand,
+  .glass-app-ux .glass-sidebar .glass-side-head,
+  .glass-app-ux .glass-sidebar .glass-side-foot {
+    display: grid;
+  }
+
+  .glass-app-ux .glass-sidebar .glass-brand {
+    display: flex;
+  }
+
+  .glass-app-ux .glass-sidebar .glass-side-head .glass-office,
+  .glass-app-ux .glass-sidebar .glass-side-head .glass-office select {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .glass-app-ux .glass-sidebar {
+    overflow-y: auto;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  /* #3185: desk top bar title stays readable on phones. */
+  .glass-topbar-title {
+    font-size: 15px;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.2;
+  }
+}
+
+/* #3182: clone button wraps inside listing cards. */
+.ux-listings .glass-muted:has(> button) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.ux-listings .glass-muted > button {
+  max-width: 100%;
+  white-space: normal;
+}

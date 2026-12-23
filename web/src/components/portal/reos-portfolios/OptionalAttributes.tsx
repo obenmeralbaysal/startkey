@@ -16,7 +16,7 @@ import {
 } from "./attribute-fields";
 import styles from "./reos-portfolios.module.css";
 
-export function OptionalAttributes({ id, portfolio, onSaved }: { id: string; portfolio: OfficeRecord | null; onSaved: () => void }) {
+export function OptionalAttributes({ id, portfolio, onSaved, canWrite = true }: { id: string; portfolio: OfficeRecord | null; onSaved: () => void; canWrite?: boolean }) {
   const { officeId, notice } = useOffice();
   const type = String(portfolio?.type ?? "sale");
   const categoryId = Number(portfolio?.category_id ?? 0);
@@ -33,7 +33,7 @@ export function OptionalAttributes({ id, portfolio, onSaved }: { id: string; por
     setValues((current) => prefillAttributeValues(definitionRows, portfolio.attributes, current));
   }, [portfolio, definitions.data]);
 
-  if (!portfolio) {
+  if (!portfolio || !canWrite) {
     return null;
   }
 

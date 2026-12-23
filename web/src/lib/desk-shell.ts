@@ -112,6 +112,8 @@ export function canReadDeskDemands(user: { canSeeHq: boolean; role: string }): b
 }
 
 const STAFF_READABLE_ADMIN_SECTIONS: ReadonlySet<string> = new Set(["talepler"]);
+/** #3171: franchise_staff gets 403 on applications; the menu item is hidden. */
+const STAFF_HIDDEN_SECTIONS: ReadonlySet<string> = new Set(["basvurular"]);
 
 export function hqDeskLinks(options: {
   lang: string;
@@ -123,11 +125,13 @@ export function hqDeskLinks(options: {
   portfolioPending?: number | null;
 }): DeskShellLink[] {
   const pending = options.portfolioPending ?? 0;
+  const staff = !options.canSeeHq && options.role === "franchise_staff";
   return [
     ...MENU.filter((item) =>
       options.canSeeHq
-      || !item.adminOnly
-      || (options.role === "franchise_staff" && STAFF_READABLE_ADMIN_SECTIONS.has(item.section)),
+      || (staff
+        ? STAFF_HIDDEN_SECTIONS.has(item.section) === false && (!item.adminOnly || STAFF_READABLE_ADMIN_SECTIONS.has(item.section))
+        : !item.adminOnly),
     ).map((item) => ({
       href: withLang(deskPath(item.section), options.lang),
       label: item.label,
@@ -135,12 +139,12 @@ export function hqDeskLinks(options: {
       current: options.current === item.section,
       ...(item.section === "portfoyler" && pending > 0 ? { badge: pending } : {}),
     })),
-    {
+    ...(staff ? [] : [{
       href: contentHref("pages", options.lang),
       label: options.contentLabel,
-      icon: "globe",
+      icon: "globe" as const,
       current: options.current === "icerik",
-    },
+    }]),
     {
       href: withLang("/portal/office", options.lang),
       label: "Ofis",
