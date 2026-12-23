@@ -102,6 +102,10 @@ final class PortalPath
         if ($path === 'admin/portal-limit-requests' || str_starts_with($path, 'admin/portal-limit-requests/')) {
             return $path;
         }
+        // #3187: headquarters uploads a turnover invoice on behalf of an office.
+        if ($path === 'admin/hq-requests/turnover-invoice') {
+            return $path;
+        }
         foreach (self::DENIED as $denied) {
             if ($path === $denied || str_starts_with($path, $denied.'/')) {
                 return null;

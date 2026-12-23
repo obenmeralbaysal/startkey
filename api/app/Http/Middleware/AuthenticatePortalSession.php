@@ -29,7 +29,8 @@ class AuthenticatePortalSession
             && ! PortalNetworkAccess::canWriteFinance($user, $request->path())
             && ! PortalNetworkAccess::canWriteHqReview($user, $request->path())
             && ! PortalNetworkAccess::canWriteBulkNotifications($user, $request->path())
-            && ! PortalNetworkAccess::canWriteHqDesk($user, $request->path())) {
+            && ! PortalNetworkAccess::canWriteHqDesk($user, $request->path())
+            && ! PortalNetworkAccess::canUploadTurnoverOnBehalf($user, $request->getMethod(), $request->path())) {
             return response()->json(['message' => \App\Support\PortalTurkishErrors::FORBIDDEN], 403);
         }
 

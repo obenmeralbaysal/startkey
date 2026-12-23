@@ -79,6 +79,21 @@ final class PortalNetworkAccess
     }
 
     /**
+     * #3187: franchise_admin and franchise_staff may upload a turnover invoice on behalf of
+     * an office in their network through this single desk endpoint. Reonix checks the network again.
+     *
+     * @param  array<string, mixed>  $user
+     */
+    public static function canUploadTurnoverOnBehalf(array $user, string $method, string $path): bool
+    {
+        if (self::role($user) === null || strtoupper($method) !== 'POST') {
+            return false;
+        }
+
+        return ltrim($path, '/') === 'api/v1/portal/office/admin/hq-requests/turnover-invoice';
+    }
+
+    /**
      * HQ desk writes a franchise admin performs from the StartKey desk. The
      * request is forwarded to Reonix, which authorizes it again.
      * franchise_staff and other network readers stay blocked. Office-level

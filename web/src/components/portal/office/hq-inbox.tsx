@@ -44,6 +44,12 @@ export function OfficeHqRequests() {
     return () => {
       cancelled = true;
     };
+    const onChanged = () => setVersion((value) => value + 1);
+    window.addEventListener("hq-requests-changed", onChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("hq-requests-changed", onChanged);
+    };
   }, [officeId, notice, version]);
 
   async function withdraw() {
@@ -169,6 +175,7 @@ export function HqApprovalInbox({
         }}
         onCancel={() => { setPicked(null); setMode(null); setReason(""); }}
       >
+        {picked ? <p><HqOnBehalfBadge row={picked} /></p> : null}
         {picked ? <HqDecisionFields request={picked} reason={reason} onReason={setReason} reject={mode === "rejected"} /> : null}
       </ConfirmDialog>
     </section>
@@ -245,7 +252,7 @@ function HqRequestTable({
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}>
-              <td>{requestTypeLabel(row.type)}{row.type === "photo" && photoFilesOf(row.payload).length > 0 ? ` · ${photoFilesOf(row.payload).length} görsel` : ""}</td>
+              <td>{requestTypeLabel(row.type)}<HqOnBehalfBadge row={row} />{row.type === "photo" && photoFilesOf(row.payload).length > 0 ? ` · ${photoFilesOf(row.payload).length} görsel` : ""}</td>
               <td>{row.office_name || "—"}</td>
               <td>{requestStatusLabel(row.status)}{row.reject_reason ? ` · ${row.reject_reason}` : ""}</td>
               <td>{row.created_at ? new Date(row.created_at).toLocaleString(locale === "en" ? "en-GB" : "tr-TR") : "—"}</td>
@@ -261,4 +268,14 @@ function HqRequestTable({
 
 export function hqInboxTypeFilter(rows: readonly HqRequest[], type: HqRequestType | "all"): HqRequest[] {
   return type === "all" ? [...rows] : rows.filter((row) => row.type === type);
+}
+
+/** #3187: marks a turnover invoice that headquarters uploaded on behalf of the office. */
+function HqOnBehalfBadge({ row }: { row: HqRequest }) {
+  if (row.uploaded_on_behalf_of_office !== true) return null;
+  return (
+    <span className="ux-muted" data-badge="hq-on-behalf">
+      {" · "}Merkez tarafından ofis adına yüklendi{row.uploaded_by_name ? ` · Yükleyen: ${row.uploaded_by_name}` : ""}
+    </span>
+  );
 }

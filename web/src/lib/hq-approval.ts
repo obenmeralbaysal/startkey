@@ -31,6 +31,11 @@ export type HqRequest = {
   requested_by_id?: number | null;
   created_at?: string | null;
   target_user_id?: number | null;
+  uploaded_on_behalf_of_office?: boolean;
+  uploaded_by_hq?: boolean;
+  uploaded_by?: number | null;
+  uploaded_by_name?: string | null;
+  uploaded_by_role?: string | null;
 };
 
 export type HqQuestion = {
@@ -220,6 +225,11 @@ export function parseHqRequest(value: unknown): HqRequest | null {
     requested_by_id: Number.isInteger(Number(row.requested_by_id)) && Number(row.requested_by_id) > 0 ? Number(row.requested_by_id) : null,
     created_at: typeof row.created_at === "string" ? row.created_at : null,
     target_user_id: Number.isInteger(target) && target > 0 ? target : null,
+    uploaded_on_behalf_of_office: (row.uploaded_on_behalf_of_office ?? payload.uploaded_on_behalf_of_office) === true,
+    uploaded_by_hq: (row.uploaded_by_hq ?? payload.uploaded_by_hq) === true,
+    uploaded_by: Number(row.uploaded_by ?? payload.uploaded_by) > 0 ? Number(row.uploaded_by ?? payload.uploaded_by) : null,
+    uploaded_by_name: typeof (row.uploaded_by_name ?? payload.uploaded_by_name) === "string" ? String(row.uploaded_by_name ?? payload.uploaded_by_name) : null,
+    uploaded_by_role: typeof (row.uploaded_by_role ?? payload.uploaded_by_role) === "string" ? String(row.uploaded_by_role ?? payload.uploaded_by_role) : null,
   };
 }
 
