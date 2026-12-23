@@ -2,15 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\CmsPageTranslation;
 use App\Support\AboutCaption;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\SeedsCorporateFixtures;
 use Tests\TestCase;
 
 class CorporateApiTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsCorporateFixtures;
 
     protected function setUp(): void
@@ -32,13 +29,14 @@ class CorporateApiTest extends TestCase
     public function test_the_about_photo_caption_becomes_a_solid_white_box(): void
     {
         $broken = '<div class="relative z-[1] '.AboutCaption::MARKER.'"><span>Startkey Akademi</span><h2>Hep Yanınızda</h2></div>';
-        CmsPageTranslation::query()->where('url_path', '/tr/sayfa/hakkimizda')->update(['body_html' => $broken]);
-        CmsPageTranslation::query()->where('url_path', '/en/page/about-us')->update([
-            'body_html' => '<div class="'.AboutCaption::MARKER.'"><span>Startkey Academy</span><h2>always with you</h2></div>',
-        ]);
-        CmsPageTranslation::query()->where('locale', 'de')->whereHas('page', fn ($query) => $query->where('key', 'about'))->update([
-            'body_html' => '<div class="'.AboutCaption::MARKER.'"><span>Startkey Akademie</span><h2>immer an Ihrer Seite</h2></div>',
-        ]);
+        foreach (\Tests\Support\ReonixMirror::$pages as $i => $page) {
+            if (($page['key'] ?? '') !== 'about') {
+                continue;
+            }
+            \Tests\Support\ReonixMirror::$pages[$i]['locales']['tr']['body_html'] = $broken;
+            \Tests\Support\ReonixMirror::$pages[$i]['locales']['en']['body_html'] = '<div class="'.AboutCaption::MARKER.'"><span>Startkey Academy</span><h2>always with you</h2></div>';
+            \Tests\Support\ReonixMirror::$pages[$i]['locales']['de']['body_html'] = '<div class="'.AboutCaption::MARKER.'"><span>Startkey Akademie</span><h2>immer an Ihrer Seite</h2></div>';
+        }
 
         $turkish = $this->getJson('/api/v1/corporate?locale=tr&path=/tr/sayfa/hakkimizda')
             ->assertOk()
@@ -125,6 +123,42 @@ class CorporateApiTest extends TestCase
             ->assertJsonPath('data.kind', 'people-detail')
             ->assertJsonPath('data.bioHeading', 'Biography')
             ->assertJsonPath('data.alternates.tr', '/tr/kadro-detay/144/halil-altunsu');
+    }
+
+    public function test_people_pages_read_profile_fields_from_the_reonix_team(): void
+    {
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/yonetim-kadrosu')
+            ->assertOk()
+            ->assertJsonPath('data.heading', 'Yönetim / Biz Kimiz')
+            ->assertJsonPath('data.people.0.externalId', 144)
+            ->assertJsonPath('data.people.0.urlPath', '/tr/kadro-detay/144/halil-altunsu')
+            ->assertJsonPath('data.people.0.email', 'halil.altunsu@startkey.com.tr')
+            ->assertJsonPath('data.people.0.phoneHref', 'tel:902323305330')
+            ->assertJsonPath('data.people.0.phoneLabel', '+90 (232) 330-5330')
+            ->assertJsonPath('data.people.0.image', '/media/content/person-414.jpg')
+            ->assertJsonPath('data.alternates.en', '/en/people');
+
+        $this->getJson('/api/v1/corporate?locale=de&path=/de/people-detail/144/halil-altunsu')
+            ->assertOk()
+            ->assertJsonPath('data.role', 'Vorstandsvorsitzender')
+            ->assertJsonPath('data.bioHtml', '<p>Ich wurde 1966 in Izmir geboren.</p>')
+            ->assertJsonPath('data.bioHeading', 'Biografie')
+            ->assertJsonPath('data.emailLabel', 'Email:')
+            ->assertJsonPath('data.phoneFieldLabel', 'Telefon:')
+            ->assertJsonPath('data.image', '/media/content/person-574.jpg')
+            ->assertJsonPath('data.social.0.network', 'facebook')
+            ->assertJsonPath('data.breadcrumb.trail.1.href', '/de/people');
+
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => str_contains($request->url(), '/integrations/portal/site/team'));
+
+        // Unknown person and Reonix outage: no local copy is served.
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/kadro-detay/999/yok')->assertNotFound();
+        \Illuminate\Support\Facades\Cache::flush();
+        \Tests\Support\ReonixMirror::$team = [];
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/kadro-detay/144/halil-altunsu')->assertNotFound();
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/yonetim-kadrosu')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.people');
     }
 
     public function test_it_returns_champion_groups_for_a_new_entry_template(): void

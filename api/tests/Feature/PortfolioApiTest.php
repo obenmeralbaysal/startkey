@@ -2,14 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\ListingInquiry;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\SeedsPortfolioFixtures;
 use Tests\TestCase;
 
 class PortfolioApiTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsPortfolioFixtures;
 
     protected function setUp(): void
@@ -122,7 +119,6 @@ class PortfolioApiTest extends TestCase
             'locale' => 'tr',
         ])->assertStatus(503);
 
-        $this->assertSame(0, ListingInquiry::query()->count());
     }
 
     public function test_office_lookup_is_available_for_the_filter(): void

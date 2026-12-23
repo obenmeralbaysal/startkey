@@ -2,9 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\FranchiseApplication;
-use App\Models\LookupItem;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\SeedsFooterFixtures;
@@ -12,7 +9,6 @@ use Tests\TestCase;
 
 class FooterApiTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsFooterFixtures;
 
     protected function setUp(): void
@@ -103,7 +99,6 @@ class FooterApiTest extends TestCase
             ->assertJsonPath('data.id', 9);
 
         // Reonix keeps the application; StartKey writes no local copy (#3040).
-        $this->assertDatabaseCount('franchise_applications', 0);
         Http::assertSent(fn ($request) => str_contains($request->url(), '/integrations/portal/applications')
             && $request['district'] === 'Konak');
     }
@@ -149,7 +144,6 @@ class FooterApiTest extends TestCase
             'locale' => 'tr',
         ])->assertStatus(429);
 
-        $this->assertSame(0, FranchiseApplication::query()->count());
         Http::assertSentCount(6); // five applications plus one cached lookup read
     }
 
@@ -171,8 +165,6 @@ class FooterApiTest extends TestCase
             ->assertJsonPath('code', 'duplicate_email')
             ->assertJsonPath('message', 'Bu e-posta adresiyle daha önce başvuru yapılmış.')
             ->assertJsonPath('errors.email.0', 'Bu e-posta adresiyle daha önce başvuru yapılmış.');
-
-        $this->assertDatabaseCount('franchise_applications', 0);
     }
 
     public function test_franchise_unknown_reonix_error_falls_back_to_the_generic_message(): void
@@ -220,8 +212,6 @@ class FooterApiTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('code', 'duplicate_email')
             ->assertJsonPath('message', 'Bu e-posta adresiyle daha önce başvuru yapılmış.');
-
-        $this->assertDatabaseCount('franchise_applications', 0);
         $this->assertSame(2, $posts);
     }
 
@@ -260,9 +250,7 @@ class FooterApiTest extends TestCase
     private function seedFranchiseLookups(): void
     {
         config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
-        $city = LookupItem::query()->create(['group' => 'cities', 'external_id' => '35', 'position' => 1]);
-        $city->translations()->create(['locale' => 'tr', 'label' => 'İzmir']);
-        $county = LookupItem::query()->create(['group' => 'counties', 'external_id' => '1', 'position' => 1]);
-        $county->translations()->create(['locale' => 'tr', 'label' => 'Konak']);
+        \Tests\Support\ReonixMirror::$lookups = array_merge(\Tests\Support\ReonixMirror::$lookups ?? [], [['group' => 'cities', 'id' => '35', 'parent' => null, 'position' => 1, 'labels' => ['tr' => 'İzmir']]]);
+        \Tests\Support\ReonixMirror::$lookups = array_merge(\Tests\Support\ReonixMirror::$lookups ?? [], [['group' => 'counties', 'id' => '1', 'parent' => null, 'position' => 1, 'labels' => ['tr' => 'Konak']]]);
     }
 }

@@ -3,9 +3,6 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\PopularCity;
-use App\Models\PropertyTranslation;
-use App\Models\SiteStat;
 use App\Services\ReonixCatalogue;
 use App\Services\ReonixSiteRecords;
 use App\Support\CatalogueListingFilters;
@@ -89,24 +86,6 @@ class HomepageController extends Controller
         }, $rows)));
     }
 
-    /**
-     * @return list<array{key: string, icon: string, value: mixed, suffix: string, label: string}>
-     */
-    private function localStats(string $locale): array
-    {
-        return SiteStat::query()
-            ->with(['translations' => fn ($query) => $query->where('locale', $locale)])
-            ->orderBy('position')
-            ->get()
-            ->map(fn (SiteStat $stat) => [
-                'key' => (string) $stat->key,
-                'icon' => (string) $stat->icon,
-                'value' => $stat->value,
-                'suffix' => (string) $stat->suffix,
-                'label' => $stat->translations->first()?->label ?? '',
-            ])
-            ->all();
-    }
 
     /**
      * Live counts from the public Reonix catalogue (same rows the portal lists): active
@@ -153,34 +132,6 @@ class HomepageController extends Controller
         );
     }
 
-    private function featuredProperties(string $locale): array
-    {
-        return PropertyTranslation::query()
-            ->where('locale', $locale)
-            ->where('is_featured', true)
-            ->with('property')
-            ->orderBy('featured_position')
-            ->get()
-            ->map(function (PropertyTranslation $translation) {
-                $property = $translation->property;
-
-                return [
-                    'externalId' => $property?->external_id,
-                    'urlPath' => $translation->url_path,
-                    'image' => MediaPath::absolute($property?->image ?? '', 'property'),
-                    'processType' => $translation->process_type,
-                    'adSubType' => $translation->ad_sub_type,
-                    'adType' => $translation->ad_type,
-                    'price' => $translation->price,
-                    'title' => $translation->title,
-                    'location' => $translation->location,
-                    'rooms' => $property?->rooms ?? '',
-                    'area' => $property?->area ?? '',
-                    'detailLabel' => $translation->detail_label,
-                ];
-            })
-            ->all();
-    }
 
     /**
      * @param  array<string, mixed>  $row

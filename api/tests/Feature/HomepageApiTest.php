@@ -2,15 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\SiteStat;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\SeedsHomepageFixtures;
 use Tests\TestCase;
 
 class HomepageApiTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsHomepageFixtures;
 
     protected function setUp(): void
@@ -45,10 +42,9 @@ class HomepageApiTest extends TestCase
     public function test_counters_show_live_catalogue_counts_and_never_a_static_number(): void
     {
         config(['reonix.base_url' => 'https://portal.test', 'reonix.portal_key' => 'test-key']);
-        SiteStat::query()->create(['key' => 'stat-3', 'icon' => '/c3.png', 'value' => 1082, 'suffix' => '+', 'position' => 3])
-            ->translations()->create(['locale' => 'de', 'label' => 'Berater']);
-        SiteStat::query()->create(['key' => 'stat-4', 'icon' => '/c4.png', 'value' => 35, 'suffix' => '+', 'position' => 4])
-            ->translations()->create(['locale' => 'de', 'label' => 'Länder']);
+        foreach (['tr', 'en', 'de'] as $fixtureLocale) {
+            \Tests\Support\ReonixMirror::$blocks[$fixtureLocale]['stats']['items'] = array_merge(\Tests\Support\ReonixMirror::$blocks[$fixtureLocale]['stats']['items'] ?? [], [['key' => 'stat-3', 'icon' => '/c3.png', 'value' => 1082, 'suffix' => '+', 'label' => 'Berater'], ['key' => 'stat-4', 'icon' => '/c4.png', 'value' => 35, 'suffix' => '+', 'label' => 'Länder']]);
+        }
         Http::fake([
             'https://portal.test/api/v1/integrations/portal/catalogue/offices' => Http::response(['data' => [['id' => 1], ['id' => 2], ['id' => 3]]]),
             'https://portal.test/api/v1/integrations/portal/catalogue/portfolios' => Http::response(['data' => []]),
@@ -223,8 +219,9 @@ class HomepageApiTest extends TestCase
     public function test_consultant_counter_counts_people_and_the_office_filter_ignores_case_and_space(): void
     {
         config(['reonix.base_url' => 'https://portal.test', 'reonix.portal_key' => 'test-key']);
-        SiteStat::query()->create(['key' => 'stat-3', 'icon' => '/c3.png', 'value' => 1082, 'suffix' => '+', 'position' => 3])
-            ->translations()->create(['locale' => 'tr', 'label' => 'Danışman']);
+        foreach (['tr', 'en', 'de'] as $fixtureLocale) {
+            \Tests\Support\ReonixMirror::$blocks[$fixtureLocale]['stats']['items'] = array_merge(\Tests\Support\ReonixMirror::$blocks[$fixtureLocale]['stats']['items'] ?? [], [['key' => 'stat-3', 'icon' => '/c3.png', 'value' => 1082, 'suffix' => '+', 'label' => 'Danışman']]);
+        }
         $consultants = [
             ['type' => 'consultant', 'id' => '4-1', 'user_id' => 4, 'name' => 'Ada Yılmaz', 'role' => 'agent', 'office_id' => ' AB ', 'office_name' => ' Office '],
             ['type' => 'consultant', 'id' => '4-2', 'user_id' => 4, 'name' => 'Ada Yılmaz', 'role' => 'agent', 'office_id' => 13, 'office_name' => 'Zirve'],
@@ -267,8 +264,9 @@ class HomepageApiTest extends TestCase
     public function test_unexpected_consultant_types_stay_on_the_homepage_and_the_lists(): void
     {
         config(['reonix.base_url' => 'https://portal.test', 'reonix.portal_key' => 'test-key']);
-        SiteStat::query()->create(['key' => 'stat-3', 'icon' => '/c3.png', 'value' => 1082, 'suffix' => '+', 'position' => 3])
-            ->translations()->create(['locale' => 'tr', 'label' => 'Danışman']);
+        foreach (['tr', 'en', 'de'] as $fixtureLocale) {
+            \Tests\Support\ReonixMirror::$blocks[$fixtureLocale]['stats']['items'] = array_merge(\Tests\Support\ReonixMirror::$blocks[$fixtureLocale]['stats']['items'] ?? [], [['key' => 'stat-3', 'icon' => '/c3.png', 'value' => 1082, 'suffix' => '+', 'label' => 'Danışman']]);
+        }
         $people = ['Agent', 'Null Tip', 'Sayi', 'Bos Dizi'];
         $offices = ['Ofis Dizi', 'Ofis Bosluk', 'Ofis Ic Ice'];
         Http::fake([

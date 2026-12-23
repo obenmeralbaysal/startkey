@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PortalNetworkTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_me_adds_network_context_for_franchise_roles(): void
     {

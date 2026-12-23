@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\LookupItem;
 
 class LookupLabel
 {
@@ -16,15 +15,5 @@ class LookupLabel
     {
         $remote = $this->records->lookupLabel($group, (string) $externalId, $locale);
         return is_string($remote) && $remote !== '' ? $remote : null;
-
-        $item = LookupItem::query()
-            ->where('group', $group)
-            ->where('external_id', (string) $externalId)
-            ->with(['translations' => fn ($query) => $query->where('locale', $locale)])
-            ->first();
-
-        $label = $item?->translations->first()?->label;
-
-        return is_string($label) && $label !== '' ? $label : null;
-    }
+}
 }

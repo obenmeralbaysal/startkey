@@ -2,12 +2,10 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class EmptyOfficeListTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_a_known_office_list_without_offices_is_a_page(): void
     {

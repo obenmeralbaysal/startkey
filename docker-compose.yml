@@ -1,21 +1,6 @@
 name: startkey
 
 services:
-  postgres:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: ${DB_DATABASE:-startkey}
-      POSTGRES_USER: ${DB_USERNAME:-startkey}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-startkey} -d ${DB_DATABASE:-startkey}"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "no", "--save", ""]
@@ -34,8 +19,6 @@ services:
         UID: ${HOST_UID:-1000}
         GID: ${HOST_GID:-1000}
     depends_on:
-      postgres:
-        condition: service_healthy
       redis:
         condition: service_healthy
     environment:
@@ -48,12 +31,6 @@ services:
       APP_FALLBACK_LOCALE: tr
       LOG_CHANNEL: stderr
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DB_CONNECTION: pgsql
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_DATABASE: ${DB_DATABASE:-startkey}
-      DB_USERNAME: ${DB_USERNAME:-startkey}
-      DB_PASSWORD: ${DB_PASSWORD}
       REDIS_CLIENT: predis
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -68,7 +45,6 @@ services:
       REONIX_PORTAL_KEY: ${REONIX_PORTAL_KEY:-}
       REONIX_USER_AGENT: ${REONIX_USER_AGENT:-StartKey/1.0}
       REONIX_NETWORK_SLUG: ${REONIX_NETWORK_SLUG:-startkey}
-      FORCE_DB_SEED: ${FORCE_DB_SEED:-}
     volumes:
       - ./api:/var/www/html
     healthcheck:
@@ -76,7 +52,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-      # Full office/consultant/listing seed exceeds 2 minutes on a cold start.
       start_period: 600s
     restart: unless-stopped
 
@@ -131,5 +106,3 @@ services:
       start_period: 20s
     restart: unless-stopped
 
-volumes:
-  postgres-data:

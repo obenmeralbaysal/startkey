@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -11,7 +10,6 @@ use Tests\TestCase;
 
 class OfficeProxyTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_office_proxy_forwards_an_allowed_path_and_hides_the_upstream(): void
     {

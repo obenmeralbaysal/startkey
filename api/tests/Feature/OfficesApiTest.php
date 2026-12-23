@@ -2,14 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\ConsultantComment;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\SeedsOfficesFixtures;
 use Tests\TestCase;
 
 class OfficesApiTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsOfficesFixtures;
 
     protected function setUp(): void
@@ -117,7 +114,6 @@ class OfficesApiTest extends TestCase
 
         // Without Reonix nothing is stored locally (#3040).
         $this->postJson('/api/v1/consultants/41507/comments', $form)->assertStatus(503);
-        $this->assertSame(0, ConsultantComment::query()->count());
     }
 
     public function test_a_consultant_comment_is_sent_to_reonix_only(): void
@@ -139,7 +135,6 @@ class OfficesApiTest extends TestCase
 
         $this->postJson('/api/v1/consultants/41507/comments', $form)->assertCreated();
         $this->postJson('/api/v1/consultants/1/comments', $form)->assertNotFound();
-        $this->assertSame(0, ConsultantComment::query()->count());
         \Illuminate\Support\Facades\Http::assertSent(fn ($request) => str_ends_with($request->url(), '/consultants/41507/reviews')
             && $request['text'] === 'Merhaba' && $request['rating'] === 5);
     }

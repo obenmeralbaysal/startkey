@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\SeedsHomepageFixtures;
 use Tests\TestCase;
 
 class LookupApiTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsHomepageFixtures;
 
     protected function setUp(): void

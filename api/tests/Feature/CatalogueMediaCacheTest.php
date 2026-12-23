@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CatalogueMediaCacheTest extends TestCase
 {
-    use RefreshDatabase;
 
     protected function setUp(): void
     {

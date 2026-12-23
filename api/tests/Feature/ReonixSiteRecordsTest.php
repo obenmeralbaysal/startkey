@@ -2,8 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\CmsPage;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -16,7 +14,6 @@ use Tests\TestCase;
  */
 class ReonixSiteRecordsTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsHomepageFixtures;
 
     protected function setUp(): void
@@ -45,8 +42,6 @@ class ReonixSiteRecordsTest extends TestCase
         });
 
         // A stale local row with the same path must not win.
-        $local = CmsPage::query()->create(['key' => 'about', 'published' => true, 'position' => 0]);
-        $local->translations()->create(['locale' => 'tr', 'url_path' => '/tr/sayfa/hakkimizda', 'heading' => 'YEREL', 'body_html' => '']);
 
         $this->getJson('/api/v1/corporate?locale=tr&path=/tr/sayfa/hakkimizda')
             ->assertOk()
@@ -65,8 +60,6 @@ class ReonixSiteRecordsTest extends TestCase
     public function test_a_failed_reonix_read_does_not_fall_back_to_local_rows_and_is_not_cached(): void
     {
         Http::fake(['*' => Http::response(['message' => 'down'], 500)]);
-        $local = CmsPage::query()->create(['key' => 'about', 'published' => true, 'position' => 0]);
-        $local->translations()->create(['locale' => 'tr', 'url_path' => '/tr/sayfa/hakkimizda', 'heading' => 'YEREL', 'body_html' => '']);
 
         // Corporate pages are read only from Reonix; the local row is never served.
         $this->getJson('/api/v1/corporate?locale=tr&path=/tr/sayfa/hakkimizda')

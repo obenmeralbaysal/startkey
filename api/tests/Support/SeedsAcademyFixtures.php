@@ -2,7 +2,6 @@
 
 namespace Tests\Support;
 
-use App\Models\CmsPage;
 
 trait SeedsAcademyFixtures
 {
@@ -10,6 +9,7 @@ trait SeedsAcademyFixtures
     {
         FakePortalContent::reset();
         FakePortalContent::install();
+        ReonixMirror::load('seedAcademyFixtures');
 
         FakePortalContent::addTraining(385, 'ongoing', 0, [
             $this->trainingTranslation('tr', '/tr/egitim-detay/385/unutuyoruz-neden', 'Unutuyoruz, Neden?', 'Devam'),
@@ -71,90 +71,6 @@ trait SeedsAcademyFixtures
                 ],
             );
         }
-
-        $contact = CmsPage::query()->create(['key' => 'contact', 'published' => true, 'position' => 20]);
-        $contact->translations()->createMany([
-            [
-                'locale' => 'tr',
-                'url_path' => '/tr/iletisim',
-                'heading' => 'İletişim',
-                'body_html' => '',
-                'breadcrumb' => ['heading' => 'İletişim', 'trail' => [['href' => '/', 'label' => 'Anasayfa']]],
-                'meta' => ['title' => 'İletişim | Startkey'],
-                'payload' => [
-                    'items' => [
-                        ['icon' => 'flaticon-map', 'heading' => 'Adres', 'html' => '<p>Çiğli/İzmir</p>', 'itemStyle' => '', 'infoStyle' => 'min-height: 136px;align-content: center;'],
-                    ],
-                    'kicker' => 'Bize Ulaşın',
-                    'heading' => 'Startkey Türkiye',
-                    'intro' => 'Startkey Türkiye Ailesi ile İlgili Tüm Merak Ettikleriniz İçin Bize Ulaşın',
-                    'hoursHeading' => 'Çalışma Saatleri',
-                    'hours' => [
-                        ['labelHtml' => '<b>Pazartesi - Cumartesi</b>', 'value' => '9:00 - 18:00'],
-                        ['labelHtml' => '<b>Pazar</b>', 'value' => 'Kapalı'],
-                    ],
-                    'social' => [['href' => 'https://www.facebook.com/StartkeyEmlak/', 'icon' => 'ri-facebook-fill']],
-                    'formTitle' => 'İletişim',
-                    'placeholders' => ['Name' => 'Ad', 'Surname' => 'Soyad', 'Email' => 'Email', 'Phone' => '', 'Subject' => 'Konu', 'Message' => 'Mesaj'],
-                    'required' => ['Name' => 'Adı Gereklidir.', 'Surname' => 'Soyadı Gereklidir.', 'Email' => 'İş e-postası Gereklidir.', 'Message' => 'Yorumlar Gereklidir.'],
-                    'submitLabel' => 'Bize Ulaşın',
-                    'captchaError' => 'Captcha boş bırakılamaz!',
-                    'mapHref' => 'https://maps.app.goo.gl/9idmLMGy95nsj4WK8',
-                    'mapSrc' => 'https://www.google.com/maps/embed?pb=test&#39;nin',
-                    'mapTitle' => '',
-                ],
-            ],
-            [
-                'locale' => 'en',
-                'url_path' => '/en/contact',
-                'heading' => 'Contact',
-                'body_html' => '',
-                'breadcrumb' => ['heading' => 'Contact', 'trail' => []],
-                'meta' => ['title' => 'Contact | Startkey'],
-                'payload' => [
-                    'items' => [],
-                    'kicker' => 'Get In Touch',
-                    'heading' => 'Startkey Turkiye',
-                    'intro' => 'Contact us',
-                    'hoursHeading' => 'Working Hours',
-                    'hours' => [],
-                    'social' => [],
-                    'formTitle' => 'Contact',
-                    'placeholders' => ['Name' => 'Name', 'Surname' => 'Surname', 'Email' => 'Email', 'Phone' => '', 'Subject' => 'Subject', 'Message' => 'Message'],
-                    'required' => [],
-                    'submitLabel' => 'Get In Touch',
-                    'captchaError' => 'Captcha cannot be left blank!',
-                    'mapHref' => 'https://maps.app.goo.gl/9idmLMGy95nsj4WK8',
-                    'mapSrc' => 'https://www.google.com/maps/embed?pb=test',
-                    'mapTitle' => '',
-                ],
-            ],
-            [
-                'locale' => 'de',
-                'url_path' => '/de/kontakt',
-                'heading' => 'Kontakt',
-                'body_html' => '',
-                'breadcrumb' => ['heading' => 'Kontakt', 'trail' => []],
-                'meta' => ['title' => 'Kontakt | Startkey'],
-                'payload' => [
-                    'items' => [],
-                    'kicker' => 'Kontakt',
-                    'heading' => 'Startkey Turkiye',
-                    'intro' => 'Kontaktieren Sie uns',
-                    'hoursHeading' => 'Arbeitszeiten',
-                    'hours' => [],
-                    'social' => [],
-                    'formTitle' => 'Kontakt',
-                    'placeholders' => ['Name' => 'Name', 'Surname' => 'Nachname', 'Email' => 'Email', 'Phone' => '', 'Subject' => 'Betreff', 'Message' => 'Nachricht'],
-                    'required' => [],
-                    'submitLabel' => 'Kontakt',
-                    'captchaError' => 'Captcha darf nicht leer bleiben!',
-                    'mapHref' => 'https://maps.app.goo.gl/9idmLMGy95nsj4WK8',
-                    'mapSrc' => 'https://www.google.com/maps/embed?pb=test',
-                    'mapTitle' => '',
-                ],
-            ],
-        ]);
     }
 
     /**

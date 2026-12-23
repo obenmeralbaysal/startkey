@@ -81,7 +81,7 @@ class P5SiteProxyController extends Controller
             .'|hq/site/document-categories(?:/\d+)?'
             .'|hq/site/documents(?:/\d+(?:/download)?)?'
             .'|hq/site/team-groups(?:/\d+)?'
-            .'|hq/site/team-members(?:/\d+(?:/photo)?)?'
+            .'|hq/site/team-members(?:/\d+(?:/(?:photo|detail-photo))?)?'
             .'|hq/site/team/reorder'
             .'|hq/site/testimonials(?:/\d+)?'
             .'|hq/site/success-lists(?:/\d+)?'

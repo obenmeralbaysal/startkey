@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class FranchiseAdminRound3Test extends TestCase
 {
-    use RefreshDatabase;
 
     /** @var array<string, \Symfony\Component\HttpFoundation\Cookie> */
     private array $cookies = [];

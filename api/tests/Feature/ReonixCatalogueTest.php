@@ -2,14 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\CmsListPage;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ReonixCatalogueTest extends TestCase
 {
-    use RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -70,27 +67,6 @@ class ReonixCatalogueTest extends TestCase
 
     public function test_the_portal_office_list_keeps_the_reference_page_shell(): void
     {
-        CmsListPage::query()->create([
-            'type' => 'office',
-            'locale' => 'tr',
-            'url_path' => '/tr/ofisler',
-            'pager_base' => '/tr/ofislerimiz',
-            'per_page' => 18,
-            'continue_label' => '',
-            'heading' => 'Ofislerimiz',
-            'breadcrumb' => ['heading' => 'Ofislerimiz', 'trail' => [
-                ['href' => '/', 'label' => 'Anasayfa'],
-                ['href' => null, 'label' => 'Ofislerimiz'],
-            ]],
-            'meta' => ['title' => 'Startkey Türkiye | Ofislerimiz'],
-            'sidebar' => [
-                'searchHeading' => 'Ofis Ara :',
-                'searchPlaceholder' => 'Ofis Adı',
-                'submitLabel' => 'Ara',
-                'foundTemplate' => '{count} Ofis Bulundu',
-                'formAction' => '/tr/ofisler',
-            ],
-        ]);
         Http::fake([
             'https://portal.test/api/v1/integrations/portal/catalogue/offices*' => Http::response(['data' => [
                 ['id' => 16369, 'name' => '1872', 'phone' => '+90 (232) 812-1872', 'address' => 'İzmir / Foça / Atatürk / Reha Midilli Cad. No:21'],
@@ -432,8 +408,6 @@ class ReonixCatalogueTest extends TestCase
             'message' => 'Merhaba',
             'locale' => 'tr',
         ])->assertNotFound();
-
-        $this->assertDatabaseCount('listing_inquiries', 0);
     }
 
     public function test_a_bare_listing_filename_becomes_a_media_path(): void

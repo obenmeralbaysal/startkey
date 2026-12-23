@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -11,7 +10,6 @@ use Tests\TestCase;
 
 class PortalReportProxyTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_report_json_forwards_only_whitelisted_query(): void
     {

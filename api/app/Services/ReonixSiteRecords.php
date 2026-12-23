@@ -24,6 +24,8 @@ class ReonixSiteRecords
 
     private const LOOKUPS_TTL = 600;
 
+    private const TEAM_TTL = 120;
+
     public function __construct(private readonly ReonixClient $client) {}
 
     public function configured(): bool
@@ -64,6 +66,38 @@ class ReonixSiteRecords
     public function forgetPages(): void
     {
         Cache::forget(self::PAGES_KEY);
+    }
+
+
+    /**
+     * Ekip / kişi grupları (Reonix site/team), seçilen dilde profil alanlarıyla.
+     * Reonix okunamazsa null döner.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    public function team(string $locale): ?array
+    {
+        $key = 'reonix-records:team:'.$locale;
+        $cached = Cache::get($key);
+        if (is_array($cached)) {
+            return is_array($cached['items'] ?? null) ? $cached['items'] : null;
+        }
+        if (! $this->configured()) {
+            return null;
+        }
+        try {
+            $body = $this->client->get('site/team', ['locale' => $locale]);
+        } catch (ReonixException) {
+            return null;
+        }
+        $items = $body['data']['items'] ?? null;
+        if (! is_array($items) || ! array_is_list($items)) {
+            return null;
+        }
+        $items = array_values(array_filter($items, fn ($row) => is_array($row)));
+        Cache::put($key, ['items' => $items], self::TEAM_TTL);
+
+        return $items;
     }
 
     /**
