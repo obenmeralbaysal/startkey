@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PortalReosPortfolioTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_hq_list_forwards_only_whitelisted_filters(): void
     {

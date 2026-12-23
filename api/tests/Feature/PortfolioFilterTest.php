@@ -2,17 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Models\LookupItem;
-use App\Models\LookupItemTranslation;
 use App\Support\CatalogueListingFilters;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PortfolioFilterTest extends TestCase
 {
-    use RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -35,27 +31,9 @@ class PortfolioFilterTest extends TestCase
 
     public function test_remote_catalogue_filters_sort_and_empty_state(): void
     {
-        $county = LookupItem::query()->create([
-            'group' => 'counties',
-            'external_id' => '2048',
-            'parent_external_id' => '35',
-            'position' => 1,
-        ]);
-        LookupItemTranslation::query()->create([
-            'lookup_item_id' => $county->id,
-            'locale' => 'tr',
-            'label' => 'Bornova',
-        ]);
-        $otherCounty = LookupItem::query()->create([
-            'group' => 'counties',
-            'external_id' => '1203',
-            'parent_external_id' => '35',
-            'position' => 2,
-        ]);
-        LookupItemTranslation::query()->create([
-            'lookup_item_id' => $otherCounty->id,
-            'locale' => 'tr',
-            'label' => 'Karşıyaka',
+        \Tests\Support\ReonixMirror::$lookups = array_merge(\Tests\Support\ReonixMirror::$lookups ?? [], [
+            ['group' => 'counties', 'id' => '2048', 'parent' => '35', 'position' => 1, 'labels' => ['tr' => 'Bornova']],
+            ['group' => 'counties', 'id' => '1203', 'parent' => '35', 'position' => 2, 'labels' => ['tr' => 'Karşıyaka']],
         ]);
 
         $rows = [
@@ -322,16 +300,8 @@ class PortfolioFilterTest extends TestCase
     public function test_combined_city_and_keyword_aliases_narrow_the_catalogue(): void
     {
         foreach (['9001' => 'Konak', '2048' => 'Bornova'] as $id => $label) {
-            $county = LookupItem::query()->create([
-                'group' => 'counties',
-                'external_id' => $id,
-                'parent_external_id' => '35',
-                'position' => 1,
-            ]);
-            LookupItemTranslation::query()->create([
-                'lookup_item_id' => $county->id,
-                'locale' => 'tr',
-                'label' => $label,
+            \Tests\Support\ReonixMirror::$lookups = array_merge(\Tests\Support\ReonixMirror::$lookups ?? [], [
+                ['group' => 'counties', 'id' => (string) $id, 'parent' => '35', 'position' => 1, 'labels' => ['tr' => $label]],
             ]);
         }
 

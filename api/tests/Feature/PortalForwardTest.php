@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PortalForwardTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_portal_login_does_not_return_the_upstream_token(): void
     {

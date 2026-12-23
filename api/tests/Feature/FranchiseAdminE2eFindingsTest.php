@@ -2,22 +2,17 @@
 
 namespace Tests\Feature;
 
-use App\Models\LookupItem;
 use App\Support\ApplicationPhone;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class FranchiseAdminE2eFindingsTest extends TestCase
 {
-    use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
         config(['reonix.base_url' => 'http://reonix.test', 'reonix.portal_key' => 'test-key']);
-        $city = LookupItem::query()->create(['group' => 'cities', 'external_id' => '35', 'position' => 1]);
-        $city->translations()->create(['locale' => 'tr', 'label' => 'İzmir']);
     }
 
     public function test_phone_rule_accepts_callable_numbers_and_rejects_short_ones(): void

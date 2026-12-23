@@ -2,15 +2,12 @@
 
 namespace Tests\Feature;
 
-use App\Models\NewsletterSubscriber;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class NewsletterApiTest extends TestCase
 {
-    use RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -47,7 +44,6 @@ class NewsletterApiTest extends TestCase
 
         $response->assertCreated()->assertJsonPath('data.id', 9);
 
-        $this->assertSame(0, NewsletterSubscriber::query()->count());
     }
 
     public function test_re_submitting_the_same_address_is_sent_again(): void
@@ -58,7 +54,6 @@ class NewsletterApiTest extends TestCase
             'first_name' => 'Fatma',
         ]))->assertCreated();
 
-        $this->assertSame(0, NewsletterSubscriber::query()->count());
         Http::assertSentCount(2);
     }
 
@@ -68,7 +63,6 @@ class NewsletterApiTest extends TestCase
             'email' => '  AySe@Example.COM  ',
         ]))->assertCreated();
 
-        $this->assertSame(0, NewsletterSubscriber::query()->count());
         Http::assertSent(fn (Request $request) => ($request['email'] ?? null) === 'ayse@example.com');
     }
 

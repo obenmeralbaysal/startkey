@@ -8,7 +8,56 @@ import { moveItem, reorderPayload } from "@/lib/desk-website";
 import { failureText, isRecord, itemsOf, p5, p5Form, textOf } from "./api";
 
 type Group = { id: number; heading: string; translations: Record<string, { heading?: string }>; position: number };
-type Member = { id: number; group_id: number; full_name: string; title: string; linkedin_url: string; photo_url: string };
+type Social = { network: string; href: string };
+type MemberTranslations = Record<string, { title?: string | null; bio_html?: string | null }>;
+type Member = {
+  id: number;
+  group_id: number;
+  full_name: string;
+  title: string;
+  linkedin_url: string;
+  photo_url: string;
+  detail_photo_url: string;
+  external_id: string;
+  email: string;
+  phone_href: string;
+  phone_label: string;
+  bio_html: string;
+  social: Social[];
+  translations: MemberTranslations;
+};
+
+function socialText(social: Social[]): string {
+  return social.map((item) => `${item.network} ${item.href}`).join("\n");
+}
+
+function parseSocial(value: string): Social[] {
+  return value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .map((line) => {
+      const [network, ...rest] = line.split(/\s+/);
+      return { network: network ?? "", href: rest.join("") };
+    })
+    .filter((item) => item.network !== "" && item.href !== "");
+}
+
+function profileFromForm(form: FormData, member: Member) {
+  const external = String(form.get("external_id") ?? "").trim();
+  return {
+    external_id: external === "" ? null : Number(external),
+    email: String(form.get("email") ?? ""),
+    phone_href: String(form.get("phone_href") ?? ""),
+    phone_label: String(form.get("phone_label") ?? ""),
+    bio_html: String(form.get("bio_html") ?? ""),
+    social: parseSocial(String(form.get("social") ?? "")),
+    translations: {
+      en: { title: member.translations.en?.title ?? "", bio_html: String(form.get("bio_en") ?? "") },
+      de: { title: member.translations.de?.title ?? "", bio_html: String(form.get("bio_de") ?? "") },
+    },
+  };
+}
 type Pending = { kind: "group" | "member"; id: number } | null;
 
 export function TeamPanel() {
@@ -194,6 +243,7 @@ function MemberList({
         full_name: String(form.get("full_name") ?? ""),
         title: String(form.get("title") ?? ""),
         linkedin_url: String(form.get("linkedin_url") ?? ""),
+        ...profileFromForm(form, editing),
       },
     });
     if (!response.ok) {
@@ -202,6 +252,19 @@ function MemberList({
     }
     onError("");
     setEditing(null);
+    onReload();
+  }
+
+  async function detailPhoto(id: number, file: File | null) {
+    if (!file) return;
+    const form = new FormData();
+    form.append("file", file);
+    const response = await p5Form(`hq/site/team-members/${id}/detail-photo`, form);
+    if (!response.ok) {
+      onError(failureText(response.status, response.body));
+      return;
+    }
+    onError("");
     onReload();
   }
 
@@ -238,6 +301,20 @@ function MemberList({
               void photo(member.id, file);
             }}
           />
+          <button className="glass-btn-lite" type="button" aria-label="Detay görseli" onClick={() => document.getElementById(`team-detail-photo-${member.id}`)?.click()}>
+            {member.detail_photo_url ? <img src={member.detail_photo_url} alt="" width={48} height={48} /> : "Detay görseli"}
+          </button>
+          <input
+            id={`team-detail-photo-${member.id}`}
+            hidden
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              event.target.value = "";
+              void detailPhoto(member.id, file);
+            }}
+          />
           <button className="glass-btn-lite" type="button" onClick={() => setEditing(member)}>Düzenle</button>
           <button className="glass-btn-lite" type="button" onClick={() => onDelete(member.id)}>Sil</button>
           <button className="glass-btn-lite" type="button" onClick={() => onMove(index, -1)}>Yukarı</button>
@@ -247,6 +324,14 @@ function MemberList({
               <label>Ad soyad<input name="full_name" defaultValue={member.full_name} required /></label>
               <label>Unvan<input name="title" defaultValue={member.title} /></label>
               <label>LinkedIn<input name="linkedin_url" defaultValue={member.linkedin_url} /></label>
+              <label>Kişi kimliği (detay adresi)<input name="external_id" type="number" min={1} defaultValue={member.external_id} /></label>
+              <label>E-posta<input name="email" type="email" defaultValue={member.email} /></label>
+              <label>Telefon bağlantısı<input name="phone_href" placeholder="tel:902323305330" defaultValue={member.phone_href} /></label>
+              <label>Telefon etiketi<input name="phone_label" defaultValue={member.phone_label} /></label>
+              <label>Biyografi (TR)<textarea name="bio_html" rows={6} defaultValue={member.bio_html} /></label>
+              <label>Biyografi (EN)<textarea name="bio_en" rows={4} defaultValue={member.translations.en?.bio_html ?? ""} /></label>
+              <label>Biyografi (DE)<textarea name="bio_de" rows={4} defaultValue={member.translations.de?.bio_html ?? ""} /></label>
+              <label>Sosyal medya (her satır: ağ https://adres)<textarea name="social" rows={3} defaultValue={socialText(member.social)} /></label>
               <button className="glass-btn" type="submit">Kaydet</button>
               <button className="glass-btn-lite" type="button" onClick={() => setEditing(null)}>Kapat</button>
             </form>
@@ -276,5 +361,15 @@ function asMember(row: Record<string, unknown>): Member {
     title: textOf(row, "title"),
     linkedin_url: textOf(row, "linkedin_url"),
     photo_url: textOf(row, "photo_url"),
+    detail_photo_url: textOf(row, "detail_photo_url"),
+    external_id: typeof row.external_id === "number" ? String(row.external_id) : "",
+    email: textOf(row, "email"),
+    phone_href: textOf(row, "phone_href"),
+    phone_label: textOf(row, "phone_label"),
+    bio_html: textOf(row, "bio_html"),
+    social: Array.isArray(row.social)
+      ? row.social.filter(isRecord).map((item) => ({ network: textOf(item, "network"), href: textOf(item, "href") }))
+      : [],
+    translations: isRecord(row.translations) ? (row.translations as MemberTranslations) : {},
   };
 }

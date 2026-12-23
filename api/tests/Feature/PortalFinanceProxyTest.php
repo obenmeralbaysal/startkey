@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -10,7 +9,6 @@ use Tests\TestCase;
 
 class PortalFinanceProxyTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_hq_admin_invoice_query_is_whitelisted_and_forwarded(): void
     {

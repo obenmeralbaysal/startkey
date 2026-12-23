@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\FakePortalContent;
 use Tests\Support\SeedsAcademyFixtures;
 use Tests\TestCase;
 
 class AcademyApiTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsAcademyFixtures;
 
     protected function setUp(): void

@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class P4HqProxyTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_guest_and_office_user_cannot_open_the_hq_proxy(): void
     {

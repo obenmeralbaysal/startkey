@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\SeedsHomepageFixtures;
 use Tests\TestCase;
 
 class HomepageRequestCountTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsHomepageFixtures;
 
     public function test_homepage_fetches_each_catalogue_once_and_caches_the_payload(): void

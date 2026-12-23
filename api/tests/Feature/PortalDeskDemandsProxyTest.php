@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PortalDeskDemandsProxyTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_office_role_cannot_read_desk_demands(): void
     {

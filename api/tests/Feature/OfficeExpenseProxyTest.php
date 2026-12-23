@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -10,7 +9,6 @@ use Tests\TestCase;
 
 class OfficeExpenseProxyTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_expense_json_paths_are_forwarded_with_query_and_office_header(): void
     {

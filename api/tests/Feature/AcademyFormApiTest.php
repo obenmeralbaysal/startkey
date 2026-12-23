@@ -2,9 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ContactMessage;
-use App\Models\TrainingApplication;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\FakePortalContent;
 use Tests\Support\SeedsAcademyFixtures;
@@ -12,7 +9,6 @@ use Tests\TestCase;
 
 class AcademyFormApiTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsAcademyFixtures;
 
     protected function setUp(): void
@@ -44,7 +40,6 @@ class AcademyFormApiTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.id', 9);
 
-        $this->assertSame(0, ContactMessage::query()->count());
     }
 
     public function test_contact_rejects_invalid_input_in_the_requested_locale(): void
@@ -74,7 +69,6 @@ class AcademyFormApiTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.id', 9);
 
-        $this->assertSame(0, TrainingApplication::query()->count());
     }
 
     public function test_training_application_returns_not_found_for_a_completed_seminar(): void

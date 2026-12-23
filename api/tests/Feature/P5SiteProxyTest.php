@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -10,7 +9,6 @@ use Tests\TestCase;
 
 class P5SiteProxyTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_guest_is_unauthorized(): void
     {

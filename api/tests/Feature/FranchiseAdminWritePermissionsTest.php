@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class FranchiseAdminWritePermissionsTest extends TestCase
 {
-    use RefreshDatabase;
 
     /** @return list<array{0: string, 1: string}> */
     private function hqWrites(): array

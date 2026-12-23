@@ -2,10 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\CmsArticle;
-use App\Models\CmsPage;
-use Database\Seeders\CorporateDataSeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -17,7 +13,6 @@ use Tests\TestCase;
  */
 class PortalContentTest extends TestCase
 {
-    use RefreshDatabase;
 
     /** @var array<int, array<string, mixed>> */
     private array $rows = [];
@@ -76,7 +71,6 @@ class PortalContentTest extends TestCase
         ])->assertOk()->assertJsonPath('data.published', false);
         $this->assertSame('draft', $this->rows[$id]['status']);
 
-        $this->assertSame(0, CmsPage::query()->count(), 'no local page row is written');
     }
 
     public function test_page_update_keeps_the_stored_form_payload(): void
@@ -122,7 +116,6 @@ class PortalContentTest extends TestCase
             ->assertJsonPath('data.translations.tr.date_label', '1 Aralık')
             ->assertJsonPath('data.translations.tr.image', '/media/x.jpg');
         $this->assertStringStartsWith('panel-', (string) $created->json('data.external_id'));
-        $this->assertSame(0, CmsArticle::query()->count());
 
         $this->callWith($admin)->getJson('/api/v1/portal/desk/content/articles?type=news')
             ->assertOk()
@@ -196,22 +189,6 @@ class PortalContentTest extends TestCase
         $cookie = $this->login('is_admin');
         $this->rows = ['down' => true];
         $this->callWith($cookie)->getJson('/api/v1/portal/desk/content/pages')->assertStatus(503);
-    }
-
-    public function test_corporate_seeder_does_not_overwrite_panel_edits(): void
-    {
-        $page = CmsPage::query()->create(['key' => 'about', 'published' => true, 'position' => 0]);
-        $page->translations()->create([
-            'locale' => 'tr',
-            'url_path' => '/tr/sayfa/hakkimizda',
-            'heading' => 'PANEL',
-            'body_html' => '<p>panel</p>',
-        ]);
-
-        (new CorporateDataSeeder())->run();
-
-        $this->assertSame('PANEL', $page->fresh('translations')->translations->firstWhere('locale', 'tr')->heading);
-        $this->assertSame('<p>panel</p>', $page->fresh('translations')->translations->firstWhere('locale', 'tr')->body_html);
     }
 
     public function test_media_upload_goes_to_reonix(): void

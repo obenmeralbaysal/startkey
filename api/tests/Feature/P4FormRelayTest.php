@@ -2,10 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ContactMessage;
-use App\Models\NewsletterSubscriber;
-use App\Models\TrainingApplication;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -17,7 +13,6 @@ use Tests\TestCase;
 
 class P4FormRelayTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsAcademyFixtures;
 
     protected function setUp(): void
@@ -38,7 +33,6 @@ class P4FormRelayTest extends TestCase
             ->assertStatus(503)
             ->assertJsonPath('message', __('messages.portal.unavailable'));
 
-        $this->assertSame(0, ContactMessage::query()->count());
         Http::assertSent(fn ($request) => $this->isPortalCopy($request, 'https://reonix.test/api/v1/integrations/portal/inbox/contact')
             && $request['email'] === 'ayse@example.com'
             && $request['message'] === 'Merhaba');
@@ -54,7 +48,6 @@ class P4FormRelayTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.id', 9);
 
-        $this->assertSame(0, ContactMessage::query()->count());
     }
 
     public function test_contact_returns_an_empty_data_object_when_the_portal_has_no_id(): void
@@ -78,7 +71,6 @@ class P4FormRelayTest extends TestCase
             ->assertStatus(503)
             ->assertJsonPath('message', __('messages.portal.unavailable'));
 
-        $this->assertSame(0, ContactMessage::query()->count());
         Http::assertNothingSent();
     }
 
@@ -95,7 +87,6 @@ class P4FormRelayTest extends TestCase
             'email' => 'ada@example.com',
             'locale' => 'tr',
         ])->assertCreated()->assertJsonPath('data.id', 2);
-        $this->assertSame(0, NewsletterSubscriber::query()->count());
 
         $this->postJson('/api/v1/trainings/385/applications', [
             'first_name' => 'Ada',
@@ -105,7 +96,6 @@ class P4FormRelayTest extends TestCase
             'gender_id' => 2,
             'locale' => 'tr',
         ])->assertCreated()->assertJsonPath('data.id', 3);
-        $this->assertSame(0, TrainingApplication::query()->count());
         Http::assertSent(fn ($request) => $this->isPortalCopy($request, 'https://reonix.test/api/v1/integrations/portal/inbox/newsletter'));
         Http::assertSent(fn ($request) => $this->isPortalCopy($request, 'https://reonix.test/api/v1/integrations/portal/inbox/training'));
     }
@@ -123,7 +113,6 @@ class P4FormRelayTest extends TestCase
             'locale' => 'tr',
         ])->assertCreated()->assertJsonPath('data.id', 2);
 
-        $this->assertSame(0, NewsletterSubscriber::query()->count());
     }
 
     public function test_training_stores_nothing_when_the_portal_fails(): void
@@ -141,7 +130,6 @@ class P4FormRelayTest extends TestCase
             'locale' => 'tr',
         ])->assertStatus(503);
 
-        $this->assertSame(0, TrainingApplication::query()->count());
     }
 
     public function test_career_and_appraisal_store_nothing_when_the_portal_fails(): void
@@ -158,9 +146,6 @@ class P4FormRelayTest extends TestCase
             'application_type' => 'danisman',
             'cv' => UploadedFile::fake()->create('cv.pdf', 20, 'application/pdf'),
         ])->assertStatus(503);
-
-        $this->assertFalse(Schema::hasTable('career_applications'));
-        $this->assertFalse(Schema::hasTable('appraisal_requests'));
         $this->assertSame([], Storage::disk('local')->allFiles());
 
         $this->postJson('/api/v1/appraisal-requests', [
@@ -309,7 +294,6 @@ class P4FormRelayTest extends TestCase
             ->assertStatus(429)
             ->assertJsonPath('message', 'Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.');
 
-        $this->assertSame(0, ContactMessage::query()->count());
     }
 
     public function test_career_and_appraisal_errors_stay_turkish_when_the_app_locale_is_english(): void
@@ -340,9 +324,6 @@ class P4FormRelayTest extends TestCase
             'address' => 'Örnek mahalle',
         ])->assertStatus(503)
             ->assertJsonPath('message', 'İşlem şu anda tamamlanamadı. Lütfen yeniden deneyin.');
-
-        $this->assertFalse(Schema::hasTable('career_applications'));
-        $this->assertFalse(Schema::hasTable('appraisal_requests'));
     }
 
     public function test_career_and_appraisal_rate_limits_stay_turkish_when_the_app_locale_is_english(): void
@@ -373,9 +354,6 @@ class P4FormRelayTest extends TestCase
             'address' => 'Örnek mahalle',
         ])->assertStatus(429)
             ->assertJsonPath('message', 'Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin.');
-
-        $this->assertFalse(Schema::hasTable('career_applications'));
-        $this->assertFalse(Schema::hasTable('appraisal_requests'));
     }
 
     /**

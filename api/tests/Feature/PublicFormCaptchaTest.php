@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -17,7 +16,6 @@ use Tests\TestCase;
  */
 class PublicFormCaptchaTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsAcademyFixtures;
     use SeedsPortfolioFixtures;
 

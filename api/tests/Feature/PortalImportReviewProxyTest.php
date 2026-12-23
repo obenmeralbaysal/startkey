@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -10,7 +9,6 @@ use Tests\TestCase;
 
 class PortalImportReviewProxyTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_import_reviews_forward_query_pagination_and_counts(): void
     {

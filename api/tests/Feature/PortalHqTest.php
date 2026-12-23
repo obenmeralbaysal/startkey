@@ -2,14 +2,12 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class PortalHqTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_profile_put_is_forwarded_and_validation_errors_pass_through(): void
     {

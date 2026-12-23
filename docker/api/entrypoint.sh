@@ -1,8 +1,8 @@
 #!/bin/sh
 #
-# Prepares the Laravel API before php-fpm takes over: dependencies, database schema
-# and the reference-derived seed data. Every step is safe to repeat, so restarting the
-# container does not change or duplicate existing data.
+# Prepares the Laravel API before php-fpm takes over: dependencies and writable
+# storage directories. There is no local database to migrate or seed. Every step
+# is safe to repeat, so restarting the container does not change existing data.
 #
 set -e
 
@@ -22,31 +22,7 @@ fi
 mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
 chmod -R ug+rwX storage bootstrap/cache || true
 
-echo "[api] waiting for postgres at ${DB_HOST:-postgres}:${DB_PORT:-5432}"
-until pg_isready -h "${DB_HOST:-postgres}" -p "${DB_PORT:-5432}" -U "${DB_USERNAME:-startkey}" >/dev/null 2>&1; do
-    sleep 1
-done
-
-echo "[api] running migrations"
-php artisan migrate --force --no-interaction
-
-listing_count=0
-if [ -n "${DB_PASSWORD:-}" ]; then
-    export PGPASSWORD="${DB_PASSWORD}"
-fi
-listing_count="$(psql -h "${DB_HOST:-postgres}" -p "${DB_PORT:-5432}" -U "${DB_USERNAME:-startkey}" -d "${DB_DATABASE:-startkey}" -tAc "SELECT COUNT(*) FROM cms_listings" 2>/dev/null || echo 0)"
-listing_count="$(printf '%s' "${listing_count}" | tr -d '[:space:]')"
-unset PGPASSWORD
-
-if [ "${FORCE_DB_SEED:-}" = "1" ]; then
-    echo "[api] FORCE_DB_SEED=1, seeding reference data"
-    php artisan db:seed --force --no-interaction
-elif [ "${listing_count:-0}" -gt 0 ] 2>/dev/null; then
-    echo "[api] cms_listings already has ${listing_count} rows, skipping seed"
-else
-    echo "[api] seeding reference data"
-    php artisan db:seed --force --no-interaction
-fi
+# StartKey keeps no local database: content and catalogue are read from Reonix.
 
 php artisan config:clear >/dev/null 2>&1 || true
 

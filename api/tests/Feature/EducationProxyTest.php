@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -10,7 +9,6 @@ use Tests\TestCase;
 
 class EducationProxyTest extends TestCase
 {
-    use RefreshDatabase;
 
     public function test_super_admin_proxies_desk_calls_and_xlsx(): void
     {

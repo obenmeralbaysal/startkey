@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Starts the whole StartKey stack: PostgreSQL, Redis, the Laravel API behind nginx and
+# Starts the whole StartKey stack: Redis, the Laravel API behind nginx and
 # the Next.js front-end. On first run it creates .env from .env.example and generates
-# the secrets that must not be committed (Laravel app key, database password).
+# the secrets that must not be committed (Laravel app key).
 #
 set -euo pipefail
 
@@ -26,7 +26,6 @@ fill() { # fill <VARIABLE> <value>
 }
 
 fill APP_KEY "base64:$(openssl rand -base64 32)"
-fill DB_PASSWORD "$(openssl rand -hex 24)"
 
 # The API source is bind-mounted, so php-fpm has to run as the owner of ./api.
 fill HOST_UID "$(id -u)"

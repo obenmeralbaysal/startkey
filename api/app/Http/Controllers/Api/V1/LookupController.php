@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\LookupItem;
 use App\Services\LookupLabel;
 use App\Services\ReonixCatalogue;
 use App\Services\ReonixSiteRecords;
@@ -73,29 +72,7 @@ class LookupController extends Controller
         $stored = $this->records->lookupOptions((string) $definition['group'], $locale, $parents);
 
         return is_array($stored) ? $stored : [];
-
-        $query = LookupItem::query()
-            ->where('group', $definition['group'])
-            ->with(['translations' => fn ($relation) => $relation->where('locale', $locale)])
-            ->orderBy('position');
-
-        if ($definition['parent'] !== null) {
-            $parentIds = $this->parentIds($request->query($definition['parent']), $definition['parent_fallback']);
-
-            if ($parentIds === []) {
-                return [];
-            }
-
-            $query->whereIn('parent_external_id', $parentIds);
-        }
-
-        return $query->get()
-            ->map(fn (LookupItem $item) => [
-                'id' => $item->external_id,
-                'text' => $item->translations->first()?->label ?? '',
-            ])
-            ->all();
-    }
+}
 
     /**
      * @param  array<string, mixed>  $definition

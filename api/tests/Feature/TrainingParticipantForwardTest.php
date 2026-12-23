@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
@@ -14,7 +13,6 @@ use Tests\TestCase;
 
 class TrainingParticipantForwardTest extends TestCase
 {
-    use RefreshDatabase;
     use SeedsAcademyFixtures;
 
     protected function setUp(): void
@@ -39,8 +37,6 @@ class TrainingParticipantForwardTest extends TestCase
 
         $this->postJson('/api/v1/trainings/385/applications', $this->payload('0555 000 00 01'))
             ->assertCreated();
-
-        $this->assertSame(0, DB::table('training_applications')->count());
         Http::assertSent(function (Request $request) {
             return $request->method() === 'POST'
                 && parse_url($request->url(), PHP_URL_PATH) === '/api/v1/integrations/portal/content/trainings/385/applications'
@@ -98,8 +94,6 @@ class TrainingParticipantForwardTest extends TestCase
 
         $this->postJson('/api/v1/trainings/385/applications', $this->payload($phone))
             ->assertCreated();
-
-        $this->assertSame(0, DB::table('training_applications')->count());
         // A dropped connection is not recorded by the HTTP fake, so only the warning proves the attempt.
         Event::assertDispatched(MessageLogged::class, function (MessageLogged $event) {
             $encoded = json_encode($event->context);
