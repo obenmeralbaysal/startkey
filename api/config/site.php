@@ -83,14 +83,14 @@ return [
 
     'recaptcha_secret' => env('RECAPTCHA_SECRET_KEY', ''),
 
-    'recaptcha_v3_secret' => env('RECAPTCHA_V3_SECRET_KEY', ''),
+    'recaptcha_v3_secret' => env('RECAPTCHA_V3_SECRET_KEY') ?: env('RECAPTCHA_SECRET_KEY', ''),
 
     'recaptcha_v3_allow_empty' => filter_var(
         env('RECAPTCHA_V3_ALLOW_EMPTY', env('APP_ENV') === 'testing'),
         FILTER_VALIDATE_BOOLEAN
     ),
 
-    'recaptcha_v3_min_score' => env('RECAPTCHA_V3_MIN_SCORE', 0.5),
+    'recaptcha_v3_min_score' => env('RECAPTCHA_V3_MIN_SCORE') ?? env('RECAPTCHA_MIN_SCORE', 0.5),
 
     'recaptcha_verify_url' => env(
         'RECAPTCHA_VERIFY_URL',

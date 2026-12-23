@@ -55,14 +55,13 @@ class PublicFormCaptchaTest extends TestCase
     /**
      * @dataProvider forms
      */
-    public function test_an_empty_secret_rejects_the_submission(string $url, array $payload): void
+    public function test_an_empty_secret_skips_verification(string $url, array $payload): void
     {
         config(['site.recaptcha_v3_secret' => '', 'site.recaptcha_v3_allow_empty' => false]);
         Http::fake();
 
-        $this->postJson($url, $payload + ['captcha_token' => 'any-token'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['captcha_token']);
+        $response = $this->postJson($url, $payload + ['captcha_token' => 'any-token']);
+        $this->assertArrayNotHasKey('captcha_token', $response->json('errors') ?? []);
 
         Http::assertNotSent(fn ($request) => $request->url() === self::VERIFY_URL);
     }

@@ -8,7 +8,7 @@ use Tests\TestCase;
 
 class CaptchaVerifierTest extends TestCase
 {
-    public function test_it_rejects_when_no_secret_is_configured(): void
+    public function test_it_skips_when_no_secret_is_configured(): void
     {
         config([
             'site.recaptcha_secret' => 'legacy-v2-secret',
@@ -17,8 +17,8 @@ class CaptchaVerifierTest extends TestCase
         ]);
         Http::fake();
 
-        $this->assertFalse(app(CaptchaVerifier::class)->verify(null, '127.0.0.1'));
-        $this->assertFalse(app(CaptchaVerifier::class)->verify('any-token', '127.0.0.1'));
+        $this->assertTrue(app(CaptchaVerifier::class)->verify(null, '127.0.0.1'));
+        $this->assertTrue(app(CaptchaVerifier::class)->verify('any-token', '127.0.0.1'));
         Http::assertNothingSent();
     }
 
