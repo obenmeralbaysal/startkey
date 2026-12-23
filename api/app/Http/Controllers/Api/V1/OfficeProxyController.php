@@ -52,6 +52,14 @@ class OfficeProxyController extends Controller
             $officeId = null;
         }
 
+        // #3172: franchise_staff and franchise_admin cannot upload turnover invoices through the office self-service endpoint.
+        if ($request->isMethod('POST')
+            && $remotePath === 'hq-requests'
+            && in_array($session['user']['role'] ?? null, ['franchise_staff', 'franchise_admin'], true)
+            && $request->input('type') === 'turnover_invoice') {
+            return response()->json(['message' => __('messages.portal.forbidden')], 403);
+        }
+
         if (PortalSettings::denies($request->method(), $remotePath, $session['user'], $officeId)) {
             return response()->json(['message' => PortalSettings::message()], 403);
         }
