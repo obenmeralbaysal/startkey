@@ -252,7 +252,7 @@ function FilterForm({ filter }: { filter: ListingFilterData }) {
         </select>
       </div>
       {filter.showDistricts === false ? null : (
-      <div className="form-group" data-lookup-hide-empty="1">
+      <div className="form-group">
         <label id="search-text-1">{labels.FilterDTO_DistrictIds}</label>
         <select
           className=""

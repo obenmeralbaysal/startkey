@@ -801,7 +801,14 @@ a.btn.style2::after {
   line-height: 1;
 }
 
+.sk-counter-text h2 {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
 .sk-counter-plus {
+  flex-shrink: 0;
+  white-space: nowrap;
   position: relative;
   top: calc(4px * var(--sk-scale, 1));
   font-size: calc(54px * var(--sk-scale, 1));

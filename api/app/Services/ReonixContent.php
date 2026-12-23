@@ -189,7 +189,7 @@ class ReonixContent
                 'externalId' => (int) ($row['external_key'] ?? 0),
                 'urlPath' => (string) ($document['url_path'] ?? ''),
                 'title' => (string) ($locale['title'] ?? ''),
-                'dateLabel' => (string) ($document['date_label'] ?? ''),
+                'dateLabel' => self::paddedDateLabel((string) ($document['date_label'] ?? '')),
                 'category' => (string) ($document['category'] ?? ''),
                 'image' => $this->contentImage(($document['list_image'] ?? '') !== '' ? $document['list_image'] : ($document['image'] ?? '')),
                 'imageWebp' => $this->contentImage(($document['list_image_webp'] ?? '') !== '' ? $document['list_image_webp'] : ($document['image_webp'] ?? '')),
@@ -281,7 +281,7 @@ class ReonixContent
             'externalId' => (int) ($row['external_key'] ?? 0),
             'urlPath' => (string) ($document['url_path'] ?? ''),
             'title' => (string) ($locale['title'] ?? ''),
-            'dateLabel' => (string) ($document['date_label'] ?? ''),
+            'dateLabel' => self::paddedDateLabel((string) ($document['date_label'] ?? '')),
             'category' => (string) ($document['category'] ?? ''),
             'bodyHtml' => (string) ($locale['body'] ?? ''),
             'image' => $this->contentImage($document['image'] ?? ''),
@@ -591,6 +591,17 @@ class ReonixContent
         $day = Carbon::create($year, $month, $day, 0, 0, 0, config('app.timezone'));
 
         return $day instanceof Carbon ? $day : null;
+    }
+
+    /** "3.9.2026" -> "03.09.2026"; other labels stay unchanged. */
+    public static function paddedDateLabel(string $label): string
+    {
+        $trimmed = trim($label);
+        if (! preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/', $trimmed, $m)) {
+            return $label;
+        }
+
+        return str_pad($m[1], 2, '0', STR_PAD_LEFT).'.'.str_pad($m[2], 2, '0', STR_PAD_LEFT).'.'.$m[3];
     }
 
     private function contentImage(mixed $value): string

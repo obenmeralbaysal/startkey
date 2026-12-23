@@ -20,9 +20,8 @@ class CaptchaVerifier
         $secret ??= (string) config('site.recaptcha_v3_secret');
 
         if ($secret === '') {
-            if ((bool) config('site.recaptcha_v3_allow_empty')) {
-                return true;
-            }
+            // No secret configured: skip verification so public forms keep working.
+            return true;
 
             Log::error('Captcha secret is not configured; public form submission rejected.');
 

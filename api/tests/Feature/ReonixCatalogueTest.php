@@ -292,7 +292,7 @@ class ReonixCatalogueTest extends TestCase
         $this->assertSame('BROKER/OWNER', $detail['teamGroups'][0]['heading']);
         $this->assertSame(['Meral Akın', 'Kerem Ortak', 'Ali Akın'], array_column($detail['teamGroups'][0]['members'], 'name'));
         $this->assertSame(['owner', 'manager', 'owner'], array_column($detail['teamGroups'][0]['members'], 'role'));
-        $this->assertSame('', $detail['teamGroups'][1]['heading']);
+        $this->assertSame('YÖNETİM', $detail['teamGroups'][1]['heading']);
         $this->assertSame(['Deniz Yönetici', 'Saha Yılmaz', 'Boş Ünvan'], array_column($detail['teamGroups'][1]['members'], 'name'));
         $this->assertSame('PROFESYONELLER', $detail['teamGroups'][2]['heading']);
 
@@ -1093,8 +1093,8 @@ class ReonixCatalogueTest extends TestCase
                 $members[] = $member;
             }
         }
-        $this->assertSame(['Ada Yılmaz'], array_column($members, 'name'));
-        $this->assertSame(['consultant'], array_column($members, 'variant'));
-        $this->assertSame('agent', $members[0]['role']);
+        $this->assertSame(['Çapa', 'Ada Yılmaz'], array_column($members, 'name'));
+        $this->assertSame(['office', 'consultant'], array_column($members, 'variant'));
+        $this->assertSame('agent', $members[1]['role']);
     }
 }

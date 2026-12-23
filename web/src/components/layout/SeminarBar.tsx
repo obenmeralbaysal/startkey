@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 
 import type { HomepageContent } from "@/content/types";
+import { capitalizeFirst } from "./capitalize-first";
+
 
 /**
  * Announcement bar for upcoming seminars.
@@ -36,7 +38,7 @@ export function SeminarBar({ content }: { content: HomepageContent["seminarBar"]
   return (
     <div id="upcomingSeminars" className={className}>
       <a className="[color:White] hover:[color:#e9dfdf]" href={content.href}>
-        {` ${content.prefix} `} <span id="seminarCount">{content.count}</span> {content.suffix}
+        {` ${capitalizeFirst(content.prefix)} `} <span id="seminarCount">{content.count}</span> {content.suffix}
         <div className="absolute [top:0] [left:-100%] [width:200%] h-full [background-image:url('/themes/fela/img/startkeylogosw.png')] [background-repeat:repeat] [background-size:contain] opacity-[0.12] [animation:moveWatermark_55s_linear_infinite]" />
       </a>
     </div>

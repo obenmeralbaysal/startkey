@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Support\CatalogueListingFilters;
 use App\Support\ConsultantPeople;
 use App\Support\MediaPath;
+use App\Support\TurkishFold;
+
 use App\Support\PublishBadge;
 use App\Support\WatermarkFlags;
 use Illuminate\Support\Facades\Log;
@@ -452,14 +454,19 @@ class ReonixCatalogue
      */
     private function teamGroups(array $consultants, string $locale): array
     {
-        $buckets = ['broker' => [], 'management' => [], 'professional' => []];
+        $buckets = ['broker' => [], 'management' => [], 'professional' => [], 'coordination' => []];
         foreach ($consultants as $row) {
-            if (! is_array($row) || ConsultantPeople::isOfficeRow($row)) {
+            if (! is_array($row)) {
                 continue;
             }
-            $role = $this->rawRole($row);
             $card = $this->consultantCard($row, $locale);
-            $buckets[$this->teamBucket($role, $this->explicitTitle($row))][] = $card;
+            if (ConsultantPeople::isOfficeRow($row)) {
+                // The office profile card is listed with the professionals, as on the reference site.
+                $buckets['professional'][] = $card;
+
+                continue;
+            }
+            $buckets[$this->teamBucket($this->rawRole($row), $this->explicitTitle($row))][] = $card;
         }
 
         $headings = [
@@ -467,15 +474,21 @@ class ReonixCatalogue
                 'de' => 'MAKLER/EIGENTÜMER',
                 default => 'BROKER/OWNER',
             },
-            'management' => '',
+            'management' => 'MANAGEMENT',
             'professional' => match ($locale) {
                 'en' => 'PROFESSIONALS',
                 'de' => 'UNSERE PROFIS',
                 default => 'PROFESYONELLER',
             },
+            'coordination' => match ($locale) {
+                'en' => 'COORDINATION',
+                'de' => 'KOORDINATION',
+                default => 'KOORDİNASYON',
+            },
         ];
+        $headings['management'] = $locale === 'tr' ? 'YÖNETİM' : 'MANAGEMENT';
         $groups = [];
-        foreach (['broker', 'management', 'professional'] as $key) {
+        foreach (['broker', 'management', 'professional', 'coordination'] as $key) {
             if ($buckets[$key] === []) {
                 continue;
             }
@@ -575,6 +588,26 @@ class ReonixCatalogue
      */
     private function teamBucket(string $role, string $explicitTitle): string
     {
+        $title = TurkishFold::fold($explicitTitle);
+        if ($title !== '') {
+            if (str_contains($title, 'asistan') || str_contains($title, 'koordin') || str_contains($title, 'sekreter') || str_contains($title, 'assistant')) {
+                return 'coordination';
+            }
+            if (str_contains($title, 'direktor') || str_contains($title, 'mudur') || str_contains($title, 'yonetim') || str_contains($title, 'director') || str_contains($title, 'manager')) {
+                return $this->titleHasOwner($explicitTitle) ? 'broker' : 'management';
+            }
+            if (str_contains($title, 'broker') || str_contains($title, 'owner')) {
+                // "Saha Brokerı" stays with the professionals on the reference site.
+                if (str_contains($title, 'saha')) {
+                    return 'professional';
+                }
+
+                return 'broker';
+            }
+            if (str_contains($title, 'danisman') || str_contains($title, 'consultant') || str_contains($title, 'profesyonel')) {
+                return 'professional';
+            }
+        }
         if ($role === 'agent') {
             return 'professional';
         }
@@ -739,7 +772,7 @@ class ReonixCatalogue
             'image' => $this->catalogueImage('consultants', $row),
             'imageWebp' => '',
             'phoneHref' => $phone !== '' ? 'tel:'.preg_replace('/\D+/', '', $phone) : '',
-            'phoneLabel' => $phone,
+            'phoneLabel' => $this->phoneLabel($phone),
             'email' => (string) ($row['email'] ?? ''),
             'location' => (string) ($row['office_name'] ?? ''),
             'variant' => 'consultant',

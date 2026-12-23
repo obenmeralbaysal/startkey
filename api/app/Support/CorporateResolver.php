@@ -414,7 +414,7 @@ class CorporateResolver
                     ['href' => null, 'label' => $name],
                 ],
             ],
-            'meta' => ['title' => $name, 'description' => null, 'ogTitle' => null, 'ogImage' => $image],
+            'meta' => ['title' => 'Startkey Türkiye | '.$name, 'description' => null, 'ogTitle' => null, 'ogImage' => $image],
             'alternates' => $alternates,
         ];
     }
@@ -663,17 +663,62 @@ class CorporateResolver
 
     private function officeByShortSlug(string $locale, string $path): ?array
     {
-        $slug = $this->lastSegment($path);
-        if ($slug === '' || ! preg_match('/^[a-z0-9][a-z0-9_-]*$/i', $slug)) {
+        $segments = array_values(array_filter(explode('/', $path), static fn ($part) => $part !== ''));
+        if (count($segments) !== 2 || ! in_array($segments[0], ['tr', 'en', 'de'], true)) {
+            return null;
+        }
+        $slug = mb_strtolower($segments[1], 'UTF-8');
+        if (! preg_match('/^[a-z0-9][a-z0-9_-]*$/', $slug)) {
             return null;
         }
         if ($this->pathMatches($path, config('site.corporate.offices.lists.'.$locale, []))) {
             return null;
         }
 
-        // Short office slugs were a local copy feature; office pages come from Reonix by id.
+        $rows = app(ReonixCatalogue::class)->collection('offices');
+        if (! is_array($rows) || $rows === []) {
+            return null;
+        }
+        $compact = str_replace(['-', '_'], '', $slug);
+        $exact = [];
+        $loose = [];
+        $prefix = [];
+        foreach ($rows as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $id = (int) ($row['id'] ?? 0);
+            if ($id <= 0) {
+                continue;
+            }
+            $candidates = [];
+            if (is_string($row['slug'] ?? null) && trim($row['slug']) !== '') {
+                $candidates[] = mb_strtolower(trim($row['slug']), 'UTF-8');
+            }
+            $candidates[] = Str::slug((string) ($row['name'] ?? ''));
+            foreach (array_unique(array_filter($candidates)) as $candidate) {
+                $candidateCompact = str_replace(['-', '_'], '', $candidate);
+                if ($candidate === $slug) {
+                    $exact[$id] = true;
+                } elseif ($candidateCompact === $compact) {
+                    $loose[$id] = true;
+                } elseif (strlen($compact) >= 3 && str_starts_with($candidateCompact, $compact)) {
+                    $prefix[$id] = true;
+                }
+            }
+        }
+        foreach ([$exact, $loose, $prefix] as $matches) {
+            $ids = array_keys($matches);
+            if (count($ids) === 1) {
+                return app(ReonixCatalogue::class)->officeDetail($locale, (int) $ids[0]);
+            }
+            if (count($ids) > 1) {
+                return null;
+            }
+        }
+
         return null;
-}
+    }
 
     private function consultantByPath(string $locale, string $path): ?array
     {
@@ -692,6 +737,7 @@ class CorporateResolver
             return null;
         }
 
+        // Office list: SearchText is the office name (live "Ofis Adı"), filtered locally.
         $officeQuery = $this->catalogueSearchQuery($filters);
         unset($officeQuery['ofis']);
         $remote = app(ReonixCatalogue::class)->listed('offices', $officeQuery);
@@ -712,10 +758,21 @@ class CorporateResolver
             usort($rows, fn ($a, $b) => $collator->compare((string) ($a['name'] ?? ''), (string) ($b['name'] ?? '')));
         }
         $query = $this->catalogueSearchQuery($filters);
+        if ($this->directoryTerm($filters, 'q') === '') {
+            unset($query['q']);
+        }
+        $searchText = TurkishFold::fold($this->directoryTerm($filters, 'SearchText'));
+        $country = trim((string) ($this->filterScalar($filters, 'FilterDTO.CountryId') ?? ''));
         $facetPlaces = $places !== [] ? $this->normalisePlaces($places) : $this->placesFromRows($rows);
         $items = [];
         foreach ($rows as $row) {
             if (! $this->catalogueRowMatches($row, $query)) {
+                continue;
+            }
+            if ($searchText !== '' && ! str_contains(TurkishFold::fold((string) ($row['name'] ?? '')), $searchText)) {
+                continue;
+            }
+            if ($country !== '' && OfficeCountries::idForRow($row, fn (array $r) => $this->catalogueLocations($r)) !== $country) {
                 continue;
             }
             $items[] = app(ReonixCatalogue::class)->officeCard($row, $locale);
@@ -746,7 +803,26 @@ class CorporateResolver
         $payload = $this->pageRemote($payload, $items, $pageIndex, $perPage, (string) $payload['pagination']['basePath'], (string) $payload['pagination']['searchQuery']);
         $payload['foundLabel'] = str_replace('{count}', (string) $payload['pagination']['total'], $foundTemplate);
 
-        return $this->withResolvedDirectorySearch($payload, $locale, $filters, $facetPlaces);
+        $payload = $this->withResolvedDirectorySearch($payload, $locale, $filters, $facetPlaces);
+        $values = $payload['filter']['values'];
+        $values['SearchText'] = $this->directoryTerm($filters, 'SearchText');
+        $values['FilterDTO.CountryId'] = trim((string) ($this->filterScalar($filters, 'FilterDTO.CountryId') ?? ''));
+        if (($values['FilterDTO.CountyId'] ?? '') === '' && ($values['ilce'] ?? '') === '') {
+            $values['ilce'] = '';
+        }
+        $payload['filter']['values'] = $values;
+        $payload['filter']['countries'] = OfficeCountries::options($locale);
+        $payload['pagination']['searchQuery'] = $this->simpleQueryString([
+            'q' => (string) ($values['q'] ?? ''),
+            'SearchText' => (string) $values['SearchText'],
+            'FilterDTO.CountryId' => (string) $values['FilterDTO.CountryId'],
+            'il' => (string) ($values['il'] ?? ''),
+            'ilce' => (string) ($values['ilce'] ?? ''),
+            'FilterDTO.CityId' => (string) ($values['FilterDTO.CityId'] ?? ''),
+            'FilterDTO.CountyId' => (string) ($values['FilterDTO.CountyId'] ?? ''),
+        ]);
+
+        return $payload;
     }
 
     /**
@@ -768,7 +844,8 @@ class CorporateResolver
             $items[] = app(ReonixCatalogue::class)->listingCard($row, $locale);
         }
         $payload = $this->emptyListingList($locale, $path, $filters);
-        $payload['filter']['showDistricts'] = CatalogueListingFilters::hasNeighborhood($rows);
+        // The reference portfolio filter always shows the multi mahalle select (FilterDTO.DistrictIds).
+        $payload['filter']['showDistricts'] = true;
         $payload = $this->pageRemote($payload, $items, $pageIndex, 12, (string) $payload['pagination']['basePath'], (string) $payload['pagination']['searchQuery']);
         $payload['foundLabel'] = str_replace('{count}', (string) $payload['pagination']['total'], $this->listingFoundTemplate($locale));
         $emptyState = $this->listingEmptyState($locale, $filters, (int) $payload['pagination']['total']);
@@ -874,6 +951,9 @@ class CorporateResolver
             $query['ilce'] = $ilce;
         }
         $ofis = $this->directoryTerm($filters, 'ofis');
+        if ($ofis === '') {
+            $ofis = mb_substr(trim((string) ($this->filterScalar($filters, 'FilterDTO.OfficeId') ?? '')), 0, 80);
+        }
         if ($ofis !== '') {
             $query['ofis'] = $ofis;
         }
@@ -1272,6 +1352,18 @@ class CorporateResolver
 
         $payload = $this->withResolvedDirectorySearch($this->withConsultantHeading($payload, $locale), $locale, $filters, $facetPlaces);
         $payload['filter']['offices'] = $this->normaliseOffices($offices);
+        $values = $payload['filter']['values'];
+        $values['ofis'] = (string) ($values['ofis'] ?? '') !== '' ? $values['ofis'] : trim((string) ($this->filterScalar($filters, 'FilterDTO.OfficeId') ?? ''));
+        $payload['filter']['values'] = $values;
+        $payload['pagination']['searchQuery'] = $this->simpleQueryString([
+            'q' => (string) ($values['q'] ?? ''),
+            'FilterDTO.Firstname' => (string) ($values['FilterDTO.Firstname'] ?? ''),
+            'FilterDTO.Lastname' => (string) ($values['FilterDTO.Lastname'] ?? ''),
+            'il' => (string) ($values['il'] ?? ''),
+            'ilce' => (string) ($values['ilce'] ?? ''),
+            'ofis' => (string) ($values['ofis'] ?? ''),
+            'FilterDTO.CityId' => (string) ($values['FilterDTO.CityId'] ?? ''),
+        ]);
 
         return $payload;
     }
