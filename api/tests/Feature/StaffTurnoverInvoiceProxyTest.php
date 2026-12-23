@@ -26,20 +26,41 @@ class StaffTurnoverInvoiceProxyTest extends TestCase
             && str_contains($request->url(), '/hq-requests'));
     }
 
-    public function test_franchise_admin_turnover_invoice_upload_is_forwarded(): void
+    public function test_franchise_admin_turnover_invoice_upload_is_forbidden(): void
     {
         $cookie = $this->login('franchise_admin');
         Http::fake(['http://reonix.test/*' => Http::response(['status' => 'success', 'data' => ['id' => 9]], 201)]);
 
-        $status = $this->callWith($cookie)
+        $this->callWith($cookie)
             ->post('/api/v1/portal/office/hq-requests', [
                 'type' => 'turnover_invoice',
                 'office_id' => 4,
                 'file' => UploadedFile::fake()->create('fatura.pdf', 10, 'application/pdf'),
             ], ['Accept' => 'application/json'])
-            ->status();
+            ->assertForbidden();
 
-        $this->assertNotSame(403, $status);
+        $this->callWith($cookie)
+            ->postJson('/api/v1/portal/office/hq-requests', ['type' => 'turnover_invoice', 'office_id' => 4])
+            ->assertForbidden();
+
+        Http::assertNotSent(fn ($request) => $request->method() === 'POST'
+            && str_contains($request->url(), '/hq-requests'));
+    }
+
+    public function test_office_owner_turnover_invoice_upload_is_forwarded(): void
+    {
+        $cookie = $this->login('owner');
+        Http::fake(['http://reonix.test/*' => Http::response(['status' => 'success', 'data' => ['id' => 9]], 201)]);
+
+        $this->callWith($cookie)
+            ->withHeader('X-Portal-Office', '7')
+            ->post('/api/v1/portal/office/hq-requests', [
+                'type' => 'turnover_invoice',
+                'office_id' => 7,
+                'file' => UploadedFile::fake()->create('fatura.pdf', 10, 'application/pdf'),
+            ], ['Accept' => 'application/json'])
+            ->assertCreated();
+
         Http::assertSent(fn ($request) => $request->method() === 'POST'
             && str_contains($request->url(), '/hq-requests'));
     }
@@ -87,9 +108,14 @@ class StaffTurnoverInvoiceProxyTest extends TestCase
                         'id' => 4,
                         'first_name' => 'Ada',
                         'is_admin' => false,
-                        'offices' => [],
-                        'context' => 'network',
-                        'role' => $role,
+                        'offices' => in_array($role, ['franchise_admin', 'franchise_staff'], true) ? [] : [[
+                            'id' => 7,
+                            'name' => 'Ofis A',
+                            'role' => $role,
+                            'role_slug' => $role,
+                        ]],
+                        'context' => in_array($role, ['franchise_admin', 'franchise_staff'], true) ? 'network' : 'office',
+                        'role' => in_array($role, ['franchise_admin', 'franchise_staff'], true) ? $role : null,
                     ],
                 ],
             ], 200),
