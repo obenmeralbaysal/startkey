@@ -30,7 +30,7 @@ const TYPES = [
   { value: "arazi", label: "Arazi" },
 ];
 
-export function DeskDemands() {
+export function DeskDemands({ staff = false }: { staff?: boolean } = {}) {
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
   const [mode, setMode] = useState<"card" | "matches">("card");
@@ -54,15 +54,15 @@ export function DeskDemands() {
           />
         )}
       >
-        {({ values, setValues }) => <DemandFilters values={values} setValues={(next) => { setPage(1); setValues(next); }} />}
+        {({ values, setValues }) => <DemandFilters staff={staff} values={values} setValues={(next) => { setPage(1); setValues(next); }} />}
       </FilterBar>
       <DemandDrawer id={openId} mode={mode} onClose={() => setOpenId(null)} />
     </div>
   );
 }
 
-function DemandFilters({ values, setValues }: { values: DeskDemandFilters; setValues: (next: DeskDemandFilters) => void }) {
-  const { offices, ready } = useDeskOffices();
+function DemandFilters({ values, setValues, staff = false }: { values: DeskDemandFilters; setValues: (next: DeskDemandFilters) => void; staff?: boolean }) {
+  const { offices, ready } = useDeskOffices({ networkOnly: staff });
   function set<K extends keyof DeskDemandFilters>(key: K, value: string) {
     setValues({ ...values, [key]: value });
   }

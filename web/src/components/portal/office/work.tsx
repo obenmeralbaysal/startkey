@@ -1160,7 +1160,8 @@ function PortfolioDetail({ id }: { id: string }) {
   async function makeShowcaseLink() {
     try {
       const payload = await officeCall(`portfolios/${id}/generate-showcase-link`, officeId, { method: "POST", body: {} });
-      const url = readShowcaseUrl(payload);
+      const found = readShowcaseUrl(payload);
+      const url = found.startsWith("/") ? window.location.origin + found : found;
       setShowcaseLink(url);
       notice(typeof payload.message === "string" ? payload.message : "Alıcı sunum linki oluşturuldu.");
       if (url) {
@@ -1244,6 +1245,7 @@ function PortfolioDetail({ id }: { id: string }) {
           <span className="showcase-link-result" data-screen="showcase-link" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", maxWidth: "100%" }}>
             <a href={showcaseLink} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: "anywhere" }}>{showcaseLink}</a>
             <button className="glass-btn-lite" type="button" onClick={() => { navigator.clipboard?.writeText(showcaseLink).then(() => notice("Vitrin bağlantısı kopyalandı.")).catch(() => notice("Bağlantıyı seçip kopyalayın.")); }}>Kopyala</button>
+            <a className="glass-btn-lite" href={showcaseLink} target="_blank" rel="noopener noreferrer">Aç</a>
           </span>
         ) : null}
         {canDeleteRecords(role) ? <ConfirmButton label="Sil" message="Portföy kalıcı olarak silinir." onConfirm={() => officeCall(`portfolios/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/portfolios"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}

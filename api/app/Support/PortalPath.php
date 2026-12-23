@@ -69,6 +69,7 @@ final class PortalPath
         'portfolio-attributes',
         'portfolio-definitions',
         'portfolio-extras',
+        'portfolio-field-requirements',
         'portfolios',
         'profile',
         'reports',

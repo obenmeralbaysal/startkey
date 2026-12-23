@@ -32,6 +32,7 @@ expect(PortalPath::office('notification-preferences') === 'notification-preferen
 expect(PortalPath::quiet('conversations/3/messages') === true, 'conversation paths stay quiet');
 expect(PortalPath::quiet('email-settings') === true, 'email settings stay quiet');
 expect(PortalPath::quiet('portfolios') === false, 'other paths are not quiet');
+expect(PortalPath::office('portfolio-field-requirements') === 'portfolio-field-requirements', '#3166 draft field requirements path is allowed');
 expect(PortalPath::office('portfolios/reos/portfolios/4/eids') === 'portfolios/reos/portfolios/4/eids', 'office eids read and write path is allowed');
 expect(PortalPath::office('portfolios/reos/portfolios/4/eids/restart') === 'portfolios/reos/portfolios/4/eids/restart', 'office eids restart path is allowed');
 expect(PortalPath::office('activities') === 'activities', 'activities is allowed');

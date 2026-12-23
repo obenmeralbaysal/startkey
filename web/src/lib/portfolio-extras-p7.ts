@@ -1044,7 +1044,10 @@ function findUrl(value: unknown, depth: number): string {
   if (depth > 5) return "";
   if (typeof value === "string") {
     const trimmed = value.trim();
-    return /^https?:\/\//i.test(trimmed) ? trimmed : "";
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    // #3178: the portal proxy rewrites share links to relative /portal/share/... paths.
+    if (/^\/portal\/share\/[a-z]+\/[A-Za-z0-9_-]+/.test(trimmed)) return trimmed;
+    return "";
   }
   if (Array.isArray(value)) {
     for (const item of value) {
