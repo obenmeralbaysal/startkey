@@ -1,9 +1,10 @@
 import { Breadcrumb } from "@/components/corporate/Breadcrumb";
 import { DirectoryCard, DirectoryPagination } from "@/components/corporate/DirectoryCard";
+import { DirectoryFilterBar } from "@/components/corporate/DirectoryFilterBar";
 import { DirectorySearch } from "@/components/corporate/DirectorySearch";
 import type { CorporatePayload } from "@/lib/corporate";
 
-export function OfficeList({ data }: { data: Extract<CorporatePayload, { kind: "office-list" }> }) {
+export function OfficeList({ data, locale = "tr" }: { data: Extract<CorporatePayload, { kind: "office-list" }>; locale?: string }) {
   const ui = data.filter.ui;
   if (!ui) {
     return null;
@@ -20,7 +21,16 @@ export function OfficeList({ data }: { data: Extract<CorporatePayload, { kind: "
       <Breadcrumb breadcrumb={data.breadcrumb} />
       <section className="agent-wrap [padding-top:calc(100px_*_var(--sk-scale,_1))] [padding-bottom:calc(100px_*_var(--sk-scale,_1))] max-md:[padding-top:calc(50px_*_var(--sk-scale,_1))] max-md:[padding-bottom:calc(50px_*_var(--sk-scale,_1))] md:max-lg:[padding-top:calc(70px_*_var(--sk-scale,_1))] md:max-lg:[padding-bottom:calc(70px_*_var(--sk-scale,_1))]">
         <div className="container">
+          <DirectoryFilterBar
+            mode="office"
+            action={data.pagination.basePath}
+            locale={locale}
+            values={data.filter.values}
+            places={data.filter.places ?? []}
+            countries={(data.filter as { countries?: { id: string; name: string }[] }).countries ?? []}
+          />
           <DirectorySearch
+            hideControls
             basePath={data.pagination.basePath}
             query={query}
             places={data.filter.places ?? []}

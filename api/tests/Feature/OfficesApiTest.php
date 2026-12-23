@@ -45,15 +45,19 @@ class OfficesApiTest extends TestCase
 
     public function test_it_resolves_office_short_slug_and_id_prefix(): void
     {
-        // Short office slugs lived only in the local copy; office pages resolve by Reonix id.
-        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/1872')->assertNotFound();
+        // Short office slugs resolve to the Reonix office with that name slug.
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/1872')
+            ->assertOk()
+            ->assertJsonPath('data.kind', 'office-detail');
 
         $this->getJson('/api/v1/corporate?locale=tr&path=/tr/ofisler/18824/other-slug')
             ->assertOk()
             ->assertJsonPath('data.kind', 'office-detail')
             ->assertJsonPath('data.name', 'Zeta 2');
 
-        $this->getJson('/api/v1/corporate?locale=en&path=/en/1872')->assertNotFound();
+        $this->getJson('/api/v1/corporate?locale=en&path=/en/1872')
+            ->assertOk()
+            ->assertJsonPath('data.kind', 'office-detail');
 
         $this->getJson('/api/v1/corporate?locale=en&path=/en/offices/16369/1872')
             ->assertOk()

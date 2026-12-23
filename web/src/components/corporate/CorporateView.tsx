@@ -110,13 +110,13 @@ export async function CorporateView({
       inner = <PropertyDetail data={data} locale={locale} />;
       break;
     case "office-list":
-      inner = <OfficeList data={data} />;
+      inner = <OfficeList data={data} locale={locale} />;
       break;
     case "office-detail":
       inner = <OfficeDetail data={data} />;
       break;
     case "consultant-list":
-      inner = <ConsultantList data={data} />;
+      inner = <ConsultantList data={data} locale={locale} />;
       break;
     case "consultant-detail":
       inner = isClassicConsultantLayout(layout) ? (

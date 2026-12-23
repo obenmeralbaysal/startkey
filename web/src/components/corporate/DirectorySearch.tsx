@@ -17,6 +17,7 @@ export function DirectorySearch({
   foundLabel,
   hasResults,
   emptyLabel,
+  hideControls = false,
   children,
 }: {
   basePath: string;
@@ -27,6 +28,8 @@ export function DirectorySearch({
   foundLabel: string;
   hasResults: boolean;
   emptyLabel: string;
+  /** The list shows the visible multi-filter bar instead of the single search box and filter button. */
+  hideControls?: boolean;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -146,6 +149,7 @@ export function DirectorySearch({
 
   return (
     <>
+      {hideControls ? null : (
       <div className="sk-search-shell">
         <form className="sk-dir-search" role="search" onSubmit={(event) => event.preventDefault()}>
           <label className="sk-sr" htmlFor="directory-q">
@@ -161,8 +165,9 @@ export function DirectorySearch({
           />
         </form>
       </div>
+      )}
       <div className="sk-dir-results" data-pending={pending ? "true" : "false"} aria-busy={pending}>
-        <p className="sk-sr" aria-live="polite" aria-atomic="true">
+        <p className="sk-sr" aria-live="polite" aria-atomic="true" aria-hidden={hideControls || hasResults ? "true" : undefined}>
           {pending ? ui.loadingLabel : foundLabel}
         </p>
         {hasResults ? (
@@ -179,6 +184,7 @@ export function DirectorySearch({
           </div>
         )}
       </div>
+      {hideControls ? null : (
       <button
         ref={buttonRef}
         type="button"
@@ -191,6 +197,7 @@ export function DirectorySearch({
         <i className="ri-filter-line" aria-hidden="true" />
         {active > 0 ? <span className="sk-dir-badge">{active}</span> : null}
       </button>
+      )}
       {open ? (
         <>
           <button type="button" className="sk-dir-backdrop" aria-label={ui.closeLabel} onClick={close} />
