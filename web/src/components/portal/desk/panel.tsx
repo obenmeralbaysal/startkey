@@ -21,7 +21,7 @@ export function PanelScreen({ lang, isAdmin, role, canDecide }: { lang: Locale; 
   return (
     <>
       <PendingCounterRow skipApplications={role === "franchise_staff"} />
-      <StaleBand apiBase="/api/v1/portal/hq/reos" href="/portal/desk/portfoyler?tab=guncel-olmayanlar" />
+      {role === "franchise_staff" ? null : <StaleBand apiBase="/api/v1/portal/hq/reos" href="/portal/desk/portfoyler?tab=guncel-olmayanlar" />}
       <NetworkSummaryCards lang={lang} />
       {isAdmin ? <DeskStats /> : null}
       <HqApprovalInbox canDecide={canDecide} sourcePath={HQ_REQUESTS_PATH} />

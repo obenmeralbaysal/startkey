@@ -14,6 +14,7 @@ import {
   presentationLimitMessage,
   projectsPath,
   readShowcaseRows,
+  readShowcaseUrl,
   servicesExportFileName,
   templateTaskTitle,
   togglePortfolioSelection,
@@ -121,4 +122,12 @@ test("TV presentation showcase rows map all portfolio statuses to Turkish labels
     rows.map((r) => r.status),
     ["Aday", "Eksik Bilgi", "Aktif", "Kapalı", "Taslak", "Onay bekliyor", "Satıldı", "Kiralandı"],
   );
+});
+
+test("#3178 reads the relative share path rewritten by the portal proxy", () => {
+  assert.equal(
+    readShowcaseUrl({ status: "success", message: "Alıcı sunum linki oluşturuldu.", data: { url: "/portal/share/showcase/abc123", token: "abc123" } }),
+    "/portal/share/showcase/abc123",
+  );
+  assert.equal(readShowcaseUrl({ data: { url: "https://example.test/p/s/abc123" } }), "https://example.test/p/s/abc123");
 });

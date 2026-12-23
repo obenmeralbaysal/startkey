@@ -57,7 +57,7 @@ export const DESK_SCREENS: Record<DeskSection, (props: DeskScreenProps) => React
   bildirimler: ({ canWrite }) => (canWrite ? <BulkScreen mode="hq" /> : <DeskDenied />),
   mesajlar: () => <MessagesScreen />,
   eposta: () => <EmailScreen />,
-  talepler: ({ canWrite, user }) => (canReadDeskDemands({ canSeeHq: canWrite, role: user.role }) ? <DeskDemands /> : <DeskDenied />),
+  talepler: ({ canWrite, user }) => (canReadDeskDemands({ canSeeHq: canWrite, role: user.role }) ? <DeskDemands staff={!canWrite && user.role === "franchise_staff"} /> : <DeskDenied />),
   "gelen-kutusu": ({ canWrite }) => (canWrite ? <InboxScreen /> : <DeskDenied />),
   yorumlar: ({ canWrite }) => (canWrite ? <ReviewsScreen /> : <DeskDenied />),
   website: ({ canWrite, namedTab, lang, user }) => (canWrite ? <WebsiteScreen tab={namedTab} lang={lang} isSuperAdmin={user.is_admin} user={user} /> : <DeskDenied />),

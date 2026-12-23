@@ -892,15 +892,18 @@ export function useOfficeOptions(): OfficeOption[] {
   return useDeskOffices().offices;
 }
 
-export function useDeskOffices(): { offices: OfficeOption[]; ready: boolean } {
+export function useDeskOffices(options: { networkOnly?: boolean } = {}): { offices: OfficeOption[]; ready: boolean } {
+  const networkOnly = options.networkOnly === true;
   const [offices, setOffices] = useState<OfficeOption[]>([]);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/v1/portal/desk/offices", { credentials: "include", headers: { Accept: "application/json" } })
+    // #3171: franchise_staff cannot read desk/offices; read the network office list directly (no 403 request).
+    const source = networkOnly ? "/api/v1/portal/network/offices?per_page=100" : "/api/v1/portal/desk/offices";
+    fetch(source, { credentials: "include", headers: { Accept: "application/json" } })
       .then(async (response) => {
         // #3171: franchise_staff reads office names from the network office list instead.
-        if (response.status === 403) {
+        if (!networkOnly && response.status === 403) {
           const fallback = await fetch("/api/v1/portal/network/offices?per_page=100", { credentials: "include", headers: { Accept: "application/json" } });
           return (await fallback.json().catch(() => ({}))) as JsonBody;
         }
@@ -919,7 +922,7 @@ export function useDeskOffices(): { offices: OfficeOption[]; ready: boolean } {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [networkOnly]);
   return { offices, ready };
 }
 
