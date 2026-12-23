@@ -79,6 +79,22 @@ final class PortalNetworkAccess
     }
 
     /**
+     * #3172: a franchise admin uploads turnover invoices directly from the desk panel.
+     * Only POST portal/office/hq-requests with type turnover_invoice is forwarded;
+     * franchise_staff stays blocked. Reonix authorizes the upload again.
+     *
+     * @param  array<string, mixed>  $user
+     */
+    public static function canUploadTurnoverInvoice(array $user, string $method, string $path, mixed $type): bool
+    {
+        if (($user['role'] ?? null) !== 'franchise_admin' || strtoupper($method) !== 'POST') {
+            return false;
+        }
+
+        return ltrim($path, '/') === 'api/v1/portal/office/hq-requests' && $type === 'turnover_invoice';
+    }
+
+    /**
      * HQ desk writes a franchise admin performs from the StartKey desk. The
      * request is forwarded to Reonix, which authorizes it again.
      * franchise_staff and other network readers stay blocked. Office-level

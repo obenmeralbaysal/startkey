@@ -52,6 +52,14 @@ class OfficeProxyController extends Controller
             $officeId = null;
         }
 
+        // #3172: franchise_staff is read-only and cannot upload turnover invoices through the portal.
+        if ($request->isMethod('POST')
+            && $remotePath === 'hq-requests'
+            && ($session['user']['role'] ?? null) === 'franchise_staff'
+            && $request->input('type') === 'turnover_invoice') {
+            return response()->json(['message' => __('messages.portal.forbidden')], 403);
+        }
+
         if (PortalSettings::denies($request->method(), $remotePath, $session['user'], $officeId)) {
             return response()->json(['message' => PortalSettings::message()], 403);
         }
