@@ -124,3 +124,25 @@ test("photoUploadError enforces count, size, and type on the client", () => {
   assert.equal(photoUploadError([file("clip.mp4", 20, "video/mp4")]), "Yalnız jpeg, png veya webp kabul edilir.");
   assert.equal(photoUploadError([file("salon.jpg", 20, "image/jpeg"), file("cephe.png", 20, "image/png")]), null);
 });
+
+test("#3187 hq uploads on behalf of an office keep the audit fields", () => {
+  const [row] = parseHqRequests({ data: [{
+    id: 9,
+    type: "turnover_invoice",
+    status: "pending",
+    office_id: 4,
+    office_name: "Ofis A",
+    uploaded_on_behalf_of_office: true,
+    uploaded_by_hq: true,
+    uploaded_by: 12,
+    uploaded_by_name: "Merkez Personeli",
+    uploaded_by_role: "franchise_staff",
+  }] });
+  assert.equal(row.uploaded_on_behalf_of_office, true);
+  assert.equal(row.uploaded_by_name, "Merkez Personeli");
+  const [fromPayload] = parseHqRequests([{ id: 10, type: "turnover_invoice", status: "done", payload: { uploaded_on_behalf_of_office: true, uploaded_by_name: "Yönetici" } }]);
+  assert.equal(fromPayload.uploaded_on_behalf_of_office, true);
+  assert.equal(fromPayload.uploaded_by_name, "Yönetici");
+  const [plain] = parseHqRequests([{ id: 11, type: "turnover_invoice", status: "pending" }]);
+  assert.equal(plain.uploaded_on_behalf_of_office, false);
+});

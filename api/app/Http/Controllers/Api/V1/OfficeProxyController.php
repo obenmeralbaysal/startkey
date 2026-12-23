@@ -30,6 +30,17 @@ class OfficeProxyController extends Controller
 
         // HQ approval box (list, decision, photo preview). Office users keep 404;
         // franchise_admin / franchise_staff / is_admin may continue.
+        // #3187: only franchise_admin / franchise_staff / is_admin may upload on behalf of an office.
+        if (trim($path, '/') === 'admin/hq-requests/turnover-invoice'
+            && ! $request->isMethod('POST')) {
+            return response()->json(['message' => __('messages.portal.forbidden')], 404);
+        }
+        if (trim($path, '/') === 'admin/hq-requests/turnover-invoice'
+            && ($session['user']['is_admin'] ?? false) !== true
+            && PortalNetworkAccess::role($session['user']) === null) {
+            return response()->json(['message' => __('messages.portal.forbidden')], 403);
+        }
+
         if ($this->isHqApprovalPath($path) && ! $this->canUseHqApprovalPath($session['user'])) {
             return response()->json(['message' => __('messages.portal.forbidden')], 404);
         }

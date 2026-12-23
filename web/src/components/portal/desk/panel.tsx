@@ -6,6 +6,7 @@ import { DeskStats } from "@/components/portal/DeskStats";
 import { StaleBand } from "@/components/portal/reos-portfolios/StaleBand";
 import { loadApplicationCounts } from "@/components/portal/desk/applications";
 import { officeCall } from "@/components/portal/office/api";
+import { HqTurnoverOnBehalf } from "@/components/portal/desk/HqTurnoverOnBehalf";
 import { HqApprovalInbox } from "@/components/portal/office/hq-inbox";
 import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
 import { Skeleton } from "@/components/portal/office/ui";
@@ -25,6 +26,7 @@ export function PanelScreen({ lang, isAdmin, role, canDecide }: { lang: Locale; 
       <NetworkSummaryCards lang={lang} />
       {isAdmin ? <DeskStats /> : null}
       <HqApprovalInbox canDecide={canDecide} sourcePath={HQ_REQUESTS_PATH} />
+      <HqTurnoverOnBehalf role={role} />
       {canDirect && role !== "franchise_staff" ? <DeskTurnoverInvoice canDirect /> : null}
     </>
   );
