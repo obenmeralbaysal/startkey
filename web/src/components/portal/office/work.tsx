@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
 import {
+  isManager,
   canDeleteRecords,
   canVerify,
   roleOf,
@@ -18,6 +19,16 @@ import { ConfirmButton, RecordView, useOffice } from "@/components/portal/office
 import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import {
+  draftAttributeBody,
+  draftAttributeDefinitions,
+  draftChoices,
+  draftInputKind,
+  draftRequiredAttributeIds,
+  missingDraftAttributes,
+  missingDraftMessage,
+  type DraftDefinition,
+} from "@/lib/draft-attributes";
 import { HQ_PHOTO_ACCEPT, HQ_REQUESTS_PATH, hqRequestBody, photoUploadError } from "@/lib/hq-approval";
 import {
   portfolioCode,
@@ -30,6 +41,7 @@ import {
   rowTab,
   type PortfolioPrimaryKind,
 } from "@/lib/portfolio-list";
+import { readShowcaseUrl } from "@/lib/portfolio-extras-p7";
 import { canClosePortfolio, canShareShowcase, PORTFOLIO_DENIED, portfolioAccessDenied } from "@/lib/portfolio-permissions";
 import {
   isListedFlag,
@@ -102,7 +114,7 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
   if (head === "contacts") return id === "new" ? <ContactForm /> : id ? <ContactDetail id={id} /> : <ContactList />;
   if (head === "listings") return <PortfolioList />;
   if (head === "portfolios") return id === "new" ? <PortfolioNew step={parts[2]} /> : id ? <PortfolioDetail id={id} /> : <PortfolioList />;
-  if (head === "demands") return <DemandScreen id={id} />;
+  if (head === "demands") return <DemandScreen id={id} action={parts[2]} />;
   if (head === "matches") return <Matches />;
   if (head === "calendar") return <Calendar />;
   if (head === "earnings") return <section className="glass-card"><p>{PORTAL_UX_COPY[locale].denied}</p></section>;
@@ -501,6 +513,13 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
   const [neighborhood, setNeighborhood] = useState(draft?.neighborhoodId ?? "");
   const districts = useData(city ? `locations/districts?city_id=${city}` : "");
   const neighborhoods = useData(district ? `locations/neighborhoods?district_id=${district}` : "");
+  const categoryNumber = Number(categoryId) || 0;
+  const attributeDefs = useData(categoryNumber > 0 ? `categories/${categoryNumber}/attributes?type=${type}` : "");
+  const requirementDefs = useData(categoryNumber > 0 ? `portfolio-field-requirements?category_id=${categoryNumber}&type=${type}` : "");
+  const [attributeValues, setAttributeValues] = useState<Record<number, string>>({});
+  const draftAttributes = categoryNumber > 0 && attributeDefs.data !== undefined && requirementDefs.data !== undefined
+    ? draftAttributeDefinitions(rows(attributeDefs.data), draftRequiredAttributeIds(requirementDefs.data), type, officeId)
+    : [];
   const people = contactOptions(contacts.data);
   const shownPeople = filterContacts(people, contactQuery);
   const categorySource = useTree ? tree.data : categories.data;
@@ -522,7 +541,16 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
       mark(manualDraftIssues(draftInput)[0] ?? "contact");
       return "";
     }
-    const payload = await officeCall("portfolios/quick", officeId, { method: "POST", body });
+    const missingAttributes = missingDraftAttributes(draftAttributes, attributeValues);
+    if (missingAttributes.length > 0) {
+      notice(missingDraftMessage(missingAttributes));
+      return "";
+    }
+    const attributes = draftAttributeBody(draftAttributes, attributeValues);
+    const payload = await officeCall("portfolios/quick", officeId, {
+      method: "POST",
+      body: Object.keys(attributes).length > 0 ? { ...body, attributes } : body,
+    });
     const id = recordId(payload);
     if (!id) {
       notice(manual.missing);
@@ -696,6 +724,19 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
             <option value="">{manual.neighborhood}</option>
             {rows(neighborhoods.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
           </select>
+          {draftAttributes.length > 0 ? (
+            <fieldset className="manual-draft-attributes" data-screen="portfolio-manual-draft-attributes">
+              <legend>Zorunlu özellikler</legend>
+              {draftAttributes.map((definition) => (
+                <DraftAttributeField
+                  key={Number(definition.id)}
+                  definition={definition}
+                  value={attributeValues[Number(definition.id)] ?? ""}
+                  onChange={(id, value) => setAttributeValues((current) => ({ ...current, [id]: value }))}
+                />
+              ))}
+            </fieldset>
+          ) : null}
           <div className="glass-actions">
             <button className="glass-btn-lite" type="button" disabled={pending} onClick={() => { saveDraft().catch(() => notice(manual.missing)); }}>{manual.saveDraft}</button>
             <button className="glass-btn" type="button" disabled={pending} onClick={() => { nextStep().catch(() => notice(manual.missing)); }}>{manual.next}</button>
@@ -713,6 +754,36 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
       )}
       <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)}>{manual.choices}</Link>
     </section>
+  );
+}
+
+function DraftAttributeField({ definition, value, onChange }: { definition: DraftDefinition; value: string; onChange: (id: number, value: string) => void }) {
+  const id = Number(definition.id);
+  const label = `${String(definition.label ?? definition.name ?? "Alan")} *`;
+  const kind = draftInputKind(definition);
+  if (kind === "select" || kind === "boolean") {
+    const choices = kind === "boolean" ? [{ value: "1", label: "Evet" }, { value: "0", label: "Hayır" }] : draftChoices(definition.options).map((choice) => ({ value: choice, label: choice }));
+    return (
+      <label className="manual-pick">
+        {label}
+        <select name={`attributes[${id}]`} value={value} onChange={(event) => onChange(id, event.target.value)}>
+          <option value="">{String(definition.label ?? definition.name ?? "Seçin")}</option>
+          {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
+        </select>
+      </label>
+    );
+  }
+  return (
+    <label className="manual-pick">
+      {label}
+      <input
+        name={`attributes[${id}]`}
+        type={kind === "number" ? "number" : kind === "date" ? "date" : "text"}
+        inputMode={kind === "number" ? "decimal" : undefined}
+        value={value}
+        onChange={(event) => onChange(id, event.target.value)}
+      />
+    </label>
   );
 }
 
@@ -765,7 +836,7 @@ function isRecord(value: unknown): value is OfficeRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio: OfficeRecord | null; onSaved: () => void }) {
+function PortfolioCompletion({ id, portfolio, onSaved, canWrite = true }: { id: string; portfolio: OfficeRecord | null; onSaved: () => void; canWrite?: boolean }) {
   const { officeId, notice } = useOffice();
   const status = String(portfolio?.status ?? "");
   const type = String(portfolio?.type ?? "sale");
@@ -839,6 +910,19 @@ function PortfolioCompletion({ id, portfolio, onSaved }: { id: string; portfolio
   const formHidden = !portfolio || status === "closed" || status === "pending_closing_approval" || (status === "active" && isListedFlag(portfolio?.is_listed) && missing.length === 0);
   if (!portfolio) {
     return null;
+  }
+  // #3169: another consultant's portfolio is read-only; hide save/publish actions.
+  if (!canWrite) {
+    return (
+      <>
+        {status === "active" ? (
+          <div className="glass-actions" data-listing={listingView(portfolio)}>
+            <span className="ux-port-pill" data-listing-status={listingView(portfolio)}>{listingStatusLabel(listingView(portfolio))}</span>
+          </div>
+        ) : null}
+        <p className="glass-muted" data-hint="portfolio-read-only">Bu portföy başka bir danışmana ait; yalnızca görüntüleyebilirsiniz.</p>
+      </>
+    );
   }
   const listing = status === "active" ? <ListingControl id={id} portfolio={portfolio} onSaved={onSaved} /> : null;
   if (formHidden) {
@@ -1071,7 +1155,25 @@ function PortfolioDetail({ id }: { id: string }) {
   const { officeId, office, locale, notice, userId, isSuperAdmin } = useOffice();
   const item = useData(`portfolios/${id}`);
   const [eidsRefresh, setEidsRefresh] = useState(0);
+  const [showcaseLink, setShowcaseLink] = useState("");
   const role = roleOf(office);
+  async function makeShowcaseLink() {
+    try {
+      const payload = await officeCall(`portfolios/${id}/generate-showcase-link`, officeId, { method: "POST", body: {} });
+      const url = readShowcaseUrl(payload);
+      setShowcaseLink(url);
+      notice(typeof payload.message === "string" ? payload.message : "Alıcı sunum linki oluşturuldu.");
+      if (url) {
+        try {
+          await navigator.clipboard.writeText(url);
+        } catch {
+          // Clipboard may be unavailable; the link stays visible for manual copy.
+        }
+      }
+    } catch (error) {
+      notice(`Hata: ${error instanceof Error ? error.message : "İşlem tamamlanamadı."}`);
+    }
+  }
   async function act(path: string, body?: unknown) {
     try {
       const payload = await officeCall(path, officeId, { method: "POST", body: body ?? {} });
@@ -1088,7 +1190,9 @@ function PortfolioDetail({ id }: { id: string }) {
   const showcaseDecision = decisionRemote.data === undefined ? null : showcaseDecisionFromPayload(decisionRemote.data);
   const showcaseOpen = showcaseLinkEnabled(showcaseDecision, showcaseAllowed);
   const showcaseReason = showcaseLinkReason(showcaseDecision, showcaseAllowed);
-  const primary = portfolio ? portfolioPrimaryKind(portfolio, canVerify(office)) : null;
+  const canWritePortfolio = isManager(role) || canClosePortfolio(portfolio ?? {}, userId, isSuperAdmin, { role, officeId });
+  const primaryRaw = portfolio ? portfolioPrimaryKind(portfolio, canVerify(office)) : null;
+  const primary = !canWritePortfolio && (primaryRaw === "publish" || primaryRaw === "approve") ? null : primaryRaw;
   function runPrimary(kind: PortfolioPrimaryKind) {
     if (kind === "approve") {
       void act(`portfolios/${id}/approve`);
@@ -1096,7 +1200,7 @@ function PortfolioDetail({ id }: { id: string }) {
     }
     if (kind === "showcase") {
       if (!showcaseAllowed || !showcaseOpen) return;
-      void act(`portfolios/${id}/generate-showcase-link`);
+      void makeShowcaseLink();
       return;
     }
     if (kind === "sahibinden") {
@@ -1129,13 +1233,19 @@ function PortfolioDetail({ id }: { id: string }) {
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
       <PortfolioSummary portfolio={portfolio} primary={primary} primaryDisabled={primary === "showcase" && !showcaseOpen} primaryTitle={primary === "showcase" ? showcaseReason : null} onPrimary={runPrimary} />
       <PortfolioGallery portfolio={portfolio} />
-      <PortfolioCompletion id={id} portfolio={one(item.data)} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); decisionRemote.reload(); }} />
-      <OptionalAttributes id={id} portfolio={one(item.data)} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); }} />
-      <EidsOptions id={id} refreshKey={eidsRefresh} onSaved={() => item.reload()} />
-      <PublishFactsPanel id={id} onSaved={() => { item.reload(); decisionRemote.reload(); }} />
+      <PortfolioCompletion id={id} portfolio={one(item.data)} canWrite={canWritePortfolio} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); decisionRemote.reload(); }} />
+      <OptionalAttributes id={id} portfolio={one(item.data)} canWrite={canWritePortfolio} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); }} />
+      <EidsOptions id={id} refreshKey={eidsRefresh} canWrite={canWritePortfolio} onSaved={() => item.reload()} />
+      <PublishFactsPanel id={id} canWrite={canWritePortfolio} onSaved={() => { item.reload(); decisionRemote.reload(); }} />
       <div className="glass-actions">
         {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
-        <button className="glass-btn-lite" type="button" disabled={!showcaseOpen} title={showcaseReason ?? undefined} aria-label={showcaseReason ? `Vitrin bağlantısı. ${showcaseReason}` : "Vitrin bağlantısı"} onClick={() => { if (!showcaseAllowed || !showcaseOpen) return; void act(`portfolios/${id}/generate-showcase-link`); }}>Vitrin bağlantısı</button>
+        <button className="glass-btn-lite" type="button" disabled={!showcaseOpen} title={showcaseReason ?? undefined} aria-label={showcaseReason ? `Vitrin bağlantısı. ${showcaseReason}` : "Vitrin bağlantısı"} onClick={() => { if (!showcaseAllowed || !showcaseOpen) return; void makeShowcaseLink(); }}>Vitrin bağlantısı</button>
+        {showcaseLink ? (
+          <span className="showcase-link-result" data-screen="showcase-link" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", maxWidth: "100%" }}>
+            <a href={showcaseLink} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: "anywhere" }}>{showcaseLink}</a>
+            <button className="glass-btn-lite" type="button" onClick={() => { navigator.clipboard?.writeText(showcaseLink).then(() => notice("Vitrin bağlantısı kopyalandı.")).catch(() => notice("Bağlantıyı seçip kopyalayın.")); }}>Kopyala</button>
+          </span>
+        ) : null}
         {canDeleteRecords(role) ? <ConfirmButton label="Sil" message="Portföy kalıcı olarak silinir." onConfirm={() => officeCall(`portfolios/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/portfolios"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
       </div>
       <form className="glass-form" onSubmit={(event) => {

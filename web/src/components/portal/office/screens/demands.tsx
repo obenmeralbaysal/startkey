@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { EmptyState, ErrorNote, FilterBar } from "@/components/portal/common";
-import { canDeleteRecords, roleOf } from "@/components/portal/office/access";
+import { isManager, roleOf } from "@/components/portal/office/access";
 import { isRecord, OfficeError, officeCall, one, rows, text, type OfficeRecord } from "@/components/portal/office/api";
 import { ConfirmButton, ConfirmDialog, PageFrame, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
@@ -43,9 +43,10 @@ import {
 import { contactOptions, flattenCategories, searchCategories } from "@/lib/manual-listing";
 import { withLang } from "@/lib/portal-ux";
 
-export function DemandScreen({ id }: { id?: string }) {
+export function DemandScreen({ id, action }: { id?: string; action?: string }) {
   const route = demandRoute(id);
   if (route === "create") return <DemandForm />;
+  if (route === "detail" && id && action === "edit") return <DemandForm editId={id} />;
   if (route === "pool") return <DemandPool />;
   if (route === "detail" && id) return <DemandDetail id={id} />;
   if (route === "missing") return <DemandMissing />;
@@ -249,9 +250,11 @@ export function DemandLocationRow({
 export function DemandLocationPicker({
   cities,
   onAdd,
+  onPendingChange,
 }: {
   cities: OfficeRecord[];
   onAdd: (cityId: number | null, districtId: number | null, neighborhoodIds: number[], wholeDistrict: boolean) => void;
+  onPendingChange?: (pending: PendingDemandLocation | null) => void;
 }) {
   const [cityId, setCityId] = useState<number | null>(null);
   const [districtId, setDistrictId] = useState<number | null>(null);
@@ -259,6 +262,11 @@ export function DemandLocationPicker({
   const [query, setQuery] = useState("");
   const districts = useData(cityId ? `locations/districts?city_id=${cityId}` : "");
   const neighborhoods = useData(districtId ? `locations/neighborhoods?district_id=${districtId}` : "");
+  const pendingRef = useRef(onPendingChange);
+  pendingRef.current = onPendingChange;
+  useEffect(() => {
+    pendingRef.current?.(cityId ? { cityId, districtId, neighborhoodIds: selected } : null);
+  }, [cityId, districtId, selected]);
   const needle = query.trim().toLocaleLowerCase("tr-TR");
   const neighborhoodRows = rows(neighborhoods.data).filter((item) => {
     if (!needle) return true;
@@ -310,6 +318,9 @@ export function DemandLocationPicker({
   );
 }
 
+/** #3175: İl/İlçe chosen but not yet added with "Ekle". */
+export type PendingDemandLocation = { cityId: number; districtId: number | null; neighborhoodIds: number[] };
+
 export function DemandAttributeField({ def, value, onChange }: { def: DemandAttributeDef; value: DemandAttributeValue | undefined; onChange: (row: DemandAttributeValue) => void }) {
   const current: DemandAttributeValue = value ?? { definition_id: def.id, value: def.kind === "multi" ? [] : null, min_value: null, max_value: null, is_deal_breaker: false };
   return (
@@ -340,13 +351,16 @@ export function DemandAttributeField({ def, value, onChange }: { def: DemandAttr
   );
 }
 
-export function DemandForm() {
+export function DemandForm({ editId }: { editId?: string } = {}) {
   const { officeId, notice, locale } = useOffice();
   const contacts = useData("contacts?limit=100");
   const categories = useData("categories");
   const cities = useData("locations/cities");
   const me = useData("me");
   const [draft, setDraft] = useState<DemandDraft>(() => emptyDemandDraft());
+  const pendingLocation = useRef<PendingDemandLocation | null>(null);
+  const existing = useData(editId ? `demands/${editId}` : "");
+  const [prefilled, setPrefilled] = useState(false);
   const [ready, setReady] = useState(false);
   const [categoryQuery, setCategoryQuery] = useState("");
   const [pending, setPending] = useState(false);
@@ -371,6 +385,14 @@ export function DemandForm() {
   useEffect(() => () => {
     if (holdTimer.current != null) window.clearTimeout(holdTimer.current);
   }, []);
+
+  useEffect(() => {
+    if (!editId || prefilled) return;
+    const record = one(existing.data);
+    if (!record) return;
+    setDraft((current) => applyDemandVoiceDraft(current, record));
+    setPrefilled(true);
+  }, [editId, prefilled, existing.data]);
 
   function setAttribute(row: DemandAttributeValue) {
     setDraft((current) => {
@@ -405,7 +427,16 @@ export function DemandForm() {
 
   async function save() {
     if (submitLock.current) return;
-    const blocks = demandFormBlocks(draft);
+    // #3175: include a location that was selected but not added with "Ekle".
+    let working = draft;
+    const pending = pendingLocation.current;
+    if (pending && pending.cityId) {
+      const added = addDemandLocationsWithNotice(draft.locations, pending.cityId, pending.districtId, pending.neighborhoodIds, false);
+      working = { ...draft, locations: added.locations };
+      if (working !== draft) setDraft(working);
+      pendingLocation.current = null;
+    }
+    const blocks = demandFormBlocks(working);
     if (blocks.length > 0) {
       setFormError(blocks[0]);
       notice(blocks[0]);
@@ -417,7 +448,13 @@ export function DemandForm() {
     const key = keyRef.current ?? createIdempotencyKey();
     keyRef.current = key;
     try {
-      await officeCall("demands", officeId, { method: "POST", body: withIdempotencyKey(demandPayload(draft), key) });
+      if (editId) {
+        await officeCall(`demands/${editId}`, officeId, { method: "PUT", body: demandPayload(working) });
+        notice("Talep güncellendi.");
+        window.location.href = withLang(`/portal/office/demands/${editId}`, locale);
+        return;
+      }
+      await officeCall("demands", officeId, { method: "POST", body: withIdempotencyKey(demandPayload(working), key) });
       keyRef.current = null;
       notice("Talep kaydedildi.");
       window.location.href = withLang("/portal/office/demands", locale);
@@ -431,10 +468,10 @@ export function DemandForm() {
   }
 
   return (
-    <PageFrame title="Yeni talep">
+    <PageFrame title={editId ? "Talebi düzenle" : "Yeni talep"}>
       <VoiceDraft kind="demand" onDemandResolved={(resolved) => setDraft((current) => applyDemandVoiceDraft(current, resolved))} />
       <section className="glass-card" data-screen="demand-form">
-        <h2>Yeni talep</h2>
+        <h2>{editId ? "Talebi düzenle" : "Yeni talep"}</h2>
         {formError ? <p role="alert" className="glass-error">{formError}</p> : null}
         <label className="ux-field">
           <span>Kişi</span>
@@ -469,7 +506,7 @@ export function DemandForm() {
         </fieldset>
         <fieldset className="ux-field">
           <legend>Konumlar</legend>
-          <DemandLocationPicker cities={rows(cities.data)} onAdd={addLocations} />
+          <DemandLocationPicker cities={rows(cities.data)} onAdd={addLocations} onPendingChange={(pending) => { pendingLocation.current = pending; }} />
           {draft.locations.map((row, index) => (
             <DemandLocationRow
               key={`${demandLocationKey(row)}:${index}`}
@@ -542,7 +579,7 @@ function demandSaveFailureOf(error: unknown): DemandSaveFailure {
 }
 
 export function DemandDetail({ id }: { id: string }) {
-  const { officeId, office, locale, notice } = useOffice();
+  const { officeId, office, locale, notice, userId } = useOffice();
   const item = useData(`demands/${id}`);
   const record = one(item.data);
   const missing = item.failed || (item.data !== undefined && (record == null || record.id == null));
@@ -577,6 +614,14 @@ export function DemandDetail({ id }: { id: string }) {
       .catch((error: Error) => notice(`Hata: ${error.message}`));
   }
   const detail = formatDemandDetail(record ?? {});
+  const role = roleOf(office);
+  const assignedRaw = record?.assigned_to;
+  const assignedId = assignedRaw && typeof assignedRaw === "object" && !Array.isArray(assignedRaw)
+    ? Number((assignedRaw as OfficeRecord).id ?? 0)
+    : Number(assignedRaw ?? record?.assigned_to_id ?? 0);
+  const closed = ["closed", "expired"].includes(String(record?.status ?? "")) || detail.statusLabel === "Kapalı";
+  // #3174: office managers manage every demand of their office; a consultant manages own (or pool is manager-only).
+  const canModify = isManager(role) || (assignedId > 0 && assignedId === userId);
   return (
     <section className="glass-card">
       <h2>{detail.id ? `Talep #${detail.id}` : "Talep"}</h2>
@@ -613,8 +658,9 @@ export function DemandDetail({ id }: { id: string }) {
         ))}
       </dl>
       <div className="glass-actions">
-        <button className="glass-btn-lite" type="button" onClick={() => { setResult("success"); setNote(""); setCloseOpen(true); }}>Kapat</button>
-        {canDeleteRecords(roleOf(office)) ? <ConfirmButton label="Sil" message="Talep kalıcı olarak silinir." onConfirm={() => officeCall(`demands/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/demands"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
+        {closed ? null : <button className="glass-btn-lite" type="button" onClick={() => { setResult("success"); setNote(""); setCloseOpen(true); }}>Kapat</button>}
+        {canModify && !closed ? <Link className="glass-btn-lite" href={withLang(`/portal/office/demands/${id}/edit`, locale)}>Düzenle</Link> : null}
+        {canModify && !closed ? <ConfirmButton label="Sil" message="Talep kalıcı olarak silinir." onConfirm={() => officeCall(`demands/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/demands"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
       </div>
       <ConfirmDialog open={closeOpen} title="Talebi kapat" message="Sonucu seçin. Vazgeç istek göndermez." confirmLabel="Kapat" onConfirm={confirmClose} onCancel={cancelClose}>
         <label className="ux-field">

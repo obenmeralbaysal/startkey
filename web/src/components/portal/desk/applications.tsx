@@ -235,7 +235,7 @@ function ConsultantApplications({ canWrite }: { canWrite: boolean }) {
         {canWrite && consultants && consultants.length === 0 ? <p className="glass-muted">Dışa aktarılacak kayıt yok.</p> : null}
         {canWrite && consultants && consultants.length > 0 ? <ExportButton report="danisman-basvurulari" href="/api/v1/portal/p4/hq/consultant-applications/export" /> : null}
         {consultantError ? <ErrorNote message={consultantError} onRetry={loadConsultants} /> : null}
-        {consultants === null ? <Skeleton /> : consultants.length === 0 ? <EmptyState /> : null}
+        {consultantError ? null : consultants === null ? <Skeleton /> : consultants.length === 0 ? <EmptyState /> : null}
         {(consultants ?? []).map((row) => {
           const busy = busyId === row.id;
           return (

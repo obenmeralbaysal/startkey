@@ -93,12 +93,14 @@ export function ListPanel({
   officeId,
   mode,
   readOnly = false,
+  onlyOwn = false,
 }: {
   mount: "hq" | "office";
   apiBase: string;
   officeId: number | null;
   mode: "list" | "stale" | "auto";
   readOnly?: boolean;
+  onlyOwn?: boolean;
 }) {
   const panel = mode === "stale" ? "guncel-olmayanlar" : mode === "auto" ? "pasife-cekilenler" : "liste";
   const prefix = PANEL_PREFIX[panel];
@@ -112,6 +114,7 @@ export function ListPanel({
   const [version, setVersion] = useState(0);
   const logical = unprefixedFilters(prefix, filters.values);
   const extra: Record<string, string> = mode === "stale" ? { stale: "1" } : mode === "auto" ? { auto_passived: "1" } : {};
+  if (onlyOwn && mount === "office") extra.scope = "mine";
   const query = portfolioQuery(logical, extra, ["export"]);
   const cities = useLookup("locations/cities", officeId);
   const districts = useLookup(logical.city_id ? `locations/districts?city_id=${logical.city_id}` : "", officeId);

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import {
   createContext,
@@ -131,7 +132,7 @@ export function AppShell({
           <img alt="StartKey" src="/portal/img/startkey_logo.png" />
         </Link>
         {header ? <div className="glass-side-head">{header}</div> : null}
-        {nav.map((group) => (
+        {nav.filter((group) => group.links.length > 0).map((group) => (
           <div className="ux-group" key={group.id}>
             {group.label ? <p className="ux-group-label">{group.label}</p> : null}
             <nav className="glass-side-nav" aria-label={group.label || "Menü"}>
@@ -302,7 +303,9 @@ export function Sheet({
     panel.style.transform = "";
   }
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div className="glass-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div ref={panelRef} className={`glass-sheet ${className}`.trim()} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} tabIndex={-1}>
         <button className="glass-sheet-grab" type="button" aria-label="Kapat" tabIndex={-1} onPointerDown={onGrabDown} onPointerMove={onGrabMove} onPointerUp={onGrabUp} onPointerCancel={onGrabUp} />
@@ -316,7 +319,8 @@ export function Sheet({
         ) : null}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -324,6 +328,12 @@ type Toast = { id: number; message: string; tone: "info" | "error" };
 type ToastFn = (message: string, tone?: "info" | "error") => void;
 
 const ToastContext = createContext<ToastFn | null>(null);
+
+/** Client-side validation notices that are not prefixed with "Hata" still show as errors. */
+export function isValidationNotice(message: string): boolean {
+  const text = message.toLocaleLowerCase("tr-TR");
+  return /(\bhata\b|eksik alan|kaydedilemez|zorunlu|geçersiz|gecersiz|seçin\.|girin\.|tamamlayın)/.test(text);
+}
 
 export function useToast(): ToastFn {
   const value = useContext(ToastContext);
@@ -364,9 +374,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="glass-toasts" aria-live="polite" role="status">
+      <div className="glass-toasts" aria-live="polite">
         {items.map((item) => (
-          <div key={item.id} className="glass-toast" data-tone={item.tone} role={item.tone === "error" ? "alert" : undefined}>
+          <div key={item.id} className="glass-toast" data-tone={item.tone} role={item.tone === "error" ? "alert" : "status"}>
             <Icon name={item.tone === "error" ? "alert" : "checkCircle"} />
             <p>{item.message}</p>
             <button className="glass-close" type="button" aria-label="Kapat" onClick={() => dismiss(item.id)}>

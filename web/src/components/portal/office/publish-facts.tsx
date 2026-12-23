@@ -138,11 +138,11 @@ function checkStatus(checks: unknown, type: string): string {
 
 const PENDING_NOTE = "Özel kategori seçildi. Karar «Bekliyor» kalır; onaylanana kadar yayımlanmaz.";
 
-export function PublishFactsPanel({ id, onSaved }: { id: string; onSaved: () => void }) {
-  return <PublishFactsFields id={id} onSaved={onSaved} />;
+export function PublishFactsPanel({ id, onSaved, canWrite = true }: { id: string; onSaved: () => void; canWrite?: boolean }) {
+  return <PublishFactsFields id={id} onSaved={onSaved} canWrite={canWrite} />;
 }
 
-function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }) {
+function PublishFactsFields({ id, onSaved, canWrite = true }: { id: string; onSaved: () => void; canWrite?: boolean }) {
   const { officeId, office, notice } = useOffice();
   const remote = useData(`portfolios/${id}/publish-decision`);
   const loaded = one(remote.data);
@@ -162,7 +162,7 @@ function PublishFactsFields({ id, onSaved }: { id: string; onSaved: () => void }
 
   if (!fields) return null;
 
-  const editable = publishInfoFormEnabled(loaded?.can_edit_publish_info, roleOf(office));
+  const editable = canWrite && publishInfoFormEnabled(loaded?.can_edit_publish_info, roleOf(office));
   const pending = selectionStaysPending(fields);
   const results = checkType === "standard_owner_permission" ? RESULTS.filter(([value]) => value !== "success") : RESULTS;
   const country = fields.owner_country.trim().toUpperCase();

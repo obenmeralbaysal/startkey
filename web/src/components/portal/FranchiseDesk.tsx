@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { portalGet } from "@/components/portal/desk/office/api";
 import { CreateOfficeButton } from "@/components/portal/desk/office/CreateOfficeButton";
 import { ownerText } from "@/components/portal/desk/office/format";
 import { OfficeCard, OfficeListRow } from "@/components/portal/desk/office/OfficeCard";
@@ -28,8 +27,33 @@ export function FranchiseDesk({
   const [query, setQuery] = useState("");
   const toast = useToast();
 
+  const [denied, setDenied] = useState(false);
+
   function reload() {
-    portalGet<DeskOffice[]>("/api/v1/portal/desk/offices").then(setOffices);
+    // #3171: franchise_staff cannot read desk/offices (403). The network office list is readable
+    // for staff and carries no financial fields.
+    void fetch("/api/v1/portal/desk/offices", { credentials: "include", headers: { Accept: "application/json" } })
+      .then(async (response) => {
+        if (response.status === 403 && readOnly) {
+          const fallback = await fetch("/api/v1/portal/network/offices?per_page=100", { credentials: "include", headers: { Accept: "application/json" } });
+          if (!fallback.ok) {
+            setDenied(true);
+            setOffices([]);
+            return;
+          }
+          const body = await fallback.json().catch(() => ({}));
+          setOffices(Array.isArray(body.data) ? body.data : []);
+          return;
+        }
+        if (response.status === 403) {
+          setDenied(true);
+          setOffices([]);
+          return;
+        }
+        const body = await response.json().catch(() => ({}));
+        setOffices(Array.isArray(body.data) ? body.data : []);
+      })
+      .catch(() => setOffices([]));
   }
 
   useEffect(() => {
@@ -91,7 +115,7 @@ export function FranchiseDesk({
           />
         </label>
       ) : null}
-      {offices === null ? <Skeleton /> : currentVisible.length === 0 ? <EmptyState message="Kayıtlı ofis yok." /> : null}
+      {offices === null ? <Skeleton /> : denied ? <p className="glass-notice" data-tone="error" role="alert">Bu işlem için yetkiniz yok.</p> : currentVisible.length === 0 ? <EmptyState message="Kayıtlı ofis yok." /> : null}
       {searchable
         ? currentVisible.map((office) => <OfficeListRow key={office.id} office={office} />)
         : currentVisible.map((office) => <OfficeCard key={office.id} office={office} send={send} readOnly={readOnly} />)}

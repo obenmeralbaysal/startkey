@@ -2198,3 +2198,42 @@ a.btn.style2::after {
   content: none;
   display: none;
 }
+
+/* #3170: detail rows must not start left of the viewport on phones. */
+@media (max-width: 767px) {
+  .sk-agent-row {
+    margin-right: 0;
+    margin-left: 0;
+  }
+
+  .sk-agent-row > * {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  /* #3186: announcement band text wraps instead of being cut. */
+  .sk-seminar {
+    height: auto;
+    min-height: 44px;
+  }
+
+  .sk-seminar a {
+    height: auto;
+    min-height: 44px;
+    padding: 8px 12px;
+    white-space: normal;
+  }
+
+  /* #3179: consultant application buttons and partner logos fit the screen. */
+  .cms a,
+  .cms .btn,
+  .cms button {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .cms img {
+    max-width: 100%;
+    height: auto;
+  }
+}

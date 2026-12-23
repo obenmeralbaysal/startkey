@@ -22,7 +22,7 @@ export type OfficeState = {
   jobTitle: string;
   locale: Locale;
   userId: number;
-  notice: (message: string) => void;
+  notice: (message: string, tone?: "info" | "error") => void;
   reload: () => void;
 };
 

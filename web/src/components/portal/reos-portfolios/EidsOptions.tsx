@@ -36,7 +36,7 @@ const YES_NO = [
   { value: "hayir", label: "Hayır" },
 ] as const;
 
-export function EidsOptions({ id, onSaved, refreshKey = 0 }: { id: string; onSaved: () => void; refreshKey?: number }) {
+export function EidsOptions({ id, onSaved, refreshKey = 0, canWrite = true }: { id: string; onSaved: () => void; refreshKey?: number; canWrite?: boolean }) {
   const { officeId, notice } = useOffice();
   const [draft, setDraft] = useState<EidsDraft>(emptyEidsDraft);
   const [loaded, setLoaded] = useState<EidsDraft>(emptyEidsDraft);
@@ -203,7 +203,7 @@ export function EidsOptions({ id, onSaved, refreshKey = 0 }: { id: string; onSav
             <span className={styles.eidsHint}>{UAVT_HELPER}</span>
           </label>
           <div className={styles["optional-attributes-actions"]}>
-            <button className={styles["optional-attributes-save"]} type="button" disabled={pending} onClick={() => void save()}>Kaydet</button>
+            {canWrite ? <button className={styles["optional-attributes-save"]} type="button" disabled={pending} onClick={() => void save()}>Kaydet</button> : null}
             {showRestart(block) && !confirm ? (
               <button className={styles.eidsRestart} type="button" onClick={() => setConfirm(true)}>EİDS Sürecini Tekrar Başlat</button>
             ) : null}

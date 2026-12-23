@@ -72,7 +72,7 @@ export function networkFailureView(error: unknown, fallback: string, deniedTitle
 }
 
 export function errorText(payload: Payload, labels: string[] = []): string {
-  const message = typeof payload.message === "string" ? payload.message.trim() : "";
+  const message = typeof payload.message === "string" ? turkishErrorSuffix(payload.message.trim()) : "";
   const texts = validationTexts(payload);
   if (message && !GENERIC_VALIDATION.has(message.toLocaleLowerCase("tr-TR"))) {
     return labels.length > 0 ? `${message} ${labels.join(", ")}` : message;
@@ -82,6 +82,11 @@ export function errorText(payload: Payload, labels: string[] = []): string {
   const error = typeof payload.error === "string" ? payload.error.trim() : "";
   if (error && error !== "watermarked_media" && error !== "unavailable") return error;
   return "İşlem tamamlanamadı.";
+}
+
+/** Laravel appends an English "(and N more errors)" suffix; show a Turkish one instead. */
+export function turkishErrorSuffix(message: string): string {
+  return message.replace(/\s*\(and (\d+) more errors?\)\s*$/i, (_match, count: string) => " (ve " + count + " hata daha)");
 }
 
 function validationTexts(payload: Payload): string[] {

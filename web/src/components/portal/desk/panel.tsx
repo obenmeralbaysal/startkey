@@ -20,24 +20,24 @@ export function PanelScreen({ lang, isAdmin, role, canDecide }: { lang: Locale; 
   const canDirect = canUploadTurnoverDirect(role, isAdmin);
   return (
     <>
-      <PendingCounterRow />
+      <PendingCounterRow skipApplications={role === "franchise_staff"} />
       <StaleBand apiBase="/api/v1/portal/hq/reos" href="/portal/desk/portfoyler?tab=guncel-olmayanlar" />
       <NetworkSummaryCards lang={lang} />
       {isAdmin ? <DeskStats /> : null}
       <HqApprovalInbox canDecide={canDecide} sourcePath={HQ_REQUESTS_PATH} />
-      {canDirect ? <DeskTurnoverInvoice canDirect /> : null}
+      {canDirect && role !== "franchise_staff" ? <DeskTurnoverInvoice canDirect /> : null}
     </>
   );
 }
 
-function PendingCounterRow() {
+function PendingCounterRow({ skipApplications = false }: { skipApplications?: boolean }) {
   const [counters, setCounters] = useState<PendingCounters | null>(null);
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const [hqPayload, applications] = await Promise.all([
         officeCall(HQ_REQUESTS_PATH, null).catch(() => ({ data: [] })),
-        loadApplicationCounts().catch(() => ({ officeApplications: 0, consultantApplications: 0 })),
+        (skipApplications ? Promise.resolve({ officeApplications: 0, consultantApplications: 0 }) : loadApplicationCounts()).catch(() => ({ officeApplications: 0, consultantApplications: 0 })),
       ]);
       if (cancelled) return;
       setCounters({
@@ -49,7 +49,7 @@ function PendingCounterRow() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [skipApplications]);
   const value = counters ?? { hq: 0, officeApplications: 0, consultantApplications: 0 };
   return (
     <section className="glass-card" data-row="pending-counters">

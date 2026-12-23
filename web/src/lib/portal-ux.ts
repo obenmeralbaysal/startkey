@@ -160,10 +160,12 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   if (canSendOfficeBulk(role)) {
     manage.push(item("toplu-bildirim", "/portal/office/toplu-bildirim", "Toplu Bildirim", "manage", "bell"));
   }
+  // #3184: personal items do not sit under a "YÖNETİM" heading for consultants.
+  const personal: OfficeMenuItem["group"] = manage.length === 0 ? "work" : "manage";
   if (settingsAllowed("notifications", role, office)) {
-    manage.push(item("notifications", "/portal/office/settings/notifications", copy.notifications, "manage", "bell"));
+    manage.push(item("notifications", "/portal/office/settings/notifications", copy.notifications, personal, "bell"));
   }
-  manage.push(item("settings", "/portal/office/settings", copy.settings, "manage", "sliders"));
+  manage.push(item("settings", "/portal/office/settings", copy.settings, personal, "sliders"));
   return [...work, ...manage, item("gm-dosyalar", "/portal/office/gm-dosyalar", "GM Paylaşılmış Dosyalar", "work", "grid")];
 }
 

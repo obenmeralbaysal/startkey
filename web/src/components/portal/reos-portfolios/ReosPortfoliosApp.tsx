@@ -18,11 +18,14 @@ export function ReosPortfoliosApp({
   mount,
   apiBase,
   readOnly = false,
+  onlyOwn = false,
   embedded = false,
 }: {
   mount: "hq" | "office";
   apiBase: string;
   readOnly?: boolean;
+  /** #3168: office "Portföylerim" scope lists only the viewer's own portfolios. */
+  onlyOwn?: boolean;
   embedded?: boolean;
 }) {
   const office = useOffice();
@@ -52,7 +55,7 @@ export function ReosPortfoliosApp({
         ))}
       </div>
       )}
-      {current === "liste" ? <ListPanel mount={mount} apiBase={apiBase} officeId={officeId} mode="list" readOnly={readOnly} /> : null}
+      {current === "liste" ? <ListPanel mount={mount} apiBase={apiBase} officeId={officeId} mode="list" readOnly={readOnly} onlyOwn={onlyOwn} /> : null}
       {current === "harita" ? <MapPanel mount={mount} apiBase={apiBase} officeId={officeId} /> : null}
       {current === "sozlesmeler" ? <ContractsPanel mount={mount} apiBase={apiBase} officeId={officeId} readOnly={readOnly} /> : null}
       {current === "guncel-olmayanlar" ? <ListPanel mount={mount} apiBase={apiBase} officeId={officeId} mode="stale" readOnly={readOnly} /> : null}

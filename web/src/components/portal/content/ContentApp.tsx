@@ -141,6 +141,7 @@ export function ContentScreen({ parts, user, hideTabs = false }: { parts: string
           tab={tab}
           items={items}
           canWrite={canWrite}
+          loadFailed={error !== ""}
           onNew={() => setEditing("new")}
           onEdit={setEditing}
           onReload={loadList}
@@ -170,6 +171,7 @@ function ContentList({
   tab,
   items,
   canWrite,
+  loadFailed = false,
   onNew,
   onEdit,
   onReload,
@@ -178,6 +180,7 @@ function ContentList({
   tab: ContentTab;
   items: ContentItem[] | null;
   canWrite: boolean;
+  loadFailed?: boolean;
   onNew: () => void;
   onEdit: (item: ContentItem) => void;
   onReload: () => Promise<void>;
@@ -248,7 +251,7 @@ function ContentList({
           <button className="glass-btn-lite" type="button" onClick={onNew}>{copy.newItem}</button>
         ) : <span>{copy.readOnly}</span>}
       </div>
-      {items === null ? <Skeleton label={copy.loading} /> : items.length === 0 ? <EmptyState message={copy.empty} /> : (
+      {items === null ? <Skeleton label={copy.loading} /> : items.length === 0 ? (loadFailed ? null : <EmptyState message={copy.empty} />) : (
         <div className="desk-content-table-wrap">
           <table className="desk-content-table">
             <thead>

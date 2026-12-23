@@ -898,7 +898,14 @@ export function useDeskOffices(): { offices: OfficeOption[]; ready: boolean } {
   useEffect(() => {
     let cancelled = false;
     fetch("/api/v1/portal/desk/offices", { credentials: "include", headers: { Accept: "application/json" } })
-      .then(async (response) => (await response.json().catch(() => ({}))) as JsonBody)
+      .then(async (response) => {
+        // #3171: franchise_staff reads office names from the network office list instead.
+        if (response.status === 403) {
+          const fallback = await fetch("/api/v1/portal/network/offices?per_page=100", { credentials: "include", headers: { Accept: "application/json" } });
+          return (await fallback.json().catch(() => ({}))) as JsonBody;
+        }
+        return (await response.json().catch(() => ({}))) as JsonBody;
+      })
       .then((body) => {
         if (cancelled) return;
         setOffices(mapOffices(officeRows(body)));

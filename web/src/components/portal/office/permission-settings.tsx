@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { officeCall } from "@/components/portal/office/api";
 import { PageFrame, useOffice } from "@/components/portal/office/ui";
@@ -21,6 +21,7 @@ export function OfficePermissionSettings() {
   const copy = PORTAL_UX_COPY[locale];
   const [view, setView] = useState<OfficePermissionSettings | null>(null);
   const [pending, setPending] = useState(false);
+  const saving = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,9 +38,13 @@ export function OfficePermissionSettings() {
   }, [notice, officeId]);
 
   async function save(key: string, roleId: number, choice: PermissionChoice) {
-    if (!view || pending || !view.canManage) return;
+    if (!view || pending || saving.current || !view.canManage) return;
+    saving.current = true;
     const role = view.permissions.flatMap((permission) => permission.roles).find((item) => item.roleId === roleId);
-    if (role?.locked) return;
+    if (role?.locked) {
+      saving.current = false;
+      return;
+    }
     setPending(true);
     try {
       const payload = await officeCall(PATH, officeId, { method: "PUT", body: permissionOverrideBody(key, roleId, choice) });
@@ -48,6 +53,7 @@ export function OfficePermissionSettings() {
     } catch (error) {
       notice(error instanceof Error ? error.message : copy.savedError);
     } finally {
+      saving.current = false;
       setPending(false);
     }
   }
