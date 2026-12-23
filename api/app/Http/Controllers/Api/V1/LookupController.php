@@ -71,9 +71,8 @@ class LookupController extends Controller
         // Dropdown options are stored in Reonix (#3040). The seeded local rows
         // are read only while Reonix has no options for the group.
         $stored = $this->records->lookupOptions((string) $definition['group'], $locale, $parents);
-        if (is_array($stored)) {
-            return $stored;
-        }
+
+        return is_array($stored) ? $stored : [];
 
         $query = LookupItem::query()
             ->where('group', $definition['group'])

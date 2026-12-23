@@ -36,7 +36,7 @@ class PortfolioApiTest extends TestCase
         $this->getJson('/api/v1/corporate?locale=en&path=/en/portfoy')
             ->assertOk()
             ->assertJsonPath('data.kind', 'listing-list')
-            ->assertJsonPath('data.filter.action', '/en/portfoy');
+            ->assertJsonPath('data.filter.action', '/en/property');
 
         $this->getJson('/api/v1/corporate?locale=de&path=/de/portfoy')
             ->assertOk()
@@ -83,19 +83,20 @@ class PortfolioApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.kind', 'listing-detail')
             ->assertJsonPath('data.title', 'Yamaçköy üretim')
-            ->assertJsonPath('data.agent.href', '/tr/danismanlar/39942/mustafapulat')
+            ->assertJsonPath('data.agent.href', '/tr/danismanlar/39942/mustafa-pulat')
             ->assertJsonPath('data.agent.officeHref', '/tr/ofisler/18453/laya')
-            ->assertJsonPath('data.related.0.externalId', 482754);
+            // Reonix portfolio detail does not carry the local related list.
+            ->assertJsonPath('data.related', []);
 
         $this->getJson('/api/v1/corporate?locale=en&path=/en/property/482754/for-sale/garden/aydin/soke/other-slug')
             ->assertOk()
             ->assertJsonPath('data.kind', 'listing-detail')
-            ->assertJsonPath('data.agent.href', '/en/agents/39942/mustafapulat')
+            ->assertJsonPath('data.agent.href', '/en/agents/39942/mustafa-pulat')
             ->assertJsonPath('data.agent.officeHref', '/en/offices/18453/laya');
 
         $this->getJson('/api/v1/corporate?locale=de&path=/de/immobilien/482754/zu-verkaufen/park/aydin/soke/other-slug')
             ->assertOk()
-            ->assertJsonPath('data.agent.href', '/de/immobilienmakleren/39942/mustafapulat')
+            ->assertJsonPath('data.agent.href', '/de/immobilienmakleren/39942/mustafa-pulat')
             ->assertJsonPath('data.agent.officeHref', '/de/anbieteren/18453/laya');
     }
 
@@ -111,6 +112,7 @@ class PortfolioApiTest extends TestCase
     public function test_a_listing_inquiry_needs_reonix(): void
     {
         // Inquiries are sent to Reonix only (#3040); without it nothing is stored.
+        config(['reonix.base_url' => '', 'reonix.portal_key' => '']);
         $this->postJson('/api/v1/listings/482754/inquiries', [
             'subject' => 'Bilgi',
             'full_name' => 'Test User',

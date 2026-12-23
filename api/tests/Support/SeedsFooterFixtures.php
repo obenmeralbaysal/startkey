@@ -8,6 +8,10 @@ trait SeedsFooterFixtures
 {
     protected function seedFooterFixtures(): void
     {
+        // These fixtures stand in for Reonix records; serve them through the Reonix mirror.
+        if ((string) config('reonix.base_url') === '' || (string) config('reonix.portal_key') === '') {
+            config(['reonix.base_url' => ReonixMirror::HOST, 'reonix.portal_key' => 'mirror-key']);
+        }
         $franchise = CmsPage::query()->create(['key' => 'franchise', 'published' => true, 'position' => 30]);
         $franchise->translations()->createMany([
             [

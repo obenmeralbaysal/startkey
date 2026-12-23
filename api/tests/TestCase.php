@@ -19,5 +19,7 @@ abstract class TestCase extends BaseTestCase
         $_SERVER['DB_DATABASE'] = ':memory:';
 
         parent::setUp();
+        \Tests\Support\ReonixMirror::$booted = false;
+        app('router')->pushMiddlewareToGroup('api', \Tests\Support\ReonixMirrorMiddleware::class);
     }
 }

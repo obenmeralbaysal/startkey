@@ -43,10 +43,10 @@ class HomepageController extends Controller
             'stats' => $this->stats($locale),
             'featuredProperties' => is_array($portfolios)
                 ? $this->featuredFromCatalogueRows($portfolios, $locale)
-                : $this->featuredProperties($locale),
+                : [],
             'popularCities' => is_array($portfolios)
                 ? $this->citiesFromPortfolios($portfolios, $locale)
-                : $this->popularCities($locale),
+                : $this->popularCitiesFromBlock($locale),
             'offices' => $this->catalogue->mapOffices($locale),
         ];
         // Several sequential Reonix calls make a cold payload take seconds; keep a
@@ -72,7 +72,7 @@ class HomepageController extends Controller
         $stored = $this->records->block('stats', $locale);
         $rows = is_array($stored['items'] ?? null) && $stored['items'] !== []
             ? array_values(array_filter($stored['items'], 'is_array'))
-            : $this->localStats($locale);
+            : [];
 
         return array_values(array_filter(array_map(function (array $stat) use ($live) {
             $kind = self::LIVE_STATS[(string) ($stat['key'] ?? '')] ?? null;
@@ -305,14 +305,10 @@ class HomepageController extends Controller
             return $photos;
         }
 
-        return PopularCity::query()
-            ->whereIn('city_code', $plates)
-            ->get()
-            ->mapWithKeys(fn (PopularCity $city) => [(string) $city->city_code => is_string($city->image) ? $city->image : ''])
-            ->all();
+        return [];
     }
 
-    private function popularCities(string $locale): array
+    private function popularCitiesFromBlock(string $locale): array
     {
         $stored = $this->records->block('cities', $locale);
         if (is_array($stored['items'] ?? null) && $stored['items'] !== []) {
@@ -329,20 +325,6 @@ class HomepageController extends Controller
             ], $rows);
         }
 
-        return PopularCity::query()
-            ->with(['translations' => fn ($query) => $query->where('locale', $locale)])
-            ->orderBy('position')
-            ->get()
-            ->map(function (PopularCity $city) {
-                $translation = $city->translations->first();
-
-                return [
-                    'cityCode' => $city->city_code,
-                    'image' => MediaPath::absolute($city->image, 'micrositecontent'),
-                    'name' => $translation?->name ?? '',
-                    'urlPath' => $translation?->url_path ?? '',
-                ];
-            })
-            ->all();
+        return [];
     }
 }

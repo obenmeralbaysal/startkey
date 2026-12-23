@@ -23,7 +23,10 @@ class ConsultantApplicationApiTest extends TestCase
     {
         $remoteId = 3;
         Http::fake([
-            'http://reonix.test/*' => function () use (&$remoteId) {
+            'http://reonix.test/*' => function ($request) use (&$remoteId) {
+                if (str_contains($request->url(), '/site/lookups')) {
+                    return \Tests\Support\ReonixMirror::serve($request);
+                }
                 $remoteId++;
 
                 return Http::response(['data' => ['id' => $remoteId]], 201);
@@ -58,7 +61,13 @@ class ConsultantApplicationApiTest extends TestCase
     public function test_consultant_duplicate_email_uses_the_server_message(): void
     {
         Http::fake([
-            'http://reonix.test/*' => Http::response(['error' => 'duplicate_email'], 422),
+            'http://reonix.test/*' => function ($request) {
+                if (str_contains($request->url(), '/site/lookups')) {
+                    return \Tests\Support\ReonixMirror::serve($request);
+                }
+
+                return Http::response(['error' => 'duplicate_email'], 422);
+            },
         ]);
 
         $this->postJson('/api/v1/consultant-applications', $this->payload())
@@ -99,6 +108,9 @@ class ConsultantApplicationApiTest extends TestCase
         $posts = 0;
         Http::fake([
             'http://reonix.test/*' => function ($request) use (&$posts) {
+                if (str_contains($request->url(), '/site/lookups')) {
+                    return \Tests\Support\ReonixMirror::serve($request);
+                }
                 if (! str_contains($request->url(), '/consultant-applications')) {
                     return Http::response(['data' => ['items' => null]]);
                 }
@@ -128,7 +140,10 @@ class ConsultantApplicationApiTest extends TestCase
     {
         $remoteId = 10;
         Http::fake([
-            'http://reonix.test/*' => function () use (&$remoteId) {
+            'http://reonix.test/*' => function ($request) use (&$remoteId) {
+                if (str_contains($request->url(), '/site/lookups')) {
+                    return \Tests\Support\ReonixMirror::serve($request);
+                }
                 $remoteId++;
 
                 return Http::response(['data' => ['id' => $remoteId]], 201);
@@ -157,7 +172,13 @@ class ConsultantApplicationApiTest extends TestCase
     public function test_an_absent_nationwide_flag_is_not_sent(): void
     {
         Http::fake([
-            'http://reonix.test/*' => Http::response(['data' => ['id' => 12]], 201),
+            'http://reonix.test/*' => function ($request) {
+                if (str_contains($request->url(), '/site/lookups')) {
+                    return \Tests\Support\ReonixMirror::serve($request);
+                }
+
+                return Http::response(['data' => ['id' => 12]], 201);
+            },
         ]);
 
         $this->postJson('/api/v1/consultant-applications', $this->payload())
@@ -170,7 +191,13 @@ class ConsultantApplicationApiTest extends TestCase
     public function test_office_outside_network_is_a_visible_turkish_422(): void
     {
         Http::fake([
-            'http://reonix.test/*' => Http::response(['error' => 'office_outside_network'], 422),
+            'http://reonix.test/*' => function ($request) {
+                if (str_contains($request->url(), '/site/lookups')) {
+                    return \Tests\Support\ReonixMirror::serve($request);
+                }
+
+                return Http::response(['error' => 'office_outside_network'], 422);
+            },
         ]);
 
         $this->postJson('/api/v1/consultant-applications', $this->payload(['office_id' => 9]))

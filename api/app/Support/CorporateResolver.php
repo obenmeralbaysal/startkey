@@ -122,11 +122,8 @@ class CorporateResolver
     private function cmsPage(string $locale, string $path): ?array
     {
         $remote = app(ReonixSiteRecords::class)->pages();
-        if (is_array($remote) && $remote !== []) {
-            return $this->remoteCmsPage($remote, $locale, $path);
-        }
-
-        return $this->localCmsPage($locale, $path);
+        // Corporate pages come only from Reonix (cached in Redis). No local copy is read.
+        return $this->remoteCmsPage(is_array($remote) ? $remote : [], $locale, $path);
     }
 
     /**
@@ -459,9 +456,7 @@ class CorporateResolver
 
     private function listingByPath(string $locale, string $path): ?array
     {
-        if (app(ReonixCatalogue::class)->configured()) {
-            return null;
-        }
+        return null;
 
         $translation = CmsListingTranslation::query()
             ->where('url_path', $path)
@@ -482,9 +477,7 @@ class CorporateResolver
             if ($id === null) {
                 continue;
             }
-            if (app(ReonixCatalogue::class)->configured()) {
-                return app(ReonixCatalogue::class)->listingDetail($locale, $id);
-            }
+            return app(ReonixCatalogue::class)->listingDetail($locale, $id);
             $listing = CmsListing::query()->published()->where('external_id', $id)->first();
             if ($listing === null) {
                 continue;
@@ -503,9 +496,8 @@ class CorporateResolver
         }
 
         $remote = app(ReonixCatalogue::class)->collection('portfolios');
-        if (is_array($remote)) {
-            return $this->remoteListingList($locale, $path, $pageIndex, $filters, $remote);
-        }
+
+        return $this->remoteListingList($locale, $path, $pageIndex, $filters, is_array($remote) ? $remote : []);
 
         $list = CmsListPage::query()->where('type', 'listing')->where('locale', $locale)->first();
         if ($list === null) {
@@ -926,9 +918,11 @@ class CorporateResolver
     {
         $prefix = preg_replace('#/\{id\}/\{slug\}$#', '', (string) config('site.corporate.offices.detail.'.$locale, ''));
         $remoteId = $prefix ? $this->idAfterPrefix($path, $prefix) : null;
-        if ($remoteId !== null && app(ReonixCatalogue::class)->configured()) {
+        if ($remoteId !== null) {
             return app(ReonixCatalogue::class)->officeDetail($locale, $remoteId);
         }
+
+        return null;
 
         $translation = CmsOfficeTranslation::query()
             ->where(function ($query) use ($path) {
@@ -964,6 +958,8 @@ class CorporateResolver
             return null;
         }
 
+        // Short office slugs were a local copy feature; office pages come from Reonix by id.
+        return null;
         $office = CmsOffice::query()->published()->where('short_slug', $slug)->first();
         if ($office === null) {
             return null;
@@ -986,9 +982,11 @@ class CorporateResolver
     {
         $prefix = preg_replace('#/\{id\}/\{slug\}$#', '', (string) config('site.corporate.consultants.detail.'.$locale, ''));
         $remoteId = $prefix ? $this->idAfterPrefix($path, $prefix) : null;
-        if ($remoteId !== null && app(ReonixCatalogue::class)->configured()) {
+        if ($remoteId !== null) {
             return app(ReonixCatalogue::class)->consultantDetail($locale, $remoteId);
         }
+
+        return null;
 
         $translation = CmsConsultantTranslation::query()
             ->where('url_path', $path)
@@ -1021,9 +1019,9 @@ class CorporateResolver
         $officeQuery = $this->catalogueSearchQuery($filters);
         unset($officeQuery['ofis']);
         $remote = app(ReonixCatalogue::class)->listed('offices', $officeQuery);
-        if (is_array($remote)) {
-            return $this->remoteOfficeList($locale, $path, $pageIndex, $filters, $remote['rows'], $remote['places']);
-        }
+        $remote = is_array($remote) ? $remote : ['rows' => [], 'places' => []];
+
+        return $this->remoteOfficeList($locale, $path, $pageIndex, $filters, $remote['rows'], $remote['places']);
 
         $list = CmsListPage::query()->where('type', 'office')->where('locale', $locale)->first();
         if ($list === null) {
@@ -1093,7 +1091,8 @@ class CorporateResolver
         $foundTemplate = $this->officeListDefaults($locale)['foundTemplate'];
         $perPage = 18;
 
-        $list = CmsListPage::query()->where('type', 'office')->where('locale', $locale)->first();
+        // List chrome comes from the built-in defaults, not the local list page copy.
+        $list = null;
         if ($list !== null) {
             $sidebar = $list->sidebar ?? [];
             $payload['heading'] = $list->heading ?: $payload['heading'];
@@ -2394,9 +2393,9 @@ class CorporateResolver
         }
 
         $remote = app(ReonixCatalogue::class)->listed('consultants', $this->catalogueSearchQuery($filters));
-        if (is_array($remote)) {
-            return $this->remoteConsultantList($locale, $path, $pageIndex, $filters, $remote['rows'], $remote['places'], $remote['offices'] ?? []);
-        }
+        $remote = is_array($remote) ? $remote : ['rows' => [], 'places' => [], 'offices' => []];
+
+        return $this->remoteConsultantList($locale, $path, $pageIndex, $filters, $remote['rows'], $remote['places'], $remote['offices'] ?? []);
 
         $list = CmsListPage::query()->where('type', 'consultant')->where('locale', $locale)->first();
         if ($list === null) {
@@ -2582,7 +2581,7 @@ class CorporateResolver
             }
         }
 
-        if ($groups !== [] && ! ($remoteKnown ?? false)) {
+        if (false && $groups !== [] && ! ($remoteKnown ?? false)) {
             $item = LookupItem::query()
                 ->whereIn('group', $groups)
                 ->where('external_id', $value)
@@ -2594,7 +2593,21 @@ class CorporateResolver
             }
         }
 
-        if ($key === 'FilterDTO.OfficeId') {
+        // Office names come from the Reonix catalogue, not a local copy.
+        if ($key === 'FilterDTO.OfficeId' && app(ReonixCatalogue::class)->configured()) {
+            $rows = app(ReonixCatalogue::class)->collection('offices');
+            foreach (is_array($rows) ? $rows : [] as $row) {
+                if (is_array($row) && (string) ($row['id'] ?? $row['external_id'] ?? '') === (string) $value) {
+                    $name = $row['name'] ?? $row['title'] ?? null;
+
+                    return is_string($name) && $name !== '' ? $name : null;
+                }
+            }
+
+            return null;
+        }
+
+        if (false && $key === 'FilterDTO.OfficeId') {
             $office = CmsOffice::query()->where('external_id', $value)->first();
 
             return $office?->translations()->where('locale', $locale)->value('name');

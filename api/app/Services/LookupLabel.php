@@ -15,9 +15,7 @@ class LookupLabel
     public function find(string $group, int $externalId, string $locale): ?string
     {
         $remote = $this->records->lookupLabel($group, (string) $externalId, $locale);
-        if ($remote !== null) {
-            return $remote !== '' ? $remote : null;
-        }
+        return is_string($remote) && $remote !== '' ? $remote : null;
 
         $item = LookupItem::query()
             ->where('group', $group)
