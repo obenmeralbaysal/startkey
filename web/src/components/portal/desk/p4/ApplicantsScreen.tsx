@@ -358,6 +358,7 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
   const [stepBusy, setStepBusy] = useState<string | null>(null);
   const [convertBusy, setConvertBusy] = useState(false);
   const [converted, setConverted] = useState(false);
+  const [confirmStep, setConfirmStep] = useState<string | null>(null);
   const toast = useToast();
 
   const load = useCallback(async () => {
@@ -500,8 +501,40 @@ function ApplicantDetail({ id, canWrite, lang }: { id: string; canWrite: boolean
         <p>Atanan: {textOf(row, "assigned_user_name") || "—"}</p>
         <p className="glass-muted">Adımlar {bar.completed}/{bar.total}</p>
       </article>
-      <NextStep canWrite={canWrite} nextKey={bar.nextKey} steps={steps} busy={stepBusy !== null} onComplete={(stepId) => void moveStep(stepId, "complete")} />
-      <StepList canWrite={canWrite} nextKey={bar.nextKey} steps={steps} busy={stepBusy !== null} busyStep={stepBusy} onComplete={(stepId) => void moveStep(stepId, "complete")} onPending={(stepId) => void moveStep(stepId, "pending")} />
+      <P4Sheet
+        open={confirmStep !== null}
+        title="Adımı tamamla"
+        onClose={() => {
+          if (stepBusy === null) setConfirmStep(null);
+        }}
+        className="glass-confirm"
+      >
+        <p>
+          {(() => {
+            const step = steps.find((item) => textOf(item, "id") === confirmStep);
+            const name = step ? textOf(step, "name") : "";
+            return name ? "«" + name + "» adımı tamamlandı olarak işaretlenecek." : "Bu adım tamamlandı olarak işaretlenecek.";
+          })()}
+        </p>
+        <div className="glass-actions">
+          <button className="glass-btn-lite" type="button" disabled={stepBusy !== null} onClick={() => setConfirmStep(null)}>Vazgeç</button>
+          <button
+            className="glass-btn"
+            type="button"
+            disabled={stepBusy !== null}
+            aria-busy={stepBusy !== null}
+            onClick={() => {
+              const stepId = confirmStep;
+              if (!stepId) return;
+              void moveStep(stepId, "complete").finally(() => setConfirmStep(null));
+            }}
+          >
+            {stepBusy !== null ? "Kaydediliyor…" : "Tamamla"}
+          </button>
+        </div>
+      </P4Sheet>
+      <NextStep canWrite={canWrite} nextKey={bar.nextKey} steps={steps} busy={stepBusy !== null} onComplete={(stepId) => setConfirmStep(stepId)} />
+      <StepList canWrite={canWrite} nextKey={bar.nextKey} steps={steps} busy={stepBusy !== null} busyStep={stepBusy} onComplete={(stepId) => setConfirmStep(stepId)} onPending={(stepId) => void moveStep(stepId, "pending")} />
       {canWrite ? (
         <div className="glass-fields">
           <form

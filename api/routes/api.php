@@ -123,10 +123,12 @@ Route::prefix('v1')->group(function () {
         Route::get('portal/desk/content/pages/{id}', [PortalContentController::class, 'showPage'])->whereNumber('id');
         Route::post('portal/desk/content/pages', [PortalContentController::class, 'storePage']);
         Route::put('portal/desk/content/pages/{id}', [PortalContentController::class, 'updatePage'])->whereNumber('id');
+        Route::delete('portal/desk/content/pages/{id}', [PortalContentController::class, 'destroyPage'])->whereNumber('id');
         Route::get('portal/desk/content/articles', [PortalContentController::class, 'articles']);
         Route::get('portal/desk/content/articles/{id}', [PortalContentController::class, 'showArticle'])->whereNumber('id');
         Route::post('portal/desk/content/articles', [PortalContentController::class, 'storeArticle']);
         Route::put('portal/desk/content/articles/{id}', [PortalContentController::class, 'updateArticle'])->whereNumber('id');
+        Route::delete('portal/desk/content/articles/{id}', [PortalContentController::class, 'destroyArticle'])->whereNumber('id');
         Route::post('portal/desk/content/media', [PortalContentController::class, 'storeMedia']);
     });
     Route::match(['get', 'post'], 'portal/public/{path}', PublicPortalController::class)
