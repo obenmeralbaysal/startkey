@@ -180,19 +180,20 @@ class PortalNetworkTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_franchise_roles_do_not_call_the_super_admin_limit_queue(): void
+    public function test_franchise_roles_read_their_network_approval_list(): void
     {
+        // #3187: the HQ approval list is proxied; Reonix scopes it to the franchise networks.
         foreach (['franchise_admin', 'franchise_staff'] as $role) {
             $cookie = $this->login($role);
-            Http::fake();
+            Http::fake(['*' => Http::response(['status' => 'success', 'data' => [['id' => 2, 'status' => 'pending']]], 200)]);
 
             $this->withCredentials()
                 ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
                 ->getJson('/api/v1/portal/office/admin/portal-limit-requests')
                 ->assertOk()
-                ->assertExactJson(['data' => []]);
+                ->assertJsonPath('data.0.id', 2);
 
-            Http::assertNothingSent();
+            Http::assertSent(fn ($request) => str_contains($request->url(), '/api/v1/admin/portal-limit-requests'));
         }
     }
 
