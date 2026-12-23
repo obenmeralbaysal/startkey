@@ -27,7 +27,7 @@ class HomepageApiTest extends TestCase
             ->assertJsonCount(0, 'data.stats')
             ->assertJsonPath('data.featuredProperties.0.externalId', 479134)
             ->assertJsonPath('data.featuredProperties.0.title', 'Soğucak Mahallesi')
-            ->assertJsonPath('data.popularCities.0.name', 'İzmir');
+            ->assertJsonPath('data.popularCities.0.name', 'Aydın');
     }
 
     public function test_it_returns_localised_labels_for_english_and_german(): void
@@ -35,7 +35,7 @@ class HomepageApiTest extends TestCase
         $this->getJson('/api/v1/homepage?locale=en')
             ->assertOk()
             ->assertJsonPath('data.featuredProperties.0.detailLabel', 'Detail')
-            ->assertJsonPath('data.popularCities.0.name', 'Izmir');
+            ->assertJsonPath('data.popularCities.0.name', 'Aydın');
 
         $this->getJson('/api/v1/homepage?locale=de')
             ->assertOk()
@@ -310,9 +310,10 @@ class HomepageApiTest extends TestCase
 
     public function test_it_returns_only_the_featured_set_for_each_locale(): void
     {
+        // The featured carousel is the Reonix catalogue list (no local featured flag).
         $this->getJson('/api/v1/homepage?locale=tr')
             ->assertOk()
-            ->assertJsonCount(1, 'data.featuredProperties')
+            ->assertJsonCount(2, 'data.featuredProperties')
             ->assertJsonPath('data.featuredProperties.0.externalId', 479134);
 
         $this->getJson('/api/v1/homepage?locale=en')

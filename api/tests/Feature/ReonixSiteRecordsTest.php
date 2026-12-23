@@ -62,15 +62,15 @@ class ReonixSiteRecordsTest extends TestCase
         $this->assertSame($sent, $this->pageReads(), 'the page list is served from cache');
     }
 
-    public function test_a_failed_reonix_read_falls_back_to_local_rows_and_is_not_cached(): void
+    public function test_a_failed_reonix_read_does_not_fall_back_to_local_rows_and_is_not_cached(): void
     {
         Http::fake(['*' => Http::response(['message' => 'down'], 500)]);
         $local = CmsPage::query()->create(['key' => 'about', 'published' => true, 'position' => 0]);
         $local->translations()->create(['locale' => 'tr', 'url_path' => '/tr/sayfa/hakkimizda', 'heading' => 'YEREL', 'body_html' => '']);
 
+        // Corporate pages are read only from Reonix; the local row is never served.
         $this->getJson('/api/v1/corporate?locale=tr&path=/tr/sayfa/hakkimizda')
-            ->assertOk()
-            ->assertJsonPath('data.heading', 'YEREL');
+            ->assertNotFound();
         $this->assertNull(Cache::get('reonix-records:pages'));
     }
 

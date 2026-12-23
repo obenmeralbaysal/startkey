@@ -11,6 +11,10 @@ trait SeedsOfficesFixtures
 {
     protected function seedOfficesFixtures(): void
     {
+        // These fixtures stand in for Reonix records; serve them through the Reonix mirror.
+        if ((string) config('reonix.base_url') === '' || (string) config('reonix.portal_key') === '') {
+            config(['reonix.base_url' => ReonixMirror::HOST, 'reonix.portal_key' => 'mirror-key']);
+        }
         $this->office(16369, '1872', 0, '9', 'İzmir', [
             'tr' => ['name' => '1872', 'path' => '/tr/1872', 'short' => '/1872'],
             'en' => ['name' => '1872', 'path' => '/en/1872', 'short' => '/en/1872'],

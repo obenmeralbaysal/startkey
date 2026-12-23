@@ -157,7 +157,13 @@ class FooterApiTest extends TestCase
     {
         $this->seedFranchiseLookups();
         Http::fake([
-            'http://reonix.test/*' => Http::response(['error' => 'duplicate_email'], 422),
+            'http://reonix.test/*' => function ($request) {
+                if (str_contains($request->url(), '/site/lookups')) {
+                    return \Tests\Support\ReonixMirror::serve($request);
+                }
+
+                return Http::response(['error' => 'duplicate_email'], 422);
+            },
         ]);
 
         $this->postJson('/api/v1/franchise/applications', $this->franchisePayload('ada@example.com'))
@@ -173,7 +179,13 @@ class FooterApiTest extends TestCase
     {
         $this->seedFranchiseLookups();
         Http::fake([
-            'http://reonix.test/*' => Http::response(['error' => 'not_a_known_code'], 422),
+            'http://reonix.test/*' => function ($request) {
+                if (str_contains($request->url(), '/site/lookups')) {
+                    return \Tests\Support\ReonixMirror::serve($request);
+                }
+
+                return Http::response(['error' => 'not_a_known_code'], 422);
+            },
         ]);
 
         $this->postJson('/api/v1/franchise/applications', $this->franchisePayload('ada@example.com'))
@@ -189,7 +201,7 @@ class FooterApiTest extends TestCase
         Http::fake([
             'http://reonix.test/*' => function ($request) use (&$posts) {
                 if (str_contains($request->url(), '/integrations/portal/site/')) {
-                    return Http::response(['data' => ['items' => null, 'version' => 0]]);
+                    return \Tests\Support\ReonixMirror::serve($request);
                 }
                 $posts++;
                 if ($posts > 1) {
@@ -236,7 +248,7 @@ class FooterApiTest extends TestCase
         Http::fake([
             'http://reonix.test/*' => function ($request) use (&$reonixId) {
                 if (str_contains($request->url(), '/integrations/portal/site/')) {
-                    return Http::response(['data' => ['items' => null, 'version' => 0]]);
+                    return \Tests\Support\ReonixMirror::serve($request);
                 }
                 $reonixId++;
 

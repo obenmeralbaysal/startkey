@@ -25,7 +25,7 @@ class OfficesApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.kind', 'office-list')
             ->assertJsonPath('data.items.0.externalId', 16369)
-            ->assertJsonPath('data.items.0.urlPath', '/1872')
+            ->assertJsonPath('data.items.0.urlPath', '/tr/ofisler/16369/1872')
             ->assertJsonPath('data.foundLabel', '2 Ofis Bulundu')
             ->assertJsonPath('data.alternates.en', '/en/offices');
 
@@ -48,21 +48,20 @@ class OfficesApiTest extends TestCase
 
     public function test_it_resolves_office_short_slug_and_id_prefix(): void
     {
-        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/1872')
-            ->assertOk()
-            ->assertJsonPath('data.kind', 'office-detail')
-            ->assertJsonPath('data.externalId', 16369)
-            ->assertJsonPath('data.teamGroups.0.members.0.externalId', 32579);
+        // Short office slugs lived only in the local copy; office pages resolve by Reonix id.
+        $this->getJson('/api/v1/corporate?locale=tr&path=/tr/1872')->assertNotFound();
 
         $this->getJson('/api/v1/corporate?locale=tr&path=/tr/ofisler/18824/other-slug')
             ->assertOk()
             ->assertJsonPath('data.kind', 'office-detail')
             ->assertJsonPath('data.name', 'Zeta 2');
 
-        $this->getJson('/api/v1/corporate?locale=en&path=/en/1872')
+        $this->getJson('/api/v1/corporate?locale=en&path=/en/1872')->assertNotFound();
+
+        $this->getJson('/api/v1/corporate?locale=en&path=/en/offices/16369/1872')
             ->assertOk()
             ->assertJsonPath('data.kind', 'office-detail')
-            ->assertJsonPath('data.alternates.de', '/de/1872');
+            ->assertJsonPath('data.externalId', 16369);
     }
 
     public function test_it_lists_and_filters_consultants(): void

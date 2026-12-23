@@ -258,6 +258,10 @@ class FakePortalContent
         $page = max(1, (int) ($query['page'] ?? 1));
         $search = (string) ($query['search'] ?? '');
 
+        if (str_ends_with($path, '/content/pages') || str_contains($path, '/site/')) {
+            return ReonixMirror::serve($request);
+        }
+
         if (str_contains($path, '/content/articles/')) {
             $id = basename($path);
             $type = (string) ($query['type'] ?? '');

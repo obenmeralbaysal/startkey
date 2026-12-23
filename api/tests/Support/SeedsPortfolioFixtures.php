@@ -10,6 +10,10 @@ trait SeedsPortfolioFixtures
 {
     protected function seedPortfolioFixtures(): void
     {
+        // These fixtures stand in for Reonix records; serve them through the Reonix mirror.
+        if ((string) config('reonix.base_url') === '' || (string) config('reonix.portal_key') === '') {
+            config(['reonix.base_url' => ReonixMirror::HOST, 'reonix.portal_key' => 'mirror-key']);
+        }
         $this->listing(
             482754,
             0,

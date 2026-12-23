@@ -106,7 +106,7 @@ class PortfolioFilterTest extends TestCase
             ],
         ];
         Http::fake([
-            'https://portal.test/api/v1/integrations/portal/site/*' => Http::response(['data' => ['items' => null]]),
+            'https://portal.test/api/v1/integrations/portal/site/*' => fn ($request) => \Tests\Support\ReonixMirror::serve($request),
             'https://portal.test/api/v1/integrations/portal/catalogue/portfolios*' => Http::response(['data' => $rows]),
             'https://portal.test/api/v1/integrations/portal/catalogue/offices*' => Http::response(['data' => [
                 ['id' => 7, 'name' => 'Ege', 'address' => 'İzmir / Bornova'],
@@ -274,7 +274,7 @@ class PortfolioFilterTest extends TestCase
     public function test_currencies_fall_back_to_try_when_the_catalogue_has_no_code(): void
     {
         Http::fake([
-            'https://portal.test/api/v1/integrations/portal/site/*' => Http::response(['data' => ['items' => null]]),
+            'https://portal.test/api/v1/integrations/portal/site/*' => fn ($request) => \Tests\Support\ReonixMirror::serve($request),
             'https://portal.test/api/v1/integrations/portal/catalogue/portfolios*' => Http::response(['data' => [[
                 'id' => 1,
                 'title' => 'Adsiz',
@@ -336,7 +336,7 @@ class PortfolioFilterTest extends TestCase
         }
 
         Http::fake([
-            'https://portal.test/api/v1/integrations/portal/site/*' => Http::response(['data' => ['items' => null]]),
+            'https://portal.test/api/v1/integrations/portal/site/*' => fn ($request) => \Tests\Support\ReonixMirror::serve($request),
             'https://portal.test/api/v1/integrations/portal/catalogue/portfolios*' => Http::response(['data' => [
                 ['id' => 11, 'title' => 'Sahil', 'city' => 'İzmir , Konak', 'plate_code' => '', 'city_id' => null, 'district' => ''],
                 ['id' => 22, 'title' => 'Moda', 'city' => 'İSTANBUL, Kadıköy', 'plate_code' => '', 'city_id' => null],
