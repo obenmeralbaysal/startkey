@@ -3,7 +3,7 @@ import { PORTAL_UX_COPY } from "../content/portal-ux.ts";
 export const TTBS_REQUIRED = "TTBS yetki belge numarası zorunludur.";
 export const DUPLICATE_EMAIL = "Bu e-posta ekipte zaten var.";
 export const APPROVAL_SENT = "Onaya gönderildi";
-export const LOGO_NOTE = "Logo ve marka rengini StartKey yönetimi belirler.";
+export const LOGO_NOTE = "Logo ve marka rengini Startkey yönetimi belirler.";
 export const BRANCH_NAME_FALLBACK = "—";
 
 /** GET settings returns data.groups.office. GET/PUT settings/office is the flat office record. */

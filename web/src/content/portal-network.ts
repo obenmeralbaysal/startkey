@@ -32,7 +32,7 @@ export type PortalNetworkCopy = {
 export const PORTAL_NETWORK_COPY: Record<Locale, PortalNetworkCopy> = {
   tr: {
     htmlLang: "tr",
-    title: "Ağ - StartKey",
+    title: "Ağ - Startkey",
     summary: "Ağ Özeti",
     offices: "Ofisler",
     consultants: "Danışmanlar",
@@ -60,7 +60,7 @@ export const PORTAL_NETWORK_COPY: Record<Locale, PortalNetworkCopy> = {
   },
   en: {
     htmlLang: "en",
-    title: "Network - StartKey",
+    title: "Network - Startkey",
     summary: "Network summary",
     offices: "Offices",
     consultants: "Consultants",
@@ -88,7 +88,7 @@ export const PORTAL_NETWORK_COPY: Record<Locale, PortalNetworkCopy> = {
   },
   de: {
     htmlLang: "de",
-    title: "Netzwerk - StartKey",
+    title: "Netzwerk - Startkey",
     summary: "Netzwerkübersicht",
     offices: "Büros",
     consultants: "Berater",

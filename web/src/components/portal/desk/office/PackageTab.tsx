@@ -30,8 +30,8 @@ export function PackageTab({ office, send, readOnly }: OfficeTabScreenProps) {
       {readOnly ? null : (
         <>
           <div className="glass-section">
-            <h4>StartKey ödemeleri</h4>
-            <p className="glass-muted">Bu kayıtlar StartKey ürün faturalarıdır. Franchise aidatı Aidat sekmesindedir.</p>
+            <h4>STARTKEY ödemeleri</h4>
+            <p className="glass-muted">Bu kayıtlar Startkey ürün faturalarıdır. Franchise aidatı Aidat sekmesindedir.</p>
             {office.invoices.map((invoice) => (
               <form
                 key={invoice.id}

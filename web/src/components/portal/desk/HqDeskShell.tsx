@@ -18,6 +18,7 @@ import {
 } from "@/lib/desk-shell";
 import type { Locale } from "@/lib/locales";
 import { withLang } from "@/lib/portal-ux";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 export function HqDeskShell({
   current,
@@ -59,7 +60,7 @@ function HqDeskChrome({
   const [portfolioPending, setPortfolioPending] = useState<number | null>(null);
 
   useEffect(() => {
-    document.title = "StartKey · Masa";
+    document.title = "Startkey · Masa";
     let cancelled = false;
     (async () => {
       const session = await fetch("/api/v1/portal/session", { credentials: "include", headers: { Accept: "application/json" } });
@@ -113,7 +114,7 @@ function HqDeskChrome({
     if (blockedGate && blocked !== undefined) return blocked;
     return (
       <main className="glass-loading" aria-busy="true">
-        <img className="glass-logo" alt="StartKey" src="/portal/img/startkey_logo.png" />
+        <img className="glass-logo" alt="Startkey" src={STARTKEY_LOGO_SRC} />
         <span className="glass-spinner" />
       </main>
     );

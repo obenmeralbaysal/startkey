@@ -563,7 +563,7 @@ export function DemandForm({ editId }: { editId?: string } = {}) {
         <label className="ux-field"><span>Not</span><textarea value={draft.notes} onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))} /></label>
         <label>
           <input type="checkbox" checked={draft.match_network} onChange={(event) => setDraft((current) => ({ ...current, match_network: event.target.checked }))} />
-          Diğer StartKey portföyleri ile eşleşsin
+          Diğer Startkey portföyleri ile eşleşsin
         </label>
         <div className="glass-actions">
           <button className="glass-btn" type="button" disabled={pending} aria-busy={pending} onClick={() => { void save(); }}>Kaydet</button>

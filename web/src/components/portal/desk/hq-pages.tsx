@@ -10,6 +10,7 @@ import { officeRows } from "@/components/portal/desk/ekip/api";
 import { Sheet, useToast } from "@/components/portal/shell";
 import { SiteImageField } from "@/components/portal/desk/SiteImageField";
 import { refreshPortfolioPending } from "@/lib/desk-shell";
+import { loadAllNetworkOffices } from "@/lib/network-offices-all";
 
 const PER_PAGE = 20;
 
@@ -900,15 +901,18 @@ export function useDeskOffices(options: { networkOnly?: boolean } = {}): { offic
     let cancelled = false;
     // #3171: franchise_staff cannot read desk/offices; read the network office list directly (no 403 request).
     const source = networkOnly ? "/api/v1/portal/network/offices?per_page=100" : "/api/v1/portal/desk/offices";
-    fetch(source, { credentials: "include", headers: { Accept: "application/json" } })
-      .then(async (response) => {
-        // #3171: franchise_staff reads office names from the network office list instead.
-        if (!networkOnly && response.status === 403) {
-          const fallback = await fetch("/api/v1/portal/network/offices?per_page=100", { credentials: "include", headers: { Accept: "application/json" } });
-          return (await fallback.json().catch(() => ({}))) as JsonBody;
-        }
+    (async (): Promise<JsonBody> => {
+      // #3187: network office pickers read every page of the network office list.
+      const readAll = async (): Promise<JsonBody> => ({ data: await loadAllNetworkOffices(async (url) => {
+        const response = await fetch(url, { credentials: "include", headers: { Accept: "application/json" } });
         return (await response.json().catch(() => ({}))) as JsonBody;
-      })
+      }) });
+      if (networkOnly) return readAll();
+      const response = await fetch(source, { credentials: "include", headers: { Accept: "application/json" } });
+      // #3171: franchise_staff reads office names from the network office list instead.
+      if (response.status === 403) return readAll();
+      return (await response.json().catch(() => ({}))) as JsonBody;
+    })()
       .then((body) => {
         if (cancelled) return;
         setOffices(mapOffices(officeRows(body)));

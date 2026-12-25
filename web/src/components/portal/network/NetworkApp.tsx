@@ -40,6 +40,7 @@ import {
 } from "@/lib/portal-network";
 import type { Locale } from "@/lib/locales";
 import type { NetworkConsultant, NetworkOffice, NetworkPage, NetworkPagination, NetworkQuery, NetworkRole, NetworkSection, NetworkSummary } from "@/types/portal-network";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 type Gate = {
   status: "loading" | "ready";
@@ -482,7 +483,7 @@ function Mark({ label, src }: { label: string; src: string | null }) {
 function Loading({ label }: { label: string }) {
   return (
     <main className="glass-loading" aria-busy="true" aria-label={label}>
-      <img className="glass-logo" alt="StartKey" src="/portal/img/startkey_logo.png" />
+      <img className="glass-logo" alt="Startkey" src={STARTKEY_LOGO_SRC} />
       <span className="glass-spinner" />
     </main>
   );

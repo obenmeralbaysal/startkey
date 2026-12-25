@@ -6,6 +6,7 @@ import { officeCall } from "@/components/portal/office/api";
 import { deskPathFromHash } from "@/lib/desk-routes";
 import { portalDeskHref } from "@/lib/desk-shell";
 import { portalLandingHref, withLang } from "@/lib/portal-ux";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 export type PortalOffice = { id: number; name: string; role: string | null };
 
@@ -50,7 +51,7 @@ export function PortalDesk({ user, lang = "tr", onLogout }: { user: PortalUser; 
 
   return (
     <main className="glass-loading" aria-busy="true">
-      <img className="glass-logo" alt="StartKey" src="/portal/img/startkey_logo.png" />
+      <img className="glass-logo" alt="Startkey" src={STARTKEY_LOGO_SRC} />
       <span className="glass-spinner" />
     </main>
   );

@@ -119,7 +119,7 @@ export function DeskStats() {
     <div className="glass-dashboard" id="panel">
       <header className="glass-page-head">
         <h1>Panel</h1>
-        <p className="glass-muted">StartKey ağının portföy, kişi ve kapanış görünümü. Son 12 ay.</p>
+        <p className="glass-muted">Startkey ağının portföy, kişi ve kapanış görünümü. Son 12 ay.</p>
       </header>
 
       <div className="glass-kpis">

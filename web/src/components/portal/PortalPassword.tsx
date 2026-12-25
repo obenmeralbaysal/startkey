@@ -9,17 +9,22 @@ import {
   type PortalLoginLang,
 } from "@/content/portal-login";
 import { PasswordInput } from "@/components/portal/office/ui";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 export function PortalPassword({
   lang,
   mode,
   token = "",
+  invite = false,
 }: {
   lang: PortalLoginLang;
   mode: "forgot" | "reset";
   token?: string;
+  invite?: boolean;
 }) {
   const copy = PORTAL_LOGIN_COPY[lang];
+  const heading = mode === "forgot" ? copy.forgotPassword : invite ? copy.inviteTitle : copy.resetTitle;
+  const submitLabel = mode === "forgot" ? copy.forgotPassword : copy.resetSubmit;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -63,8 +68,8 @@ export function PortalPassword({
   return (
     <main className="glass-login">
       <section className="glass-panel">
-        <img className="glass-logo" alt="Logo" src="/portal/img/startkey_logo.png" />
-        <h1>{copy.forgotPassword}</h1>
+        <img className="glass-logo" alt="Logo" src={STARTKEY_LOGO_SRC} />
+        <h1>{heading}</h1>
         <form noValidate onSubmit={onSubmit}>
           {mode === "forgot" ? (
             <label className="glass-field">
@@ -78,7 +83,7 @@ export function PortalPassword({
                 <PasswordInput className="glass-input" autoComplete="new-password" aria-invalid={error ? true : undefined} value={password} onChange={(event) => setPassword(event.target.value)} required />
               </label>
               <label className="glass-field">
-                <span>{copy.passwordPlaceholder}</span>
+                <span>{copy.passwordConfirmPlaceholder}</span>
                 <PasswordInput className="glass-input" autoComplete="new-password" aria-invalid={error ? true : undefined} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required />
               </label>
             </>
@@ -86,7 +91,7 @@ export function PortalPassword({
           {error ? <p className="glass-error" role="alert">{error}</p> : null}
           {message ? <p className="glass-notice" role="status">{message}</p> : null}
           <button className="glass-btn" type="submit" disabled={pending || (mode === "reset" && token === "")} aria-busy={pending}>
-            {pending ? copy.submitProgress : copy.forgotPassword}
+            {pending ? copy.submitProgress : submitLabel}
           </button>
         </form>
         <p className="glass-muted">

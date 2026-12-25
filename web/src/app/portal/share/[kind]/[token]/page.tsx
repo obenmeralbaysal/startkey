@@ -7,6 +7,7 @@ import { errorText, isRecord, OfficeError, publicCall, type OfficeRecord } from 
 import { Skeleton } from "@/components/portal/office/ui";
 import { intakeCategoryOptions, intakeDisplayRecord, shareDocumentTitle, shareErrorMessage, shareFieldLabel, shareScalarText } from "@/lib/share-page";
 import { ShareRecordView } from "@/lib/share-record";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 export default function SharePage() {
   const params = useParams<{ kind: string; token: string }>();
@@ -48,7 +49,7 @@ export default function SharePage() {
   return (
     <main className="glass-login">
       <section className="glass-panel glass-share">
-        <img className="glass-logo" alt="Logo" src="/portal/img/startkey_logo.png" />
+        <img className="glass-logo" alt="Logo" src={STARTKEY_LOGO_SRC} />
         <h1>{kind === "intake" ? "İlan bilgisi" : kind === "showcase" ? "Vitrin" : "Sunum"}</h1>
         {message ? <p className="glass-notice" data-tone={failed ? "error" : "info"} role="status">{message}</p> : null}
         {data === null && !failed ? <Skeleton /> : (

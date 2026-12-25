@@ -55,7 +55,7 @@ test("tab slugs keep the REOS labels", () => {
   assert.equal(labels["sosyal-medya"], "Sosyal Medya");
   assert.equal(labels.analitik, "Analitik kodları");
   assert.equal(labels.popup, "Popup Yönetimi");
-  assert.equal(labels["gm-dosyalar"], "GM Paylaşılmış Dosyalar");
+  assert.equal(labels["gm-dosyalar"], "Keybox");
   assert.equal(labels["gm-ekibimiz"], "Genel Müdürlük Ekibimiz");
   assert.equal(labels["website-yorumlari"], "Website Yorumları");
   assert.equal(labels["basari-listeleri"], "Başarı Listeleri");
