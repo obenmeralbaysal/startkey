@@ -77,19 +77,28 @@ export function FilterBar<T extends Record<string, string>>({
   defaults,
   children,
   after,
+  onFilter,
 }: {
   filterKey: string;
   defaults: T;
   children: (filters: { values: T; setValues: (next: T) => void }) => ReactNode;
   after?: (filters: { values: T; setValues: (next: T) => void }) => ReactNode;
+  /** Runs before a filter change is saved, for lists that go back to the first page. */
+  onFilter?: () => void;
 }) {
   const filters = usePersistentFilters(filterKey, defaults);
-  const api = { values: filters.values, setValues: filters.setValues };
+  const api = {
+    values: filters.values,
+    setValues: (next: T) => {
+      onFilter?.();
+      filters.setValues(next);
+    },
+  };
   return (
     <section className="sk-filter" aria-label="Filtrele">
       <h2 className="sk-filter-title">Filtrele</h2>
       <div className="sk-filter-fields">{children(api)}</div>
-      <button className="glass-btn-lite" type="button" onClick={filters.clear}>
+      <button className="glass-btn-lite" type="button" onClick={() => api.setValues({ ...defaults })}>
         Temizle
       </button>
       {after ? <div className="sk-filter-after">{after(api)}</div> : null}

@@ -942,14 +942,16 @@ class OfficeProxyTest extends TestCase
             ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
             ->withHeader('X-Portal-Office', '7');
 
-        $as($agent)->getJson('/api/v1/portal/office/portfolios?scope=all&status=active')->assertOk();
+        $as($agent)->getJson('/api/v1/portal/office/portfolios?scope=all&status=active&created_by=999')->assertOk();
         Http::assertSent(function ($request) {
             if (! str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/portfolios')) {
                 return false;
             }
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
-            return ($query['scope'] ?? null) === 'mine' && ($query['status'] ?? null) === 'active';
+            return ($query['scope'] ?? null) === 'mine'
+                && ($query['status'] ?? null) === 'active'
+                && ($query['created_by'] ?? null) === '1';
         });
 
         Http::fake([
@@ -960,7 +962,7 @@ class OfficeProxyTest extends TestCase
         Http::assertSent(function ($request) {
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
-            return ($query['scope'] ?? null) === 'all';
+            return ($query['scope'] ?? null) === 'all' && ! array_key_exists('created_by', $query);
         });
     }
 

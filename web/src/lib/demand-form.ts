@@ -616,7 +616,11 @@ function textOf(row: Record<string, unknown>, keys: string[]): string {
   return "";
 }
 
+export const DEMAND_PAGE_SIZE = 20;
+
 export type OfficeDemandFilters = {
+  search: string;
+  status: string;
   purpose: string;
   roi_years: string;
   pets: string;
@@ -624,6 +628,8 @@ export type OfficeDemandFilters = {
 };
 
 export const OFFICE_DEMAND_FILTER_DEFAULTS: OfficeDemandFilters = {
+  search: "",
+  status: "",
   purpose: "",
   roi_years: "",
   pets: "",
@@ -632,15 +638,21 @@ export const OFFICE_DEMAND_FILTER_DEFAULTS: OfficeDemandFilters = {
 
 export function officeDemandQuery(values: OfficeDemandFilters): string {
   const params = new URLSearchParams();
+  if (values.search.trim()) params.set("search", values.search.trim());
+  if (values.status === "active" || values.status === "closed" || values.status === "expired") params.set("status", values.status);
   if (values.purpose === "yatirim" || values.purpose === "kullanim") params.set("purpose", values.purpose);
   if (values.pets === "farketmez" || values.pets === "evet" || values.pets === "hayir") params.set("pets", values.pets);
   const roi = Number(values.roi_years);
   if (values.roi_years.trim() !== "" && Number.isInteger(roi) && roi >= 1 && roi <= 50) params.set("roi_years", String(roi));
-  if (values.max_building_age === "10+") params.set("max_building_age", "10+");
   const age = Number(values.max_building_age);
   if (values.max_building_age.trim() !== "" && Number.isInteger(age) && age >= 1 && age <= 10) params.set("max_building_age", String(age));
   const query = params.toString();
   return query ? `demands?${query}` : "demands";
+}
+
+/** One page of a filtered demand list. */
+export function officeDemandPagePath(base: string, page: number): string {
+  return `${base}${base.includes("?") ? "&" : "?"}page=${page > 1 ? page : 1}&limit=${DEMAND_PAGE_SIZE}`;
 }
 
 export function demandChoiceLabel(kind: "purpose" | "pets" | "age", value: unknown): string {

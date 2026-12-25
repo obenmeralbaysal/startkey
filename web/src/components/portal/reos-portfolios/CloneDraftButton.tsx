@@ -30,7 +30,7 @@ export function CloneDraftButton({ portfolioId }: { portfolioId: string }) {
 
   return (
     <span className="glass-muted">
-      <button className="glass-btn-lite" type="button" disabled={busy} onClick={() => void run()}>
+      <button className="glass-btn-lite" type="button" title={MESSAGE} disabled={busy} onClick={() => void run()}>
         Kopyala & Yenisini Oluştur
       </button>
       <small>{MESSAGE}</small>

@@ -269,7 +269,7 @@ function ProjectDetail({ id }: { id: string }) {
   const canWrite = canWritePortfolioExtras(roleOf(office), isAdmin);
   const project = useOfficeList(`portfolio-extras/projects/${id}`);
   const links = useOfficeList(`portfolio-extras/projects/${id}/portfolios`);
-  const portfolios = useOfficeList(canWrite ? `${portfolioListPath(canSeeAllPortfolios(roleOf(office), office) ? "all" : "mine", 1)}&per_page=100` : "");
+  const portfolios = useOfficeList(canWrite ? `${portfolioListPath(canSeeAllPortfolios(roleOf(office), office) ? "all" : "mine", 1)}&limit=100` : "");
   const card = readProjectCard(project.data);
   const writable = card != null && canWrite && (card.officeId === "" || card.officeId === String(officeId));
   const [edit, setEdit] = useState(false);
