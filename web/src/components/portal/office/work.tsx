@@ -419,7 +419,7 @@ function SahibindenLinkForm({ onDraft }: { onDraft: (draft: PortfolioImportDraft
       const form = new FormData(event.currentTarget);
       readListing(String(form.get("url") ?? "")).catch(() => setError("upstream"));
     }}>
-      <input name="url" placeholder="sahibinden.com ilan adresi veya ilan numarası" aria-label="Sahibinden ilan adresi veya ilan numarası" required aria-invalid={error ? true : undefined} disabled={pending} />
+      <input name="url" placeholder="sahibinden.com ilan adresi veya ilan numarası" aria-label="Sahibinden ilan adresi veya ilan numarası" style={{ gridColumn: "1 / -1" }} required aria-invalid={error ? true : undefined} disabled={pending} />
       {error ? <p className="glass-notice" data-tone="error" role="alert" data-error={error}>{SAHIBINDEN_IMPORT_ERROR_TEXT[error]}</p> : null}
       <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Okunuyor" : "Formu doldur"}</button>
       {pending ? <p className="glass-muted" role="status">İlan sayfası okunuyor. Bu işlem bir iki dakika sürebilir.</p> : null}
