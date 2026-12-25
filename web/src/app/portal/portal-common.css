@@ -81,3 +81,46 @@
 .sk-report-table {
   overflow-wrap: anywhere;
 }
+
+/* Push-to-talk button (voice draft). */
+.voice-hold {
+  display: inline-flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 420px;
+  min-height: 64px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 999px;
+  background: #0071e3;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.voice-hold > * {
+  pointer-events: none;
+}
+
+.voice-hold:focus-visible {
+  outline: 3px solid rgba(0, 113, 227, 0.4);
+  outline-offset: 3px;
+}
+
+.voice-hold[data-phase="recording"] {
+  background: #d70015;
+  box-shadow: 0 0 0 8px rgba(215, 0, 21, 0.16);
+}
+
+.voice-hold:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}

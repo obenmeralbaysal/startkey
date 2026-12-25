@@ -15,7 +15,7 @@ import { PortfolioList } from "@/components/portal/office/portfolio-list";
 import { Matches } from "@/components/portal/office/matches";
 import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
 import { OfficeDuesView } from "@/components/portal/dues";
-import { ConfirmButton, RecordView, useOffice } from "@/components/portal/office/ui";
+import { ConfirmButton, useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
@@ -67,7 +67,10 @@ import {
 } from "@/lib/manual-listing";
 import {
   classifySahibindenImportFailure,
+  importedDraftFields,
+  importStillRunning,
   parseSahibindenListing,
+  pendingImportToken,
   portfolioDraftFromImport,
   SAHIBINDEN_IMPORT_ERROR_TEXT,
   type PortfolioImportDraft,
@@ -85,6 +88,7 @@ import {
   type QuickRule,
 } from "@/lib/quick-publish";
 
+import { VoiceDraft } from "@/components/portal/office/voice-draft";
 import { PublishFactsPanel } from "@/components/portal/office/publish-facts";
 import { Form, SimpleList, useData } from "@/components/portal/office/work-shared";
 import { Calendar } from "@/components/portal/office/screens/calendar";
@@ -128,103 +132,6 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
   return <p className="glass-muted">Bu bölüm yok.</p>;
 }
 
-function startDictation(onText: (text: string) => void): boolean {
-  const host = window as unknown as {
-    SpeechRecognition?: new () => { lang: string; start: () => void; onresult: ((event: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null };
-    webkitSpeechRecognition?: new () => { lang: string; start: () => void; onresult: ((event: { results: ArrayLike<{ 0: { transcript: string } }> }) => void) | null };
-  };
-  const Recognition = host.SpeechRecognition ?? host.webkitSpeechRecognition;
-  if (!Recognition) {
-    return false;
-  }
-  const recognition = new Recognition();
-  recognition.lang = "tr-TR";
-  recognition.onresult = (event) => {
-    const parts: string[] = [];
-    for (let index = 0; index < event.results.length; index += 1) {
-      parts.push(event.results[index][0].transcript);
-    }
-    onText(parts.join(" "));
-  };
-  recognition.start();
-  return true;
-}
-
-function VoiceDraft({ kind, onDemandResolved }: { kind: "portfolio" | "demand"; onDemandResolved?: (resolved: OfficeRecord) => void }) {
-  const { officeId, notice } = useOffice();
-  const [transcript, setTranscript] = useState("");
-  const [draft, setDraft] = useState<OfficeRecord | null>(null);
-  const resolved = draft && isRecord(draft.resolved) ? draft.resolved : null;
-
-  async function createFromDraft() {
-    if (!resolved) {
-      return;
-    }
-    if (kind === "portfolio") {
-      const contactId = Number(resolved.contact_id);
-      const categoryId = Number(resolved.category_id);
-      const cityId = Number(resolved.city_id);
-      const districtId = Number(resolved.district_id);
-      const neighborhoodId = Number(resolved.neighborhood_id);
-      const price = Number(resolved.price);
-      if (!contactId || !categoryId || !cityId || !districtId || !neighborhoodId || !price) {
-        notice("Taslak hazır. Eksik alanları formdan tamamlayın.");
-        return;
-      }
-      const payload = await officeCall("portfolios/quick", officeId, {
-        method: "POST",
-        body: {
-          contact_id: contactId,
-          category_id: categoryId,
-          city_id: cityId,
-          district_id: districtId,
-          neighborhood_id: neighborhoodId,
-          price,
-          type: resolved.type === "rent" ? "rent" : "sale",
-          title: resolved.title || null,
-          attributes: isRecord(resolved.attributes) ? resolved.attributes : {},
-        },
-      });
-      const id = one(payload)?.id;
-      window.location.href = id ? `/portal/office/portfolios/${id}` : "/portal/office/portfolios";
-      return;
-    }
-    if (onDemandResolved) {
-      onDemandResolved(resolved);
-      notice("Taslak forma dolduruldu.");
-      return;
-    }
-    window.location.href = "/portal/office/demands/new";
-  }
-
-  return (
-    <section className="glass-card" data-screen={kind === "portfolio" ? "portfolio-voice" : undefined}>
-      <h3>Sesli taslak</h3>
-      <textarea value={transcript} placeholder="Konuşma metni" onChange={(event) => setTranscript(event.target.value)} />
-      <div className="glass-actions">
-        <button className="glass-btn-lite" type="button" onClick={() => { if (!startDictation(setTranscript)) notice("Bu tarayıcı konuşmayı metne çeviremiyor. Metni yazabilirsiniz."); }}>Konuş</button>
-        <button className="glass-btn-lite" type="button" onClick={() => {
-          officeCall(kind === "portfolio" ? "portfolios/voice-draft" : "demands/voice-draft", officeId, { method: "POST", body: { transcript } })
-            .then((payload) => {
-              const row = one(payload);
-              setDraft(row);
-              const resolvedRow = row && isRecord(row.resolved) ? row.resolved : row;
-              if (kind === "demand" && onDemandResolved && resolvedRow) {
-                onDemandResolved(resolvedRow);
-                notice("Taslak forma dolduruldu.");
-              } else {
-                notice("Taslak hazır.");
-              }
-            })
-            .catch((error: Error) => notice(`Hata: ${error.message}`));
-        }}>Çözümle</button>
-        {draft && kind === "portfolio" ? <button className="glass-btn" type="button" onClick={() => createFromDraft().catch((error: Error) => notice(`Hata: ${error.message}`))}>Taslağı kaydet</button> : null}
-      </div>
-      {kind === "portfolio" ? <RecordView value={draft} /> : null}
-    </section>
-  );
-}
-
 function PhotoHqRequestForm(_props: { portfolioId: string; onDone?: () => void }) {
   return (
     <div className="glass-section" data-screen="office-photo-closed">
@@ -238,7 +145,7 @@ function PortfolioNew({ step }: { step?: string }) {
   const { locale, notice } = useOffice();
   const manual = PORTAL_UX_COPY[locale].manual;
   if (step === "manual") return <PortfolioForm />;
-  if (step === "voice") return <VoiceDraft kind="portfolio" />;
+  if (step === "voice") return <PortfolioVoice />;
   if (step === "sahibinden") return <SahibindenImport />;
   if (step === "quick") return <PortfolioQuick />;
   if (step) return <p className="glass-muted">Bu bölüm yok.</p>;
@@ -288,6 +195,12 @@ function PortfolioNew({ step }: { step?: string }) {
       </p>
     </section>
   );
+}
+
+function PortfolioVoice() {
+  const [draft, setDraft] = useState<PortfolioImportDraft | null>(null);
+  if (draft) return <PortfolioForm draft={draft} />;
+  return <VoiceDraft kind="portfolio" onResolved={(resolved) => setDraft(portfolioDraftFromImport({ data: resolved }))} />;
 }
 
 function complianceForm(body: { stage: "activate"; items: Record<string, { value: string }> }, rules: readonly QuickRule[], files: Record<number, File | null>): FormData {
@@ -436,6 +349,9 @@ function PortfolioQuick() {
   );
 }
 
+const IMPORT_POLL_MS = 3_000;
+const IMPORT_WAIT_MS = 150_000;
+
 function SahibindenImport() {
   const { officeId, notice } = useOffice();
   const [draft, setDraft] = useState<PortfolioImportDraft | null>(null);
@@ -451,7 +367,15 @@ function SahibindenImport() {
     setError(null);
     setPending(true);
     try {
-      const payload = await officeCall("portfolios/import/sahibinden", officeId, { method: "POST", body: { url: parsed.url } });
+      // Reading the page can outlast a proxied request, so the result is collected separately.
+      let payload = await officeCall("portfolios/import/sahibinden", officeId, { method: "POST", body: { url: parsed.url, async: true } });
+      const token = pendingImportToken(payload);
+      const deadline = Date.now() + IMPORT_WAIT_MS;
+      while (importStillRunning(payload)) {
+        if (!token || Date.now() > deadline) throw new Error("");
+        await new Promise((done) => window.setTimeout(done, IMPORT_POLL_MS));
+        payload = await officeCall(`portfolios/import/sahibinden/${token}`, officeId);
+      }
       setDraft(portfolioDraftFromImport(payload));
       notice("İlan okundu. Alanları kontrol edip kaydedin.");
     } catch (caught) {
@@ -479,6 +403,7 @@ function SahibindenImport() {
         <input name="url" placeholder="sahibinden.com ilan adresi veya ilan numarası" required aria-invalid={error ? true : undefined} disabled={pending} />
         {error ? <p className="glass-notice" data-tone="error" role="alert" data-error={error}>{SAHIBINDEN_IMPORT_ERROR_TEXT[error]}</p> : null}
         <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Okunuyor" : "Formu doldur"}</button>
+        {pending ? <p className="glass-muted" role="status">İlan sayfası okunuyor. Bu işlem bir iki dakika sürebilir.</p> : null}
       </form>
       <Link className="glass-link" href="/portal/office/portfolios/new">Seçenekler</Link>
     </section>
@@ -502,8 +427,8 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
   const [title, setTitle] = useState(draft?.title ?? "");
   const [contactId, setContactId] = useState(draft?.contactId ?? "");
   const [contactQuery, setContactQuery] = useState("");
-  const [personOpen, setPersonOpen] = useState(false);
-  const [person, setPerson] = useState({ firstName: "", lastName: "", phone: "", email: "" });
+  const [personOpen, setPersonOpen] = useState(Boolean(draft && !draft.contactId && (draft.owner.firstName || draft.owner.phone)));
+  const [person, setPerson] = useState({ firstName: draft?.owner.firstName ?? "", lastName: draft?.owner.lastName ?? "", phone: draft?.owner.phone ?? "", email: "" });
   const [categoryId, setCategoryId] = useState(draft?.categoryId ?? "");
   const [categoryQuery, setCategoryQuery] = useState("");
   const [type, setType] = useState(draft?.type ?? "sale");
@@ -516,10 +441,14 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
   const categoryNumber = Number(categoryId) || 0;
   const attributeDefs = useData(categoryNumber > 0 ? `categories/${categoryNumber}/attributes?type=${type}` : "");
   const requirementDefs = useData(categoryNumber > 0 ? `portfolio-field-requirements?category_id=${categoryNumber}&type=${type}` : "");
-  const [attributeValues, setAttributeValues] = useState<Record<number, string>>({});
+  const [attributeValues, setAttributeValues] = useState<Record<number, string>>(draft?.attributes ?? {});
   const draftAttributes = categoryNumber > 0 && attributeDefs.data !== undefined && requirementDefs.data !== undefined
     ? draftAttributeDefinitions(rows(attributeDefs.data), draftRequiredAttributeIds(requirementDefs.data), type, officeId)
     : [];
+  const imported = draft && draft.categoryId === categoryId ? draft.attributes : {};
+  const importedRows = rows(attributeDefs.data)
+    .filter((definition) => imported[String(definition.id)] && !draftAttributes.some((item) => Number(item.id) === Number(definition.id)))
+    .map((definition) => ({ id: String(definition.id), label: text(definition, ["label", "name"]), value: importedValue(imported[String(definition.id)]) }));
   const people = contactOptions(contacts.data);
   const shownPeople = filterContacts(people, contactQuery);
   const categorySource = useTree ? tree.data : categories.data;
@@ -546,10 +475,10 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
       notice(missingDraftMessage(missingAttributes));
       return "";
     }
-    const attributes = draftAttributeBody(draftAttributes, attributeValues);
+    const attributes = { ...imported, ...draftAttributeBody(draftAttributes, attributeValues) };
     const payload = await officeCall("portfolios/quick", officeId, {
       method: "POST",
-      body: Object.keys(attributes).length > 0 ? { ...body, attributes } : body,
+      body: { ...(draft ? importedDraftFields(draft) : {}), ...body, ...(Object.keys(attributes).length > 0 ? { attributes } : {}) },
     });
     const id = recordId(payload);
     if (!id) {
@@ -558,6 +487,10 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
     }
     setPortfolioId(id);
     setInvalid(null);
+    if (draft && draft.imageUrls.length > 0) {
+      await officeCall(`portfolios/${id}/media/import-urls`, officeId, { method: "POST", body: { urls: draft.imageUrls } })
+        .catch(() => notice("Portföy kaydedildi ancak ilan fotoğrafları alınamadı."));
+    }
     return id;
   }
 
@@ -737,6 +670,7 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
               ))}
             </fieldset>
           ) : null}
+          {draft ? <ImportedDetails draft={draft} rows={importedRows} /> : null}
           <div className="glass-actions">
             <button className="glass-btn-lite" type="button" disabled={pending} onClick={() => { saveDraft().catch(() => notice(manual.missing)); }}>{manual.saveDraft}</button>
             <button className="glass-btn" type="button" disabled={pending} onClick={() => { nextStep().catch(() => notice(manual.missing)); }}>{manual.next}</button>
@@ -753,6 +687,31 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
         </div>
       )}
       <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)}>{manual.choices}</Link>
+    </section>
+  );
+}
+
+function importedValue(value: string): string {
+  const choices = value.startsWith("[") ? draftChoices(value) : [];
+  if (choices.length > 0) return choices.join(", ");
+  if (value === "true" || value === "false") return value === "true" ? "Evet" : "Hayır";
+  return value;
+}
+
+/** What the listing or the speech supplied beyond the form fields. Saved with the draft. */
+function ImportedDetails({ draft, rows: details }: { draft: PortfolioImportDraft; rows: { id: string; label: string; value: string }[] }) {
+  if (!draft.duplicateOf && !draft.description && !draft.currency && details.length === 0 && draft.imageUrls.length === 0) return null;
+  return (
+    <section data-screen="portfolio-imported-details">
+      <h3>Taslakla kaydedilecek diğer bilgiler</h3>
+      {draft.duplicateOf ? <p className="glass-notice" role="status">Bu ilan ofisinizde zaten kayıtlı. <Link className="glass-link" href={`/portal/office/portfolios/${draft.duplicateOf}`}>Mevcut portföyü aç</Link></p> : null}
+      <ul>
+        {draft.title ? <li>Başlık: {draft.title}</li> : null}
+        {draft.currency ? <li>Para birimi: {draft.currency}</li> : null}
+        {details.map((row) => <li key={row.id}>{row.label}: {row.value}</li>)}
+        {draft.imageUrls.length > 0 ? <li>Fotoğraf: {draft.imageUrls.length} adet</li> : null}
+      </ul>
+      {draft.description ? <p style={{ whiteSpace: "pre-line" }}>{draft.description}</p> : null}
     </section>
   );
 }
@@ -1517,5 +1476,4 @@ function PublishDecisionNote({ decision }: { decision: NonNullable<ReturnType<ty
   );
 }
 
-export { VoiceDraft };
 

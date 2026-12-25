@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     authInterrupts: true,
+    // Speech is transcribed and parsed in one request; the default is 30 seconds.
+    proxyTimeout: 65_000,
   },
 
   // The reference website sends one complete HTML document with its metadata inside
