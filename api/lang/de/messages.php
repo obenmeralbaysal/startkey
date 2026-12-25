@@ -42,7 +42,7 @@ return [
         'settings_forbidden' => 'Sie haben keinen Zugriff auf diese Einstellung.',
         'city_required' => 'Wählen Sie eine Stadt.',
         'district_required' => 'Wählen Sie einen Landkreis.',
-        'location_too_large' => 'Die Standortliste ist zu groß.',
+        'location_too_large' => 'Die Standortliste konnte nicht geladen werden. Laden Sie die Seite neu und wählen Sie Stadt und Bezirk erneut.',
         'invalid_credentials' => 'E-Mail oder Passwort ist falsch.',
         'package_user_limit' => 'Das Büro hat sein Benutzerlimit erreicht.',
         'package_not_allowed' => 'Dieses Paket kann diesem Büro nicht zugewiesen werden.',

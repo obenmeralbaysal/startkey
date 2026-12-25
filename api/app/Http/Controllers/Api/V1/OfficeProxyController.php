@@ -177,7 +177,7 @@ class OfficeProxyController extends Controller
             return response()->json(['message' => __('messages.portal.unavailable')], $upstream->status() >= 400 ? $upstream->status() : 422);
         }
 
-        if (str_starts_with($path, 'locations/') && $this->oversized($raw)) {
+        if (str_starts_with($path, 'locations/') && $this->oversized($raw, $path)) {
             return response()->json([
                 'message' => __('messages.portal.location_too_large'),
                 'data' => [],
@@ -249,11 +249,15 @@ class OfficeProxyController extends Controller
     /**
      * @param  array<string, mixed>  $raw
      */
-    private function oversized(array $raw): bool
+    private function oversized(array $raw, string $path = ''): bool
     {
         $rows = $raw['data'] ?? $raw;
+        // Mahalle listesi her zaman tek bir ilçe ile istenir (district_id zorunlu).
+        // Kaynak veride 51 ilin «Merkez» ilçesi 9687 kayıt taşıdığı için bu uçta
+        // sınır daha yüksektir; filtresiz tüm mahalleler yine proxy'ye gelmeden reddedilir.
+        $limit = $path === 'locations/neighborhoods' ? 20000 : 2000;
 
-        return is_array($rows) && count($rows) > 2000;
+        return is_array($rows) && count($rows) > $limit;
     }
 
     private function portfolioPayload(string $path): bool

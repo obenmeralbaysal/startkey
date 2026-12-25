@@ -190,6 +190,37 @@ class OfficeProxyTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_merkez_neighborhood_list_is_returned_but_other_location_lists_keep_the_limit(): void
+    {
+        $cookie = $this->login();
+        $neighborhoods = [];
+        for ($i = 1; $i <= 9687; $i++) {
+            $neighborhoods[] = ['id' => $i, 'name' => 'Mahalle ' . $i, 'district_id' => 21];
+        }
+        $districts = [];
+        for ($i = 1; $i <= 2001; $i++) {
+            $districts[] = ['id' => $i, 'name' => 'Ilce ' . $i];
+        }
+        Http::fake([
+            'http://reonix.test/api/v1/locations/neighborhoods*' => Http::response(['data' => $neighborhoods]),
+            'http://reonix.test/api/v1/locations/districts*' => Http::response(['data' => $districts]),
+        ]);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-Portal-Office', '7')
+            ->getJson('/api/v1/portal/office/locations/neighborhoods?district_id=21')
+            ->assertOk()
+            ->assertJsonCount(9687, 'data');
+
+        $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-Portal-Office', '7')
+            ->getJson('/api/v1/portal/office/locations/districts?city_id=6')
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'Konum listesi yüklenemedi. Sayfayı yenileyip il ve ilçeyi yeniden seçin.');
+    }
+
     public function test_a_real_district_filter_is_forwarded(): void
     {
         $cookie = $this->login();
