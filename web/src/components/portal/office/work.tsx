@@ -199,8 +199,13 @@ function PortfolioNew({ step }: { step?: string }) {
 
 function PortfolioVoice() {
   const [draft, setDraft] = useState<PortfolioImportDraft | null>(null);
-  if (draft) return <PortfolioForm draft={draft} />;
-  return <VoiceDraft kind="portfolio" onResolved={(resolved) => setDraft(portfolioDraftFromImport({ data: resolved }))} />;
+  // Ses paneli kalır: bırakınca kesin metin ekranda görünür ve düzeltilebilir.
+  return (
+    <>
+      <VoiceDraft kind="portfolio" onResolved={(resolved) => setDraft(portfolioDraftFromImport({ data: resolved }))} />
+      {draft ? <PortfolioForm key={draft.title + draft.price + draft.neighborhoodId} draft={draft} /> : null}
+    </>
+  );
 }
 
 function complianceForm(body: { stage: "activate"; items: Record<string, { value: string }> }, rules: readonly QuickRule[], files: Record<number, File | null>): FormData {
