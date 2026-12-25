@@ -8,6 +8,7 @@ import { isManager, roleOf } from "@/components/portal/office/access";
 import { isRecord, OfficeError, officeCall, one, rows, text, type OfficeRecord } from "@/components/portal/office/api";
 import { ConfirmButton, ConfirmDialog, PageFrame, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
+import { ContactPick } from "@/components/portal/office/screens/customers/ContactPick";
 import { VoiceDraft } from "@/components/portal/office/voice-draft";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
@@ -40,8 +41,9 @@ import {
   type DemandLocation,
   type DemandSaveFailure,
 } from "@/lib/demand-form";
-import { contactOptions, flattenCategories, searchCategories } from "@/lib/manual-listing";
+import { contactOptions, flattenCategories, searchCategories, type ContactOption } from "@/lib/manual-listing";
 import { withLang } from "@/lib/portal-ux";
+import { firstSheet, pickedText, voicePerson, withPicked, type PersonSheet, type VoicePerson } from "@/lib/voice-contact";
 
 export function DemandScreen({ id, action }: { id?: string; action?: string }) {
   const route = demandRoute(id);
@@ -369,7 +371,10 @@ export function DemandForm({ editId }: { editId?: string } = {}) {
   const keyRef = useRef<string | null>(null);
   const holdTimer = useRef<number | null>(null);
   const attributeDefs = useMergedDemandAttributes(draft.category_ids);
-  const contactList = contactOptions(contacts.data);
+  const [person, setPerson] = useState<VoicePerson>(() => voicePerson("demand", null));
+  const [picked, setPicked] = useState<ContactOption | null>(null);
+  const [personSheet, setPersonSheet] = useState<PersonSheet>(null);
+  const contactList = withPicked(contactOptions(contacts.data), picked);
   const categoryList = searchCategories(flattenCategories(categories.data), categoryQuery);
 
   useEffect(() => {
@@ -393,6 +398,20 @@ export function DemandForm({ editId }: { editId?: string } = {}) {
     setDraft((current) => applyDemandVoiceDraft(current, record));
     setPrefilled(true);
   }, [editId, prefilled, existing.data]);
+
+  function applyVoice(resolved: OfficeRecord) {
+    const spoken = voicePerson("demand", resolved);
+    setDraft((current) => applyDemandVoiceDraft(current, resolved));
+    setPerson(spoken);
+    if (spoken.match) setPicked(spoken.match);
+    setPersonSheet(firstSheet(spoken));
+  }
+
+  function pickPerson(row: ContactOption) {
+    setPicked(row);
+    setDraft((current) => ({ ...current, contact_id: Number(row.id) || null }));
+    contacts.reload();
+  }
 
   function setAttribute(row: DemandAttributeValue) {
     setDraft((current) => {
@@ -469,7 +488,7 @@ export function DemandForm({ editId }: { editId?: string } = {}) {
 
   return (
     <PageFrame title={editId ? "Talebi düzenle" : "Yeni talep"}>
-      <VoiceDraft kind="demand" onResolved={(resolved) => setDraft((current) => applyDemandVoiceDraft(current, resolved))} />
+      <VoiceDraft kind="demand" onResolved={applyVoice} />
       <section className="glass-card" data-screen="demand-form">
         <h2>{editId ? "Talebi düzenle" : "Yeni talep"}</h2>
         {formError ? <p role="alert" className="glass-error">{formError}</p> : null}
@@ -480,6 +499,9 @@ export function DemandForm({ editId }: { editId?: string } = {}) {
             {contactList.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
           </select>
         </label>
+        {person.match && draft.contact_id === Number(person.match.id) ? <p className="glass-muted" role="status" data-voice-contact="matched">{pickedText(person.match)}</p> : null}
+        <button className="glass-btn-lite" type="button" onClick={() => setPersonSheet("new")}>+ Yeni kişi</button>
+        <ContactPick person={person} sheet={personSheet} onSheet={setPersonSheet} onPick={pickPerson} />
         <label className="ux-field">
           <span>Satılık / kiralık</span>
           <select value={draft.type} onChange={(event) => setDraft((current) => ({ ...current, type: event.target.value === "sale" || event.target.value === "rent" ? event.target.value : "" }))}>
