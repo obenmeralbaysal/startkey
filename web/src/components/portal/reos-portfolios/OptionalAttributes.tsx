@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { officeCall, rows, type OfficeRecord } from "@/components/portal/office/api";
+import { AttributeChoices } from "@/components/portal/office/attribute-choices";
 import { useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 
@@ -106,6 +107,9 @@ function AttributeControl({
         </select>
       </label>
     );
+  }
+  if (kind === "multiselect") {
+    return <AttributeChoices label={label} options={definition.options} value={value} onChange={(next) => onChange(definitionId, next)} />;
   }
   if (kind === "checkbox") {
     return (

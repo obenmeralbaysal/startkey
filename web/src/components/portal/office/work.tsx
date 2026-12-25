@@ -25,6 +25,7 @@ import {
   draftAttributeDefinitions,
   draftChoices,
   draftInputKind,
+  draftOptionalDefinitions,
   draftRequiredAttributeIds,
   missingDraftAttributes,
   missingDraftMessage,
@@ -89,6 +90,7 @@ import {
   type QuickRule,
 } from "@/lib/quick-publish";
 
+import { AttributeChoices } from "@/components/portal/office/attribute-choices";
 import { VoiceDraft } from "@/components/portal/office/voice-draft";
 import { contactName, firstSheet, pickedText, seededPerson, voicePerson, withPicked, type PersonSheet, type VoicePerson } from "@/lib/voice-contact";
 import { PublishFactsPanel } from "@/components/portal/office/publish-facts";
@@ -476,16 +478,25 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
   const districts = useData(city ? `locations/districts?city_id=${city}` : "");
   const neighborhoods = useData(district ? `locations/neighborhoods?district_id=${district}` : "");
   const categoryNumber = Number(categoryId) || 0;
-  const attributeDefs = useData(categoryNumber > 0 ? `categories/${categoryNumber}/attributes?type=${type}` : "");
+  const attributeDefs = useData(categoryNumber > 0 ? `categories/${categoryNumber}/attributes?type=${type}&include_inherited=1` : "");
   const requirementDefs = useData(categoryNumber > 0 ? `portfolio-field-requirements?category_id=${categoryNumber}&type=${type}` : "");
   const [attributeValues, setAttributeValues] = useState<Record<number, string>>(draft?.attributes ?? {});
-  const draftAttributes = categoryNumber > 0 && attributeDefs.data !== undefined && requirementDefs.data !== undefined
+  // Zorunluluk listesi alınamazsa özellikler yine görünür; zorunlu olanı Reonix denetler.
+  const attributesReady = categoryNumber > 0 && attributeDefs.data !== undefined && (requirementDefs.data !== undefined || requirementDefs.failed);
+  const draftAttributes = attributesReady
     ? draftAttributeDefinitions(rows(attributeDefs.data), draftRequiredAttributeIds(requirementDefs.data), type, officeId)
     : [];
-  const imported = draft && draft.categoryId === categoryId ? draft.attributes : {};
+  const optionalAttributes = attributesReady ? draftOptionalDefinitions(rows(attributeDefs.data), draftAttributes, type, officeId, attributeValues) : [];
+  const formAttributes = [...draftAttributes, ...optionalAttributes];
+  const formAttributeIds = new Set(formAttributes.map((definition) => String(definition.id)));
+  const imported = Object.fromEntries(Object.entries(draft && draft.categoryId === categoryId ? draft.attributes : {}).filter(([id]) => !formAttributeIds.has(id)));
   const importedRows = rows(attributeDefs.data)
-    .filter((definition) => imported[String(definition.id)] && !draftAttributes.some((item) => Number(item.id) === Number(definition.id)))
+    .filter((definition) => imported[String(definition.id)])
     .map((definition) => ({ id: String(definition.id), label: text(definition, ["label", "name"]), value: importedValue(imported[String(definition.id)]) }));
+  function setAttribute(id: number, value: string) {
+    setAttributeValues((current) => ({ ...current, [id]: value }));
+    setMissingAttributeIds((current) => current.filter((item) => item !== id));
+  }
   const people = withPicked(contactOptions(contacts.data), picked);
   const shownPeople = filterContacts(people, contactQuery);
   const categorySource = useTree ? tree.data : categories.data;
@@ -541,7 +552,7 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
       return "";
     }
     setMissingAttributeIds([]);
-    const attributes = { ...imported, ...draftAttributeBody(draftAttributes, attributeValues) };
+    const attributes = { ...imported, ...draftAttributeBody(formAttributes, attributeValues) };
     const payload = await officeCall("portfolios/quick", officeId, {
       method: "POST",
       body: { ...(draft ? importedDraftFields(draft) : {}), ...body, ...(Object.keys(attributes).length > 0 ? { attributes } : {}) },
@@ -700,9 +711,25 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
                   definition={definition}
                   value={attributeValues[Number(definition.id)] ?? ""}
                   missing={missingAttributeIds.includes(Number(definition.id))}
-                  onChange={(id, value) => { setAttributeValues((current) => ({ ...current, [id]: value })); setMissingAttributeIds((current) => current.filter((item) => item !== id)); }}
+                  onChange={setAttribute}
                 />
               ))}
+            </fieldset>
+          ) : null}
+          {categoryNumber > 0 && attributeDefs.failed ? (
+            <div className="glass-notice" data-tone="error" role="alert">
+              Kategori özellikleri alınamadı. <button className="glass-btn-lite" type="button" onClick={attributeDefs.reload}>Yeniden dene</button>
+            </div>
+          ) : categoryNumber > 0 && !attributesReady ? <p className="glass-muted" role="status">Özellikler yükleniyor…</p> : null}
+          {attributesReady && formAttributes.length === 0 ? <p className="glass-muted" role="status">Bu kategoride özellik tanımlı değil. Kat, bina yaşı gibi alanlar için Daire, Villa veya Arsa türü gibi bir alt kategori seçin.</p> : null}
+          {optionalAttributes.length > 0 ? (
+            <fieldset className="manual-draft-attributes" data-screen="portfolio-manual-attributes">
+              <legend>Özellikler (isteğe bağlı)</legend>
+              <div className="manual-attribute-grid">
+                {optionalAttributes.map((definition) => (
+                  <DraftAttributeField key={Number(definition.id)} definition={definition} required={false} value={attributeValues[Number(definition.id)] ?? ""} onChange={setAttribute} />
+                ))}
+              </div>
             </fieldset>
           ) : null}
           {draft ? <ImportedDetails draft={draft} rows={importedRows} /> : null}
@@ -751,17 +778,20 @@ function ImportedDetails({ draft, rows: details }: { draft: PortfolioImportDraft
   );
 }
 
-function DraftAttributeField({ definition, value, onChange, missing = false }: { definition: DraftDefinition; value: string; onChange: (id: number, value: string) => void; missing?: boolean }) {
+function DraftAttributeField({ definition, value, onChange, missing = false, required = true }: { definition: DraftDefinition; value: string; onChange: (id: number, value: string) => void; missing?: boolean; required?: boolean }) {
   const id = Number(definition.id);
-  const label = `${String(definition.label ?? definition.name ?? "Alan")} *`;
+  const label = `${String(definition.label ?? definition.name ?? "Alan")}${required ? " *" : ""}`;
   const kind = draftInputKind(definition);
+  if (kind === "multiselect") {
+    return <AttributeChoices name={`attributes[${id}]`} label={label} options={definition.options} value={value} onChange={(next) => onChange(id, next)} />;
+  }
   if (kind === "select" || kind === "boolean") {
     const choices = kind === "boolean" ? [{ value: "1", label: "Evet" }, { value: "0", label: "Hayır" }] : draftChoices(definition.options).map((choice) => ({ value: choice, label: choice }));
     return (
       <label className="manual-pick">
         {label}
         <select name={`attributes[${id}]`} aria-invalid={missing || undefined} value={value} onChange={(event) => onChange(id, event.target.value)}>
-          <option value="">{String(definition.label ?? definition.name ?? "Seçin")}</option>
+          <option value="">Seçin</option>
           {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
         </select>
       </label>
@@ -836,7 +866,7 @@ function PortfolioCompletion({ id, portfolio, onSaved, canWrite = true }: { id: 
   const status = String(portfolio?.status ?? "");
   const type = String(portfolio?.type ?? "sale");
   const categoryId = Number(portfolio?.category_id ?? 0);
-  const definitions = useData(categoryId > 0 ? `categories/${categoryId}/attributes?type=${type}` : "");
+  const definitions = useData(categoryId > 0 ? `categories/${categoryId}/attributes?type=${type}&include_inherited=1` : "");
   const requirements = useData(`portfolios/${id}/compliance-requirements?stage=activate`);
   const [values, setValues] = useState<Record<number, string>>({});
   const [files, setFiles] = useState<Record<number, File | null>>({});
@@ -1030,6 +1060,9 @@ function PortfolioCompletion({ id, portfolio, onSaved, canWrite = true }: { id: 
               {choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
             </select>
           );
+        }
+        if (inputType === "multiselect" && choices.length > 0) {
+          return <AttributeChoices key={definitionId} label={String(definition.label ?? "Alan")} options={definition.options} value={value} onChange={(next) => setValues((current) => ({ ...current, [definitionId]: next }))} />;
         }
         if (inputType === "boolean" || inputType === "checkbox") {
           return (
