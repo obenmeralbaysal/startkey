@@ -38,6 +38,8 @@ export function voiceErrorText(error: unknown): string {
 
 type Handlers = {
   onPhase: (phase: VoicePhase) => void;
+  /** Recording has begun; the track lets a live transcript hear the same sound. */
+  onRecording?: (track: MediaStreamTrack | undefined) => void;
   onMessage: (text: string) => void;
   onAudio: (audio: Blob, fileName: string) => void;
 };
@@ -124,6 +126,7 @@ export class HoldRecorder {
     recorder.start();
     this.limit = setTimeout(() => this.release(), VOICE_MAX_MS);
     this.setPhase("recording");
+    this.handlers.onRecording?.(stream.getAudioTracks?.()[0]);
   }
 
   private finish(message = ""): void {

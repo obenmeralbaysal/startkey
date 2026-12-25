@@ -146,3 +146,22 @@ test("check rows stay one line against the stacked form labels", () => {
   assert.match(rule, /flex-direction: row/);
   assert.match(css, /\.p12-screen \.p12-check input \{[^}]*min-height: 0/);
 });
+
+test("a live transcript is offered the recorded track once recording begins", async () => {
+  const track = {};
+  const heard: unknown[] = [];
+  setup(async () => stream());
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { mediaDevices: { getUserMedia: async () => ({ ...stream(), getAudioTracks: () => [track] }) } },
+  });
+  const recorder = new HoldRecorder({
+    onPhase: (phase) => heard.push(phase),
+    onRecording: (value) => heard.push(value),
+    onMessage: () => {},
+    onAudio: () => {},
+  });
+  await recorder.press();
+  assert.deepEqual(heard, ["asking", "recording", track]);
+  recorder.dispose();
+});

@@ -125,6 +125,20 @@
   cursor: progress;
 }
 
+.voice-time {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-draft .voice-text {
+  width: 100%;
+  min-height: 132px;
+}
+
+.voice-draft .voice-text[data-live] {
+  border-color: #d70015;
+}
+
 .sk-filter-title.sk-filter-sub {
   font-size: 12px;
   font-weight: 600;
