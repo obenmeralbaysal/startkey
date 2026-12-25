@@ -53,6 +53,8 @@ class PortalNetworkController extends Controller
         return $this->list($request, 'admin/network/offices', [
             'page' => $request->query('page'),
             'q' => $request->query('q'),
+            // #3187: office pickers ask for the whole network list.
+            'per_page' => $request->query('per_page'),
         ]);
     }
 

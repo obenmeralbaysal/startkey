@@ -45,9 +45,7 @@ class OfficeProxyController extends Controller
             return response()->json(['message' => __('messages.portal.forbidden')], 404);
         }
 
-        if ($request->isMethod('GET') && $this->franchiseLimitQueue($path, $session['user'])) {
-            return response()->json(['data' => []]);
-        }
+        // #3187: franchise HQ roles read the network approval list (scoped to their networks by Reonix).
 
         $remotePath = PortalPath::office($path);
         if ($remotePath === null || ! in_array(strtoupper($request->method()), ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], true)) {
