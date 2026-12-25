@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
   isManager,
@@ -142,13 +142,16 @@ function PhotoHqRequestForm(_props: { portfolioId: string; onDone?: () => void }
 }
 
 function PortfolioNew({ step }: { step?: string }) {
-  const { locale, notice } = useOffice();
+  const { locale } = useOffice();
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [imported, setImported] = useState<PortfolioImportDraft | null>(null);
   const manual = PORTAL_UX_COPY[locale].manual;
   if (step === "manual") return <PortfolioForm />;
   if (step === "voice") return <PortfolioVoice />;
   if (step === "sahibinden") return <SahibindenImport />;
   if (step === "quick") return <PortfolioQuick />;
   if (step) return <p className="glass-muted">Bu bölüm yok.</p>;
+  if (imported) return <PortfolioForm draft={imported} onChoices={() => setImported(null)} />;
   return (
     <section className="glass-card" data-screen="portfolio-new">
       <h2>{manual.title}</h2>
@@ -178,21 +181,21 @@ function PortfolioNew({ step }: { step?: string }) {
             <small>{manual.voiceHint}</small>
           </span>
         </Link>
-        <Link className="portfolio-choice" href={withLang("/portal/office/portfolios/new/quick", locale)} data-choice="quick" onClick={() => notice(manual.quickToast)}>
+        <button className="portfolio-choice" type="button" data-choice="sahibinden" aria-haspopup="dialog" onClick={() => setLinkOpen(true)}>
           <span className="portfolio-choice-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="28" height="28">
-              <path d="M13 2L5 14h6l-1 8 9-14h-6l0-6z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+              <path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
           <span>
-            <strong>{manual.quick}</strong>
-            <small>{manual.quickHint}</small>
+            <strong>{manual.sahibinden}</strong>
+            <small>{manual.sahibindenHint}</small>
           </span>
-        </Link>
+        </button>
       </div>
-      <p className="portfolio-secondary">
-        <Link className="glass-link" href={withLang("/portal/office/portfolios/new/sahibinden", locale)} data-choice="sahibinden">{manual.sahibinden}</Link>
-      </p>
+      <Sheet open={linkOpen} title={manual.sahibinden} onClose={() => setLinkOpen(false)}>
+        <SahibindenLinkForm onDraft={(next) => { setLinkOpen(false); setImported(next); }} />
+      </Sheet>
     </section>
   );
 }
@@ -353,10 +356,29 @@ const IMPORT_POLL_MS = 3_000;
 const IMPORT_WAIT_MS = 150_000;
 
 function SahibindenImport() {
-  const { officeId, notice } = useOffice();
   const [draft, setDraft] = useState<PortfolioImportDraft | null>(null);
+  if (draft) return <PortfolioForm draft={draft} />;
+  return (
+    <section className="glass-card" data-screen="sahibinden-import">
+      <h2>Sahibinden linkiyle</h2>
+      <SahibindenLinkForm onDraft={setDraft} />
+      <Link className="glass-link" href="/portal/office/portfolios/new">Seçenekler</Link>
+    </section>
+  );
+}
+
+function SahibindenLinkForm({ onDraft }: { onDraft: (draft: PortfolioImportDraft) => void }) {
+  const { officeId, notice } = useOffice();
+  const open = useRef(true);
   const [error, setError] = useState<SahibindenImportError | null>(null);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   async function readListing(raw: string) {
     const parsed = parseSahibindenListing(raw);
@@ -374,9 +396,12 @@ function SahibindenImport() {
       while (importStillRunning(payload)) {
         if (!token || Date.now() > deadline) throw new Error("");
         await new Promise((done) => window.setTimeout(done, IMPORT_POLL_MS));
+        // The window was closed while the listing was being read.
+        if (!open.current) return;
         payload = await officeCall(`portfolios/import/sahibinden/${token}`, officeId);
       }
-      setDraft(portfolioDraftFromImport(payload));
+      if (!open.current) return;
+      onDraft(portfolioDraftFromImport(payload));
       notice("İlan okundu. Alanları kontrol edip kaydedin.");
     } catch (caught) {
       const status = caught instanceof OfficeError ? caught.status : 0;
@@ -387,30 +412,22 @@ function SahibindenImport() {
     }
   }
 
-  if (draft) {
-    return <PortfolioForm draft={draft} />;
-  }
-
   return (
-    <section className="glass-card" data-screen="sahibinden-import" data-loading={pending ? "true" : "false"}>
-      <h2>Sahibinden linkiyle</h2>
-      <form className="glass-form" aria-busy={pending} onSubmit={(event) => {
-        event.preventDefault();
-        if (pending) return;
-        const form = new FormData(event.currentTarget);
-        readListing(String(form.get("url") ?? "")).catch(() => setError("upstream"));
-      }}>
-        <input name="url" placeholder="sahibinden.com ilan adresi veya ilan numarası" required aria-invalid={error ? true : undefined} disabled={pending} />
-        {error ? <p className="glass-notice" data-tone="error" role="alert" data-error={error}>{SAHIBINDEN_IMPORT_ERROR_TEXT[error]}</p> : null}
-        <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Okunuyor" : "Formu doldur"}</button>
-        {pending ? <p className="glass-muted" role="status">İlan sayfası okunuyor. Bu işlem bir iki dakika sürebilir.</p> : null}
-      </form>
-      <Link className="glass-link" href="/portal/office/portfolios/new">Seçenekler</Link>
-    </section>
+    <form className="glass-form" aria-busy={pending} data-loading={pending ? "true" : "false"} onSubmit={(event) => {
+      event.preventDefault();
+      if (pending) return;
+      const form = new FormData(event.currentTarget);
+      readListing(String(form.get("url") ?? "")).catch(() => setError("upstream"));
+    }}>
+      <input name="url" placeholder="sahibinden.com ilan adresi veya ilan numarası" aria-label="Sahibinden ilan adresi veya ilan numarası" required aria-invalid={error ? true : undefined} disabled={pending} />
+      {error ? <p className="glass-notice" data-tone="error" role="alert" data-error={error}>{SAHIBINDEN_IMPORT_ERROR_TEXT[error]}</p> : null}
+      <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Okunuyor" : "Formu doldur"}</button>
+      {pending ? <p className="glass-muted" role="status">İlan sayfası okunuyor. Bu işlem bir iki dakika sürebilir.</p> : null}
+    </form>
   );
 }
 
-function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
+function PortfolioForm({ draft, onChoices }: { draft?: PortfolioImportDraft | null; onChoices?: () => void }) {
   const { officeId, locale, notice } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
   const manual = copy.manual;
@@ -686,7 +703,7 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
           </div>
         </div>
       )}
-      <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)}>{manual.choices}</Link>
+      <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)} onClick={onChoices}>{manual.choices}</Link>
     </section>
   );
 }

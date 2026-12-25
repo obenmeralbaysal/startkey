@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
-import { canEditOfficeSettings, canWriteBranches, integrationLinks, isManager, roleOf } from "@/components/portal/office/access";
-import { OfficeError, officeCall, rows, type FieldErrors } from "@/components/portal/office/api";
+import { canEditOfficeSettings, roleOf } from "@/components/portal/office/access";
+import { OfficeError, officeCall, type FieldErrors } from "@/components/portal/office/api";
 import { matchedFieldErrors } from "@/components/portal/office/field-errors";
-import { EmptyState, PageFrame, useOffice } from "@/components/portal/office/ui";
+import { PageFrame, useOffice } from "@/components/portal/office/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import {
   isSafeHex,
@@ -19,7 +18,6 @@ import {
   type OfficeRules,
 } from "@/lib/office-settings";
 import { HQ_REQUESTS_PATH, hqRequestBody } from "@/lib/hq-approval";
-import { withLang } from "@/lib/portal-ux";
 
 const EMPTY_PROFILE: OfficeProfileInput = {
   name: "",
@@ -36,25 +34,19 @@ const EMPTY_RULES: OfficeRules = {
   managers_can_view_financial_reports: false,
 };
 
-type Tab = "general" | "rules" | "branches" | "integrations";
+type Tab = "general" | "rules";
 
 export function OfficeSettingsForm() {
   const { officeId, office, locale, notice } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
   const role = roleOf(office);
   const editable = canEditOfficeSettings(role, office);
-  const showBranches = isManager(role);
-  const writeBranches = canWriteBranches(role);
-  const integrations = integrationLinks(roleOf(office), office);
   const [tab, setTab] = useState<Tab>("general");
   const [profile, setProfile] = useState<OfficeProfileInput>(EMPTY_PROFILE);
   const [rules, setRules] = useState<OfficeRules>(EMPTY_RULES);
   const [brandColor, setBrandColor] = useState("");
   const [fieldError, setFieldError] = useState<FieldErrors>({});
-  const [branchName, setBranchName] = useState("");
-  const [branchError, setBranchError] = useState("");
   const [pending, setPending] = useState(false);
-  const [branches, setBranches] = useState<ReturnType<typeof rows> | null>(null);
   const [savedTtbs, setSavedTtbs] = useState("");
 
   useEffect(() => {
@@ -77,27 +69,6 @@ export function OfficeSettingsForm() {
       cancelled = true;
     };
   }, [copy.savedError, notice, officeId]);
-
-  useEffect(() => {
-    if (tab !== "branches") return;
-    let cancelled = false;
-    officeCall("branches", officeId)
-      .then((payload) => {
-        if (!cancelled) setBranches(rows(payload));
-      })
-      .catch((error: Error) => {
-        if (cancelled) return;
-        if (error instanceof OfficeError && error.status === 404) {
-          setBranches([]);
-          return;
-        }
-        setBranches([]);
-        notice(copy.savedError);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [copy.savedError, notice, officeId, tab]);
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
@@ -142,43 +113,6 @@ export function OfficeSettingsForm() {
     }
   }
 
-  async function addBranch(event: FormEvent) {
-    event.preventDefault();
-    if (!writeBranches || pending) return;
-    if (!branchName.trim()) {
-      setBranchError(copy.fieldRequired);
-      return;
-    }
-    setBranchError("");
-    setPending(true);
-    try {
-      await officeCall(HQ_REQUESTS_PATH, officeId, {
-        method: "POST",
-        body: hqRequestBody("branch_change", { action: "create", name: branchName.trim() }),
-      });
-      setBranchName("");
-      notice(APPROVAL_SENT);
-    } catch (error) {
-      if (error instanceof OfficeError && error.fields.name) setBranchError(error.fields.name);
-      else notice(error instanceof Error ? error.message : copy.savedError);
-    } finally {
-      setPending(false);
-    }
-  }
-
-  async function renameBranch(id: string, name: string) {
-    if (!writeBranches || !name.trim()) return;
-    try {
-      await officeCall(HQ_REQUESTS_PATH, officeId, {
-        method: "POST",
-        body: hqRequestBody("branch_change", { action: "update", branch_id: Number(id), name: name.trim() }),
-      });
-      notice(APPROVAL_SENT);
-    } catch (error) {
-      notice(error instanceof Error ? error.message : copy.savedError);
-    }
-  }
-
   const color = isSafeHex(brandColor) ? brandColor : "";
 
   return (
@@ -188,8 +122,6 @@ export function OfficeSettingsForm() {
         <div className="ux-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "general"} onClick={() => setTab("general")}>{copy.tabGeneral}</button>
           <button type="button" role="tab" aria-selected={tab === "rules"} onClick={() => setTab("rules")}>{copy.tabRules}</button>
-          {showBranches ? <button type="button" role="tab" aria-selected={tab === "branches"} onClick={() => setTab("branches")}>{copy.tabBranches}</button> : null}
-          {integrations.length > 0 ? <button type="button" role="tab" aria-selected={tab === "integrations"} onClick={() => setTab("integrations")}>{copy.tabIntegrations}</button> : null}
         </div>
 
         {tab === "general" ? (
@@ -236,44 +168,6 @@ export function OfficeSettingsForm() {
             ) : null}
             {editable ? <button className="ux-create" type="submit" disabled={pending}>{pending ? copy.saved : copy.save}</button> : null}
           </form>
-        ) : null}
-
-        {tab === "branches" ? (
-          branches === null ? <p className="ux-muted">…</p> : (
-            <>
-              {writeBranches ? (
-                <form className="ux-inline" onSubmit={addBranch}>
-                  <Field label={copy.branchName} error={branchError}>
-                    <input name="name" value={branchName} onChange={(event) => setBranchName(event.target.value)} />
-                  </Field>
-                  <button className="ux-create" type="submit" disabled={pending}>{copy.add}</button>
-                </form>
-              ) : null}
-              {branches.length === 0 ? <EmptyState message={copy.branchesEmpty} /> : (
-                <ul className="ux-plain">
-                  {branches.map((row) => {
-                    const id = String(row.id ?? "");
-                    const label = String(row.name ?? row.title ?? "");
-                    return (
-                      <li key={id || label}>
-                        {writeBranches && id ? (
-                          <input aria-label={copy.branchName} defaultValue={label} onBlur={(event) => { if (event.target.value.trim() !== label) void renameBranch(id, event.target.value); }} />
-                        ) : label}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </>
-          )
-        ) : null}
-
-        {tab === "integrations" ? (
-          <ul className="ux-plain">
-            {integrations.map((item) => (
-              <li key={item.slug}><Link href={withLang(item.href, locale)}>{item.label}</Link></li>
-            ))}
-          </ul>
         ) : null}
       </div>
     </PageFrame>

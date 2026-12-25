@@ -148,9 +148,6 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
   if (settingsAllowed("permissions", role, office)) {
     manage.push(item("permissions", "/portal/office/settings/permissions", copy.permissionSettings, "manage", "sliders"));
   }
-  if (canManageOffice(role, office) || canWriteBranches(role)) {
-    manage.push(item("branches", "/portal/office/branches", copy.branches, "manage", "grid"));
-  }
   if (role === "owner" || role === "office_manager") {
     manage.push(item("turnover", "/portal/office/turnover", copy.turnoverInvoice, "manage", "tag"));
   }
