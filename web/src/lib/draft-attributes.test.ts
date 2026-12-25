@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { draftAttributeBody, draftAttributeDefinitions, draftInputKind, draftOptionalDefinitions, draftRequiredAttributeIds, missingDraftAttributes, missingDraftMessage } from "./draft-attributes.ts";
+import { carryAttributeValues, draftAttributeBody, draftAttributeDefinitions, draftInputKind, draftOptionalDefinitions, draftRequiredAttributeIds, missingDraftAttributes, missingDraftMessage, replacedAttributes } from "./draft-attributes.ts";
 import { turkishErrorSuffix } from "../components/portal/office/api-error.ts";
 import { readFileSync } from "node:fs";
 
@@ -54,4 +54,31 @@ test("kategori özelliklerinin hepsi formda görünür, zorunlu değildir", () =
 
 test("üst kategoriden gelen oda sayısı zorunlu sayılmaz", () => {
   assert.deepEqual(draftAttributeDefinitions([{ id: 1, is_room_count: true, inherited: true }, { id: 2, is_room_count: true, inherited: false }], new Set(), "sale", 1).map((d) => d.id), [2]);
+});
+
+test("kategori değişince ortak özellikler korunur, eskisine ait olanlar silinir", () => {
+  const daire = [
+    { id: 1, name: "metrekare-brut", input_type: "number" },
+    { id: 2, name: "oda-sayisi", input_type: "select", options: ["2+1", "3+1"] },
+    { id: 3, name: "bulundugu-kat", input_type: "select", options: ["1", "2"] },
+    { id: 4, name: "isitma", input_type: "multiselect", options: ["Kombi", "Klima"] },
+    { id: 5, name: "devren", input_type: "boolean" },
+    { id: 6, name: "", input_type: "text" },
+  ];
+  const isYeri = [
+    { id: 11, name: "metrekare-brut", input_type: "number" },
+    { id: 12, name: "oda-sayisi", input_type: "select", options: ["1", "2"] },
+    { id: 14, name: "isitma", input_type: "multiselect", options: ["Klima", "Soba"] },
+    { id: 15, name: "devren", input_type: "text" },
+    { id: 16, name: "", input_type: "text" },
+  ];
+  const values = { 1: "120", 2: "3+1", 3: "2", 4: '["Kombi","Klima"]', 5: "1", 6: "x" };
+  assert.deepEqual(carryAttributeValues(daire, isYeri, values), { 11: "120", 14: '["Klima"]' });
+  assert.deepEqual(carryAttributeValues(daire, [], values), {});
+  assert.deepEqual(carryAttributeValues(daire, daire, values), values);
+});
+
+test("taslak güncellenirken bırakılan özellik null gider", () => {
+  assert.deepEqual(replacedAttributes(["1", "3"], { "1": "120", "11": "5" }), { "1": "120", "3": null, "11": "5" });
+  assert.deepEqual(replacedAttributes([], {}), {});
 });

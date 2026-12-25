@@ -4870,3 +4870,19 @@ button.portfolio-choice {
   min-height: 18px;
   margin: 0;
 }
+
+.manual-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--separator);
+  border-radius: 12px;
+  font-size: 15px;
+}
+
+.manual-results button[aria-pressed="true"] {
+  background: rgba(236, 51, 35, 0.08);
+}

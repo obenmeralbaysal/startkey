@@ -135,6 +135,8 @@ export type PortalUxCopy = {
     category: string;
     categorySearch: string;
     categoryEmpty: string;
+    categoryChange: string;
+    categoryKeep: string;
     sale: string;
     rent: string;
     price: string;
@@ -352,6 +354,8 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       category: "Kategori",
       categorySearch: "Kategori ara",
       categoryEmpty: "Kategori bulunamadı",
+      categoryChange: "Değiştir",
+      categoryKeep: "Vazgeç",
       sale: "Satılık",
       rent: "Kiralık",
       price: "Fiyat",
@@ -567,6 +571,8 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       category: "Category",
       categorySearch: "Search categories",
       categoryEmpty: "No category found",
+      categoryChange: "Change",
+      categoryKeep: "Cancel",
       sale: "For sale",
       rent: "For rent",
       price: "Price",
@@ -782,6 +788,8 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       category: "Kategorie",
       categorySearch: "Kategorie suchen",
       categoryEmpty: "Keine Kategorie gefunden",
+      categoryChange: "Ändern",
+      categoryKeep: "Abbrechen",
       sale: "Kauf",
       rent: "Miete",
       price: "Preis",
