@@ -93,6 +93,38 @@ export function draftChoices(value: unknown): string[] {
   return value.split(";").map((item) => item.trim()).filter((item) => item !== "");
 }
 
+/**
+ * Kategori değişince değerleri yeni kategoriye taşır. Aynı özellik (no ya da ad) ve aynı alan türü korunur;
+ * yeni kategoride olmayan özellik ve listede olmayan seçenek silinir.
+ */
+export function carryAttributeValues(from: DraftDefinition[], to: DraftDefinition[], values: Readonly<Record<number, string>>): Record<number, string> {
+  const byName = new Map(from.map((definition) => [String(definition.name ?? "").trim(), definition]));
+  byName.delete("");
+  const next: Record<number, string> = {};
+  for (const definition of to) {
+    const id = Number(definition.id);
+    const source = byName.get(String(definition.name ?? "").trim());
+    if (source && draftInputKind(source) !== draftInputKind(definition)) continue;
+    const value = values[id] ?? (source ? values[Number(source.id)] : undefined) ?? "";
+    if (value === "") continue;
+    const kind = draftInputKind(definition);
+    if (kind === "select" && !draftChoices(definition.options).includes(value)) continue;
+    if (kind === "multiselect") {
+      const options = draftChoices(definition.options);
+      const kept = draftChoices(value).filter((choice) => options.includes(choice));
+      if (kept.length > 0) next[id] = JSON.stringify(kept);
+      continue;
+    }
+    next[id] = value;
+  }
+  return next;
+}
+
+/** Kayıtlı taslağı güncellerken artık olmayan özellikler null gider ve silinir. */
+export function replacedAttributes(saved: readonly string[], attributes: Readonly<Record<string, string>>): Record<string, string | null> {
+  return { ...Object.fromEntries(saved.map((id) => [id, null])), ...attributes };
+}
+
 export type DraftInputKind = "select" | "multiselect" | "boolean" | "number" | "date" | "text";
 
 export function draftInputKind(definition: DraftDefinition): DraftInputKind {

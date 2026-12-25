@@ -21,6 +21,7 @@ import { hasWatermarkedMedia, mediaThumb, portfolioMedia, WatermarkBanner } from
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { missingFieldsMessage, revealMissingFieldSoon } from "@/lib/missing-fields";
 import {
+  carryAttributeValues,
   draftAttributeBody,
   draftAttributeDefinitions,
   draftChoices,
@@ -29,6 +30,7 @@ import {
   draftRequiredAttributeIds,
   missingDraftAttributes,
   missingDraftMessage,
+  replacedAttributes,
   type DraftDefinition,
 } from "@/lib/draft-attributes";
 import { HQ_PHOTO_ACCEPT, HQ_REQUESTS_PATH, hqRequestBody, photoUploadError } from "@/lib/hq-approval";
@@ -65,7 +67,6 @@ import {
   manualDraftIssues,
   preferCategoryTree,
   recordId,
-  searchCategories,
   type ManualField,
 } from "@/lib/manual-listing";
 import {
@@ -91,6 +92,7 @@ import {
   type QuickRule,
 } from "@/lib/quick-publish";
 
+import { CategoryPick } from "@/components/portal/office/category-pick";
 import { AttributeChoices } from "@/components/portal/office/attribute-choices";
 import { VoiceDraft } from "@/components/portal/office/voice-draft";
 import { contactName, firstSheet, pickedText, seededPerson, voicePerson, withPicked, type PersonSheet, type VoicePerson } from "@/lib/voice-contact";
@@ -471,7 +473,9 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
   const [contactQuery, setContactQuery] = useState(person.match ? contactName(person.match) : "");
   const [personSheet, setPersonSheet] = useState<PersonSheet>(() => firstSheet(person));
   const [categoryId, setCategoryId] = useState(draft?.categoryId ?? "");
-  const [categoryQuery, setCategoryQuery] = useState("");
+  // Yeni kategorinin özellikleri gelene kadar eski kategorinin tanımları burada durur.
+  const [categoryChange, setCategoryChange] = useState<{ from: OfficeRecord[]; attributes: unknown; requirements: unknown } | null>(null);
+  const savedDraft = useRef<{ body: string; attributeIds: string[] } | null>(null);
   const [type, setType] = useState(draft?.type ?? "sale");
   const [price, setPrice] = useState(draft?.price ?? "");
   const [city, setCity] = useState(draft?.cityId ?? "");
@@ -484,9 +488,23 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
   const requirementDefs = useData(categoryNumber > 0 ? `portfolio-field-requirements?category_id=${categoryNumber}&type=${type}` : "");
   const [attributeValues, setAttributeValues] = useState<Record<number, string>>(draft?.attributes ?? {});
   // Zorunluluk listesi alınamazsa özellikler yine görünür; zorunlu olanı Reonix denetler.
-  const attributesReady = categoryNumber > 0 && attributeDefs.data !== undefined && (requirementDefs.data !== undefined || requirementDefs.failed);
+  const requirementData = categoryChange && requirementDefs.data === categoryChange.requirements ? undefined : requirementDefs.data;
+  const definitionsArrived = attributeDefs.data !== undefined && (!categoryChange || attributeDefs.data !== categoryChange.attributes);
+  const attributesReady = categoryNumber > 0 && definitionsArrived && (requirementData !== undefined || requirementDefs.failed);
+  useEffect(() => {
+    if (!categoryChange || !attributesReady) return;
+    setAttributeValues((current) => carryAttributeValues(categoryChange.from, rows(attributeDefs.data), current));
+    setCategoryChange(null);
+  }, [categoryChange, attributesReady, attributeDefs.data]);
+  function pickCategory(id: string) {
+    setInvalidFields((current) => current.filter((field) => field !== "category"));
+    if (id === categoryId) return;
+    setCategoryChange((current) => ({ from: current ? current.from : rows(attributeDefs.data), attributes: attributeDefs.data, requirements: requirementDefs.data }));
+    setMissingAttributeIds([]);
+    setCategoryId(id);
+  }
   const draftAttributes = attributesReady
-    ? draftAttributeDefinitions(rows(attributeDefs.data), draftRequiredAttributeIds(requirementDefs.data), type, officeId)
+    ? draftAttributeDefinitions(rows(attributeDefs.data), draftRequiredAttributeIds(requirementData), type, officeId)
     : [];
   const optionalAttributes = attributesReady ? draftOptionalDefinitions(rows(attributeDefs.data), draftAttributes, type, officeId, attributeValues) : [];
   const formAttributes = [...draftAttributes, ...optionalAttributes];
@@ -504,8 +522,6 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
   const categorySource = useTree ? tree.data : categories.data;
   const categoryReady = useTree || categories.data !== undefined;
   const categoryRows = categoryReady && categorySource != null ? flattenCategories(categorySource) : [];
-  const shownCategories = searchCategories(categoryRows, categoryQuery);
-  const categoryMissing = categoryReady && (categoryRows.length === 0 || (categoryQuery.trim() !== "" && shownCategories.length === 0));
   const draftInput = { contactId, categoryId, type, price, cityId: city, districtId: district, neighborhoodId: neighborhood, title };
 
   const fieldLabels: Record<ManualField, string> = {
@@ -554,7 +570,21 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
       return "";
     }
     setMissingAttributeIds([]);
+    if (categoryNumber > 0 && !attributesReady && !attributeDefs.failed) {
+      notice("Kategori özellikleri yükleniyor. Birkaç saniye sonra yeniden deneyin.");
+      return "";
+    }
     const attributes = { ...imported, ...draftAttributeBody(formAttributes, attributeValues) };
+    const snapshot = JSON.stringify({ body, attributes });
+    // Geri dönülüp düzeltilen taslak ikinci kez açılmaz, var olan kayıt güncellenir.
+    if (portfolioId) {
+      const saved = savedDraft.current;
+      if (saved?.body === snapshot) return portfolioId;
+      const changes = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== null));
+      await officeCall(`portfolios/${portfolioId}`, officeId, { method: "PUT", body: { ...changes, attributes: replacedAttributes(saved?.attributeIds ?? [], attributes) } });
+      savedDraft.current = { body: snapshot, attributeIds: Object.keys(attributes) };
+      return portfolioId;
+    }
     const payload = await officeCall("portfolios/quick", officeId, {
       method: "POST",
       body: { ...(draft ? importedDraftFields(draft) : {}), ...body, ...(Object.keys(attributes).length > 0 ? { attributes } : {}) },
@@ -565,6 +595,7 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
       return "";
     }
     setPortfolioId(id);
+    savedDraft.current = { body: snapshot, attributeIds: Object.keys(attributes) };
     setInvalid(null);
     if (draft && draft.imageUrls.length > 0) {
       await officeCall(`portfolios/${id}/media/import-urls`, officeId, { method: "POST", body: { urls: draft.imageUrls } })
@@ -600,7 +631,7 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
     }
     setPending(true);
     try {
-      const id = portfolioId || await createDraft();
+      const id = await createDraft();
       if (!id) return;
       notice(portfolioId ? manual.next : manual.draftSaved);
       setStep(2);
@@ -667,26 +698,15 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
           </ul>
           <button className="glass-btn-lite" type="button" onClick={() => setPersonSheet("new")}>+ {manual.newPerson}</button>
           <ContactPick person={person} sheet={personSheet} onSheet={setPersonSheet} onPick={pickPerson} />
-          <label className="manual-pick">
-            {manual.category}
-            <input
-              name="category_query"
-              placeholder={manual.categorySearch}
-              value={categoryQuery}
-              aria-invalid={invalidFields.includes("category") || undefined}
-              onChange={(event) => { setCategoryQuery(event.target.value); setInvalidFields((current) => current.filter((field) => field !== "category")); }}
-            />
-          </label>
-          {categoryMissing ? <p className="glass-notice" data-tone="error" role="status">{manual.categoryEmpty}</p> : null}
-          <ul className="manual-results" data-list="categories">
-            {shownCategories.map((row) => (
-              <li key={row.id}>
-                <button type="button" aria-selected={categoryId === row.id} style={{ paddingLeft: 12 + row.depth * 12 }} onClick={() => { setCategoryId(row.id); setCategoryQuery(row.label); setInvalidFields((current) => current.filter((field) => field !== "category")); notice(manual.category); }}>
-                  {row.label}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <CategoryPick
+            options={categoryRows}
+            ready={categoryReady}
+            value={categoryId}
+            invalid={invalidFields.includes("category")}
+            copy={manual}
+            onPick={pickCategory}
+            onEdit={() => setInvalidFields((current) => current.filter((field) => field !== "category"))}
+          />
           <select name="type" required value={type} aria-invalid={invalidFields.includes("type") || undefined} onChange={(event) => setType(event.target.value === "rent" ? "rent" : "sale")}>
             <option value="sale">{manual.sale}</option>
             <option value="rent">{manual.rent}</option>
