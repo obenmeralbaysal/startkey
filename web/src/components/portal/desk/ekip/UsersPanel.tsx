@@ -11,6 +11,7 @@ import { formatDisplayDate, localToday } from "@/components/portal/desk/office/o
 
 import { hqCall, readOffices, readRoles, roleLabel, type OfficeOption, type RoleOption } from "./api";
 import styles from "./ekip.module.css";
+import { Pagination } from "@/components/portal/ui";
 import { actionErrorMessage, confirmDialogErrors, membershipDialogErrors, mykExpired, mykFileError, publishChoiceFromApi, publishChoiceToApi, publishPermissionLabel, type PublishChoice } from "./logic";
 import { personName, readInventory, readUser, readUsers, type Inventory, type TeamUser } from "./model";
 import { ekipHref } from "./routes";
@@ -229,11 +230,7 @@ export function UsersPanel({ listVersion = 0 }: { listVersion?: number }) {
           </table>
         </div>
       ) : null}
-      <nav className="glass-pager" aria-label="Sayfalama">
-        <button className={`glass-btn-lite ${styles.tap}`} type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Önceki</button>
-        <span>Sayfa {page} / {pages}</span>
-        <button className={`glass-btn-lite ${styles.tap}`} type="button" disabled={page >= pages} onClick={() => setPage((current) => current + 1)}>Sonraki</button>
-      </nav>
+      <Pagination className="glass-pager" page={page} pages={pages} summary={`Sayfa ${page} / ${pages}`} onPage={setPage} />
       <Sheet open={menu !== null} title={menu ? personName(menu) : ""} onClose={() => setMenu(null)}>
         {menu ? (
           <div className={styles.menu}>

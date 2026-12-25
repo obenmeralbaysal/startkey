@@ -9,6 +9,7 @@ import { isScreenTab, visibleTabs } from "@/components/portal/reos-portfolios/lo
 import { officeRows } from "@/components/portal/desk/ekip/api";
 import { Sheet, useToast } from "@/components/portal/shell";
 import { SiteImageField } from "@/components/portal/desk/SiteImageField";
+import { Pagination } from "@/components/portal/ui";
 import { refreshPortfolioPending } from "@/lib/desk-shell";
 import { loadAllNetworkOffices } from "@/lib/network-offices-all";
 
@@ -841,20 +842,7 @@ function DeskPager({
   const pages = Math.max(pagination.total_pages, 1);
   const current = pagination.current_page > 0 ? pagination.current_page : 1;
   return (
-    <nav className="glass-pager" aria-label="Sayfalama">
-      <button className="glass-btn-lite" type="button" disabled={current <= 1} onClick={() => onPage(current - 1)}>
-        Önceki
-      </button>
-      <span>Sayfa {current} / {pages}</span>
-      <button
-        className="glass-btn-lite"
-        type="button"
-        disabled={pagination.total_pages < 1 || current >= pagination.total_pages}
-        onClick={() => onPage(current + 1)}
-      >
-        Sonraki
-      </button>
-    </nav>
+    <Pagination className="glass-pager" page={current} pages={pagination.total_pages} summary={`Sayfa ${current} / ${pages}`} onPage={onPage} />
   );
 }
 

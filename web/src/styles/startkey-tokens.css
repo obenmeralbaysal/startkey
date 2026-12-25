@@ -1,0 +1,34 @@
+/*
+ * Startkey marka katmanı: portal renkleri, köşe ve gölge ölçüleri yalnız burada tanımlanır.
+ * Ortak bileşenler (src/components/portal/ui) ve portal.css bu değişkenleri kullanır.
+ */
+.glass-page {
+  --sk-primary: #c62a1c;
+  --sk-primary-hover: #ab2317;
+  --sk-primary-soft: rgba(198, 42, 28, 0.1);
+  --sk-on-primary: #fff;
+  --sk-navy: #002172;
+  --sk-navy-soft: rgba(0, 33, 114, 0.07);
+
+  --sk-danger: #c62a1c;
+  --sk-danger-soft: rgba(198, 42, 28, 0.1);
+  --sk-success: #1c7430;
+  --sk-success-soft: rgba(40, 167, 69, 0.14);
+  --sk-warning: #8a5300;
+  --sk-warning-soft: rgba(242, 153, 0, 0.16);
+  --sk-switch-on: #34c759;
+
+  --sk-text: #1d1d1f;
+  --sk-muted: #63636a;
+  --sk-surface: #fff;
+  --sk-surface-soft: #f5f6f8;
+  --sk-border: rgba(0, 33, 114, 0.14);
+  --sk-border-soft: rgba(0, 33, 114, 0.08);
+  --sk-focus: rgba(0, 33, 114, 0.2);
+
+  --sk-r-control: 12px;
+  --sk-r-card: 16px;
+  --sk-r-panel: 24px;
+  --sk-shadow-card: 0 1px 2px rgba(0, 33, 114, 0.06);
+  --sk-shadow-pop: 0 12px 32px rgba(0, 33, 114, 0.16);
+}

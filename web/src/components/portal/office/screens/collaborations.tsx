@@ -6,6 +6,7 @@ import { OfficeBillingExtras, billingRecord } from "@/components/portal/desk/fin
 import { officeCall, rows, text } from "@/components/portal/office/api";
 import { PageFrame, RecordTable, RecordView, useOffice } from "@/components/portal/office/ui";
 import { Form, useData } from "@/components/portal/office/work-shared";
+import { Tabs } from "@/components/portal/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { collaborationPath } from "@/lib/portal-ux";
 
@@ -24,10 +25,11 @@ export function Collaborations() {
   }
   return (
     <PageFrame title={copy.collaborations}>
-      <div className="ux-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={direction === "in"} onClick={() => setDirection("in")}>{copy.collaborationIn}</button>
-        <button type="button" role="tab" aria-selected={direction === "out"} onClick={() => setDirection("out")}>{copy.collaborationOut}</button>
-      </div>
+      <Tabs
+        tabs={[{ id: "in", label: copy.collaborationIn }, { id: "out", label: copy.collaborationOut }]}
+        current={direction}
+        onChange={setDirection}
+      />
       <RecordTable rows={rows(list.data)} loading={list.data === undefined} recordLabel={copy.record} summaryLabel={copy.summaryColumn} />
       {rows(list.data).map((row) => (
         <div className="glass-actions" key={String(row.id)}>

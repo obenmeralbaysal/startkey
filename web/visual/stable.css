@@ -1,0 +1,8 @@
+/* Yalnız görüntü alınırken uygulanır: yarım piksel kaymasına yol açan geçiş ve animasyonları kapatır. */
+*,
+*::before,
+*::after {
+  transition: none !important;
+  animation: none !important;
+  will-change: auto !important;
+}

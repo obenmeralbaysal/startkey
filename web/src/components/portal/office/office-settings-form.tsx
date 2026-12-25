@@ -6,6 +6,7 @@ import { canEditOfficeSettings, roleOf } from "@/components/portal/office/access
 import { OfficeError, officeCall, type FieldErrors } from "@/components/portal/office/api";
 import { matchedFieldErrors } from "@/components/portal/office/field-errors";
 import { PageFrame, useOffice } from "@/components/portal/office/ui";
+import { Tabs } from "@/components/portal/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import {
   isSafeHex,
@@ -119,10 +120,11 @@ export function OfficeSettingsForm() {
     <PageFrame title={copy.officeSettings} crumb={[copy.office, copy.officeSettings]}>
       <div data-screen="office-settings" data-locked={editable ? undefined : "office"}>
         {!editable ? <p className="ux-banner">{copy.officeSettingsOwnerNote}</p> : null}
-        <div className="ux-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === "general"} onClick={() => setTab("general")}>{copy.tabGeneral}</button>
-          <button type="button" role="tab" aria-selected={tab === "rules"} onClick={() => setTab("rules")}>{copy.tabRules}</button>
-        </div>
+        <Tabs
+          tabs={[{ id: "general", label: copy.tabGeneral }, { id: "rules", label: copy.tabRules }]}
+          current={tab}
+          onChange={setTab}
+        />
 
         {tab === "general" ? (
           <form className="ux-office-form" onSubmit={saveProfile}>

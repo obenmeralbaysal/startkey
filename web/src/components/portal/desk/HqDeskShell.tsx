@@ -16,6 +16,7 @@ import {
   subscribePortfolioPending,
   type HqDeskAccount,
 } from "@/lib/desk-shell";
+import { UiLocaleProvider } from "@/components/portal/ui";
 import type { Locale } from "@/lib/locales";
 import { withLang } from "@/lib/portal-ux";
 import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
@@ -149,6 +150,7 @@ function HqDeskChrome({
         reload: () => undefined,
       }}
     >
+      <UiLocaleProvider value={lang}>
       <AppShell
         links={links}
         homeHref={withLang(deskPath("panel"), lang)}
@@ -173,6 +175,7 @@ function HqDeskChrome({
           {children(user)}
         </div>
       </AppShell>
+      </UiLocaleProvider>
     </OfficeProvider>
   );
 }

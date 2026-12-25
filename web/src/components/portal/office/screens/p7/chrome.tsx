@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { OfficeError } from "@/components/portal/office/api";
+import { Pagination } from "@/components/portal/ui";
 
 export const tap = { minHeight: "var(--tap)", minWidth: "var(--tap)", maxWidth: "100%", whiteSpace: "normal" } as const;
 export const fieldStyle = { minHeight: "var(--tap)", width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box" as const } as const;
@@ -30,11 +31,7 @@ export function Tabs({ tabs, current, onChange }: { tabs: { id: string; label: s
 export function Pager({ page, last, total, onPage }: { page: number; last: number; total: number; onPage: (page: number) => void }) {
   if (last <= 1) return total > 0 ? <p className="glass-muted">{total} kayıt</p> : null;
   return (
-    <div style={wrap}>
-      <button className="glass-btn-lite" type="button" style={tap} disabled={page <= 1} onClick={() => onPage(page - 1)}>Önceki</button>
-      <span>{page} / {last}</span>
-      <button className="glass-btn-lite" type="button" style={tap} disabled={page >= last} onClick={() => onPage(page + 1)}>Sonraki</button>
-    </div>
+    <Pagination page={page} pages={last} onPage={onPage} />
   );
 }
 

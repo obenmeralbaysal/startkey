@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { STARTKEY_APPLE_ICON_SRC, STARTKEY_ICON_SRC } from "@/lib/startkey-brand";
 
 import { PanelPopup } from "@/components/portal/common/PanelPopup";
+import "@/styles/startkey-tokens.css";
 import "./portal.css";
 import "./portal-common.css";
 import "./portal-p8.css";

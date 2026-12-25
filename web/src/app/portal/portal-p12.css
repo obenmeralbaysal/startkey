@@ -33,9 +33,9 @@
   min-width: 0;
 }
 
-.p12-screen input,
-.p12-screen select,
-.p12-screen textarea,
+.p12-screen input:where(:not([data-ui])),
+.p12-screen select:where(:not([data-ui])),
+.p12-screen textarea:where(:not([data-ui])),
 .p12-screen button,
 .p12-bell button,
 .p12-bell a {
@@ -43,7 +43,7 @@
   min-height: var(--tap);
 }
 
-.p12-screen textarea {
+.p12-screen textarea:where(:not([data-ui])) {
   min-height: calc(var(--tap) * 2);
 }
 

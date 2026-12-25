@@ -6,6 +6,7 @@ import { DeskPortfolios } from "@/components/portal/desk/hq-pages";
 import { DeskDenied } from "@/components/portal/desk/panel";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
 import { useToast } from "@/components/portal/shell";
+import { Pagination } from "@/components/portal/ui";
 import {
   IMPORT_REVIEW_RULE_NOTE,
   importReviewBatchMessage,
@@ -304,20 +305,7 @@ function ReviewPager({
   const pages = Math.max(pagination.total_pages, 1);
   const current = pagination.current_page > 0 ? pagination.current_page : 1;
   return (
-    <nav className="glass-pager" aria-label="Sayfalama">
-      <button className="glass-btn-lite" type="button" disabled={current <= 1} onClick={() => onPage(current - 1)}>
-        Önceki
-      </button>
-      <span>Sayfa {current} / {pages}</span>
-      <button
-        className="glass-btn-lite"
-        type="button"
-        disabled={pagination.total_pages < 1 || current >= pagination.total_pages}
-        onClick={() => onPage(current + 1)}
-      >
-        Sonraki
-      </button>
-    </nav>
+    <Pagination className="glass-pager" page={current} pages={pagination.total_pages} summary={`Sayfa ${current} / ${pages}`} onPage={onPage} />
   );
 }
 

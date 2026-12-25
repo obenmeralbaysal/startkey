@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { REPORT_DEFS, DEFAULT_REPORT, type ReportSlug } from "@/components/portal/desk/reports/defs";
 import { ReportView } from "@/components/portal/desk/reports/ReportView";
+import { Tabs } from "@/components/portal/ui";
 import { isReportSlug, readCities, type ReportCity } from "@/lib/desk-reports";
 
 export type OfficeOption = { id: number; name: string };
@@ -70,13 +71,7 @@ export function DeskReports() {
       <header className="ux-page-head">
         <h1>Raporlar</h1>
       </header>
-      <div className="ux-tabs" role="tablist" aria-label="Raporlar">
-        {REPORT_DEFS.map((item) => (
-          <button key={item.slug} type="button" role="tab" aria-selected={item.slug === slug} onClick={() => openReport(item.slug)}>
-            {item.title}
-          </button>
-        ))}
-      </div>
+      <Tabs label="Raporlar" tabs={REPORT_DEFS.map((item) => ({ id: item.slug, label: item.title }))} current={slug} onChange={openReport} />
       <ReportView key={slug} slug={slug} offices={offices} cities={cities} />
     </section>
   );
