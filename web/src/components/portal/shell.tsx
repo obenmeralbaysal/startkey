@@ -14,6 +14,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 const PATHS = {
   home: "M3.5 10.5 12 3.5l8.5 7V19a1.5 1.5 0 0 1-1.5 1.5h-4.5v-6h-5v6H5A1.5 1.5 0 0 1 3.5 19z",
@@ -129,7 +130,7 @@ export function AppShell({
       {ux ? <button className="ux-backdrop" type="button" aria-label={closeLabel} onClick={() => setDrawer(false)} /> : null}
       <aside className="glass-sidebar" id="portal-sidebar">
         <Link className="glass-brand" href={homeHref} onClick={() => setDrawer(false)}>
-          <img alt="StartKey" src="/portal/img/startkey_logo.png" />
+          <img alt="Startkey" src={STARTKEY_LOGO_SRC} />
         </Link>
         {header ? <div className="glass-side-head">{header}</div> : null}
         {nav.filter((group) => group.links.length > 0).map((group) => (
@@ -150,8 +151,8 @@ export function AppShell({
             <Icon name="menu" />
           </button>
         ) : (
-          <Link href={homeHref} aria-label="StartKey">
-            <img alt="" src="/portal/img/startkey_logo.png" />
+          <Link href={homeHref} aria-label="Startkey">
+            <img alt="" src={STARTKEY_LOGO_SRC} />
           </Link>
         )}
         {ux ? null : <span className="glass-topbar-title">{current?.label ?? ""}</span>}

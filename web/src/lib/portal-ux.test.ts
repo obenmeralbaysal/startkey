@@ -136,7 +136,7 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(officeSectionDenied(["presentations"], "manager", office("manager")), false);
   assert.equal(officeSectionDenied(["portfolio-tasks"], "office_manager", office("office_manager")), false);
   assert.equal(menuCurrent("projects", ["projects", "4"]), true);
-  assert.equal(portalDocumentTitle(["presentations"], "tr"), "Portföy TV Sunumu - StartKey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["presentations"], "tr"), "Portföy TV Sunumu - Startkey Emlak Sistemi");
 
   assert.equal(officeSectionDenied(["turnover"], "owner", office("owner")), false);
   assert.equal(officeSectionDenied(["turnover"], "office_manager", office("office_manager")), false);
@@ -336,14 +336,14 @@ test("summary figures use numbers only and hide manager earnings without the fla
   assert.equal(hideDashboardKpis(true, true, false), false);
   assert.equal(hideDashboardKpis(true, true, true), true);
   assert.equal(hideDashboardKpis(true, false, true), false);
-  assert.equal(portalDocumentTitle([], "tr"), "Özet - StartKey Emlak Sistemi");
-  assert.equal(portalDocumentTitle(["portfolios"], "tr"), "Portföyler - StartKey Emlak Sistemi");
-  assert.equal(portalDocumentTitle(["listings", "1"], "tr"), "Portföyler - StartKey Emlak Sistemi");
-  assert.equal(portalDocumentTitle(["demands"], "tr"), "Talepler - StartKey Emlak Sistemi");
-  assert.equal(portalDocumentTitle(["tasks"], "tr"), "Görevler - StartKey Emlak Sistemi");
-  assert.equal(portalDocumentTitle(["meetings"], "en"), "Meetings - StartKey Emlak Sistemi");
-  assert.equal(portalDocumentTitle(["activities"], "de"), "Abgeschlossene Aktivitäten - StartKey Emlak Sistemi");
-  assert.equal(portalDocumentTitle(["settings", "office"], "en"), "Office settings - StartKey Emlak Sistemi");
+  assert.equal(portalDocumentTitle([], "tr"), "Özet - Startkey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["portfolios"], "tr"), "Portföyler - Startkey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["listings", "1"], "tr"), "Portföyler - Startkey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["demands"], "tr"), "Talepler - Startkey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["tasks"], "tr"), "Görevler - Startkey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["meetings"], "en"), "Meetings - Startkey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["activities"], "de"), "Abgeschlossene Aktivitäten - Startkey Emlak Sistemi");
+  assert.equal(portalDocumentTitle(["settings", "office"], "en"), "Office settings - Startkey Emlak Sistemi");
   assert.equal(portalDocumentTitle(["earnings"], "de").startsWith("Giriş"), false);
   assert.equal(collaborationPath("in"), "collaboration-requests?direction=in");
   assert.equal(collaborationPath("out"), "collaboration-requests?direction=out");

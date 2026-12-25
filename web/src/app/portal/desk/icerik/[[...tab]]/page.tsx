@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { ContentApp } from "@/components/portal/content/ContentApp";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ export default async function ContentPage({
     <Suspense
       fallback={
         <main className="glass-loading" aria-busy="true">
-          <img className="glass-logo" alt="StartKey" src="/portal/img/startkey_logo.png" />
+          <img className="glass-logo" alt="Startkey" src={STARTKEY_LOGO_SRC} />
           <span className="glass-spinner" />
         </main>
       }

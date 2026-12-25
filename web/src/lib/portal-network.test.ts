@@ -151,7 +151,7 @@ test("network rows never keep phone or email", () => {
     id: 3,
     name: "Kadıköy",
     city: "İstanbul",
-    logo: "/portal/img/startkey_logo.png",
+    logo: "/media/brand/startkey-logo.png",
     consultant_count: 2,
     portfolio_count: 5,
     phone: "5550001",

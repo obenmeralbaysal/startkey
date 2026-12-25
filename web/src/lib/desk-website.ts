@@ -14,7 +14,7 @@ export const WEBSITE_TABS = [
   ["yasal-metinler", "Yasal Metinler"],
   ["footer", "Footer"],
   ["popup", "Popup Yönetimi"],
-  ["gm-dosyalar", "GM Paylaşılmış Dosyalar"],
+  ["gm-dosyalar", "Keybox"],
   ["gm-ekibimiz", "Genel Müdürlük Ekibimiz"],
   ["website-yorumlari", "Website Yorumları"],
   ["basari-listeleri", "Başarı Listeleri"],
@@ -28,7 +28,7 @@ export const WEBSITE_TAB_GROUPS: readonly { readonly label: string; readonly tab
     tabs: ["menuler", "icerik-sayfalari", "haberler", "anasayfa-duzeni", "slider", "seo", "sss", "iletisim", "sosyal-medya", "analitik", "yasal-metinler", "footer"],
   },
   { label: "Popup Yönetimi", tabs: ["popup"] },
-  { label: "GM Paylaşılmış Dosyalar", tabs: ["gm-dosyalar"] },
+  { label: "Keybox", tabs: ["gm-dosyalar"] },
   { label: "Ekip ve Referanslar", tabs: ["gm-ekibimiz", "website-yorumlari", "basari-listeleri"] },
 ];
 

@@ -201,7 +201,7 @@ export function ProfileForm() {
       <PasswordInput name="password" placeholder="Yeni şifre" autoComplete="new-password" />
       <label>
         <input type="checkbox" checked={matchNetwork} onChange={(event) => setMatchNetwork(event.target.checked)} />
-        Yeni taleplerim diğer StartKey portföyleri ile eşleşsin
+        Yeni taleplerim diğer Startkey portföyleri ile eşleşsin
       </label>
     </Form>
   );

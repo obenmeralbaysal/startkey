@@ -6,8 +6,8 @@ export const dynamic = "force-dynamic";
 export default async function ResetPasswordPage({
   searchParams,
 }: {
-  searchParams: Promise<{ lang?: string; token?: string }>;
+  searchParams: Promise<{ lang?: string; token?: string; invite?: string }>;
 }) {
-  const { lang, token } = await searchParams;
-  return <PortalPassword lang={portalLoginLangFromQuery(lang)} mode="reset" token={token ?? ""} />;
+  const { lang, token, invite } = await searchParams;
+  return <PortalPassword lang={portalLoginLangFromQuery(lang)} mode="reset" token={token ?? ""} invite={invite === "1"} />;
 }

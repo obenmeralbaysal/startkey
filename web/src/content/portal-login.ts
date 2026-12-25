@@ -20,6 +20,10 @@ export type PortalLoginCopy = {
   passwordRequired: string;
   rememberMe: string;
   forgotPassword: string;
+  passwordConfirmPlaceholder: string;
+  resetTitle: string;
+  resetSubmit: string;
+  inviteTitle: string;
   submitLabel: string;
   submitProgress: string;
   or: string;
@@ -39,7 +43,7 @@ export const PORTAL_LOGIN_LANGUAGES: {
 export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
   tr: {
     htmlLang: "tr",
-    title: "Giriş - StartKey Emlak Sistemi",
+    title: "Giriş - Startkey Emlak Sistemi",
     currentLangName: "Türkçe",
     heading: "Giriş Yap",
     subtitle: "Gayrimenkul CRM & MLS ve Dijital Pazarlama Platformu",
@@ -50,13 +54,17 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
     passwordRequired: "Lütfen şifrenizi giriniz",
     rememberMe: "Beni Hatırla",
     forgotPassword: "Şifremi Unuttum",
+    passwordConfirmPlaceholder: "Şifrenizi tekrar giriniz.",
+    resetTitle: "Yeni Şifre Belirle",
+    resetSubmit: "Şifremi Kaydet",
+    inviteTitle: "Şifreni Oluştur",
     submitLabel: "Giriş",
     submitProgress: "Lütfen bekleyiniz",
     or: "VEYA",
   },
   en: {
     htmlLang: "en",
-    title: "Giriş - StartKey Real Estate System",
+    title: "Giriş - Startkey Real Estate System",
     currentLangName: "English",
     heading: "Sign In",
     subtitle: "Real Estate CRM & MLS and Digital Marketing Platform",
@@ -67,13 +75,17 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
     passwordRequired: "Please enter your password.",
     rememberMe: "Remember Me.",
     forgotPassword: "I forgot my password.",
+    passwordConfirmPlaceholder: "Please enter your password again.",
+    resetTitle: "Set New Password",
+    resetSubmit: "Save My Password",
+    inviteTitle: "Create Your Password",
     submitLabel: "Sign In",
     submitProgress: "Please Wait",
     or: "OR",
   },
   az: {
     htmlLang: "az",
-    title: "Giriş - StartKey Əmlak Sistemi",
+    title: "Giriş - Startkey Əmlak Sistemi",
     currentLangName: "Azerbaijani",
     heading: "Giriş",
     subtitle: "Əmlak CRM və MLS və Rəqəmsal Marketinq Platforması",
@@ -84,13 +96,17 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
     passwordRequired: "Xahiş edirik şifrənizi daxil edin",
     rememberMe: "Məni Xatırla",
     forgotPassword: "Şifrəmi Unutdum",
+    passwordConfirmPlaceholder: "Şifrənizi təkrar daxil edin.",
+    resetTitle: "Yeni Şifrə Təyin Et",
+    resetSubmit: "Şifrəmi Yadda Saxla",
+    inviteTitle: "Şifrəni Yarat",
     submitLabel: "Daxil Ol",
     submitProgress: "Xahiş edirik gözləyin",
     or: "Və ya",
   },
   ru: {
     htmlLang: "ru",
-    title: "Giriş - Система Недвижимости - StartKey Emlak Sistemi",
+    title: "Giriş - Система Недвижимости - Startkey Emlak Sistemi",
     currentLangName: "Russian",
     heading: "Войти в Систему",
     subtitle: "CRM и MLS для сферы недвижимости и платформа цифрового маркетинга",
@@ -101,6 +117,10 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
     passwordRequired: "Пожалуйста, введите ваш пароль",
     rememberMe: "Запомнить меня",
     forgotPassword: "Забыли пароль",
+    passwordConfirmPlaceholder: "Введите пароль ещё раз.",
+    resetTitle: "Задать новый пароль",
+    resetSubmit: "Сохранить пароль",
+    inviteTitle: "Создайте пароль",
     submitLabel: "Вход",
     submitProgress: "Пожалуйста ждите",
     or: "ИЛИ ЖЕ",
