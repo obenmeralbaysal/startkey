@@ -2,17 +2,28 @@ export type BulkMode = "hq" | "office";
 
 export type BulkScope = "network" | "offices";
 
-export const BULK_ROLE_OPTIONS = [
-  { id: "owner", label: "Ofis sahibi" },
-  { id: "manager", label: "Yönetici" },
-  { id: "office_manager", label: "Ofis yöneticisi" },
-  { id: "broker", label: "Broker" },
-  { id: "agent", label: "Danışman" },
-  { id: "consultant", label: "Danışman (consultant)" },
-  { id: "advisor", label: "Danışman (advisor)" },
-  { id: "franchise_admin", label: "Franchise yöneticisi" },
-  { id: "franchise_staff", label: "Franchise personeli" },
-] as const;
+export type BulkRoleOption = { id: string; label: string; roles: readonly string[] };
+
+/** One option can stand for several Reonix role names; `roles` is what gets sent. */
+export const BULK_ROLE_OPTIONS: readonly BulkRoleOption[] = [
+  { id: "owner", label: "Ofis sahibi", roles: ["owner"] },
+  { id: "manager", label: "Yönetici", roles: ["manager"] },
+  { id: "office_manager", label: "Ofis yöneticisi", roles: ["office_manager"] },
+  { id: "broker", label: "Broker", roles: ["broker"] },
+  { id: "agent", label: "Danışman", roles: ["agent", "consultant", "advisor"] },
+  { id: "franchise_admin", label: "Franchise yöneticisi", roles: ["franchise_admin"] },
+  { id: "franchise_staff", label: "Franchise personeli", roles: ["franchise_staff"] },
+];
+
+/** True when any role name behind the option is selected, so older values still show. */
+export function bulkRoleSelected(roleNames: readonly string[], option: BulkRoleOption): boolean {
+  return option.roles.some((role) => roleNames.includes(role));
+}
+
+export function toggleBulkRole(roleNames: readonly string[], option: BulkRoleOption): string[] {
+  const others = roleNames.filter((role) => !option.roles.includes(role));
+  return bulkRoleSelected(roleNames, option) ? others : [...others, ...option.roles];
+}
 
 const OFFICE_SENDERS = new Set(["owner", "manager", "office_manager", "broker"]);
 
@@ -53,7 +64,7 @@ export function bulkPublishBody(mode: BulkMode, draft: BulkDraft, preview: boole
     if (!title) return { ok: false, message: "Başlık zorunludur." };
     if (!message) return { ok: false, message: "İçerik zorunludur." };
   }
-  const roles = draft.roleNames.filter((role) => BULK_ROLE_OPTIONS.some((option) => option.id === role));
+  const roles = BULK_ROLE_OPTIONS.filter((option) => bulkRoleSelected(draft.roleNames, option)).flatMap((option) => option.roles);
   const target = targetFields(mode, draft);
   if (!target.ok) return target;
   const body: Record<string, unknown> = {

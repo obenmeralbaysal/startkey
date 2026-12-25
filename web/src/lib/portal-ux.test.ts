@@ -63,7 +63,7 @@ test("role badges stay Turkish labels and never raw slugs", () => {
 
 test("office menu follows role access and the mobile bar is the four work items", () => {
   const owner = officeMenu("owner", office("owner"), "tr");
-  assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "permissions", "branches", "turnover", "aidat", "toplu-bildirim", "notifications", "settings"]);
+  assert.deepEqual(owner.filter((entry) => entry.group === "manage").map((entry) => entry.id), ["office", "team", "permissions", "turnover", "aidat", "toplu-bildirim", "notifications", "settings"]);
   assert.equal(owner.find((entry) => entry.id === "gm-dosyalar")?.group, "work");
   assert.equal(owner.find((entry) => entry.id === "reports")?.label, "Raporlar");
   assert.equal(owner.some((entry) => entry.id === "earnings"), false);
@@ -127,7 +127,7 @@ test("office menu follows role access and the mobile bar is the four work items"
   assert.equal(officeMenu("manager", office("manager", { managers_can_view_earnings: true }), "tr").some((entry) => entry.id === "reports" && entry.label === "Raporlar"), true);
   const branched = officeMenu("office_manager", office("office_manager", { branch_id: 4 }), "en").map((entry) => entry.id);
   assert.equal(branched.includes("office"), true);
-  assert.equal(branched.includes("branches"), true);
+  assert.equal(branched.includes("branches"), false);
   assert.equal(branched.includes("team"), true);
   assert.equal(branched.includes("projects"), true);
   assert.equal(branched.includes("portfolio-tasks"), true);
