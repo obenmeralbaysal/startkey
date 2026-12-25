@@ -153,35 +153,35 @@ test("attribute rows keep a filled label and map an empty one", () => {
 });
 
 test("presentation, showcase, and intake titles follow the loaded record", () => {
-  assert.equal(shareDocumentTitle("presentation"), "Sunum - StartKey Emlak Sistemi");
-  assert.equal(shareDocumentTitle("presentation", null), "Sunum - StartKey Emlak Sistemi");
+  assert.equal(shareDocumentTitle("presentation"), "Sunum - Startkey Emlak Sistemi");
+  assert.equal(shareDocumentTitle("presentation", null), "Sunum - Startkey Emlak Sistemi");
   assert.equal(
     shareDocumentTitle("presentation", { portfolio: { title: "Boğaz manzara" }, token: "secret" }),
-    "Sunum - Boğaz manzara - StartKey Emlak Sistemi",
+    "Sunum - Boğaz manzara - Startkey Emlak Sistemi",
   );
   assert.equal(
     shareDocumentTitle("presentation", { data: { portfolio_title: "Bahçe katı" } }),
-    "Sunum - Bahçe katı - StartKey Emlak Sistemi",
+    "Sunum - Bahçe katı - Startkey Emlak Sistemi",
   );
-  assert.equal(shareDocumentTitle("showcase"), "Vitrin - StartKey Emlak Sistemi");
+  assert.equal(shareDocumentTitle("showcase"), "Vitrin - Startkey Emlak Sistemi");
   assert.equal(
     shareDocumentTitle("showcase", { office_name: "Kadıköy", agent: { name: "Ali Veli" } }),
-    "Vitrin - Kadıköy - StartKey Emlak Sistemi",
+    "Vitrin - Kadıköy - Startkey Emlak Sistemi",
   );
   assert.equal(
     shareDocumentTitle("showcase", { agent: { first_name: "Ali", last_name: "Yılmaz" } }),
-    "Vitrin - Ali Yılmaz - StartKey Emlak Sistemi",
+    "Vitrin - Ali Yılmaz - Startkey Emlak Sistemi",
   );
   assert.equal(
     shareDocumentTitle("showcase", { office: { name: "Merkez" } }),
-    "Vitrin - Merkez - StartKey Emlak Sistemi",
+    "Vitrin - Merkez - Startkey Emlak Sistemi",
   );
-  assert.equal(shareDocumentTitle("intake"), "İlan bilgisi - StartKey Emlak Sistemi");
+  assert.equal(shareDocumentTitle("intake"), "İlan bilgisi - Startkey Emlak Sistemi");
   assert.equal(
     shareDocumentTitle("intake", { office_name: "Alsancak", title: "İlan" }),
-    "İlan bilgisi - Alsancak - StartKey Emlak Sistemi",
+    "İlan bilgisi - Alsancak - Startkey Emlak Sistemi",
   );
-  assert.equal(shareDocumentTitle("intake", { title: "İlan" }), "İlan bilgisi - StartKey Emlak Sistemi");
+  assert.equal(shareDocumentTitle("intake", { title: "İlan" }), "İlan bilgisi - Startkey Emlak Sistemi");
 });
 
 test("labeled share markup uses Turkish labels, hides the token, and formats the date", () => {

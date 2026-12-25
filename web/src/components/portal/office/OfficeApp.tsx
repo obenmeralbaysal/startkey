@@ -30,6 +30,7 @@ import {
   withLang,
   type OfficeMenuItem,
 } from "@/lib/portal-ux";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 type OfficeBoot = {
   at: number;
@@ -177,7 +178,7 @@ function OfficeScreen({ parts, lang, tab }: { parts: string[]; lang: Locale; tab
   if (!ready) {
     return (
       <main className="glass-loading" aria-busy="true">
-        <img className="glass-logo" alt="StartKey" src="/portal/img/startkey_logo.png" />
+        <img className="glass-logo" alt="Startkey" src={STARTKEY_LOGO_SRC} />
         <span className="glass-spinner" />
       </main>
     );
@@ -186,7 +187,7 @@ function OfficeScreen({ parts, lang, tab }: { parts: string[]; lang: Locale; tab
     return (
       <main className="glass-login">
         <section className="glass-panel">
-          <img className="glass-logo" alt="StartKey" src="/portal/img/startkey_logo.png" />
+          <img className="glass-logo" alt="Startkey" src={STARTKEY_LOGO_SRC} />
           <EmptyState message="Bu hesap bir ofise bağlı değil." />
           {isAdmin ? <Link className="glass-btn" href={withLang("/portal?desk=1", lang)}>Franchise masası</Link> : null}
           <button className="glass-btn-lite" type="button" onClick={logout}>Çıkış</button>

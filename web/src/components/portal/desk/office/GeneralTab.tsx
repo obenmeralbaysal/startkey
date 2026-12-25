@@ -45,7 +45,7 @@ export function GeneralTab({ office, send, readOnly }: OfficeTabScreenProps) {
           </label>
         </div>
       )}
-      {readOnly ? null : <p className="glass-muted">Yeni portföyler bu para birimiyle açılır. Mevcut portföyler ve StartKey faturaları aynı kalır.</p>}
+      {readOnly ? null : <p className="glass-muted">Yeni portföyler bu para birimiyle açılır. Mevcut portföyler ve Startkey faturaları aynı kalır.</p>}
       {readOnly ? null : (
         <OfficePinEditor
           officeId={office.id}
@@ -55,7 +55,7 @@ export function GeneralTab({ office, send, readOnly }: OfficeTabScreenProps) {
         />
       )}
       <div className="glass-section">
-        <h4>StartKey sitesindeki portföyler</h4>
+        <h4>STARTKEY sitesindeki portföyler</h4>
         {office.portfolios.length === 0 ? <p className="glass-muted">Sitede portföy yok.</p> : null}
         {office.portfolios.map((portfolio) => (
           <div key={portfolio.id} className="glass-item">

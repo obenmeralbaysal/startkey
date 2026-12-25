@@ -69,7 +69,7 @@ export function OfficeGmDocuments() {
 
   return (
     <section className="glass-card web-screen">
-      <h2>GM Paylaşılmış Dosyalar</h2>
+      <h2>Keybox</h2>
       <section className="sk-filter" aria-label="Filtrele">
         <h2 className="sk-filter-title">Filtrele</h2>
         <div className="sk-filter-fields">
@@ -85,7 +85,7 @@ export function OfficeGmDocuments() {
       </section>
       {rows === null ? <Skeleton label="Yükleniyor" /> : null}
       {error ? <p role="alert">{error}</p> : null}
-      {rows && rows.length === 0 ? <p>{filtered ? "Bu süzmeyle kayıt yok. Filtreyi temizleyin." : "Size açık paylaşılmış dosya yok."}</p> : null}
+      {rows && rows.length === 0 ? <p>{filtered ? "Bu süzmeyle kayıt yok. Filtreyi temizleyin." : "Keybox'ta size açık dosya yok."}</p> : null}
       <table className="ux-table">
         <tbody>
           {(rows ?? []).map((row) => (

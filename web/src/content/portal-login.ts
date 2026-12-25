@@ -39,7 +39,7 @@ export const PORTAL_LOGIN_LANGUAGES: {
 export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
   tr: {
     htmlLang: "tr",
-    title: "Giriş - StartKey Emlak Sistemi",
+    title: "Giriş - Startkey Emlak Sistemi",
     currentLangName: "Türkçe",
     heading: "Giriş Yap",
     subtitle: "Gayrimenkul CRM & MLS ve Dijital Pazarlama Platformu",
@@ -56,7 +56,7 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
   },
   en: {
     htmlLang: "en",
-    title: "Giriş - StartKey Real Estate System",
+    title: "Giriş - Startkey Real Estate System",
     currentLangName: "English",
     heading: "Sign In",
     subtitle: "Real Estate CRM & MLS and Digital Marketing Platform",
@@ -73,7 +73,7 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
   },
   az: {
     htmlLang: "az",
-    title: "Giriş - StartKey Əmlak Sistemi",
+    title: "Giriş - Startkey Əmlak Sistemi",
     currentLangName: "Azerbaijani",
     heading: "Giriş",
     subtitle: "Əmlak CRM və MLS və Rəqəmsal Marketinq Platforması",
@@ -90,7 +90,7 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
   },
   ru: {
     htmlLang: "ru",
-    title: "Giriş - Система Недвижимости - StartKey Emlak Sistemi",
+    title: "Giriş - Система Недвижимости - Startkey Emlak Sistemi",
     currentLangName: "Russian",
     heading: "Войти в Систему",
     subtitle: "CRM и MLS для сферы недвижимости и платформа цифрового маркетинга",

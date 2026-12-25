@@ -2,6 +2,7 @@ import type { HomepageContent } from "@/content/types";
 import { defaultLocale, isLocale } from "@/lib/locales";
 import { portalLoginHref } from "@/lib/portal";
 import type { ContactLine } from "@/lib/site-cms";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 const WIDGET_COLUMN_CLASSES = [
   "w-full sm:w-1/2 lg:w-1/2 xl:w-1/6",
@@ -51,10 +52,11 @@ export function Footer({
               <div className="[margin-bottom:calc(25px_*_var(--sk-scale,_1))]">
                 <a className="block" href={`/${content.lang}`}>
                   <img
-                    src="/themes/fela/img/startkeylogowhite.png"
+                    src={STARTKEY_LOGO_SRC}
                     alt="startkey-footer-logo"
                     width={192}
-                    height={70}
+                    height={77}
+                    className="inline-block [background-color:#fff] [padding:calc(8px_*_var(--sk-scale,_1))] [border-radius:calc(8px_*_var(--sk-scale,_1))]"
                   />
                 </a>
                 <p

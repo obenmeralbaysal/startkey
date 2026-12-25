@@ -41,10 +41,10 @@ export function presenceLabel(presence: Presence): string {
 }
 
 export function presenceText(presence: Presence): string {
-  if (presence === "hidden") return "Portal açık. StartKey sitesinde görünmez.";
-  if (presence === "passive") return "Portal kapalı. StartKey sitesinde görünmez. Askı kalkınca geri döner.";
+  if (presence === "hidden") return "Portal açık. Startkey sitesinde görünmez.";
+  if (presence === "passive") return "Portal kapalı. Startkey sitesinde görünmez. Askı kalkınca geri döner.";
   if (presence === "archived") return "Ofis kapanmıştır. Geçmiş ve borç durur. Yeniden açmak aktife alır.";
-  return "Portal açık. StartKey sitesinde görünür.";
+  return "Portal açık. Startkey sitesinde görünür.";
 }
 
 export function statusLabel(status: string): string {

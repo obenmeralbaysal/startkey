@@ -252,16 +252,16 @@ export function pageStatus(template: string, page: number, pages: number): strin
 }
 
 const MOCK_OFFICES: NetworkOffice[] = [
-  { id: 1, name: "StartKey Kadıköy", city: "İstanbul", logo: "/portal/img/startkey_logo.png", consultant_count: 6, portfolio_count: 40 },
-  { id: 2, name: "StartKey Çankaya", city: "Ankara", logo: null, consultant_count: 4, portfolio_count: 18 },
-  { id: 3, name: "StartKey Konak", city: "İzmir", logo: null, consultant_count: 3, portfolio_count: 11 },
+  { id: 1, name: "Startkey Kadıköy", city: "İstanbul", logo: "/media/brand/startkey-logo.png", consultant_count: 6, portfolio_count: 40 },
+  { id: 2, name: "Startkey Çankaya", city: "Ankara", logo: null, consultant_count: 4, portfolio_count: 18 },
+  { id: 3, name: "Startkey Konak", city: "İzmir", logo: null, consultant_count: 3, portfolio_count: 11 },
 ];
 
 const MOCK_CONSULTANTS: NetworkConsultant[] = [
-  { id: 11, name: "Ayşe Demir", title: "agent", office: { id: 1, name: "StartKey Kadıköy" }, photo: null, portfolio_count: 8 },
-  { id: 12, name: "Kerem Aydın", title: "owner", office: { id: 1, name: "StartKey Kadıköy" }, photo: null, portfolio_count: 5 },
-  { id: 13, name: "Elif Kaya", title: "manager", office: { id: 2, name: "StartKey Çankaya" }, photo: null, portfolio_count: 3 },
-  { id: 14, name: "Mert Soylu", title: "office_manager", office: { id: 3, name: "StartKey Konak" }, photo: null, portfolio_count: 2 },
+  { id: 11, name: "Ayşe Demir", title: "agent", office: { id: 1, name: "Startkey Kadıköy" }, photo: null, portfolio_count: 8 },
+  { id: 12, name: "Kerem Aydın", title: "owner", office: { id: 1, name: "Startkey Kadıköy" }, photo: null, portfolio_count: 5 },
+  { id: 13, name: "Elif Kaya", title: "manager", office: { id: 2, name: "Startkey Çankaya" }, photo: null, portfolio_count: 3 },
+  { id: 14, name: "Mert Soylu", title: "office_manager", office: { id: 3, name: "Startkey Konak" }, photo: null, portfolio_count: 2 },
 ];
 
 const MOCK_SUMMARY: NetworkSummary = {

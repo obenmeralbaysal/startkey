@@ -9,8 +9,9 @@ import type { HomepageContent, NavItem } from "@/content/types";
 import { buildHeaderNav, drawerHeaderNav } from "@/lib/header-nav";
 import type { Locale } from "@/lib/locales";
 import { portalLoginHref } from "@/lib/portal";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
-const LOGO_SRC = "/media/brand/startkey-logo.png";
+const LOGO_SRC = STARTKEY_LOGO_SRC;
 
 const PORTAL_ENTRY: Record<Locale, string> = {
   tr: "Portal girişi",

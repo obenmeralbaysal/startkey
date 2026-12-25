@@ -1,4 +1,4 @@
-const DOCUMENT_SUFFIX = "StartKey Emlak Sistemi";
+const DOCUMENT_SUFFIX = "Startkey Emlak Sistemi";
 
 const SHARE_LABELS: Record<string, string> = {
   office_name: "Ofis",

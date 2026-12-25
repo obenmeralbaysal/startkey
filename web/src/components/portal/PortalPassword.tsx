@@ -9,6 +9,7 @@ import {
   type PortalLoginLang,
 } from "@/content/portal-login";
 import { PasswordInput } from "@/components/portal/office/ui";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 export function PortalPassword({
   lang,
@@ -63,7 +64,7 @@ export function PortalPassword({
   return (
     <main className="glass-login">
       <section className="glass-panel">
-        <img className="glass-logo" alt="Logo" src="/portal/img/startkey_logo.png" />
+        <img className="glass-logo" alt="Logo" src={STARTKEY_LOGO_SRC} />
         <h1>{copy.forgotPassword}</h1>
         <form noValidate onSubmit={onSubmit}>
           {mode === "forgot" ? (

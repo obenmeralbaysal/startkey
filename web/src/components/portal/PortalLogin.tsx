@@ -12,6 +12,7 @@ import {
 import { PortalDesk, type PortalUser } from "@/components/portal/PortalDesk";
 import { PasswordInput } from "@/components/portal/office/ui";
 import { Icon } from "@/components/portal/shell";
+import { STARTKEY_LOGO_SRC } from "@/lib/startkey-brand";
 
 export function PortalLogin({ lang }: { lang: PortalLoginLang }) {
   const copy = PORTAL_LOGIN_COPY[lang];
@@ -137,7 +138,7 @@ export function PortalLogin({ lang }: { lang: PortalLoginLang }) {
             </div>
           ) : null}
         </div>
-        <img className="glass-logo" alt="Logo" src="/portal/img/startkey_logo.png" />
+        <img className="glass-logo" alt="Logo" src={STARTKEY_LOGO_SRC} />
         <h1>{copy.heading}</h1>
         <p className="glass-muted">{copy.subtitle}</p>
         <form noValidate onSubmit={onSubmit}>
@@ -200,7 +201,7 @@ export function PortalLogin({ lang }: { lang: PortalLoginLang }) {
         </form>
         <p className="glass-muted">
           <Link className="glass-link" href="/tr">
-            StartKey
+            Startkey
           </Link>
         </p>
       </section>

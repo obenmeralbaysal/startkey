@@ -166,7 +166,7 @@ export function officeMenu(role: OfficeRole, office: OfficeMembership | undefine
     manage.push(item("notifications", "/portal/office/settings/notifications", copy.notifications, personal, "bell"));
   }
   manage.push(item("settings", "/portal/office/settings", copy.settings, personal, "sliders"));
-  return [...work, ...manage, item("gm-dosyalar", "/portal/office/gm-dosyalar", "GM Paylaşılmış Dosyalar", "work", "grid")];
+  return [...work, ...manage, item("gm-dosyalar", "/portal/office/gm-dosyalar", "Keybox", "work", "grid")];
 }
 
 export function officeBottomNav(items: readonly OfficeMenuItem[]): OfficeMenuItem[] {
@@ -231,7 +231,7 @@ export function hideDashboardKpis(officeDenied: boolean, personalDenied: boolean
   return officeDenied && personalSettled && personalDenied;
 }
 
-const DOCUMENT_SUFFIX = "StartKey Emlak Sistemi";
+const DOCUMENT_SUFFIX = "Startkey Emlak Sistemi";
 
 export function portalSectionTitle(parts: readonly string[], locale: Locale): string {
   const copy = PORTAL_UX_COPY[locale];
