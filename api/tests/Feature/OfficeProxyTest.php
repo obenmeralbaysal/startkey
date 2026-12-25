@@ -894,6 +894,9 @@ class OfficeProxyTest extends TestCase
         $call->postJson('/api/v1/portal/office/portfolios/5/revision-request', [
             'note' => 'Fotoğraf eksik',
         ])->assertForbidden();
+        $call->postJson('/api/v1/portal/office/portfolios/5/reject', [
+            'rejection_reason' => 'Fotoğraf eksik',
+        ])->assertForbidden();
         Http::assertNothingSent();
     }
 
@@ -915,6 +918,9 @@ class OfficeProxyTest extends TestCase
             $call->postJson('/api/v1/portal/office/portfolios/5/approve', [])->assertOk();
             $call->postJson('/api/v1/portal/office/portfolios/5/revision-request', [
                 'note' => 'Fotoğraf eksik',
+            ])->assertOk();
+            $call->postJson('/api/v1/portal/office/portfolios/5/reject', [
+                'rejection_reason' => 'Fotoğraf eksik',
             ])->assertOk();
         }
 
@@ -964,6 +970,32 @@ class OfficeProxyTest extends TestCase
 
             return ($query['scope'] ?? null) === 'all' && ! array_key_exists('created_by', $query);
         });
+    }
+
+    public function test_agent_portfolio_map_stays_on_own_portfolios(): void
+    {
+        $agent = $this->login(['role' => 'agent', 'role_slug' => 'agent']);
+        $owner = $this->login();
+        Http::fake(['http://reonix.test/api/v1/portfolios/map*' => Http::response(['data' => []])]);
+
+        $as = fn ($cookie) => $this->withCredentials()
+            ->withUnencryptedCookie($cookie->getName(), $cookie->getValue())
+            ->withHeader('X-Portal-Office', '7');
+        $sent = function (?string $owner, string $scope): \Closure {
+            return function ($request) use ($owner, $scope) {
+                parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+                return str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/portfolios/map')
+                    && ($query['scope'] ?? null) === $scope
+                    && ($query['created_by'] ?? null) === $owner
+                    && ($query['attr'][51] ?? null) === ['3+1'];
+            };
+        };
+
+        $as($agent)->getJson('/api/v1/portal/office/portfolios/map?scope=all&created_by=999&attr[51][]=3%2B1')->assertOk();
+        Http::assertSent($sent('1', 'mine'));
+        $as($owner)->getJson('/api/v1/portal/office/portfolios/map?scope=all&created_by=9&attr[51][]=3%2B1')->assertOk();
+        Http::assertSent($sent('9', 'all'));
     }
 
     public function test_quick_publish_compliance_paths_are_forwarded(): void

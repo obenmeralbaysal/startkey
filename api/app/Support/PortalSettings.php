@@ -101,7 +101,7 @@ final class PortalSettings
         if ($write && str_starts_with($path, 'whatsapp/')) {
             return 'manager';
         }
-        if ($write && preg_match('#^portfolios/[1-9]\d*/(approve|revision-request)$#', $path) === 1) {
+        if ($write && preg_match('#^portfolios/[1-9]\d*/(approve|reject|revision-request)$#', $path) === 1) {
             return 'manager';
         }
         if ($path === 'contacts/report' || $path === 'contacts/export' || $path === 'contacts/import' || str_starts_with($path, 'contacts/import/')) {

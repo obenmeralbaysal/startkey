@@ -2,15 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  activeFilterCount,
   approvePortfolioPath,
   canApprovePortfolios,
   canSeeAllPortfolios,
   countsFromStatusMeta,
   listRange,
+  portfolioBoardPath,
   portfolioConsultant,
   portfolioCountPaths,
   portfolioCounts,
   portfolioListPath,
+  portfolioMapPath,
   portfolioPagePath,
   portfolioPrimaryKind,
   portfolioPageLabel,
@@ -23,6 +26,7 @@ import {
   revisionPortfolioPath,
   rowTab,
   showApprovalActions,
+  stageCounts,
   tabCountLabel,
   waitingBadge,
   figuresWithListCounts,
@@ -31,7 +35,7 @@ import {
   type PortfolioListState,
 } from "./portfolio-list.ts";
 
-const base: PortfolioListState = { tab: "all", scope: "all", q: "", category: "", consultant: "", sort: "", page: 1 };
+const base: PortfolioListState = { tab: "all", scope: "all", q: "", category: "", consultant: "", type: "", priceMin: "", priceMax: "", attrs: {}, sort: "", view: "list", page: 1 };
 
 function queryOf(path: string): Record<string, string> {
   return Object.fromEntries(new URLSearchParams(path.split("?")[1]));
@@ -88,15 +92,43 @@ test("tab, search, filters, sorting, and page all go to the server", () => {
   assert.equal(queryOf(portfolioPagePath({ ...base, category: "Konut", consultant: "x" }, 4)).category_id, undefined);
 });
 
+test("type, price, features, and sorting reach the server; broken values do not", () => {
+  const path = portfolioPagePath({ ...base, type: "rent", priceMin: "1000", priceMax: "abc", attrs: { "51": ["2+1", "3+1"], "52": "10", x: "1" }, sort: "created_asc" }, 4);
+  const params = new URLSearchParams(path.split("?")[1]);
+  assert.equal(params.get("type"), "rent");
+  assert.equal(params.get("price_min"), "1000");
+  assert.equal(params.has("price_max"), false);
+  assert.deepEqual(params.getAll("attr[51][]"), ["2+1", "3+1"]);
+  assert.equal(params.get("attr[52]"), "10");
+  assert.equal(params.has("attr[x]"), false);
+  assert.equal(params.get("sort_by"), "created_at");
+  assert.equal(queryOf(portfolioPagePath({ ...base, sort: "title_desc" }, 4)).sort_by, "title");
+  assert.equal(activeFilterCount(base), 0);
+  assert.equal(activeFilterCount({ ...base, q: "a", priceMin: "1", attrs: { "51": ["3+1"], "52": "" } }), 3);
+});
+
+test("board columns and the map ask for whole stages with the list filters", () => {
+  const board = queryOf(portfolioBoardPath({ ...base, type: "sale" }, "price_desc", 4, "active", 2));
+  assert.equal(board.status, "active,pending_closing_approval,revisions_requested");
+  assert.deepEqual([board.type, board.sort_by, board.page], ["sale", "price", "2"]);
+  assert.equal(queryOf(portfolioBoardPath(base, "", 4, "closed", 1)).status, "closed");
+  assert.equal(queryOf(portfolioMapPath(base, 4)).status?.includes("closed"), false);
+  assert.equal(queryOf(portfolioMapPath(base, 4, true)).status, undefined);
+  assert.equal(queryOf(portfolioMapPath({ ...base, tab: "closed" }, 4)).status, "closed");
+  assert.equal(queryOf(portfolioMapPath(base, 4)).limit, "500");
+  assert.deepEqual(stageCounts({ meta: { status_counts: { prospect: 4, active: 2, closed: 1 } } }), { prospect: 4, active: 2, closed: 1 });
+  assert.deepEqual(stageCounts({}), {});
+});
+
 test("tab counts use the same filters as the list and the same statuses", () => {
-  const filters = { scope: "mine" as const, q: "urla", category: "12", consultant: "" };
+  const filters = { scope: "mine" as const, q: "urla", category: "12", consultant: "", type: "rent" as const, priceMin: "1000", priceMax: "9000", attrs: { "51": ["3+1"] } };
   const paths = portfolioCountPaths(filters, 4);
   assert.deepEqual(paths.map((item) => item.tab), ["active", "pending", "waiting", "draft", "revision"]);
   for (const item of paths) {
     const count = queryOf(item.path);
     const list = queryOf(portfolioPagePath({ ...base, ...filters, tab: item.tab }, 4));
     assert.equal(count.limit, "1");
-    for (const key of ["status", "search", "category_id", "created_by", "scope"]) assert.equal(count[key], list[key], key);
+    for (const key of ["status", "search", "category_id", "created_by", "scope", "type", "price_min", "price_max", "attr[51][]"]) assert.equal(count[key], list[key], key);
   }
 });
 
@@ -124,7 +156,7 @@ test("the pager reads the pagination block the office API sends", () => {
 });
 
 test("list state survives the address and leaves other parameters alone", () => {
-  const state: PortfolioListState = { tab: "draft", scope: "all", q: "urla", category: "12", consultant: "9", sort: "price_asc", page: 3 };
+  const state: PortfolioListState = { tab: "draft", scope: "all", q: "urla", category: "12", consultant: "9", type: "sale", priceMin: "1000", priceMax: "", attrs: { "51": ["2+1", "3+1"], "52": "10" }, sort: "title_asc", view: "map", page: 3 };
   const query = writeListState("?lang=en&page=8", state);
   assert.equal(new URLSearchParams(query).get("lang"), "en");
   assert.deepEqual(readListState(query, true), state);

@@ -30,8 +30,8 @@ export function ListPager({ pager, pageSize, onPage }: { pager: PortfolioPager; 
   );
 }
 
-/** Text box that reports after typing pauses, so each key press does not start a request. */
-export function SearchInput({ value, placeholder, onSearch }: { value: string; placeholder: string; onSearch: (value: string) => void }) {
+/** Text that is reported after typing pauses, so each key press does not start a request. */
+export function useSearchText(value: string, onSearch: (value: string) => void): [string, (value: string) => void] {
   const [text, setText] = useState(value);
   const sent = useRef(value);
   const report = useRef(onSearch);
@@ -56,5 +56,10 @@ export function SearchInput({ value, placeholder, onSearch }: { value: string; p
     return () => window.clearTimeout(timer);
   }, [text]);
 
+  return [text, setText];
+}
+
+export function SearchInput({ value, placeholder, onSearch }: { value: string; placeholder: string; onSearch: (value: string) => void }) {
+  const [text, setText] = useSearchText(value, onSearch);
   return <input type="search" value={text} placeholder={placeholder} onChange={(event) => setText(event.target.value)} />;
 }
