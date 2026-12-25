@@ -111,7 +111,6 @@ const SETTINGS_PAGES = [
   ["office", "Ofis"],
   ["subscription", "Abonelik"],
   ["billing", "Faturalama"],
-  ["integrations", "Entegrasyonlar"],
   ["matchmaking", "Eşleşme"],
   ["badges", "Rozetler"],
   ["commission", "Hizmet bedeli"],

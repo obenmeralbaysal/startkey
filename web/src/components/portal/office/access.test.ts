@@ -60,7 +60,7 @@ test("owner, office manager, and agent see different settings tabs", () => {
   assert.equal(owner.includes("commission"), true);
   assert.equal(owner.includes("rates"), false);
   assert.equal(owner.includes("badges"), true);
-  assert.equal(owner.includes("integrations"), true);
+  assert.equal(owner.includes("integrations"), false);
   assert.equal(owner.includes("sellers"), false);
 });
 

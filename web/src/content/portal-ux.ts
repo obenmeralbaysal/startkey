@@ -125,6 +125,7 @@ export type PortalUxCopy = {
     quickToast: string;
     soon: string;
     sahibinden: string;
+    sahibindenHint: string;
     step1: string;
     step2: string;
     owner: string;
@@ -341,6 +342,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       quickToast: "Hızlı yayın onayı açıldı.",
       soon: "Yakında",
       sahibinden: "Sahibinden linkiyle",
+      sahibindenHint: "İlan linkini yapıştırın, form dolsun",
       step1: "Bilgi & Kişi",
       step2: "Görsel ve Medya",
       owner: "Mülk sahibi",
@@ -555,6 +557,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       quickToast: "Quick publish approval opened.",
       soon: "Soon",
       sahibinden: "With a Sahibinden link",
+      sahibindenHint: "Paste the listing link to fill the form",
       step1: "Details & contact",
       step2: "Images and media",
       owner: "Property owner",
@@ -769,6 +772,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       quickToast: "Schnelle Veröffentlichungsfreigabe geöffnet.",
       soon: "Demnächst",
       sahibinden: "Mit Sahibinden-Link",
+      sahibindenHint: "Link einfügen und Formular ausfüllen",
       step1: "Angaben & Kontakt",
       step2: "Bilder und Medien",
       owner: "Eigentümer",

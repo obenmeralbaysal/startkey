@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
   isManager,
@@ -19,6 +19,7 @@ import { ConfirmButton, useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { missingFieldsMessage, revealMissingFieldSoon } from "@/lib/missing-fields";
 import {
   draftAttributeBody,
   draftAttributeDefinitions,
@@ -144,13 +145,16 @@ function PhotoHqRequestForm(_props: { portfolioId: string; onDone?: () => void }
 }
 
 function PortfolioNew({ step }: { step?: string }) {
-  const { locale, notice } = useOffice();
+  const { locale } = useOffice();
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [imported, setImported] = useState<PortfolioImportDraft | null>(null);
   const manual = PORTAL_UX_COPY[locale].manual;
   if (step === "manual") return <PortfolioForm />;
   if (step === "voice") return <PortfolioVoice />;
   if (step === "sahibinden") return <SahibindenImport />;
   if (step === "quick") return <PortfolioQuick />;
   if (step) return <p className="glass-muted">Bu bölüm yok.</p>;
+  if (imported) return <PortfolioForm draft={imported} onChoices={() => setImported(null)} />;
   return (
     <section className="glass-card" data-screen="portfolio-new">
       <h2>{manual.title}</h2>
@@ -180,29 +184,34 @@ function PortfolioNew({ step }: { step?: string }) {
             <small>{manual.voiceHint}</small>
           </span>
         </Link>
-        <Link className="portfolio-choice" href={withLang("/portal/office/portfolios/new/quick", locale)} data-choice="quick" onClick={() => notice(manual.quickToast)}>
+        <button className="portfolio-choice" type="button" data-choice="sahibinden" aria-haspopup="dialog" onClick={() => setLinkOpen(true)}>
           <span className="portfolio-choice-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="28" height="28">
-              <path d="M13 2L5 14h6l-1 8 9-14h-6l0-6z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+              <path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
           <span>
-            <strong>{manual.quick}</strong>
-            <small>{manual.quickHint}</small>
+            <strong>{manual.sahibinden}</strong>
+            <small>{manual.sahibindenHint}</small>
           </span>
-        </Link>
+        </button>
       </div>
-      <p className="portfolio-secondary">
-        <Link className="glass-link" href={withLang("/portal/office/portfolios/new/sahibinden", locale)} data-choice="sahibinden">{manual.sahibinden}</Link>
-      </p>
+      <Sheet open={linkOpen} title={manual.sahibinden} onClose={() => setLinkOpen(false)}>
+        <SahibindenLinkForm onDraft={(next) => { setLinkOpen(false); setImported(next); }} />
+      </Sheet>
     </section>
   );
 }
 
 function PortfolioVoice() {
   const [spoken, setSpoken] = useState<{ draft: PortfolioImportDraft; person: VoicePerson } | null>(null);
-  if (spoken) return <PortfolioForm draft={spoken.draft} person={spoken.person} />;
-  return <VoiceDraft kind="portfolio" onResolved={(resolved) => setSpoken({ draft: portfolioDraftFromImport({ data: resolved }), person: voicePerson("portfolio", resolved) })} />;
+  // Ses paneli kalır: bırakınca kesin metin ekranda görünür ve düzeltilebilir.
+  return (
+    <>
+      <VoiceDraft kind="portfolio" onResolved={(resolved) => setSpoken({ draft: portfolioDraftFromImport({ data: resolved }), person: voicePerson("portfolio", resolved) })} />
+      {spoken ? <PortfolioForm key={spoken.draft.title + spoken.draft.price + spoken.draft.neighborhoodId + JSON.stringify(spoken.person)} draft={spoken.draft} person={spoken.person} /> : null}
+    </>
+  );
 }
 
 function complianceForm(body: { stage: "activate"; items: Record<string, { value: string }> }, rules: readonly QuickRule[], files: Record<number, File | null>): FormData {
@@ -232,6 +241,8 @@ function PortfolioQuick() {
   const [files, setFiles] = useState<Record<number, File | null>>({});
   const [listingType, setListingType] = useState("");
   const [currency, setCurrency] = useState("");
+  const [missingRuleIds, setMissingRuleIds] = useState<number[]>([]);
+  const quickForm = useRef<HTMLFormElement>(null);
   const [createdId, setCreatedId] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -249,10 +260,14 @@ function PortfolioQuick() {
     if (!loaded || pending) {
       return;
     }
-    if (missingRequired(rules, values, fileFlags(), exempt).length > 0) {
-      notice(copy.missing);
+    const missingRules = missingRequired(rules, values, fileFlags(), exempt);
+    if (missingRules.length > 0) {
+      setMissingRuleIds(missingRules.map((rule) => rule.id));
+      notice(missingFieldsMessage(missingRules.map((rule) => rule.label), exempt ? "Eksik zorunlu evraklar" : "Eksik zorunlu alanlar"));
+      revealMissingFieldSoon(quickForm.current, '[data-rule="' + missingRules[0].id + '"]');
       return;
     }
+    setMissingRuleIds([]);
     notice(copy.confirmToast);
     setConfirmOpen(true);
   }
@@ -296,7 +311,7 @@ function PortfolioQuick() {
     <section className="glass-card" data-screen="portfolio-quick" data-exempt={exempt ? "true" : "false"}>
       <h2>{copy.title}</h2>
       <p className="glass-muted">{copy.lead}</p>
-      <form className="glass-form" aria-busy={!loaded || pending} onSubmit={onSubmit}>
+      <form ref={quickForm} className="glass-form" aria-busy={!loaded || pending} onSubmit={onSubmit}>
         <select value={listingType} aria-label={copy.type} onChange={(event) => setListingType(event.target.value)}>
           <option value="">{copy.typeEmpty}</option>
           <option value="sale">{manual.sale}</option>
@@ -309,16 +324,16 @@ function PortfolioQuick() {
         {rules.map((rule) => {
           if (rule.inputType === "file") {
             return (
-              <label key={rule.id}>
+              <label key={rule.id} data-rule={rule.id} data-missing={missingRuleIds.includes(rule.id) || undefined}>
                 {rule.label}
-                <input type="file" accept="image/*,application/pdf" onChange={(event) => setFiles((current) => ({ ...current, [rule.id]: event.target.files?.[0] ?? null }))} />
+                <input type="file" aria-invalid={missingRuleIds.includes(rule.id) || undefined} accept="image/*,application/pdf" onChange={(event) => setFiles((current) => ({ ...current, [rule.id]: event.target.files?.[0] ?? null }))} />
               </label>
             );
           }
           if (rule.inputType === "checkbox") {
             return (
-              <label key={rule.id}>
-                <input type="checkbox" checked={values[rule.id] === "1"} onChange={(event) => setValues((current) => ({ ...current, [rule.id]: event.target.checked ? "1" : "" }))} />
+              <label key={rule.id} data-rule={rule.id} data-missing={missingRuleIds.includes(rule.id) || undefined}>
+                <input type="checkbox" aria-invalid={missingRuleIds.includes(rule.id) || undefined} checked={values[rule.id] === "1"} onChange={(event) => setValues((current) => ({ ...current, [rule.id]: event.target.checked ? "1" : "" }))} />
                 {rule.label}
               </label>
             );
@@ -326,6 +341,8 @@ function PortfolioQuick() {
           return (
             <input
               key={rule.id}
+              data-rule={rule.id}
+              aria-invalid={missingRuleIds.includes(rule.id) || undefined}
               type={rule.inputType === "date" ? "date" : rule.inputType === "number" ? "number" : "text"}
               placeholder={rule.label}
               aria-label={rule.label}
@@ -355,10 +372,29 @@ const IMPORT_POLL_MS = 3_000;
 const IMPORT_WAIT_MS = 150_000;
 
 function SahibindenImport() {
-  const { officeId, notice } = useOffice();
   const [draft, setDraft] = useState<PortfolioImportDraft | null>(null);
+  if (draft) return <PortfolioForm draft={draft} />;
+  return (
+    <section className="glass-card" data-screen="sahibinden-import">
+      <h2>Sahibinden linkiyle</h2>
+      <SahibindenLinkForm onDraft={setDraft} />
+      <Link className="glass-link" href="/portal/office/portfolios/new">Seçenekler</Link>
+    </section>
+  );
+}
+
+function SahibindenLinkForm({ onDraft }: { onDraft: (draft: PortfolioImportDraft) => void }) {
+  const { officeId, notice } = useOffice();
+  const open = useRef(true);
   const [error, setError] = useState<SahibindenImportError | null>(null);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   async function readListing(raw: string) {
     const parsed = parseSahibindenListing(raw);
@@ -376,9 +412,12 @@ function SahibindenImport() {
       while (importStillRunning(payload)) {
         if (!token || Date.now() > deadline) throw new Error("");
         await new Promise((done) => window.setTimeout(done, IMPORT_POLL_MS));
+        // The window was closed while the listing was being read.
+        if (!open.current) return;
         payload = await officeCall(`portfolios/import/sahibinden/${token}`, officeId);
       }
-      setDraft(portfolioDraftFromImport(payload));
+      if (!open.current) return;
+      onDraft(portfolioDraftFromImport(payload));
       notice("İlan okundu. Alanları kontrol edip kaydedin.");
     } catch (caught) {
       const status = caught instanceof OfficeError ? caught.status : 0;
@@ -389,30 +428,22 @@ function SahibindenImport() {
     }
   }
 
-  if (draft) {
-    return <PortfolioForm draft={draft} />;
-  }
-
   return (
-    <section className="glass-card" data-screen="sahibinden-import" data-loading={pending ? "true" : "false"}>
-      <h2>Sahibinden linkiyle</h2>
-      <form className="glass-form" aria-busy={pending} onSubmit={(event) => {
-        event.preventDefault();
-        if (pending) return;
-        const form = new FormData(event.currentTarget);
-        readListing(String(form.get("url") ?? "")).catch(() => setError("upstream"));
-      }}>
-        <input name="url" placeholder="sahibinden.com ilan adresi veya ilan numarası" required aria-invalid={error ? true : undefined} disabled={pending} />
-        {error ? <p className="glass-notice" data-tone="error" role="alert" data-error={error}>{SAHIBINDEN_IMPORT_ERROR_TEXT[error]}</p> : null}
-        <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Okunuyor" : "Formu doldur"}</button>
-        {pending ? <p className="glass-muted" role="status">İlan sayfası okunuyor. Bu işlem bir iki dakika sürebilir.</p> : null}
-      </form>
-      <Link className="glass-link" href="/portal/office/portfolios/new">Seçenekler</Link>
-    </section>
+    <form className="glass-form" aria-busy={pending} data-loading={pending ? "true" : "false"} onSubmit={(event) => {
+      event.preventDefault();
+      if (pending) return;
+      const form = new FormData(event.currentTarget);
+      readListing(String(form.get("url") ?? "")).catch(() => setError("upstream"));
+    }}>
+      <input name="url" placeholder="sahibinden.com ilan adresi veya ilan numarası" aria-label="Sahibinden ilan adresi veya ilan numarası" style={{ gridColumn: "1 / -1" }} required aria-invalid={error ? true : undefined} disabled={pending} />
+      {error ? <p className="glass-notice" data-tone="error" role="alert" data-error={error}>{SAHIBINDEN_IMPORT_ERROR_TEXT[error]}</p> : null}
+      <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Okunuyor" : "Formu doldur"}</button>
+      {pending ? <p className="glass-muted" role="status">İlan sayfası okunuyor. Bu işlem bir iki dakika sürebilir.</p> : null}
+    </form>
   );
 }
 
-function PortfolioForm({ draft, person = seededPerson(draft?.owner ?? { firstName: "", lastName: "", phone: "" }) }: { draft?: PortfolioImportDraft | null; person?: VoicePerson }) {
+function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ?? { firstName: "", lastName: "", phone: "" }) }: { draft?: PortfolioImportDraft | null; onChoices?: () => void; person?: VoicePerson }) {
   const { officeId, locale, notice } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
   const manual = copy.manual;
@@ -425,7 +456,11 @@ function PortfolioForm({ draft, person = seededPerson(draft?.owner ?? { firstNam
   const [step, setStep] = useState<1 | 2>(1);
   const [portfolioId, setPortfolioId] = useState("");
   const [pending, setPending] = useState(false);
-  const [invalid, setInvalid] = useState<ManualField | null>(null);
+  const [invalidFields, setInvalidFields] = useState<ManualField[]>([]);
+  const [missingAttributeIds, setMissingAttributeIds] = useState<number[]>([]);
+  const manualForm = useRef<HTMLDivElement>(null);
+  const invalid = invalidFields[0] ?? null;
+  const setInvalid = (field: ManualField | null) => setInvalidFields(field ? [field] : []);
   const [title, setTitle] = useState(draft?.title ?? "");
   const [contactId, setContactId] = useState(draft?.contactId ?? "");
   const [picked, setPicked] = useState<ContactOption | null>(person.match);
@@ -460,23 +495,52 @@ function PortfolioForm({ draft, person = seededPerson(draft?.owner ?? { firstNam
   const categoryMissing = categoryReady && (categoryRows.length === 0 || (categoryQuery.trim() !== "" && shownCategories.length === 0));
   const draftInput = { contactId, categoryId, type, price, cityId: city, districtId: district, neighborhoodId: neighborhood, title };
 
+  const fieldLabels: Record<ManualField, string> = {
+    contact: manual.owner,
+    category: manual.category,
+    type: manual.sale + " / " + manual.rent,
+    price: manual.price,
+    city: manual.city,
+    district: manual.district,
+    neighborhood: manual.neighborhood,
+  };
+  const fieldSelectors: Record<ManualField, string> = {
+    contact: '[name="contact_query"]',
+    category: '[name="category_query"]',
+    type: '[name="type"]',
+    price: '[name="price"]',
+    city: '[name="city_id"]',
+    district: '[name="district_id"]',
+    neighborhood: '[name="neighborhood_id"]',
+  };
+
+  function markIssues(issues: ManualField[]) {
+    setInvalidFields(issues);
+    setMissingAttributeIds([]);
+    if (issues.length === 0) return;
+    const onlyPrice = issues.length === 1 && issues[0] === "price" && price.trim() !== "";
+    notice(onlyPrice ? manual.priceInvalid : missingFieldsMessage(issues.map((field) => fieldLabels[field])));
+    revealMissingFieldSoon(manualForm.current, fieldSelectors[issues[0]]);
+  }
+
   function mark(field: ManualField | null) {
-    setInvalid(field);
-    if (field === "price") notice(manual.priceInvalid);
-    else if (field) notice(manual.missing);
+    markIssues(field ? [field] : []);
   }
 
   async function createDraft(): Promise<string> {
     const body = manualDraftBody(draftInput);
     if (!body) {
-      mark(manualDraftIssues(draftInput)[0] ?? "contact");
+      markIssues(manualDraftIssues(draftInput));
       return "";
     }
     const missingAttributes = missingDraftAttributes(draftAttributes, attributeValues);
     if (missingAttributes.length > 0) {
-      notice(missingDraftMessage(missingAttributes));
+      setMissingAttributeIds(missingAttributes.map((definition) => Number(definition.id)));
+      notice(missingFieldsMessage(missingAttributes.map((definition) => String(definition.label ?? definition.name ?? "Alan")), "Eksik zorunlu özellikler"));
+      revealMissingFieldSoon(manualForm.current, '[name="attributes[' + Number(missingAttributes[0].id) + ']"]');
       return "";
     }
+    setMissingAttributeIds([]);
     const attributes = { ...imported, ...draftAttributeBody(draftAttributes, attributeValues) };
     const payload = await officeCall("portfolios/quick", officeId, {
       method: "POST",
@@ -499,7 +563,7 @@ function PortfolioForm({ draft, person = seededPerson(draft?.owner ?? { firstNam
   async function saveDraft() {
     if (pending) return;
     if (manualDraftIssues(draftInput).length > 0) {
-      mark(manualDraftIssues(draftInput)[0] ?? "contact");
+      markIssues(manualDraftIssues(draftInput));
       return;
     }
     setPending(true);
@@ -518,7 +582,7 @@ function PortfolioForm({ draft, person = seededPerson(draft?.owner ?? { firstNam
   async function nextStep() {
     if (pending) return;
     if (manualDraftIssues(draftInput).length > 0) {
-      mark(manualDraftIssues(draftInput)[0] ?? "contact");
+      markIssues(manualDraftIssues(draftInput));
       return;
     }
     setPending(true);
@@ -538,7 +602,7 @@ function PortfolioForm({ draft, person = seededPerson(draft?.owner ?? { firstNam
     setPicked(row);
     setContactId(row.id);
     setContactQuery(contactName(row));
-    if (invalid === "contact") setInvalid(null);
+    if (invalidFields.includes("contact")) setInvalid(null);
     contacts.reload();
   }
 
@@ -567,22 +631,22 @@ function PortfolioForm({ draft, person = seededPerson(draft?.owner ?? { firstNam
         <li data-step="2" aria-current={step === 2 ? "step" : undefined}>{manual.step2}</li>
       </ol>
       {step === 1 ? (
-        <div data-screen="portfolio-manual-step-1">
+        <div ref={manualForm} data-screen="portfolio-manual-step-1">
           <label className="manual-pick">
             {manual.owner}
             <input
               name="contact_query"
               placeholder={manual.ownerSearch}
               value={contactQuery}
-              aria-invalid={invalid === "contact" || undefined}
-              onChange={(event) => { setContactQuery(event.target.value); if (invalid === "contact") setInvalid(null); }}
+              aria-invalid={invalidFields.includes("contact") || undefined}
+              onChange={(event) => { setContactQuery(event.target.value); if (invalidFields.includes("contact")) setInvalid(null); }}
             />
           </label>
           {person.match && contactId === person.match.id ? <p className="glass-muted" role="status" data-voice-contact="matched">{pickedText(person.match)}</p> : null}
           <ul className="manual-results" data-list="contacts">
             {shownPeople.map((row) => (
               <li key={row.id}>
-                <button type="button" aria-selected={contactId === row.id} onClick={() => { setContactId(row.id); setContactQuery(row.label); setInvalid(invalid === "contact" ? null : invalid); notice(manual.owner); }}>
+                <button type="button" aria-selected={contactId === row.id} onClick={() => { setContactId(row.id); setContactQuery(row.label); setInvalidFields((current) => current.filter((field) => field !== "contact")); notice(manual.owner); }}>
                   {row.label}
                 </button>
               </li>
@@ -596,34 +660,34 @@ function PortfolioForm({ draft, person = seededPerson(draft?.owner ?? { firstNam
               name="category_query"
               placeholder={manual.categorySearch}
               value={categoryQuery}
-              aria-invalid={invalid === "category" || undefined}
-              onChange={(event) => { setCategoryQuery(event.target.value); if (invalid === "category") setInvalid(null); }}
+              aria-invalid={invalidFields.includes("category") || undefined}
+              onChange={(event) => { setCategoryQuery(event.target.value); setInvalidFields((current) => current.filter((field) => field !== "category")); }}
             />
           </label>
           {categoryMissing ? <p className="glass-notice" data-tone="error" role="status">{manual.categoryEmpty}</p> : null}
           <ul className="manual-results" data-list="categories">
             {shownCategories.map((row) => (
               <li key={row.id}>
-                <button type="button" aria-selected={categoryId === row.id} style={{ paddingLeft: 12 + row.depth * 12 }} onClick={() => { setCategoryId(row.id); setCategoryQuery(row.label); setInvalid(invalid === "category" ? null : invalid); notice(manual.category); }}>
+                <button type="button" aria-selected={categoryId === row.id} style={{ paddingLeft: 12 + row.depth * 12 }} onClick={() => { setCategoryId(row.id); setCategoryQuery(row.label); setInvalidFields((current) => current.filter((field) => field !== "category")); notice(manual.category); }}>
                   {row.label}
                 </button>
               </li>
             ))}
           </ul>
-          <select name="type" required value={type} aria-invalid={invalid === "type" || undefined} onChange={(event) => setType(event.target.value === "rent" ? "rent" : "sale")}>
+          <select name="type" required value={type} aria-invalid={invalidFields.includes("type") || undefined} onChange={(event) => setType(event.target.value === "rent" ? "rent" : "sale")}>
             <option value="sale">{manual.sale}</option>
             <option value="rent">{manual.rent}</option>
           </select>
-          <input name="price" inputMode="decimal" placeholder={manual.price} required value={price} aria-invalid={invalid === "price" || undefined} onChange={(event) => { setPrice(event.target.value); if (invalid === "price") setInvalid(null); }} />
-          <select name="city_id" required value={city} aria-invalid={invalid === "city" || undefined} onChange={(event) => { setCity(event.target.value); setDistrict(""); setNeighborhood(""); if (invalid === "city") setInvalid(null); }}>
+          <input name="price" inputMode="decimal" placeholder={manual.price} required value={price} aria-invalid={invalidFields.includes("price") || undefined} onChange={(event) => { setPrice(event.target.value); setInvalidFields((current) => current.filter((field) => field !== "price")); }} />
+          <select name="city_id" required value={city} aria-invalid={invalidFields.includes("city") || undefined} onChange={(event) => { setCity(event.target.value); setDistrict(""); setNeighborhood(""); setInvalidFields((current) => current.filter((field) => field !== "city")); }}>
             <option value="">{manual.city}</option>
             {rows(cities.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
           </select>
-          <select name="district_id" required value={district} aria-invalid={invalid === "district" || undefined} onChange={(event) => { setDistrict(event.target.value); setNeighborhood(""); if (invalid === "district") setInvalid(null); }}>
+          <select name="district_id" required value={district} aria-invalid={invalidFields.includes("district") || undefined} onChange={(event) => { setDistrict(event.target.value); setNeighborhood(""); setInvalidFields((current) => current.filter((field) => field !== "district")); }}>
             <option value="">{manual.district}</option>
             {rows(districts.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
           </select>
-          <select name="neighborhood_id" required value={neighborhood} aria-invalid={invalid === "neighborhood" || undefined} onChange={(event) => { setNeighborhood(event.target.value); if (invalid === "neighborhood") setInvalid(null); }}>
+          <select name="neighborhood_id" required value={neighborhood} aria-invalid={invalidFields.includes("neighborhood") || undefined} onChange={(event) => { setNeighborhood(event.target.value); setInvalidFields((current) => current.filter((field) => field !== "neighborhood")); }}>
             <option value="">{manual.neighborhood}</option>
             {rows(neighborhoods.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
           </select>
@@ -635,7 +699,8 @@ function PortfolioForm({ draft, person = seededPerson(draft?.owner ?? { firstNam
                   key={Number(definition.id)}
                   definition={definition}
                   value={attributeValues[Number(definition.id)] ?? ""}
-                  onChange={(id, value) => setAttributeValues((current) => ({ ...current, [id]: value }))}
+                  missing={missingAttributeIds.includes(Number(definition.id))}
+                  onChange={(id, value) => { setAttributeValues((current) => ({ ...current, [id]: value })); setMissingAttributeIds((current) => current.filter((item) => item !== id)); }}
                 />
               ))}
             </fieldset>
@@ -656,7 +721,7 @@ function PortfolioForm({ draft, person = seededPerson(draft?.owner ?? { firstNam
           </div>
         </div>
       )}
-      <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)}>{manual.choices}</Link>
+      <Link className="glass-link" href={withLang("/portal/office/portfolios/new", locale)} onClick={onChoices}>{manual.choices}</Link>
     </section>
   );
 }
@@ -686,7 +751,7 @@ function ImportedDetails({ draft, rows: details }: { draft: PortfolioImportDraft
   );
 }
 
-function DraftAttributeField({ definition, value, onChange }: { definition: DraftDefinition; value: string; onChange: (id: number, value: string) => void }) {
+function DraftAttributeField({ definition, value, onChange, missing = false }: { definition: DraftDefinition; value: string; onChange: (id: number, value: string) => void; missing?: boolean }) {
   const id = Number(definition.id);
   const label = `${String(definition.label ?? definition.name ?? "Alan")} *`;
   const kind = draftInputKind(definition);
@@ -695,7 +760,7 @@ function DraftAttributeField({ definition, value, onChange }: { definition: Draf
     return (
       <label className="manual-pick">
         {label}
-        <select name={`attributes[${id}]`} value={value} onChange={(event) => onChange(id, event.target.value)}>
+        <select name={`attributes[${id}]`} aria-invalid={missing || undefined} value={value} onChange={(event) => onChange(id, event.target.value)}>
           <option value="">{String(definition.label ?? definition.name ?? "Seçin")}</option>
           {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
         </select>
@@ -707,6 +772,7 @@ function DraftAttributeField({ definition, value, onChange }: { definition: Draf
       {label}
       <input
         name={`attributes[${id}]`}
+        aria-invalid={missing || undefined}
         type={kind === "number" ? "number" : kind === "date" ? "date" : "text"}
         inputMode={kind === "number" ? "decimal" : undefined}
         value={value}
