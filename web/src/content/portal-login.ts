@@ -20,6 +20,10 @@ export type PortalLoginCopy = {
   passwordRequired: string;
   rememberMe: string;
   forgotPassword: string;
+  passwordConfirmPlaceholder: string;
+  resetTitle: string;
+  resetSubmit: string;
+  inviteTitle: string;
   submitLabel: string;
   submitProgress: string;
   or: string;
@@ -50,6 +54,10 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
     passwordRequired: "Lütfen şifrenizi giriniz",
     rememberMe: "Beni Hatırla",
     forgotPassword: "Şifremi Unuttum",
+    passwordConfirmPlaceholder: "Şifrenizi tekrar giriniz.",
+    resetTitle: "Yeni Şifre Belirle",
+    resetSubmit: "Şifremi Kaydet",
+    inviteTitle: "Şifreni Oluştur",
     submitLabel: "Giriş",
     submitProgress: "Lütfen bekleyiniz",
     or: "VEYA",
@@ -67,6 +75,10 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
     passwordRequired: "Please enter your password.",
     rememberMe: "Remember Me.",
     forgotPassword: "I forgot my password.",
+    passwordConfirmPlaceholder: "Please enter your password again.",
+    resetTitle: "Set New Password",
+    resetSubmit: "Save My Password",
+    inviteTitle: "Create Your Password",
     submitLabel: "Sign In",
     submitProgress: "Please Wait",
     or: "OR",
@@ -84,6 +96,10 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
     passwordRequired: "Xahiş edirik şifrənizi daxil edin",
     rememberMe: "Məni Xatırla",
     forgotPassword: "Şifrəmi Unutdum",
+    passwordConfirmPlaceholder: "Şifrənizi təkrar daxil edin.",
+    resetTitle: "Yeni Şifrə Təyin Et",
+    resetSubmit: "Şifrəmi Yadda Saxla",
+    inviteTitle: "Şifrəni Yarat",
     submitLabel: "Daxil Ol",
     submitProgress: "Xahiş edirik gözləyin",
     or: "Və ya",
@@ -101,6 +117,10 @@ export const PORTAL_LOGIN_COPY: Record<PortalLoginLang, PortalLoginCopy> = {
     passwordRequired: "Пожалуйста, введите ваш пароль",
     rememberMe: "Запомнить меня",
     forgotPassword: "Забыли пароль",
+    passwordConfirmPlaceholder: "Введите пароль ещё раз.",
+    resetTitle: "Задать новый пароль",
+    resetSubmit: "Сохранить пароль",
+    inviteTitle: "Создайте пароль",
     submitLabel: "Вход",
     submitProgress: "Пожалуйста ждите",
     or: "ИЛИ ЖЕ",

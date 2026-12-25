@@ -81,3 +81,10 @@
 .sk-report-table {
   overflow-wrap: anywhere;
 }
+
+.sk-filter-title.sk-filter-sub {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--label-2, #6e6e73);
+}

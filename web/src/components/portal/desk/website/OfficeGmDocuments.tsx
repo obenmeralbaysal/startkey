@@ -71,7 +71,7 @@ export function OfficeGmDocuments() {
     <section className="glass-card web-screen">
       <h2>Keybox</h2>
       <section className="sk-filter" aria-label="Filtrele">
-        <h2 className="sk-filter-title">Filtrele</h2>
+        <p className="sk-filter-title sk-filter-sub">Filtrele</p>
         <div className="sk-filter-fields">
           <label>
             Kategori
