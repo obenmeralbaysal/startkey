@@ -16,6 +16,7 @@ import {
 import { EmptyState, OfficeProvider } from "@/components/portal/office/ui";
 import { OfficeWork } from "@/components/portal/office/work";
 import { AppShell, Icon, initials, ToastProvider, useToast, isValidationNotice, type IconName, type ShellLink } from "@/components/portal/shell";
+import { UiLocaleProvider } from "@/components/portal/ui";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import type { Locale } from "@/lib/locales";
 import {
@@ -210,7 +211,7 @@ function OfficeScreen({ parts, lang, tab }: { parts: string[]; lang: Locale; tab
   const badge = officeRoleBadge(role, lang);
 
   return (
-    <OfficeProvider value={{ officeId, office, isAdmin, isSuperAdmin, firstName: userName.first, jobTitle: userName.title, locale: lang, userId, notice, reload: () => undefined }}>
+    <OfficeProvider value={{ officeId, office, isAdmin, isSuperAdmin, firstName: userName.first, jobTitle: userName.title, locale: lang, userId, notice, reload: () => undefined }}>      <UiLocaleProvider value={lang}>
       <AppShell
         variant="ux"
         links={shellLinks}
@@ -265,6 +266,7 @@ function OfficeScreen({ parts, lang, tab }: { parts: string[]; lang: Locale; tab
           <OfficeWork key={officeId} parts={section} tab={tab} />
         </div>
       </AppShell>
+      </UiLocaleProvider>
     </OfficeProvider>
   );
 }

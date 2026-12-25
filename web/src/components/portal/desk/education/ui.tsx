@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { ConfirmDialog } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
+import { Pagination } from "@/components/portal/ui";
 
 import styles from "./education.module.css";
 
@@ -32,11 +33,7 @@ export function Pager({ page, total, perPage, onPage }: { page: number; total: n
   const pages = Math.max(1, Math.ceil(total / Math.max(perPage, 1)));
   if (total <= perPage) return null;
   return (
-    <div className={styles.actions}>
-      <button className="glass-btn-lite" type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>Önceki</button>
-      <span className="glass-muted">{page} / {pages}</span>
-      <button className="glass-btn-lite" type="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sonraki</button>
-    </div>
+    <Pagination className={styles.actions} page={page} pages={pages} onPage={onPage} />
   );
 }
 

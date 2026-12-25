@@ -11,6 +11,7 @@ import { ShareRecordView } from "@/lib/share-record";
 import { recordViewEntries } from "@/components/portal/office/record-view-keys";
 import { hasWatermarkedMedia, WatermarkBadge } from "@/components/portal/office/watermark";
 import { Icon, Sheet } from "@/components/portal/shell";
+import { Button } from "@/components/portal/ui";
 
 export type OfficeState = {
   officeId: number;
@@ -262,8 +263,8 @@ export function ConfirmDialog({
       {message ? <p>{message}</p> : null}
       {children}
       <div className="glass-actions">
-        <button className="glass-btn-lite" type="button" onClick={onCancel}>{cancelLabel}</button>
-        <button className="glass-btn-danger" type="button" onClick={onConfirm}>{confirmLabel}</button>
+        <Button variant="secondary" onClick={onCancel}>{cancelLabel}</Button>
+        <Button variant="danger" onClick={onConfirm}>{confirmLabel}</Button>
       </div>
     </Sheet>
   );
@@ -279,8 +280,8 @@ export function ConfirmButton({ label, message, onConfirm }: { label: string; me
         <h2>Emin misiniz?</h2>
         <p>{message}</p>
         <div className="glass-actions">
-          <button className="glass-btn-lite" type="button" onClick={() => setOpen(false)}>Vazgeç</button>
-          <button className="glass-btn-danger" type="button" onClick={() => { setOpen(false); onConfirm(); }}>{label}</button>
+          <Button variant="secondary" onClick={() => setOpen(false)}>Vazgeç</Button>
+          <Button variant="danger" onClick={() => { setOpen(false); onConfirm(); }}>{label}</Button>
         </div>
       </Sheet>
     </>

@@ -9,6 +9,7 @@ import { ALL_CITIES_LABEL, REPORT_DEFS, type ReportFilterDef, type ReportSlug } 
 import { formatColumn, totalsLabel } from "@/components/portal/desk/reports/format";
 import type { OfficeOption } from "@/components/portal/desk/reports/DeskReports";
 import { EmptyState, Skeleton } from "@/components/portal/office/ui";
+import { Pagination } from "@/components/portal/ui";
 import { clampPage, cleanReportFilters, defaultFilters, readReport, reportErrorMessage, reportQuery, type ReportCity, type ReportTable } from "@/lib/desk-reports";
 
 const PAGE_SIZE = "50";
@@ -130,17 +131,7 @@ export function ReportView({ slug, offices, cities }: { slug: ReportSlug; office
         </div>
       ) : null}
       {table && hasRows ? (
-        <nav className="ux-inline" aria-label="Sayfalar">
-          <button className="glass-btn-lite" type="button" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>
-            Önceki
-          </button>
-          <span>
-            {page} / {last} sayfa
-          </span>
-          <button className="glass-btn-lite" type="button" disabled={page >= last} onClick={() => setPage((current) => current + 1)}>
-            Sonraki
-          </button>
-        </nav>
+        <Pagination className="ux-inline" page={page} pages={last} summary={`${page} / ${last} sayfa`} onPage={setPage} />
       ) : null}
     </div>
   );

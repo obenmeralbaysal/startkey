@@ -8,6 +8,7 @@ import { officeCall, rows, text } from "@/components/portal/office/api";
 import { ConfirmDialog, PageFrame, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 import { Icon } from "@/components/portal/shell";
+import { Pagination } from "@/components/portal/ui";
 import {
   DRY_RUN_NOTICE,
   INTEGRATION_EXPORT_REPORT,
@@ -145,11 +146,7 @@ export function IntegrationMatrix({ audience, canWrite }: { audience: Integratio
         </div>
       ) : null}
       {matrix && matrix.totalPages > 1 ? (
-        <nav className="p8-pager" aria-label="Sayfalar">
-          <button className="glass-btn-lite" type="button" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Önceki</button>
-          <span>{page} / {matrix.totalPages}</span>
-          <button className="glass-btn-lite" type="button" disabled={page >= matrix.totalPages} onClick={() => setPage((value) => value + 1)}>Sonraki</button>
-        </nav>
+        <Pagination className="p8-pager" page={page} pages={matrix.totalPages} onPage={setPage} />
       ) : null}
     </PageFrame>
   );

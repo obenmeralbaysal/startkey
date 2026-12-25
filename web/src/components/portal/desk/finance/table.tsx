@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { pageMeta } from "@/lib/finance";
+import { Pagination } from "@/components/portal/ui";
 
 export function FinanceTable({
   columns,
@@ -51,10 +52,6 @@ export function Pager({
   if (!meta || meta.total <= meta.perPage) return null;
   const pages = Math.max(1, Math.ceil(meta.total / meta.perPage));
   return (
-    <div className="sk-finance-pager">
-      <button className="glass-btn-lite" type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>Önceki</button>
-      <span>{page} / {pages}</span>
-      <button className="glass-btn-lite" type="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>Sonraki</button>
-    </div>
+    <Pagination className="sk-finance-pager" page={page} pages={pages} onPage={onPage} />
   );
 }

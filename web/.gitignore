@@ -12,6 +12,11 @@
 
 # testing
 /coverage
+/visual/.results/
+/visual/.report/
+# Onaylı görüntüler yalnız macOS'ta üretilir
+/visual/snapshots/linux/
+/visual/snapshots/win32/
 
 # next.js
 /.next/

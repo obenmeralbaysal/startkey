@@ -83,8 +83,8 @@
   min-width: 0;
 }
 
-.p8-field input,
-.p8-field select {
+.p8-field input:where(:not([data-ui])),
+.p8-field select:where(:not([data-ui])) {
   width: 100%;
   max-width: 100%;
   min-height: var(--tap);

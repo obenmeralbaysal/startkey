@@ -34,3 +34,25 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Portal ortak bileşenleri
+
+Portal ekranlarında yeni düğme, alan, tablo, pencere vb. için `@/components/portal/ui` kullanılır. Renk, köşe ve gölge değerleri yalnız `src/styles/startkey-tokens.css` dosyasındadır; metinleri üç dilde `src/components/portal/ui/copy.ts` içindedir. Kırmızı ana işlem, lacivert başlık ve ikinci renktir.
+
+Örnek sayfa: `UI_GALLERY=1 npm run dev` ile `/portal/ui-gallery` (`?lang=en`, `?lang=de`). Bu ayar verilmeyen sunucuda sayfa 404 döner.
+
+## Görüntü testi
+
+Kritik portal ekranlarını ve ortak bileşenleri 1280 ve 390 genişlikte onaylı görüntülerle karşılaştırır. Tüm API yanıtları `visual/mock.ts` içindeki uydurma veridir; gerçek sunucuya istek gitmez.
+
+```bash
+npm ci
+npx playwright install chromium   # ilk kurulumda bir kez
+npm run test:visual               # derler, sunucuyu açar, karşılaştırır
+npm run test:visual:update        # görünüm bilerek değiştiyse onaylı görüntüleri yeniler
+npx playwright show-report visual/.report
+```
+
+- Onaylı görüntüler `visual/snapshots/<sistem>/<genişlik>/` altındadır. Yazı tipleri sisteme göre değiştiği için depoda yalnız macOS (`darwin`) görüntüleri tutulur; yenilemeyi Mac mini'de yapın.
+- Yenilenen her görüntüyü PR'da önce/sonra olarak gözden geçirin. Beklenmeyen fark varsa görüntüyü yenilemeyin, kodu düzeltin.
+- Port doluysa `VISUAL_PORT=3300` verin.
