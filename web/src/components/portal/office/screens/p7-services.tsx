@@ -38,7 +38,7 @@ export function AdditionalServicesScreen() {
   useEffect(() => { setPage(1); }, [signature]);
   const list = useOfficeList(servicesPath(filters.values, page));
   const types = useOfficeList("portfolio-extras/additional-services/types");
-  const portfolios = useOfficeList("portfolios?per_page=100");
+  const portfolios = useOfficeList("portfolios?limit=100");
   const contacts = useOfficeList("contacts?per_page=100");
   const team = useOfficeList("team");
   const rows = readServices(list.data);

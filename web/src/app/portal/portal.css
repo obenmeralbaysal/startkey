@@ -4328,7 +4328,7 @@ button.portfolio-choice {
 .ux-port-head,
 .ux-port-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(100px, 0.6fr) minmax(120px, 0.7fr) auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(96px, 0.5fr) minmax(110px, 0.7fr) minmax(0, 1.5fr);
   gap: 12px;
   align-items: center;
 }
@@ -4420,7 +4420,7 @@ button.portfolio-choice {
 
 .ux-port-status {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   justify-content: flex-end;
@@ -4471,8 +4471,18 @@ button.portfolio-choice {
   margin-top: 10px;
 }
 
+.ux-port-head > :last-child {
+  text-align: right;
+}
+
+/* The clone hint is the button's tooltip here; as text it pushed the listing title out of the row. */
+.ux-port-list .ux-port-status small {
+  display: none;
+}
+
 .ux-port-pager {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   justify-content: flex-end;
@@ -4527,6 +4537,11 @@ button.portfolio-choice {
       "main price"
       "status status";
     align-items: start;
+  }
+
+  .ux-port-pager > [aria-live] {
+    flex: 1 0 100%;
+    text-align: right;
   }
 
   .ux-port-main { grid-area: main; }

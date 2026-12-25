@@ -37,7 +37,7 @@ export function PresentationsScreen() {
   const [busy, setBusy] = useState("");
   const [show, setShow] = useState<{ slides: TvSlide[]; intervalSeconds: number } | null>(null);
   const seeAll = canSeeAllPortfolios(roleOf(office), office);
-  const list = useOfficeList(`${portfolioListPath(seeAll ? "all" : "mine", page)}&per_page=50`);
+  const list = useOfficeList(`${portfolioListPath(seeAll ? "all" : "mine", page)}&limit=50`);
   const rows = presentationVisible(readShowcaseRows(list.data), filters.values.q);
   const meta = readPortfolioPager(list.data, page);
 

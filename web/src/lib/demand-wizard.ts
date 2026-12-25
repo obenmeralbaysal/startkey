@@ -53,6 +53,11 @@ export function categoryTree(payload: unknown, prefix = ""): CategoryNode[] {
   });
 }
 
+/** Every level in tree order, for filters where a parent also covers the levels below it. */
+export function flatCategories(tree: readonly CategoryNode[]): { id: string; path: string }[] {
+  return tree.flatMap((node) => [{ id: String(node.id), path: node.path }, ...flatCategories(node.children)]);
+}
+
 export function findCategory(tree: readonly CategoryNode[], id: number): CategoryNode | null {
   for (const node of tree) {
     const found = node.id === id ? node : findCategory(node.children, id);

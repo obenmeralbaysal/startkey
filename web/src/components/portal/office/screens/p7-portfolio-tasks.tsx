@@ -53,7 +53,7 @@ export function PortfolioTasksScreen() {
   const [result, setResult] = useState("");
   const [created, setCreated] = useState<string[]>([]);
   const seeAll = canSeeAllPortfolios(roleOf(office), office);
-  const portfolios = useOfficeList(`${portfolioListPath(seeAll ? "all" : "mine", 1)}&per_page=100`);
+  const portfolios = useOfficeList(`${portfolioListPath(seeAll ? "all" : "mine", 1)}&limit=100`);
   const ready = /^\d+$/.test(portfolioId);
   const templateTasks = useOfficeList(ready ? `portfolio-extras/portfolios/${portfolioId}/template-tasks` : "");
   const plan = useOfficeList(ready ? `portfolio-extras/portfolios/${portfolioId}/marketing-plan` : "");

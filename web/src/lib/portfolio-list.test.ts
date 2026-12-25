@@ -2,16 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  MISSING_PORTFOLIO_ENDPOINTS,
   approvePortfolioPath,
   canApprovePortfolios,
   canSeeAllPortfolios,
   countsFromStatusMeta,
-  filterPortfolios,
-  keepOwnPortfolios,
+  listRange,
+  portfolioConsultant,
+  portfolioCountPaths,
+  portfolioCounts,
   portfolioListPath,
+  portfolioPagePath,
+  portfolioPrimaryKind,
   portfolioPageLabel,
   portfolioTab,
+  awaitsRenewalApproval,
+  readListState,
   readPortfolioPager,
   revisionNoteMissing,
   revisionPortfolioBody,
@@ -19,30 +24,29 @@ import {
   rowTab,
   showApprovalActions,
   tabCountLabel,
-  tabCounts,
   waitingBadge,
   figuresWithListCounts,
   portfolioMediaMissing,
-  withPortfolioStatus,
+  writeListState,
+  type PortfolioListState,
 } from "./portfolio-list.ts";
 
-const rows = [
-  { id: 1, title: "Bornova 2+1 kiralık", status: "Onay bekliyor", price: 22000, type: "Kiralık", user_id: 4, agent_name: "Mehmet K.", category_name: "Konut", neighborhood_name: "Bornova", listing_no: "3380" },
-  { id: 2, title: "Karşıyaka dükkan", status: "pending_approval", price: 6400000, type: "Satılık", user_id: 9, agent_name: "Elif Ş.", category_name: "İşyeri", neighborhood: "Karşıyaka" },
-  { id: 3, title: "Mithatpaşa 3+1", status: "active", price: 14750000, user_id: 4, agent_name: "Ayşe Y.", category_name: "Konut", district_name: "Konak" },
-  { id: 4, title: "Urla arsa hissesi", status: "Düzeltme istendi", price: 3200000, user_id: 4, agent_name: "Zeynep T." },
-  { id: 5, title: "Alsancak dükkan", status: "Kapatıldı", price: 95000, type: "Kiralık", user_id: 9, agent_name: "Can Ö.", neighborhood_name: "Konak" },
-];
+const base: PortfolioListState = { tab: "all", scope: "all", q: "", category: "", consultant: "", sort: "", page: 1 };
 
-test("approval actions are limited to owner, manager, and office manager on the pending tab", () => {
+function queryOf(path: string): Record<string, string> {
+  return Object.fromEntries(new URLSearchParams(path.split("?")[1]));
+}
+
+test("approval actions are limited to approver roles and to listings that wait for the publish approval", () => {
   for (const role of ["owner", "manager", "office_manager"]) {
     assert.equal(canApprovePortfolios(role), true);
-    assert.equal(showApprovalActions(role, "pending"), true);
-    assert.equal(showApprovalActions(role, "active"), false);
+    assert.equal(showApprovalActions(role, { status: "pending_activation_approval" }), true);
+    assert.equal(showApprovalActions(role, { status: "pending_closing_approval" }), false);
+    assert.equal(showApprovalActions(role, { status: "active", awaiting_activation_approval: true }), false);
     assert.equal(canSeeAllPortfolios(role, undefined), true);
   }
   assert.equal(canApprovePortfolios("agent"), false);
-  assert.equal(showApprovalActions("agent", "pending"), false);
+  assert.equal(showApprovalActions("agent", { status: "pending_activation_approval" }), false);
   assert.equal(canSeeAllPortfolios("agent", undefined), false);
   assert.equal(canSeeAllPortfolios("agent", { can_view_all_portfolios: false }), false);
   assert.equal(canSeeAllPortfolios("agent", { can_view_all_portfolios: true }), true);
@@ -60,57 +64,101 @@ test("status labels map onto the list tabs", () => {
   assert.equal(portfolioTab("incomplete_data"), "waiting");
   assert.equal(portfolioTab("awaiting_sahibinden"), "waiting");
   assert.equal(portfolioTab("potential"), null);
-  assert.deepEqual(tabCounts(rows), { all: 5, active: 1, pending: 2, waiting: 0, draft: 0, revision: 1, closed: 1 });
+  assert.equal(portfolioTab("pending_activation_approval"), "pending");
+  assert.equal(portfolioTab("pending_closing_approval"), "pending");
+  assert.equal(portfolioTab("revisions_requested"), "revision");
 });
 
-test("a consultant keeps only owned rows when the office withholds Tümü", () => {
-  const own = keepOwnPortfolios(rows, 4, true).map((row) => row.id);
-  assert.deepEqual(own, [1, 3, 4]);
-  assert.equal(keepOwnPortfolios(rows, 4, false).length, 5);
-  assert.equal(keepOwnPortfolios([{ id: 8, title: "Adsız", status: "active" }], 4, true).length, 1);
-  assert.equal(keepOwnPortfolios(rows, null, true).length, 5);
+test("tab, search, filters, sorting, and page all go to the server", () => {
+  assert.deepEqual(queryOf(portfolioPagePath(base, 4)), { scope: "all", page: "1", limit: "20" });
+  assert.deepEqual(queryOf(portfolioPagePath({ ...base, tab: "pending", q: " bornova ", category: "12", consultant: "9", sort: "price_desc", page: 3 }, 4)), {
+    scope: "all",
+    created_by: "9",
+    search: "bornova",
+    category_id: "12",
+    status: "pending_activation_approval,pending_closing_approval",
+    sort_by: "price",
+    sort_dir: "desc",
+    page: "3",
+    limit: "20",
+  });
+  assert.equal(queryOf(portfolioPagePath({ ...base, sort: "price_asc" }, 4)).sort_dir, "asc");
+  const mine = queryOf(portfolioPagePath({ ...base, scope: "mine", consultant: "9" }, 4));
+  assert.equal(mine.created_by, "4");
+  assert.equal(queryOf(portfolioPagePath({ ...base, category: "Konut", consultant: "x" }, 4)).category_id, undefined);
 });
 
-test("filters, price sort, and approval move the row onto Aktif", () => {
-  const pending = filterPortfolios(rows, { tab: "pending", q: "bornova", category: "Konut", consultant: "Mehmet K.", sort: "price_asc" });
-  assert.deepEqual(pending.map((row) => row.id), [1]);
-  const priced = filterPortfolios(rows, { tab: "pending", q: "", category: "", consultant: "", sort: "price_desc" });
-  assert.deepEqual(priced.map((row) => row.id), [2, 1]);
-  const approved = withPortfolioStatus(rows, "1", "active");
-  assert.equal(portfolioTab(approved[0]?.status), "active");
-  assert.equal(filterPortfolios(approved, { tab: "pending", q: "", category: "", consultant: "", sort: "" }).some((row) => row.id === 1), false);
-  assert.equal(filterPortfolios([], { tab: "closed", q: "", category: "", consultant: "", sort: "" }).length, 0);
+test("tab counts use the same filters as the list and the same statuses", () => {
+  const filters = { scope: "mine" as const, q: "urla", category: "12", consultant: "" };
+  const paths = portfolioCountPaths(filters, 4);
+  assert.deepEqual(paths.map((item) => item.tab), ["active", "pending", "waiting", "draft", "revision"]);
+  for (const item of paths) {
+    const count = queryOf(item.path);
+    const list = queryOf(portfolioPagePath({ ...base, ...filters, tab: item.tab }, 4));
+    assert.equal(count.limit, "1");
+    for (const key of ["status", "search", "category_id", "created_by", "scope"]) assert.equal(count[key], list[key], key);
+  }
 });
 
-test("a revision note is required and the missing contracts stay listed", () => {
+test("tab badges join the one-row totals with the closed and overall counts", () => {
+  const answer = (total: number) => ({ data: [], pagination: { current_page: 1, per_page: 1, total_items: total, total_pages: total }, meta: { status_counts: { prospect: 7, active: 30, closed: 5 } } });
+  const counts = portfolioCounts([
+    { tab: "active", payload: answer(28) },
+    { tab: "pending", payload: answer(3) },
+    { tab: "draft", payload: answer(4) },
+  ]);
+  assert.deepEqual(counts, { all: 42, closed: 5, active: 28, pending: 3, draft: 4 });
+  assert.equal(tabCountLabel(counts.waiting), "…");
+  assert.deepEqual(portfolioCounts([]), {});
+});
+
+test("the pager reads the pagination block the office API sends", () => {
+  const pager = readPortfolioPager({ data: [], pagination: { current_page: 2, per_page: 20, total_items: 53, total_pages: 3 }, meta: { status_counts: { active: 53 } } }, 2);
+  assert.deepEqual([pager.page, pager.lastPage, pager.total, pager.prev, pager.next], [2, 3, 53, 1, 3]);
+  assert.deepEqual(listRange(pager, 20), { from: 21, to: 40, total: 53 });
+  assert.deepEqual(listRange({ ...pager, page: 3 }, 20), { from: 41, to: 53, total: 53 });
+  assert.equal(listRange({ ...pager, total: 0 }, 20), null);
+  const beyond = readPortfolioPager({ data: [], pagination: { current_page: 9, total_items: 53, total_pages: 3 } }, 9);
+  assert.equal(beyond.page, 3);
+  assert.equal(beyond.next, null);
+});
+
+test("list state survives the address and leaves other parameters alone", () => {
+  const state: PortfolioListState = { tab: "draft", scope: "all", q: "urla", category: "12", consultant: "9", sort: "price_asc", page: 3 };
+  const query = writeListState("?lang=en&page=8", state);
+  assert.equal(new URLSearchParams(query).get("lang"), "en");
+  assert.deepEqual(readListState(query, true), state);
+  assert.equal(readListState(query, false).scope, "mine");
+  assert.equal(writeListState("?lang=en", { ...base, scope: "mine" }), "lang=en");
+  assert.equal(readListState("", true).scope, "mine");
+  assert.deepEqual(readListState("?list=pending", true), { ...base, tab: "pending" });
+  assert.deepEqual(readListState("?list=nope&page=-1&sort=x&category=Konut", true), { ...base });
+});
+
+test("the primary button approves only a publish approval, and the owner name comes from creator", () => {
+  assert.equal(portfolioPrimaryKind({ status: "pending_activation_approval" }, true), "approve");
+  assert.notEqual(portfolioPrimaryKind({ status: "pending_closing_approval" }, true), "approve");
+  assert.equal(portfolioConsultant({ creator: { first_name: "Elif", last_name: "Demir" } }), "Elif Demir");
+  assert.equal(awaitsRenewalApproval({ status: "active", awaiting_activation_approval: true }), true);
+  assert.equal(awaitsRenewalApproval({ status: "active" }), false);
+});
+
+test("a revision note needs five characters and is sent as the rejection reason", () => {
   assert.equal(revisionNoteMissing("  "), true);
+  assert.equal(revisionNoteMissing("Kısa"), true);
   assert.equal(revisionNoteMissing("Fotoğraf eksik"), false);
   assert.equal(revisionPortfolioBody("  "), null);
-  assert.deepEqual(revisionPortfolioBody(" Fotoğraf eksik "), { note: "Fotoğraf eksik" });
+  assert.deepEqual(revisionPortfolioBody(" Fotoğraf eksik "), { rejection_reason: "Fotoğraf eksik" });
   assert.equal(portfolioListPath("mine"), "portfolios?scope=mine");
   assert.equal(portfolioListPath("all", 2), "portfolios?scope=all&page=2");
   assert.equal(approvePortfolioPath("5"), "portfolios/5/approve");
-  assert.equal(revisionPortfolioPath("5"), "portfolios/5/revision-request");
-  assert.equal(MISSING_PORTFOLIO_ENDPOINTS.length, 2);
-  assert.equal(MISSING_PORTFOLIO_ENDPOINTS.some((line) => line.includes("revision-request")), true);
-  assert.equal(MISSING_PORTFOLIO_ENDPOINTS.some((line) => line.includes("scope=mine|all")), true);
+  assert.equal(revisionPortfolioPath("5"), "portfolios/5/reject");
 });
 
-test("Tümü keeps prospect and incomplete rows, and waiting follows activation errors", () => {
-  const extra = [
-    ...rows,
-    { id: 6, title: "Taslak ev", status: "prospect", price: 1000 },
-    { id: 7, title: "Eksik kayıt", status: "incomplete_data", price: 2000 },
-    { id: 8, title: "Sahibinden bekleyen", status: "active", price: 3000, activation_errors: [{ kind: "awaiting_sahibinden" }] },
-  ];
-  const open = { q: "", category: "", consultant: "", sort: "" as const };
-  assert.deepEqual(filterPortfolios(extra, { tab: "all", ...open }).map((row) => row.id), [1, 2, 3, 4, 5, 6, 7, 8]);
-  assert.deepEqual(filterPortfolios(extra, { tab: "draft", ...open }).map((row) => row.id), [6]);
-  assert.deepEqual(filterPortfolios(extra, { tab: "waiting", ...open }).map((row) => row.id), [7, 8]);
-  assert.equal(filterPortfolios(extra, { tab: "active", ...open }).some((row) => row.id === 8), false);
-  assert.equal(rowTab(extra[7] ?? {}), "waiting");
-  assert.equal(waitingBadge(extra[6] ?? {}), "Eksik veri");
-  assert.equal(waitingBadge(extra[7] ?? {}), "Sahibinden");
+test("waiting follows incomplete data and activation errors", () => {
+  assert.equal(rowTab({ status: "active", activation_errors: [{ kind: "awaiting_sahibinden" }] }), "waiting");
+  assert.equal(waitingBadge({ status: "incomplete_data" }), "Eksik veri");
+  assert.equal(waitingBadge({ status: "active", activation_errors: [{ kind: "awaiting_sahibinden" }] }), "Sahibinden");
 });
 
 test("tab badges use meta.status_counts and the pager uses page metadata", () => {
@@ -171,4 +219,7 @@ test("summary figures follow list status_counts when the API sends them", () => 
   assert.equal(aligned.pending, 2);
   assert.equal(aligned.closings, 1);
   assert.deepEqual(figuresWithListCounts(figures, { data: [] }), figures);
+  const stages = figuresWithListCounts(figures, { meta: { status_counts: { prospect: 5, active: 12, closed: 1 } } });
+  assert.equal(stages.active, 12);
+  assert.equal(stages.pending, 4);
 });

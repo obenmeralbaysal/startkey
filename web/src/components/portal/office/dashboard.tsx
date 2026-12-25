@@ -159,7 +159,7 @@ export function OfficeDashboard() {
 
       {!kpisHidden && (showPending || pendingClosed) ? (
         <p className="ux-pending-line">
-          <Link className="ux-pending" href={withLang("/portal/office/portfolios?list=waiting", locale)}>{pendingText}</Link>
+          <Link className="ux-pending" href={withLang("/portal/office/portfolios?list=pending", locale)}>{pendingText}</Link>
         </p>
       ) : null}
 

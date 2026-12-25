@@ -16,6 +16,8 @@ import {
   demandSaveHoldMs,
   demandSaveIsUncertain,
   emptyDemandDraft,
+  OFFICE_DEMAND_FILTER_DEFAULTS,
+  officeDemandPagePath,
   officeDemandQuery,
   formatDemandLocationLabel,
   parseDemandAttributes,
@@ -161,7 +163,16 @@ test("optional purpose, roi, pets, and building age stay off the payload until s
   assert.equal(body.pets, "hayir");
   assert.equal(body.max_building_age, 10);
   assert.equal(demandPayload({ ...emptyDemandDraft(), max_building_age: null }).max_building_age, undefined);
-  assert.equal(officeDemandQuery({ purpose: "kullanim", roi_years: "4", pets: "", max_building_age: "10+" }), "demands?purpose=kullanim&roi_years=4&max_building_age=10%2B");
+  assert.equal(officeDemandQuery({ ...OFFICE_DEMAND_FILTER_DEFAULTS, purpose: "kullanim", roi_years: "4", max_building_age: "10+" }), "demands?purpose=kullanim&roi_years=4");
+});
+
+test("demand search, status, and page go to the server", () => {
+  assert.equal(officeDemandQuery(OFFICE_DEMAND_FILTER_DEFAULTS), "demands");
+  const query = officeDemandQuery({ ...OFFICE_DEMAND_FILTER_DEFAULTS, search: " Ada ", status: "expired" });
+  assert.equal(query, "demands?search=Ada&status=expired");
+  assert.equal(officeDemandQuery({ ...OFFICE_DEMAND_FILTER_DEFAULTS, status: "other" }), "demands");
+  assert.equal(officeDemandPagePath("demands", 1), "demands?page=1&limit=20");
+  assert.equal(officeDemandPagePath(query, 3), "demands?search=Ada&status=expired&page=3&limit=20");
 });
 
 test("selected neighborhoods are added once each and a repeat is ignored", () => {

@@ -125,6 +125,11 @@ final class PortalSettings
             return $query;
         }
         $query['scope'] = 'mine';
+        // The office API filters by owner with created_by; it does not read scope.
+        $own = $user['id'] ?? null;
+        if (is_numeric($own) && (int) $own > 0) {
+            $query['created_by'] = (int) $own;
+        }
 
         return $query;
     }

@@ -10,29 +10,42 @@ export type PortfolioSort = "" | "price_asc" | "price_desc";
 
 export type PortfolioRow = Record<string, unknown>;
 
-/** Proxy paths. Approve is on the office proxy today. The other two are not a confirmed Reonix contract. */
-export const PORTFOLIO_LIST_API = {
-  list: "GET portfolios",
-  approve: "POST portfolios/{id}/approve",
-  revision: "POST portfolios/{id}/revision-request",
-} as const;
+export const PORTFOLIO_PAGE_SIZE = 20;
 
-/**
- * Reonix contracts the portal does not treat as available.
- * Scope is still sent. Status is filtered here. Revision is posted to the stub path.
- */
-export const MISSING_PORTFOLIO_ENDPOINTS = [
-  "GET portfolios?status=&scope=mine|all — status filter and scope=mine|all are not confirmed. The screen filters status locally and still sends scope.",
-  "POST portfolios/{id}/revision-request — mandatory note, status revision_requested, in-app notification to the consultant. portfolios/{id}/reject exists and does not carry that contract.",
-] as const;
+/** Reonix statuses behind each tab. The list and its tab count ask the API for the same statuses. */
+export const PORTFOLIO_TAB_STATUS: Record<PortfolioTab, readonly string[]> = {
+  all: [],
+  active: ["active"],
+  pending: ["pending_activation_approval", "pending_closing_approval"],
+  waiting: ["incomplete_data"],
+  draft: ["prospect", "draft"],
+  revision: ["revisions_requested"],
+  closed: ["closed"],
+};
+
+/** Tabs whose count needs its own request. Tümü and Kapatıldı come from `meta.status_counts`. */
+const COUNTED_TABS: readonly PortfolioTab[] = ["active", "pending", "waiting", "draft", "revision"];
+
+export type PortfolioFilters = {
+  scope: PortfolioScope;
+  q: string;
+  category: string;
+  consultant: string;
+};
+
+export type PortfolioListState = PortfolioFilters & {
+  tab: PortfolioTab;
+  sort: PortfolioSort;
+  page: number;
+};
 
 const APPROVE_ROLES = new Set(["owner", "manager", "office_manager"]);
 
 const ACTIVE = new Set(["active", "aktif", "published", "live", "yayinda", "yayında"]);
-const PENDING = new Set(["pending", "pending_approval", "awaiting_approval", "onay_bekliyor", "onay_bekleyen"]);
+const PENDING = new Set(["pending", "pending_approval", "awaiting_approval", "onay_bekliyor", "onay_bekleyen", "pending_activation_approval", "pending_closing_approval"]);
 const WAITING = new Set(["incomplete_data", "eksik_veri", "awaiting_sahibinden", "activation_errors", "awaiting_eids", "eids", "eids_pending"]);
 const DRAFT = new Set(["prospect", "taslak", "draft"]);
-const REVISION = new Set(["revision", "revision_requested", "changes_requested", "duzeltme", "düzeltme", "duzeltme_istenen", "düzeltme_istenen", "duzeltme_istendi", "düzeltme_istendi"]);
+const REVISION = new Set(["revision", "revision_requested", "revisions_requested", "changes_requested", "duzeltme", "düzeltme", "duzeltme_istenen", "düzeltme_istenen", "duzeltme_istendi", "düzeltme_istendi"]);
 const CLOSED = new Set(["closed", "kapatildi", "kapatıldı", "inactive", "kapali", "kapalı"]);
 const ALL_COUNT_KEYS = new Set(["all", "total", "tumu", "tümü"]);
 
@@ -57,14 +70,121 @@ export function canSeeAllPortfolios(role: string, office: { can_view_all_portfol
   return role === "agent" && office?.can_view_all_portfolios === true;
 }
 
-export function showApprovalActions(role: string, tab: PortfolioTab): boolean {
-  return canApprovePortfolios(role) && tab === "pending";
+/** Approve and send back work only on listings that wait for the publish approval; a closing is reviewed on its own page. */
+export function showApprovalActions(role: string, row: PortfolioRow): boolean {
+  return canApprovePortfolios(role) && awaitsPublishApproval(row);
+}
+
+function awaitsPublishApproval(row: PortfolioRow): boolean {
+  const status = normalizeStatus(row.status ?? row.state);
+  return PENDING.has(status) && status !== "pending_closing_approval";
 }
 
 export function portfolioListPath(scope: PortfolioScope, page = 1): string {
   const params = new URLSearchParams({ scope });
   if (Number.isInteger(page) && page > 1) params.set("page", String(page));
   return `portfolios?${params.toString()}`;
+}
+
+function filterParams(filters: PortfolioFilters, userId: number | null): URLSearchParams {
+  const params = new URLSearchParams({ scope: filters.scope });
+  const own = filters.scope === "mine" && userId != null && userId > 0 ? String(userId) : "";
+  const consultant = numericId(filters.consultant) ?? "";
+  if (own || consultant) params.set("created_by", own || consultant);
+  const q = filters.q.trim();
+  if (q) params.set("search", q);
+  const category = numericId(filters.category);
+  if (category) params.set("category_id", category);
+  return params;
+}
+
+/** One page of the list. Tab, search, filters, and sorting all run on the server. */
+export function portfolioPagePath(state: PortfolioListState, userId: number | null): string {
+  const params = filterParams(state, userId);
+  const statuses = PORTFOLIO_TAB_STATUS[state.tab];
+  if (statuses.length > 0) params.set("status", statuses.join(","));
+  if (state.sort) {
+    params.set("sort_by", "price");
+    params.set("sort_dir", state.sort === "price_asc" ? "asc" : "desc");
+  }
+  params.set("page", String(state.page > 1 ? state.page : 1));
+  params.set("limit", String(PORTFOLIO_PAGE_SIZE));
+  return `portfolios?${params.toString()}`;
+}
+
+/** One-row requests with the same filters; only their total is used. */
+export function portfolioCountPaths(filters: PortfolioFilters, userId: number | null): { tab: PortfolioTab; path: string }[] {
+  return COUNTED_TABS.map((tab) => {
+    const params = filterParams(filters, userId);
+    params.set("status", PORTFOLIO_TAB_STATUS[tab].join(","));
+    params.set("limit", "1");
+    return { tab, path: `portfolios?${params.toString()}` };
+  });
+}
+
+/** Published listings whose renewed permission document waits for approval stay Aktif and are also in Onay bekleyen. */
+export function awaitsRenewalApproval(row: PortfolioRow): boolean {
+  return row.awaiting_activation_approval === true && portfolioTab(row.status ?? row.state) !== "pending";
+}
+
+/** Tab counts from the one-row answers. A tab whose request failed stays out and shows the placeholder. */
+export function portfolioCounts(answers: readonly { tab: PortfolioTab; payload: unknown }[]): Partial<Record<PortfolioTab, number>> {
+  const result: Partial<Record<PortfolioTab, number>> = {};
+  for (const { tab, payload } of answers) {
+    const total = readPortfolioPager(payload).total;
+    if (total != null) result[tab] = total;
+    const whole = countsFromStatusMeta(payload);
+    if (whole) {
+      result.all = whole.all;
+      result.closed = whole.closed;
+    }
+  }
+  return result;
+}
+
+const STATE_KEYS = ["list", "scope", "q", "category", "consultant", "sort", "page"] as const;
+
+/**
+ * List state from the address, so a deep link, a refresh, and the back button open the same page.
+ * A link that names only a tab (dashboard cards) opens the whole office for roles that can see it.
+ */
+export function readListState(search: string, seeAll: boolean): PortfolioListState {
+  const params = new URLSearchParams(search);
+  const list = params.get("list");
+  const tab = isPortfolioTab(list) ? list : "all";
+  const scope = params.get("scope") ?? (list ? "all" : "mine");
+  const sort = params.get("sort");
+  const page = Number(params.get("page"));
+  return {
+    tab,
+    scope: seeAll && scope === "all" ? "all" : "mine",
+    q: params.get("q") ?? "",
+    category: numericId(params.get("category")) ?? "",
+    consultant: numericId(params.get("consultant")) ?? "",
+    sort: sort === "price_asc" || sort === "price_desc" ? sort : "",
+    page: Number.isInteger(page) && page > 1 ? page : 1,
+  };
+}
+
+/** The current query string with the list state written in. Other parameters stay as they are. */
+export function writeListState(search: string, state: PortfolioListState): string {
+  const params = clearListState(search);
+  if (state.tab !== "all" || state.scope === "all") {
+    params.set("list", state.tab);
+    params.set("scope", state.scope);
+  }
+  if (state.q.trim()) params.set("q", state.q.trim());
+  if (state.category) params.set("category", state.category);
+  if (state.consultant) params.set("consultant", state.consultant);
+  if (state.sort) params.set("sort", state.sort);
+  if (state.page > 1) params.set("page", String(state.page));
+  return params.toString();
+}
+
+export function clearListState(search: string): URLSearchParams {
+  const params = new URLSearchParams(search);
+  for (const key of STATE_KEYS) params.delete(key);
+  return params;
 }
 
 export function isPortfolioTab(value: string | null | undefined): value is PortfolioTab {
@@ -75,18 +195,20 @@ export function approvePortfolioPath(id: string): string {
   return `portfolios/${encodeURIComponent(id)}/approve`;
 }
 
+/** Reonix sends the listing back to the consultant with this call; the status becomes revisions_requested. */
 export function revisionPortfolioPath(id: string): string {
-  return `portfolios/${encodeURIComponent(id)}/revision-request`;
+  return `portfolios/${encodeURIComponent(id)}/reject`;
 }
+
+export const REVISION_NOTE_MIN = 5;
 
 export function revisionNoteMissing(note: string): boolean {
-  return note.trim() === "";
+  return note.trim().length < REVISION_NOTE_MIN;
 }
 
-export function revisionPortfolioBody(note: string): { note: string } | null {
-  const trimmed = note.trim();
-  if (!trimmed) return null;
-  return { note: trimmed };
+export function revisionPortfolioBody(note: string): { rejection_reason: string } | null {
+  if (revisionNoteMissing(note)) return null;
+  return { rejection_reason: note.trim() };
 }
 
 export function portfolioTab(status: unknown): PortfolioTab | null {
@@ -146,40 +268,10 @@ export function portfolioMediaMissing(row: PortfolioRow): boolean {
 export function figuresWithListCounts<T extends { active: number; pending: number }>(figures: T, payload: unknown): T {
   const counts = countsFromStatusMeta(payload);
   if (!counts) return figures;
-  return { ...figures, active: counts.active, pending: counts.pending };
-}
-
-export function portfolioOwnerId(row: PortfolioRow): string | null {
-  for (const key of ["user_id", "agent_id", "consultant_id", "owner_id", "created_by"]) {
-    const id = numericId(row[key]);
-    if (id) return id;
-  }
-  for (const key of ["agent", "consultant", "user"]) {
-    const nested = row[key];
-    if (nested && typeof nested === "object" && !Array.isArray(nested)) {
-      const id = numericId((nested as PortfolioRow).id);
-      if (id) return id;
-    }
-  }
-  return null;
-}
-
-export function keepOwnPortfolios(rows: readonly PortfolioRow[], userId: number | null, onlyOwn: boolean): PortfolioRow[] {
-  if (!onlyOwn || userId == null || userId <= 0) return [...rows];
-  const mine = String(userId);
-  return rows.filter((row) => {
-    const owner = portfolioOwnerId(row);
-    return owner == null || owner === mine;
-  });
-}
-
-export function tabCounts(rows: readonly PortfolioRow[]): Record<PortfolioTab, number> {
-  const counts: Record<PortfolioTab, number> = { all: rows.length, active: 0, pending: 0, waiting: 0, draft: 0, revision: 0, closed: 0 };
-  for (const row of rows) {
-    const tab = rowTab(row);
-    if (tab && tab !== "all") counts[tab] += 1;
-  }
-  return counts;
+  // Reonix groups approvals under other stages, so its counts carry no pending figure to copy.
+  const keys = Object.keys(findStatusCounts(payload) ?? {});
+  const pending = keys.some((key) => portfolioTab(key) === "pending") ? counts.pending : figures.pending;
+  return { ...figures, active: counts.active, pending };
 }
 
 export function tabCountLabel(count: number | null | undefined): string {
@@ -218,12 +310,12 @@ export function countsFromStatusMeta(payload: unknown): Record<PortfolioTab, num
 }
 
 export function readPortfolioPager(payload: unknown, requestedPage = 1): PortfolioPager {
-  const meta = findMeta(payload);
+  const meta = findPagination(payload) ?? findMeta(payload);
   const asked = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const page = countValue(meta ? firstOf(meta, ["current_page", "page"]) : null) ?? asked;
   const last = countValue(meta ? firstOf(meta, ["last_page", "lastPage", "total_pages"]) : null) ?? page;
-  const total = countValue(meta ? firstOf(meta, ["total"]) : null);
-  const lastPage = Math.max(1, last, page);
+  const total = countValue(meta ? firstOf(meta, ["total", "total_items"]) : null);
+  const lastPage = Math.max(1, last);
   const current = Math.min(Math.max(1, page), lastPage);
   return {
     page: current,
@@ -234,6 +326,13 @@ export function readPortfolioPager(payload: unknown, requestedPage = 1): Portfol
   };
 }
 
+/** First and last record number on the page. Null when the total is unknown or zero. */
+export function listRange(pager: PortfolioPager, pageSize: number): { from: number; to: number; total: number } | null {
+  if (!pager.total) return null;
+  const from = (pager.page - 1) * pageSize + 1;
+  return { from, to: Math.min(pager.total, pager.page * pageSize), total: pager.total };
+}
+
 export function portfolioPageLabel(page: number, lastPage: number): string {
   return `${page} / ${lastPage}`;
 }
@@ -242,7 +341,7 @@ export type PortfolioPrimaryKind = "approve" | "sahibinden" | "publish" | "showc
 
 export function portfolioPrimaryKind(row: PortfolioRow, canApprove: boolean): PortfolioPrimaryKind {
   const tab = rowTab(row);
-  if (tab === "pending" && canApprove) return "approve";
+  if (tab === "pending" && canApprove && awaitsPublishApproval(row)) return "approve";
   if (tab === "draft" || tab === "waiting") return "sahibinden";
   if (tab === "active") return "showcase";
   return "publish";
@@ -263,14 +362,10 @@ export function portfolioPlace(row: PortfolioRow): string {
   return text(row.neighborhood_name) || text(row.neighborhood) || text(row.district_name) || text(row.district) || text(row.location) || "";
 }
 
-export function portfolioCategory(row: PortfolioRow): string {
-  return text(row.category_name) || text(row.category) || text(row.type_name) || "";
-}
-
 export function portfolioConsultant(row: PortfolioRow): string {
   const named = text(row.agent_name) || text(row.consultant_name) || text(row.user_name);
   if (named) return named;
-  for (const key of ["agent", "consultant", "user"]) {
+  for (const key of ["agent", "consultant", "user", "creator"]) {
     const nested = row[key];
     if (nested && typeof nested === "object" && !Array.isArray(nested)) {
       const person = nested as PortfolioRow;
@@ -293,38 +388,6 @@ export function portfolioPrice(row: PortfolioRow): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-export function filterPortfolios(
-  rows: readonly PortfolioRow[],
-  input: { tab: PortfolioTab; q: string; category: string; consultant: string; sort: PortfolioSort },
-): PortfolioRow[] {
-  const q = input.q.trim().toLocaleLowerCase("tr-TR");
-  const matched = rows.filter((row) => {
-    if (input.tab !== "all" && rowTab(row) !== input.tab) return false;
-    if (input.category && portfolioCategory(row) !== input.category) return false;
-    if (input.consultant && portfolioConsultant(row) !== input.consultant) return false;
-    if (!q) return true;
-    const haystack = `${portfolioTitle(row)} ${portfolioCode(row)} ${portfolioPlace(row)}`.toLocaleLowerCase("tr-TR");
-    return haystack.includes(q);
-  });
-  if (!input.sort) return matched;
-  return matched
-    .map((row, index) => ({ row, index }))
-    .sort((left, right) => comparePrice(left.row, right.row, input.sort) || left.index - right.index)
-    .map((entry) => entry.row);
-}
-
-export function optionValues(rows: readonly PortfolioRow[], pick: (row: PortfolioRow) => string): string[] {
-  const values = new Set<string>();
-  for (const row of rows) {
-    const value = pick(row).trim();
-    if (value) values.add(value);
-  }
-  return [...values].sort((left, right) => left.localeCompare(right, "tr"));
-}
-
-export function withPortfolioStatus(rows: readonly PortfolioRow[], id: string, status: string): PortfolioRow[] {
-  return rows.map((row) => (String(row.id) === id ? { ...row, status } : row));
-}
 
 export function portfolioSwatch(id: string): string {
   const palette = ["#8ea0c8", "#c4b39a", "#9bb89a", "#a9b0c4", "#c4a98a"];
@@ -362,6 +425,14 @@ function findMeta(payload: unknown): Record<string, unknown> | null {
   return null;
 }
 
+/** Reonix lists send `pagination` next to `meta`. */
+function findPagination(payload: unknown): Record<string, unknown> | null {
+  if (!isRecord(payload)) return null;
+  if (isRecord(payload.pagination)) return payload.pagination;
+  if (isRecord(payload.data) && isRecord(payload.data.pagination)) return payload.data.pagination;
+  return null;
+}
+
 function findStatusCounts(payload: unknown): Record<string, unknown> | null {
   const meta = findMeta(payload);
   if (meta && isRecord(meta.status_counts)) return meta.status_counts;
@@ -384,15 +455,6 @@ function countValue(value: unknown): number | null {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function comparePrice(left: PortfolioRow, right: PortfolioRow, sort: PortfolioSort): number {
-  const a = portfolioPrice(left);
-  const b = portfolioPrice(right);
-  if (a == null && b == null) return 0;
-  if (a == null) return 1;
-  if (b == null) return -1;
-  return sort === "price_asc" ? a - b : b - a;
 }
 
 function numericId(value: unknown): string | null {

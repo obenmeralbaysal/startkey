@@ -186,6 +186,9 @@ export type PortalUxCopy = {
     prev: string;
     next: string;
     pageOf: string;
+    range: string;
+    pagerLabel: string;
+    loadFailed: string;
     empty: string;
     approve: string;
     requestRevision: string;
@@ -405,6 +408,9 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       prev: "Önceki",
       next: "Sonraki",
       pageOf: "Sayfa {page} / {total}",
+      range: "{from}–{to} / {total} kayıt",
+      pagerLabel: "Sayfalar",
+      loadFailed: "Liste alınamadı.",
       empty: "Bu durumda portföy yok.",
       approve: "Onayla",
       requestRevision: "Düzeltme iste",
@@ -417,7 +423,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       allCategories: "Kategori",
       allConsultants: "Danışman",
       note: "Not",
-      noteRequired: "Not zorunludur.",
+      noteRequired: "Not en az 5 karakter olmalıdır.",
       revisionTitle: "Düzeltme iste",
       send: "Gönder",
       cancel: "Vazgeç",
@@ -622,6 +628,9 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       prev: "Previous",
       next: "Next",
       pageOf: "Page {page} / {total}",
+      range: "{from}–{to} of {total} records",
+      pagerLabel: "Pages",
+      loadFailed: "The list could not be loaded.",
       empty: "No portfolios in this status.",
       approve: "Approve",
       requestRevision: "Request revision",
@@ -634,7 +643,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       allCategories: "Category",
       allConsultants: "Consultant",
       note: "Note",
-      noteRequired: "A note is required.",
+      noteRequired: "The note must be at least 5 characters.",
       revisionTitle: "Request revision",
       send: "Send",
       cancel: "Cancel",
@@ -839,6 +848,9 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       prev: "Zurück",
       next: "Weiter",
       pageOf: "Seite {page} / {total}",
+      range: "{from}–{to} von {total} Einträgen",
+      pagerLabel: "Seiten",
+      loadFailed: "Die Liste konnte nicht geladen werden.",
       empty: "In diesem Status gibt es kein Portfolio.",
       approve: "Freigeben",
       requestRevision: "Korrektur anfordern",
@@ -851,7 +863,7 @@ export const PORTAL_UX_COPY: Record<Locale, PortalUxCopy> = {
       allCategories: "Kategorie",
       allConsultants: "Berater",
       note: "Notiz",
-      noteRequired: "Eine Notiz ist erforderlich.",
+      noteRequired: "Die Notiz muss mindestens 5 Zeichen haben.",
       revisionTitle: "Korrektur anfordern",
       send: "Senden",
       cancel: "Abbrechen",

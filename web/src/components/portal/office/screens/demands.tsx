@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { EmptyState, ErrorNote, FilterBar } from "@/components/portal/common";
 import { isManager, roleOf } from "@/components/portal/office/access";
 import { isRecord, OfficeError, officeCall, one, rows, text, type OfficeRecord } from "@/components/portal/office/api";
+import { ListPager, SearchInput } from "@/components/portal/office/list-controls";
 import { ConfirmButton, ConfirmDialog, PageFrame, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
 import { DemandForm } from "@/components/portal/office/screens/demand-form/DemandForm";
@@ -13,12 +14,15 @@ import { DemandMatches } from "@/components/portal/office/screens/demand-form/De
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
 import {
+  DEMAND_PAGE_SIZE,
   formatDemandDetail,
   formatDemandListRow,
   OFFICE_DEMAND_FILTER_DEFAULTS,
+  officeDemandPagePath,
   officeDemandQuery,
 } from "@/lib/demand-form";
 import { withLang } from "@/lib/portal-ux";
+import { readPortfolioPager } from "@/lib/portfolio-list";
 
 export function DemandScreen({ id, action }: { id?: string; action?: string }) {
   const route = demandRoute(id);
@@ -53,15 +57,39 @@ export function DemandMissing() {
 export function DemandList() {
   const { locale } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
+  const [page, setPage] = useState(() => (typeof window === "undefined" ? 1 : pageFromSearch(window.location.search)));
+  /** The page stays in the address, so a refresh or the back button returns to it. */
+  function openPage(next: number) {
+    setPage(next);
+    const params = new URLSearchParams(window.location.search);
+    if (next > 1) params.set("page", String(next));
+    else params.delete("page");
+    const query = params.toString();
+    window.history.replaceState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
+  }
   return (
     <PageFrame title={copy.demands} action={<Link className="ux-create" href={withLang("/portal/office/demands/new", locale)}>+ {copy.newDemand}</Link>}>
       <FilterBar
         filterKey="office-demands"
         defaults={OFFICE_DEMAND_FILTER_DEFAULTS}
-        after={({ values }) => <DemandRows path={officeDemandQuery(values)} />}
+        onFilter={() => openPage(1)}
+        after={({ values }) => <DemandRows base={officeDemandQuery(values)} page={page} onPage={openPage} />}
       >
         {({ values, setValues }) => (
           <>
+            <label className="ux-field">
+              <span>Talep ara</span>
+              <SearchInput value={values.search} placeholder="Müşteri, telefon veya konum" onSearch={(search) => setValues({ ...values, search })} />
+            </label>
+            <label className="ux-field">
+              <span>Durum</span>
+              <select value={values.status} onChange={(event) => setValues({ ...values, status: event.target.value })}>
+                <option value="">Tümü</option>
+                <option value="active">Aktif</option>
+                <option value="closed">Kapalı</option>
+                <option value="expired">Süresi dolmuş</option>
+              </select>
+            </label>
             <label className="ux-field">
               <span>Talep Amacı</span>
               <select value={values.purpose} onChange={(event) => setValues({ ...values, purpose: event.target.value })}>
@@ -88,7 +116,6 @@ export function DemandList() {
               <select value={values.max_building_age} onChange={(event) => setValues({ ...values, max_building_age: event.target.value })}>
                 <option value="">Tümü</option>
                 {Array.from({ length: 10 }, (_, index) => String(index + 1)).map((age) => <option key={age} value={age}>{age}</option>)}
-                <option value="10+">10+</option>
               </select>
             </label>
           </>
@@ -98,8 +125,19 @@ export function DemandList() {
   );
 }
 
-function DemandRows({ path }: { path: string }) {
+function pageFromSearch(search: string): number {
+  const page = Number(new URLSearchParams(search).get("page"));
+  return Number.isInteger(page) && page > 1 ? page : 1;
+}
+
+function DemandRows({ base, page, onPage }: { base: string; page: number; onPage: (page: number) => void }) {
   const { officeId, locale } = useOffice();
+  const path = officeDemandPagePath(base, page);
+  const top = useRef<HTMLDivElement>(null);
+  const goTo = useRef(onPage);
+  useEffect(() => {
+    goTo.current = onPage;
+  });
   const [data, setData] = useState<unknown>(undefined);
   const [failed, setFailed] = useState("");
   const [version, setVersion] = useState(0);
@@ -109,7 +147,11 @@ function DemandRows({ path }: { path: string }) {
     setData(undefined);
     officeCall(path, officeId)
       .then((payload) => {
-        if (!cancelled) setData(payload);
+        if (cancelled) return;
+        const pager = readPortfolioPager(payload, page);
+        // The last row of a page can leave the list; open the page that still exists.
+        if (pager.page < page) goTo.current(pager.page);
+        else setData(payload);
       })
       .catch((error: Error) => {
         if (!cancelled) {
@@ -120,43 +162,53 @@ function DemandRows({ path }: { path: string }) {
     return () => {
       cancelled = true;
     };
-  }, [path, officeId, version]);
+  }, [path, page, officeId, version]);
   if (failed) return <ErrorNote message={failed} onRetry={() => setVersion((value) => value + 1)} />;
   if (data === undefined) return <Skeleton label="Talepler yükleniyor" />;
   const list = rows(data);
-  if (list.length === 0) return <EmptyState message={path === "demands" ? "Talep yok." : "Bu filtreyle talep yok."} />;
+  if (list.length === 0) return <EmptyState message={base === "demands" ? "Talep yok." : "Bu filtreyle talep yok."} />;
   return (
-    <div className="ux-table-wrap">
-      <table className="ux-table">
-        <thead>
-          <tr>
-            <th>Talep</th>
-            <th>Müşteri</th>
-            <th>Konum</th>
-            <th>Bütçe</th>
-            <th>Tarih</th>
-            <th>Durum</th>
-          </tr>
-        </thead>
-        <tbody>
-          {list.map((raw) => {
-            const item = formatDemandListRow(raw);
-            return (
-              <tr key={item.id || item.title}>
-                <td data-label="Talep">
-                  <Link href={withLang(`/portal/office/demands/${item.id}`, locale)}>{item.title}</Link>
-                  {item.note ? <div className="glass-muted">{item.note}</div> : null}
-                </td>
-                <td data-label="Müşteri">{item.contact}</td>
-                <td data-label="Konum">{item.location}</td>
-                <td data-label="Bütçe">{item.budget}</td>
-                <td data-label="Tarih">{item.date}</td>
-                <td data-label="Durum">{item.statusLabel}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div ref={top}>
+      <div className="ux-table-wrap">
+        <table className="ux-table">
+          <thead>
+            <tr>
+              <th>Talep</th>
+              <th>Müşteri</th>
+              <th>Konum</th>
+              <th>Bütçe</th>
+              <th>Tarih</th>
+              <th>Durum</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((raw) => {
+              const item = formatDemandListRow(raw);
+              return (
+                <tr key={item.id || item.title}>
+                  <td data-label="Talep">
+                    <Link href={withLang(`/portal/office/demands/${item.id}`, locale)}>{item.title}</Link>
+                    {item.note ? <div className="glass-muted">{item.note}</div> : null}
+                  </td>
+                  <td data-label="Müşteri">{item.contact}</td>
+                  <td data-label="Konum">{item.location}</td>
+                  <td data-label="Bütçe">{item.budget}</td>
+                  <td data-label="Tarih">{item.date}</td>
+                  <td data-label="Durum">{item.statusLabel}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ListPager
+        pager={readPortfolioPager(data, page)}
+        pageSize={DEMAND_PAGE_SIZE}
+        onPage={(next) => {
+          top.current?.scrollIntoView({ block: "start" });
+          onPage(next);
+        }}
+      />
     </div>
   );
 }
