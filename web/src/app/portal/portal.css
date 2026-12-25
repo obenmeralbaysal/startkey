@@ -408,12 +408,17 @@
   cursor: pointer;
 }
 
+/* A switch keeps this shape inside any field: text input rules must not stretch it. */
 .glass-page input[type="checkbox"] {
   position: relative;
   flex: none;
   width: 42px;
+  min-width: 42px;
   height: 26px;
+  min-height: 26px;
   margin: 0;
+  padding: 0;
+  border: 0;
   border-radius: var(--pill);
   background: rgba(120, 120, 128, 0.2);
   cursor: pointer;
@@ -4060,7 +4065,7 @@ button.portfolio-choice {
   font-weight: 600;
 }
 
-.ux-field input,
+.ux-field input:where(:not([type="checkbox"], [type="radio"])),
 .ux-field select,
 .ux-table select {
   width: 100%;

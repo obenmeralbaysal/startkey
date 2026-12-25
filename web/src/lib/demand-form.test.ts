@@ -5,13 +5,12 @@ import {
   addDemandLocationsWithNotice,
   appendDemandLocations,
   appendWholeDistrict,
-  EMPTY_DEMAND_ERROR,
   formatDemandDetail,
   formatDemandListRow,
   applyDemandVoiceDraft,
   createIdempotencyKey,
   demandAttributeSchemaPath,
-  demandFormBlocks,
+  demandDraftFromRecord,
   demandPayload,
   demandSaveFailureMessage,
   demandSaveHoldMs,
@@ -26,15 +25,51 @@ import {
   withIdempotencyKey,
 } from "./demand-form.ts";
 
-test("empty draft is blocked with a Turkish validation error", () => {
-  const draft = emptyDemandDraft();
-  assert.deepEqual(demandFormBlocks(draft), [EMPTY_DEMAND_ERROR]);
-  assert.deepEqual(demandPayload(draft), {
+test("a new draft starts as a 30-day sale with one shared tolerance", () => {
+  assert.deepEqual(demandPayload(emptyDemandDraft()), {
     match_network: false,
+    type: "sale",
     price_tolerance_percent: 10,
-    m2_tolerance_percent: 10,
+    m2_tolerance_percent: null,
+    price_is_deal_breaker: false,
+    size_is_deal_breaker: false,
     duration_days: 30,
   });
+});
+
+test("a pool demand has no advisor, and an update clears emptied fields", () => {
+  const pool = demandPayload({ ...emptyDemandDraft(), is_pool: true });
+  assert.equal(pool.is_pool, true);
+  assert.equal(pool.assigned_to, null);
+  const update = demandPayload({ ...emptyDemandDraft(), is_pool: true, min_price: 5 }, "update");
+  assert.equal("is_pool" in update, false);
+  assert.equal("duration_days" in update, false);
+  assert.equal(update.min_price, 5);
+  for (const key of ["max_price", "min_size", "max_size", "purpose", "roi_years", "pets", "max_building_age", "notes"]) assert.equal(update[key], null, key);
+  assert.deepEqual(update.attributes, []);
+});
+
+test("a saved demand opens with its own values", () => {
+  const draft = demandDraftFromRecord({
+    contact_id: 4, type: "rent", categories: [{ id: 3 }, { id: 8 }], category_id: 3, match_network: 1,
+    locations: [{ city_id: 34, district_id: 1, neighborhood_id: 2, complex_id: null }],
+    min_price: "100.00", price_tolerance_percent: 0, m2_tolerance_percent: 5, price_is_deal_breaker: 1,
+    demand_attributes: [
+      { definition_id: 7, value: '["2+1","3+1"]', min_value: null, max_value: null, is_deal_breaker: 1 },
+      { definition_id: 9, value: null, min_value: "2", max_value: null, is_deal_breaker: false },
+    ],
+  });
+  assert.deepEqual(draft.category_ids, [3, 8]);
+  assert.equal(draft.type, "rent");
+  assert.equal(draft.min_price, 100);
+  assert.equal(draft.price_tolerance_percent, 0);
+  assert.equal(draft.m2_tolerance_percent, 5);
+  assert.equal(draft.price_is_deal_breaker, true);
+  assert.equal(draft.match_network, true);
+  assert.deepEqual(draft.attributes, [
+    { definition_id: 7, value: ["2+1", "3+1"], min_value: null, max_value: null, is_deal_breaker: true },
+    { definition_id: 9, value: null, min_value: 2, max_value: null, is_deal_breaker: false },
+  ]);
 });
 
 test("payload keeps multi category, locations, ranges, deal breakers, and attributes", () => {
@@ -72,22 +107,20 @@ test("payload keeps multi category, locations, ranges, deal breakers, and attrib
   assert.equal(body.min_size, 80);
   assert.equal(body.max_size, 120);
   assert.equal(body.price_is_deal_breaker, true);
-  assert.equal(body.size_is_deal_breaker, undefined);
+  assert.equal(body.size_is_deal_breaker, false);
   assert.equal(body.match_network, true);
   assert.deepEqual(body.attributes, [
     { definition_id: 412, value: ["2+1"], min_value: null, max_value: null, is_deal_breaker: true },
   ]);
 });
 
-test("city only is a wide match and still submits", () => {
+test("city only is a wide match", () => {
   const body = demandPayload({
     ...emptyDemandDraft(),
     locations: [{ city_id: 34, district_id: null, neighborhood_id: null, complex_id: null }],
   });
   assert.deepEqual(body.locations, [{ city_id: 34 }]);
   assert.equal(body.contact_id, undefined);
-  assert.equal(body.type, undefined);
-  assert.deepEqual(demandFormBlocks({ ...emptyDemandDraft(), locations: [{ city_id: 34, district_id: null, neighborhood_id: null, complex_id: null }] }), []);
 });
 
 test("voice draft fills the form without requiring missing fields", () => {
@@ -98,7 +131,7 @@ test("voice draft fills the form without requiring missing fields", () => {
     locations: [{ city_id: 34, district_id: 12 }],
     min_price: "1500000",
     notes: "dikte",
-    attributes: { "87": "Doğalgaz" },
+    attributes: { "87": "Doğalgaz", "88": { min: 2, max: null } },
   });
   assert.equal(filled.contact_id, 4);
   assert.equal(filled.type, "sale");
@@ -107,7 +140,7 @@ test("voice draft fills the form without requiring missing fields", () => {
   assert.equal(filled.min_price, 1500000);
   assert.equal(filled.notes, "dikte");
   assert.equal(filled.attributes[0]?.definition_id, 87);
-  assert.deepEqual(demandFormBlocks(filled), []);
+  assert.equal(filled.attributes[1]?.min_value, 2);
 });
 
 test("optional purpose, roi, pets, and building age stay off the payload until set", () => {
@@ -228,13 +261,14 @@ test("uncertain save holds the button and warns; a 422 validation error does not
 
 test("attribute schema path uses demand context and parses definitions", () => {
   assert.equal(demandAttributeSchemaPath(42), "categories/42/attributes?context=demand");
+  assert.equal(demandAttributeSchemaPath(42, "rent"), "categories/42/attributes?context=demand&type=rent");
   const defs = parseDemandAttributes({
     data: [
       { id: 1, label: "Oda", input_type: "select", options: [{ label: "2+1" }, "3+1"] },
       { id: 2, name: "m²", type: "range" },
     ],
   });
-  assert.equal(defs[0]?.kind, "choice");
+  assert.equal(defs[0]?.kind, "multi");
   assert.deepEqual(defs[0]?.options, ["2+1", "3+1"]);
   assert.equal(defs[1]?.kind, "range");
   assert.deepEqual(toggleCategoryId([1], 2), [1, 2]);

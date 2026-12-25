@@ -13,6 +13,8 @@ const LABEL: Record<VoicePhase | "sending", string> = {
   sending: "Taslak hazırlanıyor…",
 };
 
+const TITLE = { portfolio: "Sesli ilan girişi", demand: "Sesli talep girişi" };
+
 type SpeechResultLike = { isFinal: boolean; 0: { transcript: string } };
 type SpeechEventLike = { resultIndex: number; results: ArrayLike<SpeechResultLike> };
 type SpeechRecognitionLike = {
@@ -71,7 +73,9 @@ export function VoiceDraft({ kind, onResolved }: { kind: "portfolio" | "demand";
       }
       const row = one(payload);
       if (typeof row?.transcript === "string" && row.transcript.trim() !== "") setTranscript(row.transcript);
-      const fields = row && isRecord(row.resolved) ? { ...row.resolved, ambiguities: row.ambiguities } : row;
+      const fields = row && isRecord(row.resolved)
+        ? { ...row.resolved, ambiguities: row.ambiguities, skipped: row.skipped, warnings: row.warnings }
+        : row;
       if (!fields) throw new Error(VOICE_TEXT.failed);
       // Raw speech may name the owner; it is not a listing description.
       const resolved = fields.description === row?.transcript ? { ...fields, description: null } : fields;
@@ -197,8 +201,9 @@ export function VoiceDraft({ kind, onResolved }: { kind: "portfolio" | "demand";
 
   return (
     <section className="glass-card" data-screen={kind === "portfolio" ? "portfolio-voice" : "demand-voice"}>
-      <h3>Sesli taslak</h3>
+      <h3>{TITLE[kind]}</h3>
       <p className="glass-muted">Düğmeyi basılı tutarak konuşun. Konuştuklarınız yazı olarak görünür. Bıraktığınızda kayıt durur ve form doldurulur.</p>
+      {kind === "demand" ? <p className="glass-muted">Örnek: «Ayşe Yılmaz için Kadıköy’de satılık 3+1 daire arıyoruz, bütçesi en fazla 8 milyon.»</p> : null}
       <button
         className="voice-hold"
         type="button"
