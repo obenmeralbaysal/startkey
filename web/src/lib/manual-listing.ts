@@ -36,20 +36,6 @@ export type ContactOption = {
   digits: string;
 };
 
-export type ContactCreateInput = {
-  firstName: string;
-  lastName: string;
-  phone: string;
-  email: string;
-};
-
-export type ContactCreateBody = {
-  first_name: string;
-  last_name: string;
-  phone: string;
-  email: string | null;
-};
-
 const CHILD_KEYS = ["children", "subcategories", "sub_categories", "child_categories"] as const;
 const LABEL_KEYS = ["name", "title", "label"] as const;
 
@@ -161,25 +147,6 @@ export function filterContacts(options: ContactOption[], query: string): Contact
     }
     return digits.length >= 3 && option.digits.includes(digits);
   });
-}
-
-export function contactCreateBody(input: ContactCreateInput): ContactCreateBody | null {
-  const firstName = input.firstName.trim();
-  const lastName = input.lastName.trim();
-  const phone = input.phone.trim();
-  const email = input.email.trim();
-  if (firstName === "" || lastName === "" || phone === "") {
-    return null;
-  }
-  if (email !== "" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return null;
-  }
-  return {
-    first_name: firstName,
-    last_name: lastName,
-    phone,
-    email: email === "" ? null : email,
-  };
 }
 
 export function recordId(payload: unknown): string {

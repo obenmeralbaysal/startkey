@@ -41,6 +41,28 @@ export const CONTACT_LANGUAGES = [
   { value: "de", label: "Almanca" },
 ] as const;
 
+export const MARITAL_STATUSES = [
+  { value: "single", label: "Bekar" },
+  { value: "married", label: "Evli" },
+  { value: "other", label: "Diğer" },
+] as const;
+
+export const CUSTOM_FIELD_TYPES = [
+  { value: "text", label: "Metin" },
+  { value: "number", label: "Sayı" },
+  { value: "boolean", label: "Evet / Hayır" },
+  { value: "date", label: "Tarih" },
+] as const;
+
+export type ImportantDate = { label: string; date: string; repeat: boolean };
+export type CustomField = { key: string; label: string; type: string; options: string[]; value: string };
+
+const REQUIRED_CONTACT_FIELDS = [
+  { name: "first_name", label: "Ad" },
+  { name: "last_name", label: "Soyad" },
+  { name: "phone", label: "Telefon" },
+] as const;
+
 export const INCOME_CURRENCIES = ["TRY", "USD", "EUR", "GBP"] as const;
 
 export type CustomerFilters = {
@@ -210,6 +232,23 @@ export function scoreNote(payload: unknown): string {
   return typeof score?.note === "string" && score.note.trim() ? score.note : SCORE_PENDING_NOTE;
 }
 
+export function missingContactFields(form: FormData): { name: string; label: string }[] {
+  return REQUIRED_CONTACT_FIELDS.filter((field) => textField(form, field.name) === "");
+}
+
+/** A Reonix field definition as an empty form field. */
+export function customField(row: unknown): CustomField | null {
+  const source = record(row);
+  if (typeof source?.field_key !== "string" || source.field_key === "") return null;
+  return {
+    key: source.field_key,
+    label: typeof source.field_label === "string" && source.field_label ? source.field_label : source.field_key,
+    type: typeof source.field_type === "string" ? source.field_type : "text",
+    options: Array.isArray(source.options) ? source.options.filter((item): item is string => typeof item === "string") : [],
+    value: "",
+  };
+}
+
 export function contactBody(form: FormData): Record<string, unknown> {
   const body: Record<string, unknown> = {
     first_name: textField(form, "first_name"),
@@ -233,7 +272,40 @@ export function contactBody(form: FormData): Record<string, unknown> {
     const n = Number(raw);
     if (Number.isFinite(n) && n >= 0) body[key] = n;
   }
+  const types = form.getAll("contact_types").filter((item) => CONTACT_TYPES.some((type) => type.value === item));
+  body.contact_types = types.length > 0 ? types : ["other"];
+  body.is_foreign_national = form.get("is_foreign_national") === "1";
+  for (const key of ["notes", "company_name", "birth_date", "profession", "site_name", "source_type"] as const) {
+    const value = textField(form, key);
+    if (value) body[key] = value;
+  }
+  const marital = textField(form, "marital_status");
+  if (MARITAL_STATUSES.some((item) => item.value === marital)) body.marital_status = marital;
+  const children = textField(form, "children_count");
+  if (/^\d+$/.test(children)) body.children_count = Number(children);
+  for (const key of ["city_id", "district_id", "neighborhood_id"] as const) {
+    const value = textField(form, key);
+    if (/^[1-9]\d*$/.test(value)) body[key] = Number(value);
+  }
+  const dates = (jsonRows(form, "important_dates") as ImportantDate[])
+    .map((row) => ({ label: String(row.label ?? "").trim(), date: String(row.date ?? ""), repeat: row.repeat === true }))
+    .filter((row) => row.label !== "" && row.date !== "");
+  if (dates.length > 0) body.important_dates = dates;
+  const custom = (jsonRows(form, "custom_fields") as CustomField[]).filter((row) => row.key && String(row.value ?? "").trim() !== "");
+  if (custom.length > 0) {
+    body.custom_fields = Object.fromEntries(custom.map((row) => [row.key, row.type === "number" ? Number(row.value) : row.type === "boolean" ? row.value === "true" : row.value.trim()]));
+    body.custom_field_meta = custom.map((row) => ({ field_key: row.key, label: row.label, field_type: row.type }));
+  }
   return body;
+}
+
+function jsonRows(form: FormData, key: string): unknown[] {
+  try {
+    const value: unknown = JSON.parse(textField(form, key) || "[]");
+    return Array.isArray(value) ? value.filter((row) => record(row) !== null) : [];
+  } catch {
+    return [];
+  }
 }
 
 function textField(form: FormData, key: string): string {

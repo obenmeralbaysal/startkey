@@ -71,7 +71,7 @@ export function VoiceDraft({ kind, onResolved }: { kind: "portfolio" | "demand";
       }
       const row = one(payload);
       if (typeof row?.transcript === "string" && row.transcript.trim() !== "") setTranscript(row.transcript);
-      const fields = row && isRecord(row.resolved) ? row.resolved : row;
+      const fields = row && isRecord(row.resolved) ? { ...row.resolved, ambiguities: row.ambiguities } : row;
       if (!fields) throw new Error(VOICE_TEXT.failed);
       // Raw speech may name the owner; it is not a listing description.
       const resolved = fields.description === row?.transcript ? { ...fields, description: null } : fields;

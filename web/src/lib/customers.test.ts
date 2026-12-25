@@ -12,6 +12,7 @@ import {
   importIssueLine,
   importIssues,
   importPhase,
+  missingContactFields,
   scoreDisplay,
   scoreNote,
   stageCounts,
@@ -155,4 +156,51 @@ test("customer list row formatter never leaks record id into empty or nested col
   assert.equal(sparse.consultant, "—");
   assert.equal(sparse.email, "—");
   assert.equal(sparse.phone, "—");
+});
+
+function contactForm(values: Record<string, string>): FormData {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(values)) form.append(key, value);
+  return form;
+}
+
+test("only the name and the phone are required and the missing ones are named", () => {
+  assert.deepEqual(missingContactFields(contactForm({ first_name: " Ayşe ", last_name: "Deneme", phone: "0555 000 00 01" })), []);
+  assert.deepEqual(missingContactFields(contactForm({ first_name: "Ayşe", last_name: " " })).map((field) => field.label), ["Soyad", "Telefon"]);
+});
+
+test("a contact with only the three required fields sends nothing it was not given", () => {
+  const body = contactBody(contactForm({
+    first_name: "Ayşe", last_name: "Deneme", phone: "05550000001", notes: "", birth_date: "", marital_status: "", children_count: "", city_id: "",
+    important_dates: "[]", custom_fields: "[]",
+  }));
+  for (const key of ["notes", "birth_date", "marital_status", "children_count", "city_id", "important_dates", "custom_fields", "custom_field_meta"]) assert.equal(key in body, false, key);
+  assert.deepEqual(body.contact_types, ["other"]);
+  assert.equal(body.is_foreign_national, false);
+});
+
+test("the full contact form reaches Reonix with its own field names", () => {
+  const form = contactForm({
+    first_name: "Ayşe", last_name: "Deneme", phone: "05550000001", notes: "Not", company_name: "Örnek AŞ", birth_date: "1980-02-03", profession: "Mimar",
+    marital_status: "married", children_count: "2", city_id: "7", district_id: "70", neighborhood_id: "700", site_name: "Örnek Site", source_type: "Tavsiye", is_foreign_national: "1",
+    important_dates: JSON.stringify([{ label: "Tapu", date: "2026-05-01", repeat: true }, { label: "", date: "", repeat: false }]),
+    custom_fields: JSON.stringify([
+      { key: "arac", label: "Araç", type: "text", options: [], value: " Var " },
+      { key: "oda", label: "Oda", type: "number", options: [], value: "3" },
+      { key: "evcil", label: "Evcil", type: "boolean", options: [], value: "false" },
+      { key: "bos", label: "Boş", type: "text", options: [], value: "" },
+    ]),
+  });
+  form.append("contact_types", "buyer");
+  form.append("contact_types", "seller");
+  form.append("contact_types", "unknown");
+  const body = contactBody(form);
+  assert.deepEqual(body.contact_types, ["buyer", "seller"]);
+  assert.equal(body.marital_status, "married");
+  assert.equal(body.children_count, 2);
+  assert.deepEqual([body.city_id, body.district_id, body.neighborhood_id], [7, 70, 700]);
+  assert.equal(body.is_foreign_national, true);
+  assert.deepEqual(body.important_dates, [{ label: "Tapu", date: "2026-05-01", repeat: true }]);
+  assert.deepEqual(body.custom_fields, { arac: "Var", oda: 3, evcil: false });
+  assert.deepEqual((body.custom_field_meta as { field_key: string }[]).map((row) => row.field_key), ["arac", "oda", "evcil"]);
 });

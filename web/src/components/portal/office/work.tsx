@@ -55,7 +55,7 @@ import {
 import { readPublishDecision, showcaseDecisionFromPayload, showcaseLinkEnabled, showcaseLinkReason } from "@/lib/publish-decision";
 import { officeSectionDenied, withLang } from "@/lib/portal-ux";
 import {
-  contactCreateBody,
+  type ContactOption,
   contactOptions,
   filterContacts,
   flattenCategories,
@@ -90,10 +90,12 @@ import {
 } from "@/lib/quick-publish";
 
 import { VoiceDraft } from "@/components/portal/office/voice-draft";
+import { contactName, firstSheet, pickedText, seededPerson, voicePerson, withPicked, type PersonSheet, type VoicePerson } from "@/lib/voice-contact";
 import { PublishFactsPanel } from "@/components/portal/office/publish-facts";
 import { Form, SimpleList, useData } from "@/components/portal/office/work-shared";
 import { Calendar } from "@/components/portal/office/screens/calendar";
 import { Collaborations, Lease } from "@/components/portal/office/screens/collaborations";
+import { ContactPick } from "@/components/portal/office/screens/customers/ContactPick";
 import { ContactDetail, ContactForm, ContactList } from "@/components/portal/office/screens/contacts";
 import { DemandScreen } from "@/components/portal/office/screens/demands";
 import { OFFICE_SCREENS } from "@/components/portal/office/screens/registry";
@@ -202,12 +204,12 @@ function PortfolioNew({ step }: { step?: string }) {
 }
 
 function PortfolioVoice() {
-  const [draft, setDraft] = useState<PortfolioImportDraft | null>(null);
+  const [spoken, setSpoken] = useState<{ draft: PortfolioImportDraft; person: VoicePerson } | null>(null);
   // Ses paneli kalır: bırakınca kesin metin ekranda görünür ve düzeltilebilir.
   return (
     <>
-      <VoiceDraft kind="portfolio" onResolved={(resolved) => setDraft(portfolioDraftFromImport({ data: resolved }))} />
-      {draft ? <PortfolioForm key={draft.title + draft.price + draft.neighborhoodId} draft={draft} /> : null}
+      <VoiceDraft kind="portfolio" onResolved={(resolved) => setSpoken({ draft: portfolioDraftFromImport({ data: resolved }), person: voicePerson("portfolio", resolved) })} />
+      {spoken ? <PortfolioForm key={spoken.draft.title + spoken.draft.price + spoken.draft.neighborhoodId + JSON.stringify(spoken.person)} draft={spoken.draft} person={spoken.person} /> : null}
     </>
   );
 }
@@ -441,7 +443,7 @@ function SahibindenLinkForm({ onDraft }: { onDraft: (draft: PortfolioImportDraft
   );
 }
 
-function PortfolioForm({ draft, onChoices }: { draft?: PortfolioImportDraft | null; onChoices?: () => void }) {
+function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ?? { firstName: "", lastName: "", phone: "" }) }: { draft?: PortfolioImportDraft | null; onChoices?: () => void; person?: VoicePerson }) {
   const { officeId, locale, notice } = useOffice();
   const copy = PORTAL_UX_COPY[locale];
   const manual = copy.manual;
@@ -456,15 +458,14 @@ function PortfolioForm({ draft, onChoices }: { draft?: PortfolioImportDraft | nu
   const [pending, setPending] = useState(false);
   const [invalidFields, setInvalidFields] = useState<ManualField[]>([]);
   const [missingAttributeIds, setMissingAttributeIds] = useState<number[]>([]);
-  const [personMissing, setPersonMissing] = useState<string[]>([]);
   const manualForm = useRef<HTMLDivElement>(null);
   const invalid = invalidFields[0] ?? null;
   const setInvalid = (field: ManualField | null) => setInvalidFields(field ? [field] : []);
   const [title, setTitle] = useState(draft?.title ?? "");
   const [contactId, setContactId] = useState(draft?.contactId ?? "");
-  const [contactQuery, setContactQuery] = useState("");
-  const [personOpen, setPersonOpen] = useState(Boolean(draft && !draft.contactId && (draft.owner.firstName || draft.owner.phone)));
-  const [person, setPerson] = useState({ firstName: draft?.owner.firstName ?? "", lastName: draft?.owner.lastName ?? "", phone: draft?.owner.phone ?? "", email: "" });
+  const [picked, setPicked] = useState<ContactOption | null>(person.match);
+  const [contactQuery, setContactQuery] = useState(person.match ? contactName(person.match) : "");
+  const [personSheet, setPersonSheet] = useState<PersonSheet>(() => firstSheet(person));
   const [categoryId, setCategoryId] = useState(draft?.categoryId ?? "");
   const [categoryQuery, setCategoryQuery] = useState("");
   const [type, setType] = useState(draft?.type ?? "sale");
@@ -485,7 +486,7 @@ function PortfolioForm({ draft, onChoices }: { draft?: PortfolioImportDraft | nu
   const importedRows = rows(attributeDefs.data)
     .filter((definition) => imported[String(definition.id)] && !draftAttributes.some((item) => Number(item.id) === Number(definition.id)))
     .map((definition) => ({ id: String(definition.id), label: text(definition, ["label", "name"]), value: importedValue(imported[String(definition.id)]) }));
-  const people = contactOptions(contacts.data);
+  const people = withPicked(contactOptions(contacts.data), picked);
   const shownPeople = filterContacts(people, contactQuery);
   const categorySource = useTree ? tree.data : categories.data;
   const categoryReady = useTree || categories.data !== undefined;
@@ -597,42 +598,13 @@ function PortfolioForm({ draft, onChoices }: { draft?: PortfolioImportDraft | nu
     }
   }
 
-  async function createPerson(event: FormEvent) {
-    event.preventDefault();
-    if (pending) return;
-    const body = contactCreateBody(person);
-    if (!body) {
-      const gaps: string[] = [];
-      if (person.firstName.trim() === "") gaps.push(copy.firstName);
-      if (person.lastName.trim() === "") gaps.push(copy.lastName);
-      if (person.phone.trim() === "") gaps.push(copy.phone);
-      setPersonMissing(gaps.length > 0 ? gaps : ["email"]);
-      if (gaps.length === 0) notice(manual.emailInvalid);
-      else notice(missingFieldsMessage(gaps));
-      const first = gaps.length === 0 ? "email" : person.firstName.trim() === "" ? "first_name" : person.lastName.trim() === "" ? "last_name" : "phone";
-      revealMissingFieldSoon(manualForm.current, '[name="' + first + '"]');
-      return;
-    }
-    setPersonMissing([]);
-    setPending(true);
-    try {
-      const payload = await officeCall("contacts", officeId, { method: "POST", body });
-      const id = recordId(payload);
-      if (id) {
-        setContactId(id);
-        setContactQuery(`${body.first_name} ${body.last_name}`);
-      }
-      setPersonOpen(false);
-      setPerson({ firstName: "", lastName: "", phone: "", email: "" });
-      contacts.reload();
-      notice(manual.personSaved);
-    } catch (error) {
-      notice(`Hata: ${error instanceof Error ? error.message : manual.missing}`);
-    } finally {
-      setPending(false);
-    }
+  function pickPerson(row: ContactOption) {
+    setPicked(row);
+    setContactId(row.id);
+    setContactQuery(contactName(row));
+    if (invalidFields.includes("contact")) setInvalid(null);
+    contacts.reload();
   }
-
 
   async function finish() {
     if (!portfolioId || pending) return;
@@ -670,6 +642,7 @@ function PortfolioForm({ draft, onChoices }: { draft?: PortfolioImportDraft | nu
               onChange={(event) => { setContactQuery(event.target.value); if (invalidFields.includes("contact")) setInvalid(null); }}
             />
           </label>
+          {person.match && contactId === person.match.id ? <p className="glass-muted" role="status" data-voice-contact="matched">{pickedText(person.match)}</p> : null}
           <ul className="manual-results" data-list="contacts">
             {shownPeople.map((row) => (
               <li key={row.id}>
@@ -679,20 +652,8 @@ function PortfolioForm({ draft, onChoices }: { draft?: PortfolioImportDraft | nu
               </li>
             ))}
           </ul>
-          {personOpen ? (
-            <form className="glass-form" onSubmit={(event) => { createPerson(event).catch(() => notice(manual.missing)); }}>
-              <input name="first_name" aria-invalid={personMissing.includes(copy.firstName) || undefined} placeholder={copy.firstName} required value={person.firstName} onChange={(event) => setPerson((current) => ({ ...current, firstName: event.target.value }))} />
-              <input name="last_name" aria-invalid={personMissing.includes(copy.lastName) || undefined} placeholder={copy.lastName} required value={person.lastName} onChange={(event) => setPerson((current) => ({ ...current, lastName: event.target.value }))} />
-              <input name="phone" aria-invalid={personMissing.includes(copy.phone) || undefined} placeholder={copy.phone} required value={person.phone} onChange={(event) => setPerson((current) => ({ ...current, phone: event.target.value }))} />
-              <input name="email" type="email" aria-invalid={personMissing.includes("email") || undefined} placeholder={copy.email} value={person.email} onChange={(event) => setPerson((current) => ({ ...current, email: event.target.value }))} />
-              <div className="glass-actions">
-                <button className="glass-btn" type="submit" disabled={pending}>{copy.add}</button>
-                <button className="glass-btn-lite" type="button" onClick={() => { setPersonOpen(false); notice(copy.listings.cancel); }}>{copy.listings.cancel}</button>
-              </div>
-            </form>
-          ) : (
-            <button className="glass-btn-lite" type="button" onClick={() => { setPersonOpen(true); notice(manual.newPerson); }}>+ {manual.newPerson}</button>
-          )}
+          <button className="glass-btn-lite" type="button" onClick={() => setPersonSheet("new")}>+ {manual.newPerson}</button>
+          <ContactPick person={person} sheet={personSheet} onSheet={setPersonSheet} onPick={pickPerson} />
           <label className="manual-pick">
             {manual.category}
             <input

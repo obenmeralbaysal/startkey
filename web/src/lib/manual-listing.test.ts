@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  contactCreateBody,
   contactOptions,
   filterContacts,
   flattenCategories,
@@ -48,17 +47,6 @@ test("contacts match name or phone digits", () => {
   assert.equal(filterContacts(options, "ayşe")[0]?.id, "4");
   assert.equal(filterContacts(options, "555111")[0]?.id, "4");
   assert.equal(filterContacts(options, "yok").length, 0);
-});
-
-test("a new contact needs name and phone and keeps an empty email null", () => {
-  assert.equal(contactCreateBody({ firstName: " ", lastName: "Yılmaz", phone: "555", email: "" }), null);
-  assert.equal(contactCreateBody({ firstName: "Ayşe", lastName: "Yılmaz", phone: "555", email: "not-an-email" }), null);
-  assert.deepEqual(contactCreateBody({ firstName: " Ayşe ", lastName: "Yılmaz", phone: "555", email: "" }), {
-    first_name: "Ayşe",
-    last_name: "Yılmaz",
-    phone: "555",
-    email: null,
-  });
 });
 
 test("empty price is not sent as zero", () => {

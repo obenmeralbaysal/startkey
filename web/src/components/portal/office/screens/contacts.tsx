@@ -2,12 +2,12 @@
 
 import { canDeleteRecords, roleOf } from "@/components/portal/office/access";
 import { officeCall, one } from "@/components/portal/office/api";
+import { ContactCreateForm } from "@/components/portal/office/screens/customers/ContactCreateForm";
+import { ContactLinks } from "@/components/portal/office/screens/customers/ContactLinks";
 import { CustomerFacts } from "@/components/portal/office/screens/customers/CustomerFacts";
-import { CustomerFormFields } from "@/components/portal/office/screens/customers/CustomerFields";
 import { CustomerList } from "@/components/portal/office/screens/customers/CustomerList";
 import { ConfirmButton, RecordView, useOffice } from "@/components/portal/office/ui";
-import { Form, useData } from "@/components/portal/office/work-shared";
-import { contactBody } from "@/lib/customers";
+import { useData } from "@/components/portal/office/work-shared";
 import { FOREIGN_NATIONAL_HELP, contactSavedMessage } from "@/lib/foreign-national";
 
 export function ContactList() {
@@ -15,24 +15,11 @@ export function ContactList() {
 }
 
 export function ContactForm() {
-  const { officeId, notice } = useOffice();
   return (
-    <Form
-      title="Yeni kişi"
-      onSubmit={async (form) => {
-        const payload = await officeCall("contacts", officeId, { method: "POST", body: { ...contactBody(form), is_foreign_national: form.get("is_foreign_national") === "1" } });
-        notice("Kişi kaydedildi.");
-        const id = one(payload)?.id;
-        if (id) window.location.href = `/portal/office/contacts/${id}`;
-      }}
-    >
-      <input name="first_name" placeholder="Ad" required />
-      <input name="last_name" placeholder="Soyad" required />
-      <input name="phone" placeholder="Telefon" required />
-      <input name="email" type="email" placeholder="E-posta" />
-      <CustomerFormFields />
-      <ForeignNational />
-    </Form>
+    <section className="glass-card">
+      <h2>Yeni kişi</h2>
+      <ContactCreateForm onSaved={(row) => { if (row.id) window.location.href = `/portal/office/contacts/${row.id}`; }} />
+    </section>
   );
 }
 
@@ -47,6 +34,7 @@ export function ContactDetail({ id }: { id: string }) {
       <h2>Kişi</h2>
       <RecordView value={item.data} omitKeys={["is_foreign_national"]} />
       <CustomerFacts record={one(item.data)} />
+      {contact ? <ContactLinks id={id} /> : null}
       {contact ? (
         <form className="glass-form" onSubmit={(event) => {
           event.preventDefault();
