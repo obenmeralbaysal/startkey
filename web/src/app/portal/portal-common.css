@@ -114,12 +114,12 @@
 
 @media (min-width: 720px) and (max-width: 1439px) {
   .sk-report-table:has([data-key="title"]) :is(th, td) {
-    padding-inline: 6px;
+    padding-inline: 5px;
     font-size: 13px;
   }
 
   .sk-report-table :is(th, td)[data-key="title"] {
-    min-width: 170px;
+    min-width: 146px;
   }
 }
 
