@@ -15,14 +15,17 @@ export class OfficeError extends Error {
   fields: FieldErrors;
 
   json: boolean;
+  /** The error body's own data, when the server sends some along with the message. */
+  data: unknown;
 
-  constructor(message: string, labels: string[] = [], kinds: string[] = [], status = 0, fields: FieldErrors = {}, json = true) {
+  constructor(message: string, labels: string[] = [], kinds: string[] = [], status = 0, fields: FieldErrors = {}, json = true, data: unknown = null) {
     super(message);
     this.labels = labels;
     this.kinds = kinds;
     this.status = status;
     this.fields = fields;
     this.json = json;
+    this.data = data;
   }
 }
 
@@ -96,6 +99,7 @@ export async function officeCall(
       response.status,
       fields,
       parsed && isRecord(payload),
+      record.data ?? null,
     );
   }
   if (cacheable) {

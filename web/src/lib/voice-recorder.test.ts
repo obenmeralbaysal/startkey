@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 
-import { HoldRecorder, pickVoiceMime, VOICE_MIN_MS, VOICE_TEXT, voiceErrorText, voiceFileName } from "./voice-recorder.ts";
+import { heardText, HoldRecorder, pickVoiceMime, VOICE_MIN_MS, VOICE_TEXT, voiceErrorText, voiceFileName } from "./voice-recorder.ts";
 
 class FakeRecorder {
   static isTypeSupported = (type: string) => type.startsWith("audio/mp4");
@@ -145,4 +145,11 @@ test("check rows stay one line against the stacked form labels", () => {
   const rule = css.match(/\.p12-screen label\.p12-check \{[^}]*\}/)?.[0] ?? "";
   assert.match(rule, /flex-direction: row/);
   assert.match(css, /\.p12-screen \.p12-check input \{[^}]*min-height: 0/);
+});
+
+test("the text heard before the fields failed is kept", () => {
+  assert.equal(heardText({ transcript: " Satılık daire " }), "Satılık daire");
+  for (const data of [null, undefined, [], {}, { transcript: null }, { transcript: "  " }, { transcript: 5 }, "Satılık"]) {
+    assert.equal(heardText(data), "");
+  }
 });

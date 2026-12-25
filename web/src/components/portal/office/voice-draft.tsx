@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { isRecord, OfficeError, officeCall, one, type OfficeRecord } from "@/components/portal/office/api";
 import { useOffice } from "@/components/portal/office/ui";
-import { HoldRecorder, VOICE_TEXT, type VoicePhase } from "@/lib/voice-recorder";
+import { heardText, HoldRecorder, VOICE_TEXT, type VoicePhase } from "@/lib/voice-recorder";
 
 const LABEL: Record<VoicePhase | "sending", string> = {
   idle: "Basılı tut ve konuş",
@@ -78,6 +78,9 @@ export function VoiceDraft({ kind, onResolved }: { kind: "portfolio" | "demand";
       notice("Taslak forma dolduruldu. Alanları kontrol edin.");
       onResolved(resolved);
     } catch (error) {
+      // Keep what was said, so it can be corrected and sent as text.
+      const heard = "audio" in input && error instanceof OfficeError ? heardText(error.data) : "";
+      if (heard) setTranscript(heard);
       setMessage(error instanceof OfficeError && error.message.trim() ? error.message : VOICE_TEXT.failed);
     } finally {
       setSending(false);
