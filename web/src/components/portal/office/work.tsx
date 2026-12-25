@@ -17,7 +17,7 @@ import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice
 import { OfficeDuesView } from "@/components/portal/dues";
 import { ConfirmButton, useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
-import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
+import { hasWatermarkedMedia, mediaThumb, portfolioMedia, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { missingFieldsMessage, revealMissingFieldSoon } from "@/lib/missing-fields";
 import {
@@ -43,6 +43,7 @@ import {
   rowTab,
   type PortfolioPrimaryKind,
 } from "@/lib/portfolio-list";
+import { moneyText } from "@/lib/portfolio-detail";
 import { readShowcaseUrl } from "@/lib/portfolio-extras-p7";
 import { canClosePortfolio, canShareShowcase, PORTFOLIO_DENIED, portfolioAccessDenied } from "@/lib/portfolio-permissions";
 import {
@@ -94,6 +95,7 @@ import { AttributeChoices } from "@/components/portal/office/attribute-choices";
 import { VoiceDraft } from "@/components/portal/office/voice-draft";
 import { contactName, firstSheet, pickedText, seededPerson, voicePerson, withPicked, type PersonSheet, type VoicePerson } from "@/lib/voice-contact";
 import { PublishFactsPanel } from "@/components/portal/office/publish-facts";
+import { DetailActions, DetailGallery, DetailInfo, DetailNav, DetailRecords } from "@/components/portal/office/portfolio-detail";
 import { Form, SimpleList, useData } from "@/components/portal/office/work-shared";
 import { Calendar } from "@/components/portal/office/screens/calendar";
 import { Collaborations, Lease } from "@/components/portal/office/screens/collaborations";
@@ -1159,26 +1161,6 @@ function ListingControl({ id, portfolio, onSaved }: { id: string; portfolio: Off
   );
 }
 
-function PortfolioGallery({ portfolio }: { portfolio: OfficeRecord | null }) {
-  const items = portfolioMedia(portfolio);
-  if (items.length === 0) {
-    return null;
-  }
-  return (
-    <ul className="portfolio-media">
-      {items.map((item, index) => {
-        const src = mediaThumb(item);
-        return (
-          <li key={String(item.id ?? index)}>
-            {src ? <img alt="" src={src} /> : null}
-            <WatermarkBadge flagged={isWatermarkedImage(item)} />
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 function PortfolioDetail({ id }: { id: string }) {
   const { officeId, office, locale, notice, userId, isSuperAdmin } = useOffice();
   const item = useData(`portfolios/${id}`);
@@ -1261,7 +1243,16 @@ function PortfolioDetail({ id }: { id: string }) {
       {isUltraQuickDraft(portfolio) ? <p className="glass-muted" data-hint="quick-draft">{PORTAL_UX_COPY[locale].quickPublish.draftHint}</p> : null}
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
       <PortfolioSummary portfolio={portfolio} primary={primary} primaryDisabled={primary === "showcase" && !showcaseOpen} primaryTitle={primary === "showcase" ? showcaseReason : null} onPrimary={runPrimary} />
-      <PortfolioGallery portfolio={portfolio} />
+      {portfolio ? (
+        <>
+          <DetailGallery portfolio={portfolio} />
+          <DetailNav />
+          <DetailInfo id={id} portfolio={portfolio} canWrite={canWritePortfolio} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); decisionRemote.reload(); }} />
+          <DetailRecords id={id} portfolio={portfolio} onSaved={() => item.reload()} />
+          <DetailActions id={id} portfolio={portfolio} onSaved={() => item.reload()} />
+        </>
+      ) : null}
+      <span id="detay-yonetim" />
       <PortfolioCompletion id={id} portfolio={one(item.data)} canWrite={canWritePortfolio} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); decisionRemote.reload(); }} />
       <OptionalAttributes id={id} portfolio={one(item.data)} canWrite={canWritePortfolio} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); }} />
       <EidsOptions id={id} refreshKey={eidsRefresh} canWrite={canWritePortfolio} onSaved={() => item.reload()} />
@@ -1512,7 +1503,7 @@ function PortfolioSummary({
   const cover = portfolioMedia(row)[0];
   const src = cover ? mediaThumb(cover) : "";
   const amount = portfolioPrice(row);
-  const price = amount == null ? "" : new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(amount);
+  const price = amount == null ? "" : moneyText(amount, row.currency);
   const shown = price && portfolioRent(row) ? `${price}/ay` : price;
   const consultant = portfolioConsultant(row);
   return (
