@@ -15,7 +15,7 @@ export class OfficeError extends Error {
   fields: FieldErrors;
 
   json: boolean;
-  /** The `data` part of the error body, when the server sent one. */
+  /** The `data` part of the error body, or the similar complex of a 409, when the server sent one. */
   data: OfficeRecord | null;
 
   constructor(message: string, labels: string[] = [], kinds: string[] = [], status = 0, fields: FieldErrors = {}, json = true, data: OfficeRecord | null = null) {
@@ -99,7 +99,7 @@ export async function officeCall(
       response.status,
       fields,
       parsed && isRecord(payload),
-      isRecord(record.data) ? record.data : null,
+      [record.data, record.suggested_complex].find(isRecord) ?? null,
     );
   }
   if (cacheable) {

@@ -12,8 +12,16 @@ export type DemandLocation = {
 export type DemandAttributeDef = {
   id: number;
   label: string;
-  kind: "text" | "number" | "range" | "choice" | "multi";
+  /** Number fields are ranges and choice fields are multi-select in a demand, as in Reonix. */
+  kind: "text" | "range" | "multi" | "bool";
   options: string[];
+  name: string;
+  order: number;
+  parentId: number | null;
+  showWhen: string;
+  trigger: string;
+  /** Room count and building age: matching needs them. */
+  critical: boolean;
 };
 
 export type DemandAttributeValue = {
@@ -44,6 +52,8 @@ export type DemandDraft = {
   max_building_age: number | "10+" | null;
   notes: string;
   match_network: boolean;
+  /** Office pool: saved without an advisor. */
+  is_pool: boolean;
   attributes: DemandAttributeValue[];
 };
 
@@ -149,7 +159,7 @@ export function formatDemandLocationLabel(parts: {
 export function emptyDemandDraft(matchNetwork = false): DemandDraft {
   return {
     contact_id: null,
-    type: "",
+    type: "sale",
     category_ids: [],
     locations: [],
     min_price: null,
@@ -157,7 +167,8 @@ export function emptyDemandDraft(matchNetwork = false): DemandDraft {
     min_size: null,
     max_size: null,
     price_tolerance_percent: DEFAULT_TOLERANCE_PERCENT,
-    m2_tolerance_percent: DEFAULT_TOLERANCE_PERCENT,
+    // null: the price tolerance also applies to m².
+    m2_tolerance_percent: null,
     price_is_deal_breaker: false,
     size_is_deal_breaker: false,
     duration_days: DEFAULT_DEMAND_DURATION_DAYS,
@@ -167,49 +178,13 @@ export function emptyDemandDraft(matchNetwork = false): DemandDraft {
     max_building_age: null,
     notes: "",
     match_network: matchNetwork,
+    is_pool: false,
     attributes: [],
   };
 }
 
-export const EMPTY_DEMAND_ERROR =
-  "Boş talep kaydedilemez. En az bir talep bilgisi (müşteri, işlem türü, kategori, konum, bütçe veya not) girin.";
-
-/** Blocks completely empty demand submissions while keeping wide-match and voice drafts allowed. */
-export function demandFormBlocks(draft: DemandDraft): string[] {
-  const hasLocation = draft.locations.some(
-    (loc) => loc.city_id != null || loc.district_id != null || loc.neighborhood_id != null || loc.complex_id != null,
-  );
-  const hasAttribute = draft.attributes.some((row) => {
-    if (Array.isArray(row.value)) return row.value.length > 0;
-    if (typeof row.value === "string") return row.value.trim() !== "";
-    if (typeof row.value === "number") return Number.isFinite(row.value);
-    return row.min_value != null || row.max_value != null;
-  });
-  const hasMeaningfulField =
-    (draft.contact_id != null && draft.contact_id > 0)
-    || draft.type === "sale"
-    || draft.type === "rent"
-    || draft.category_ids.length > 0
-    || hasLocation
-    || draft.min_price != null
-    || draft.max_price != null
-    || draft.min_size != null
-    || draft.max_size != null
-    || draft.purpose === "yatirim"
-    || draft.purpose === "kullanim"
-    || draft.roi_years != null
-    || draft.pets === "farketmez"
-    || draft.pets === "evet"
-    || draft.pets === "hayir"
-    || draft.max_building_age != null
-    || draft.notes.trim() !== ""
-    || hasAttribute;
-
-  return hasMeaningfulField ? [] : [EMPTY_DEMAND_ERROR];
-}
-
-export function demandAttributeSchemaPath(categoryId: number): string {
-  return `categories/${categoryId}/attributes?context=demand`;
+export function demandAttributeSchemaPath(categoryId: number, type: DemandType = ""): string {
+  return `categories/${categoryId}/attributes?context=demand${type ? `&type=${type}` : ""}`;
 }
 
 export function toggleCategoryId(ids: readonly number[], id: number): number[] {
@@ -230,13 +205,25 @@ export function parseDemandAttributes(payload: unknown): DemandAttributeDef[] {
       label: textOf(row, ["label", "name", "title"]) || String(id),
       kind: attributeKind(row),
       options: choiceOptions(row),
+      name: textOf(row, ["name"]),
+      order: asNumber(row.demand_sort_order) ?? asNumber(row.sort_order) ?? 0,
+      parentId: asId(row.parent_id),
+      showWhen: row.show_when_value == null ? "" : String(row.show_when_value),
+      trigger: textOf(row, ["system_trigger"]),
+      critical: isTrue(row.is_room_count) || isTrue(row.is_building_age),
     });
   }
-  return defs;
+  return defs.sort((a, b) => a.order - b.order || a.id - b.id);
 }
 
-export function demandPayload(draft: DemandDraft): Record<string, unknown> {
+/** An update sends empty fields as null, so a cleared field is also cleared on the server. */
+export function demandPayload(draft: DemandDraft, mode: "create" | "update" = "create"): Record<string, unknown> {
+  const update = mode === "update";
   const body: Record<string, unknown> = { match_network: draft.match_network };
+  const put = (key: string, value: unknown) => {
+    if (value != null) body[key] = value;
+    else if (update) body[key] = null;
+  };
   if (draft.contact_id != null && draft.contact_id > 0) body.contact_id = draft.contact_id;
   if (draft.type === "sale" || draft.type === "rent") body.type = draft.type;
   if (draft.category_ids.length > 0) {
@@ -245,22 +232,28 @@ export function demandPayload(draft: DemandDraft): Record<string, unknown> {
   }
   const locations = draft.locations.map(compactLocation).filter((row) => row != null);
   if (locations.length > 0) body.locations = locations;
-  assignNumber(body, "min_price", draft.min_price);
-  assignNumber(body, "max_price", draft.max_price);
-  assignNumber(body, "min_size", draft.min_size);
-  assignNumber(body, "max_size", draft.max_size);
-  assignInteger(body, "price_tolerance_percent", draft.price_tolerance_percent);
-  assignInteger(body, "m2_tolerance_percent", draft.m2_tolerance_percent);
-  if (draft.price_is_deal_breaker) body.price_is_deal_breaker = true;
-  if (draft.size_is_deal_breaker) body.size_is_deal_breaker = true;
-  assignInteger(body, "duration_days", draft.duration_days);
-  if (draft.purpose === "yatirim" || draft.purpose === "kullanim") body.purpose = draft.purpose;
-  if (draft.roi_years != null && draft.roi_years >= 1 && draft.roi_years <= 50) body.roi_years = Math.round(draft.roi_years);
-  if (draft.pets === "farketmez" || draft.pets === "evet" || draft.pets === "hayir") body.pets = draft.pets;
-  if (typeof draft.max_building_age === "number" && draft.max_building_age >= 1 && draft.max_building_age <= 10) {
-    body.max_building_age = Math.round(draft.max_building_age);
+  put("min_price", finite(draft.min_price));
+  put("max_price", finite(draft.max_price));
+  put("min_size", rounded(draft.min_size));
+  put("max_size", rounded(draft.max_size));
+  body.price_tolerance_percent = rounded(draft.price_tolerance_percent) ?? DEFAULT_TOLERANCE_PERCENT;
+  body.m2_tolerance_percent = rounded(draft.m2_tolerance_percent);
+  body.price_is_deal_breaker = draft.price_is_deal_breaker && hasRange(draft.min_price, draft.max_price);
+  body.size_is_deal_breaker = draft.size_is_deal_breaker && hasRange(draft.min_size, draft.max_size);
+  if (!update) {
+    if (draft.duration_days != null) body.duration_days = Math.round(draft.duration_days);
+    if (draft.is_pool) {
+      body.is_pool = true;
+      body.assigned_to = null;
+    }
   }
-  if (draft.notes.trim()) body.notes = draft.notes.trim();
+  put("purpose", draft.purpose || null);
+  put("roi_years", draft.roi_years != null && draft.roi_years >= 1 && draft.roi_years <= 50 ? Math.round(draft.roi_years) : null);
+  put("pets", draft.pets || null);
+  put("max_building_age", typeof draft.max_building_age === "number" && draft.max_building_age >= 1 && draft.max_building_age <= 10
+    ? Math.round(draft.max_building_age)
+    : null);
+  put("notes", draft.notes.trim() || null);
   const attributes = draft.attributes.filter(attributeFilled).map((row) => ({
     definition_id: row.definition_id,
     value: row.value,
@@ -268,8 +261,63 @@ export function demandPayload(draft: DemandDraft): Record<string, unknown> {
     max_value: row.max_value,
     is_deal_breaker: row.is_deal_breaker,
   }));
-  if (attributes.length > 0) body.attributes = attributes;
+  if (attributes.length > 0 || update) body.attributes = attributes;
   return body;
+}
+
+export function hasRange(min: number | null, max: number | null): boolean {
+  return min != null || max != null;
+}
+
+function finite(value: number | null): number | null {
+  return value != null && Number.isFinite(value) ? value : null;
+}
+
+function rounded(value: number | null): number | null {
+  const number = finite(value);
+  return number == null ? null : Math.round(number);
+}
+
+function isTrue(value: unknown): boolean {
+  return value === true || value === 1 || value === "1" || value === "true";
+}
+
+/** A saved demand as a form draft. */
+export function demandDraftFromRecord(record: Record<string, unknown>): DemandDraft {
+  const base = emptyDemandDraft(isTrue(record.match_network));
+  const stored = Array.isArray(record.demand_attributes) ? record.demand_attributes : record.demandAttributes;
+  const categories = Array.isArray(record.categories) ? record.categories.filter(isRecord).map((row) => row.id) : [];
+  const draft = applyDemandVoiceDraft(base, {
+    ...record,
+    category_ids: Array.isArray(record.category_ids) && record.category_ids.length > 0 ? record.category_ids : categories,
+    attributes: Array.isArray(stored)
+      ? stored.filter(isRecord).map((row) => ({
+          definition_id: row.definition_id ?? row.attribute_definition_id,
+          value: storedValue(row.value),
+          min_value: row.min_value,
+          max_value: row.max_value,
+          is_deal_breaker: isTrue(row.is_deal_breaker),
+        }))
+      : record.attributes,
+  });
+  return {
+    ...draft,
+    price_tolerance_percent: asNumber(record.price_tolerance_percent) ?? DEFAULT_TOLERANCE_PERCENT,
+    m2_tolerance_percent: asNumber(record.m2_tolerance_percent),
+    price_is_deal_breaker: isTrue(record.price_is_deal_breaker),
+    size_is_deal_breaker: isTrue(record.size_is_deal_breaker),
+  };
+}
+
+/** Multi-select answers are stored as JSON text. */
+function storedValue(value: unknown): unknown {
+  if (typeof value !== "string" || !value.trim().startsWith("[")) return value;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : value;
+  } catch {
+    return value;
+  }
 }
 
 const IDEMPOTENCY_KEY_MAX = 64;
@@ -390,17 +438,18 @@ function attributeRows(payload: unknown): Record<string, unknown>[] {
 
 function attributeKind(row: Record<string, unknown>): DemandAttributeDef["kind"] {
   const raw = String(row.input_type ?? row.type ?? row.kind ?? "").toLocaleLowerCase("tr-TR");
-  if (raw.includes("multi") || raw.includes("checkbox")) return "multi";
-  if (raw.includes("range") || raw === "between" || row.is_range === true) return "range";
-  if (raw.includes("select") || raw.includes("choice") || raw.includes("enum") || choiceOptions(row).length > 0) return "choice";
-  if (raw.includes("int") || raw.includes("number") || raw.includes("numeric") || raw.includes("m2") || raw.includes("price")) return "number";
+  if (raw.includes("bool")) return "bool";
+  if (raw.includes("multi") || raw.includes("checkbox") || raw.includes("select") || raw.includes("choice") || raw.includes("enum")) return "multi";
+  if (choiceOptions(row).length > 0) return "multi";
+  if (/range|between|int|number|numeric|decimal|m2|price/.test(raw) || row.is_range === true) return "range";
   return "text";
 }
 
 function choiceOptions(row: Record<string, unknown>): string[] {
-  const source = row.options ?? row.choices ?? row.values ?? row.enum;
+  const source = storedValue(row.options ?? row.choices ?? row.values ?? row.enum);
   if (!Array.isArray(source)) return [];
-  return source.flatMap((item) => {
+  const options = source.flatMap((item) => {
+    if (typeof item === "number") return [String(item)];
     if (typeof item === "string" && item.trim()) return [item];
     if (isRecord(item)) {
       const label = textOf(item, ["label", "name", "value", "title"]);
@@ -408,6 +457,7 @@ function choiceOptions(row: Record<string, unknown>): string[] {
     }
     return [];
   });
+  return [...new Set(options)];
 }
 
 function locationRow(cityId: number | null, districtId: number | null, neighborhoodId: number | null): DemandLocation {
@@ -475,15 +525,7 @@ function compactLocation(row: DemandLocation): Record<string, number> | null {
   return Object.keys(out).length > 0 ? out : null;
 }
 
-function assignNumber(body: Record<string, unknown>, key: string, value: number | null): void {
-  if (value != null && Number.isFinite(value)) body[key] = value;
-}
-
-function assignInteger(body: Record<string, unknown>, key: string, value: number | null): void {
-  if (value != null && Number.isFinite(value)) body[key] = Math.round(value);
-}
-
-function attributeFilled(row: DemandAttributeValue): boolean {
+export function attributeFilled(row: DemandAttributeValue): boolean {
   if (row.min_value != null || row.max_value != null) return true;
   if (Array.isArray(row.value)) return row.value.length > 0;
   return typeof row.value === "string" ? row.value.trim() !== "" : row.value != null;
@@ -530,8 +572,8 @@ function attributesFrom(value: unknown): DemandAttributeValue[] {
       return [{
         definition_id: definitionId,
         value: Array.isArray(row.value) ? row.value.map(String) : (row.value == null ? null : String(row.value)),
-        min_value: asNumber(row.min_value),
-        max_value: asNumber(row.max_value),
+        min_value: asNumber(row.min_value ?? row.min),
+        max_value: asNumber(row.max_value ?? row.max),
         is_deal_breaker: row.is_deal_breaker === true,
       }];
     });
@@ -544,8 +586,8 @@ function attributesFrom(value: unknown): DemandAttributeValue[] {
       return [{
         definition_id: definitionId,
         value: Array.isArray(raw.value) ? raw.value.map(String) : (raw.value == null ? null : String(raw.value)),
-        min_value: asNumber(raw.min_value),
-        max_value: asNumber(raw.max_value),
+        min_value: asNumber(raw.min_value ?? raw.min),
+        max_value: asNumber(raw.max_value ?? raw.max),
         is_deal_breaker: raw.is_deal_breaker === true,
       }];
     }
@@ -746,6 +788,13 @@ function formatRange(min: unknown, max: unknown, fmt: (v: unknown) => string): s
   return "";
 }
 
+function attributeText(value: unknown): string {
+  const stored = storedValue(value);
+  if (Array.isArray(stored)) return stored.map(String).join(", ");
+  const plain = String(stored).trim();
+  return plain === "true" ? "Evet" : plain === "false" ? "Hayır" : plain;
+}
+
 function formatTrDate(value: unknown): string {
   const raw = cleanStr(value);
   if (!raw) return "—";
@@ -809,7 +858,7 @@ export function formatDemandDetail(row: Record<string, unknown>): DemandDetailVi
     const label = cleanStr(attr.label) || cleanStr(attr.name) || (def ? cleanStr(def.label) || cleanStr(def.name) : "");
     if (!label) continue;
     const val = attr.value != null && String(attr.value).trim() !== ""
-      ? String(attr.value).trim()
+      ? attributeText(attr.value)
       : formatRange(attr.min_value, attr.max_value, (v) => (v == null || v === "" ? "" : String(v)));
     if (val) attributes.push({ label, value: val });
   }
