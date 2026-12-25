@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
   isManager,
@@ -19,6 +19,7 @@ import { ConfirmButton, useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, isWatermarkedImage, mediaThumb, portfolioMedia, WatermarkBadge, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
+import { missingFieldsMessage, revealMissingFieldSoon } from "@/lib/missing-fields";
 import {
   draftAttributeBody,
   draftAttributeDefinitions,
@@ -230,6 +231,8 @@ function PortfolioQuick() {
   const [files, setFiles] = useState<Record<number, File | null>>({});
   const [listingType, setListingType] = useState("");
   const [currency, setCurrency] = useState("");
+  const [missingRuleIds, setMissingRuleIds] = useState<number[]>([]);
+  const quickForm = useRef<HTMLFormElement>(null);
   const [createdId, setCreatedId] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -247,10 +250,14 @@ function PortfolioQuick() {
     if (!loaded || pending) {
       return;
     }
-    if (missingRequired(rules, values, fileFlags(), exempt).length > 0) {
-      notice(copy.missing);
+    const missingRules = missingRequired(rules, values, fileFlags(), exempt);
+    if (missingRules.length > 0) {
+      setMissingRuleIds(missingRules.map((rule) => rule.id));
+      notice(missingFieldsMessage(missingRules.map((rule) => rule.label), exempt ? "Eksik zorunlu evraklar" : "Eksik zorunlu alanlar"));
+      revealMissingFieldSoon(quickForm.current, '[data-rule="' + missingRules[0].id + '"]');
       return;
     }
+    setMissingRuleIds([]);
     notice(copy.confirmToast);
     setConfirmOpen(true);
   }
@@ -294,7 +301,7 @@ function PortfolioQuick() {
     <section className="glass-card" data-screen="portfolio-quick" data-exempt={exempt ? "true" : "false"}>
       <h2>{copy.title}</h2>
       <p className="glass-muted">{copy.lead}</p>
-      <form className="glass-form" aria-busy={!loaded || pending} onSubmit={onSubmit}>
+      <form ref={quickForm} className="glass-form" aria-busy={!loaded || pending} onSubmit={onSubmit}>
         <select value={listingType} aria-label={copy.type} onChange={(event) => setListingType(event.target.value)}>
           <option value="">{copy.typeEmpty}</option>
           <option value="sale">{manual.sale}</option>
@@ -307,16 +314,16 @@ function PortfolioQuick() {
         {rules.map((rule) => {
           if (rule.inputType === "file") {
             return (
-              <label key={rule.id}>
+              <label key={rule.id} data-rule={rule.id} data-missing={missingRuleIds.includes(rule.id) || undefined}>
                 {rule.label}
-                <input type="file" accept="image/*,application/pdf" onChange={(event) => setFiles((current) => ({ ...current, [rule.id]: event.target.files?.[0] ?? null }))} />
+                <input type="file" aria-invalid={missingRuleIds.includes(rule.id) || undefined} accept="image/*,application/pdf" onChange={(event) => setFiles((current) => ({ ...current, [rule.id]: event.target.files?.[0] ?? null }))} />
               </label>
             );
           }
           if (rule.inputType === "checkbox") {
             return (
-              <label key={rule.id}>
-                <input type="checkbox" checked={values[rule.id] === "1"} onChange={(event) => setValues((current) => ({ ...current, [rule.id]: event.target.checked ? "1" : "" }))} />
+              <label key={rule.id} data-rule={rule.id} data-missing={missingRuleIds.includes(rule.id) || undefined}>
+                <input type="checkbox" aria-invalid={missingRuleIds.includes(rule.id) || undefined} checked={values[rule.id] === "1"} onChange={(event) => setValues((current) => ({ ...current, [rule.id]: event.target.checked ? "1" : "" }))} />
                 {rule.label}
               </label>
             );
@@ -324,6 +331,8 @@ function PortfolioQuick() {
           return (
             <input
               key={rule.id}
+              data-rule={rule.id}
+              aria-invalid={missingRuleIds.includes(rule.id) || undefined}
               type={rule.inputType === "date" ? "date" : rule.inputType === "number" ? "number" : "text"}
               placeholder={rule.label}
               aria-label={rule.label}
@@ -423,7 +432,12 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
   const [step, setStep] = useState<1 | 2>(1);
   const [portfolioId, setPortfolioId] = useState("");
   const [pending, setPending] = useState(false);
-  const [invalid, setInvalid] = useState<ManualField | null>(null);
+  const [invalidFields, setInvalidFields] = useState<ManualField[]>([]);
+  const [missingAttributeIds, setMissingAttributeIds] = useState<number[]>([]);
+  const [personMissing, setPersonMissing] = useState<string[]>([]);
+  const manualForm = useRef<HTMLDivElement>(null);
+  const invalid = invalidFields[0] ?? null;
+  const setInvalid = (field: ManualField | null) => setInvalidFields(field ? [field] : []);
   const [title, setTitle] = useState(draft?.title ?? "");
   const [contactId, setContactId] = useState(draft?.contactId ?? "");
   const [contactQuery, setContactQuery] = useState("");
@@ -458,23 +472,52 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
   const categoryMissing = categoryReady && (categoryRows.length === 0 || (categoryQuery.trim() !== "" && shownCategories.length === 0));
   const draftInput = { contactId, categoryId, type, price, cityId: city, districtId: district, neighborhoodId: neighborhood, title };
 
+  const fieldLabels: Record<ManualField, string> = {
+    contact: manual.owner,
+    category: manual.category,
+    type: manual.sale + " / " + manual.rent,
+    price: manual.price,
+    city: manual.city,
+    district: manual.district,
+    neighborhood: manual.neighborhood,
+  };
+  const fieldSelectors: Record<ManualField, string> = {
+    contact: '[name="contact_query"]',
+    category: '[name="category_query"]',
+    type: '[name="type"]',
+    price: '[name="price"]',
+    city: '[name="city_id"]',
+    district: '[name="district_id"]',
+    neighborhood: '[name="neighborhood_id"]',
+  };
+
+  function markIssues(issues: ManualField[]) {
+    setInvalidFields(issues);
+    setMissingAttributeIds([]);
+    if (issues.length === 0) return;
+    const onlyPrice = issues.length === 1 && issues[0] === "price" && price.trim() !== "";
+    notice(onlyPrice ? manual.priceInvalid : missingFieldsMessage(issues.map((field) => fieldLabels[field])));
+    revealMissingFieldSoon(manualForm.current, fieldSelectors[issues[0]]);
+  }
+
   function mark(field: ManualField | null) {
-    setInvalid(field);
-    if (field === "price") notice(manual.priceInvalid);
-    else if (field) notice(manual.missing);
+    markIssues(field ? [field] : []);
   }
 
   async function createDraft(): Promise<string> {
     const body = manualDraftBody(draftInput);
     if (!body) {
-      mark(manualDraftIssues(draftInput)[0] ?? "contact");
+      markIssues(manualDraftIssues(draftInput));
       return "";
     }
     const missingAttributes = missingDraftAttributes(draftAttributes, attributeValues);
     if (missingAttributes.length > 0) {
-      notice(missingDraftMessage(missingAttributes));
+      setMissingAttributeIds(missingAttributes.map((definition) => Number(definition.id)));
+      notice(missingFieldsMessage(missingAttributes.map((definition) => String(definition.label ?? definition.name ?? "Alan")), "Eksik zorunlu özellikler"));
+      revealMissingFieldSoon(manualForm.current, '[name="attributes[' + Number(missingAttributes[0].id) + ']"]');
       return "";
     }
+    setMissingAttributeIds([]);
     const attributes = { ...imported, ...draftAttributeBody(draftAttributes, attributeValues) };
     const payload = await officeCall("portfolios/quick", officeId, {
       method: "POST",
@@ -497,7 +540,7 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
   async function saveDraft() {
     if (pending) return;
     if (manualDraftIssues(draftInput).length > 0) {
-      mark(manualDraftIssues(draftInput)[0] ?? "contact");
+      markIssues(manualDraftIssues(draftInput));
       return;
     }
     setPending(true);
@@ -516,7 +559,7 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
   async function nextStep() {
     if (pending) return;
     if (manualDraftIssues(draftInput).length > 0) {
-      mark(manualDraftIssues(draftInput)[0] ?? "contact");
+      markIssues(manualDraftIssues(draftInput));
       return;
     }
     setPending(true);
@@ -537,10 +580,18 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
     if (pending) return;
     const body = contactCreateBody(person);
     if (!body) {
-      const named = person.firstName.trim() !== "" && person.lastName.trim() !== "" && person.phone.trim() !== "";
-      notice(named ? manual.emailInvalid : manual.missing);
+      const gaps: string[] = [];
+      if (person.firstName.trim() === "") gaps.push(copy.firstName);
+      if (person.lastName.trim() === "") gaps.push(copy.lastName);
+      if (person.phone.trim() === "") gaps.push(copy.phone);
+      setPersonMissing(gaps.length > 0 ? gaps : ["email"]);
+      if (gaps.length === 0) notice(manual.emailInvalid);
+      else notice(missingFieldsMessage(gaps));
+      const first = gaps.length === 0 ? "email" : person.firstName.trim() === "" ? "first_name" : person.lastName.trim() === "" ? "last_name" : "phone";
+      revealMissingFieldSoon(manualForm.current, '[name="' + first + '"]');
       return;
     }
+    setPersonMissing([]);
     setPending(true);
     try {
       const payload = await officeCall("contacts", officeId, { method: "POST", body });
@@ -586,21 +637,21 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
         <li data-step="2" aria-current={step === 2 ? "step" : undefined}>{manual.step2}</li>
       </ol>
       {step === 1 ? (
-        <div data-screen="portfolio-manual-step-1">
+        <div ref={manualForm} data-screen="portfolio-manual-step-1">
           <label className="manual-pick">
             {manual.owner}
             <input
               name="contact_query"
               placeholder={manual.ownerSearch}
               value={contactQuery}
-              aria-invalid={invalid === "contact" || undefined}
-              onChange={(event) => { setContactQuery(event.target.value); if (invalid === "contact") setInvalid(null); }}
+              aria-invalid={invalidFields.includes("contact") || undefined}
+              onChange={(event) => { setContactQuery(event.target.value); if (invalidFields.includes("contact")) setInvalid(null); }}
             />
           </label>
           <ul className="manual-results" data-list="contacts">
             {shownPeople.map((row) => (
               <li key={row.id}>
-                <button type="button" aria-selected={contactId === row.id} onClick={() => { setContactId(row.id); setContactQuery(row.label); setInvalid(invalid === "contact" ? null : invalid); notice(manual.owner); }}>
+                <button type="button" aria-selected={contactId === row.id} onClick={() => { setContactId(row.id); setContactQuery(row.label); setInvalidFields((current) => current.filter((field) => field !== "contact")); notice(manual.owner); }}>
                   {row.label}
                 </button>
               </li>
@@ -608,10 +659,10 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
           </ul>
           {personOpen ? (
             <form className="glass-form" onSubmit={(event) => { createPerson(event).catch(() => notice(manual.missing)); }}>
-              <input name="first_name" placeholder={copy.firstName} required value={person.firstName} onChange={(event) => setPerson((current) => ({ ...current, firstName: event.target.value }))} />
-              <input name="last_name" placeholder={copy.lastName} required value={person.lastName} onChange={(event) => setPerson((current) => ({ ...current, lastName: event.target.value }))} />
-              <input name="phone" placeholder={copy.phone} required value={person.phone} onChange={(event) => setPerson((current) => ({ ...current, phone: event.target.value }))} />
-              <input name="email" type="email" placeholder={copy.email} value={person.email} onChange={(event) => setPerson((current) => ({ ...current, email: event.target.value }))} />
+              <input name="first_name" aria-invalid={personMissing.includes(copy.firstName) || undefined} placeholder={copy.firstName} required value={person.firstName} onChange={(event) => setPerson((current) => ({ ...current, firstName: event.target.value }))} />
+              <input name="last_name" aria-invalid={personMissing.includes(copy.lastName) || undefined} placeholder={copy.lastName} required value={person.lastName} onChange={(event) => setPerson((current) => ({ ...current, lastName: event.target.value }))} />
+              <input name="phone" aria-invalid={personMissing.includes(copy.phone) || undefined} placeholder={copy.phone} required value={person.phone} onChange={(event) => setPerson((current) => ({ ...current, phone: event.target.value }))} />
+              <input name="email" type="email" aria-invalid={personMissing.includes("email") || undefined} placeholder={copy.email} value={person.email} onChange={(event) => setPerson((current) => ({ ...current, email: event.target.value }))} />
               <div className="glass-actions">
                 <button className="glass-btn" type="submit" disabled={pending}>{copy.add}</button>
                 <button className="glass-btn-lite" type="button" onClick={() => { setPersonOpen(false); notice(copy.listings.cancel); }}>{copy.listings.cancel}</button>
@@ -626,34 +677,34 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
               name="category_query"
               placeholder={manual.categorySearch}
               value={categoryQuery}
-              aria-invalid={invalid === "category" || undefined}
-              onChange={(event) => { setCategoryQuery(event.target.value); if (invalid === "category") setInvalid(null); }}
+              aria-invalid={invalidFields.includes("category") || undefined}
+              onChange={(event) => { setCategoryQuery(event.target.value); setInvalidFields((current) => current.filter((field) => field !== "category")); }}
             />
           </label>
           {categoryMissing ? <p className="glass-notice" data-tone="error" role="status">{manual.categoryEmpty}</p> : null}
           <ul className="manual-results" data-list="categories">
             {shownCategories.map((row) => (
               <li key={row.id}>
-                <button type="button" aria-selected={categoryId === row.id} style={{ paddingLeft: 12 + row.depth * 12 }} onClick={() => { setCategoryId(row.id); setCategoryQuery(row.label); setInvalid(invalid === "category" ? null : invalid); notice(manual.category); }}>
+                <button type="button" aria-selected={categoryId === row.id} style={{ paddingLeft: 12 + row.depth * 12 }} onClick={() => { setCategoryId(row.id); setCategoryQuery(row.label); setInvalidFields((current) => current.filter((field) => field !== "category")); notice(manual.category); }}>
                   {row.label}
                 </button>
               </li>
             ))}
           </ul>
-          <select name="type" required value={type} aria-invalid={invalid === "type" || undefined} onChange={(event) => setType(event.target.value === "rent" ? "rent" : "sale")}>
+          <select name="type" required value={type} aria-invalid={invalidFields.includes("type") || undefined} onChange={(event) => setType(event.target.value === "rent" ? "rent" : "sale")}>
             <option value="sale">{manual.sale}</option>
             <option value="rent">{manual.rent}</option>
           </select>
-          <input name="price" inputMode="decimal" placeholder={manual.price} required value={price} aria-invalid={invalid === "price" || undefined} onChange={(event) => { setPrice(event.target.value); if (invalid === "price") setInvalid(null); }} />
-          <select name="city_id" required value={city} aria-invalid={invalid === "city" || undefined} onChange={(event) => { setCity(event.target.value); setDistrict(""); setNeighborhood(""); if (invalid === "city") setInvalid(null); }}>
+          <input name="price" inputMode="decimal" placeholder={manual.price} required value={price} aria-invalid={invalidFields.includes("price") || undefined} onChange={(event) => { setPrice(event.target.value); setInvalidFields((current) => current.filter((field) => field !== "price")); }} />
+          <select name="city_id" required value={city} aria-invalid={invalidFields.includes("city") || undefined} onChange={(event) => { setCity(event.target.value); setDistrict(""); setNeighborhood(""); setInvalidFields((current) => current.filter((field) => field !== "city")); }}>
             <option value="">{manual.city}</option>
             {rows(cities.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
           </select>
-          <select name="district_id" required value={district} aria-invalid={invalid === "district" || undefined} onChange={(event) => { setDistrict(event.target.value); setNeighborhood(""); if (invalid === "district") setInvalid(null); }}>
+          <select name="district_id" required value={district} aria-invalid={invalidFields.includes("district") || undefined} onChange={(event) => { setDistrict(event.target.value); setNeighborhood(""); setInvalidFields((current) => current.filter((field) => field !== "district")); }}>
             <option value="">{manual.district}</option>
             {rows(districts.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
           </select>
-          <select name="neighborhood_id" required value={neighborhood} aria-invalid={invalid === "neighborhood" || undefined} onChange={(event) => { setNeighborhood(event.target.value); if (invalid === "neighborhood") setInvalid(null); }}>
+          <select name="neighborhood_id" required value={neighborhood} aria-invalid={invalidFields.includes("neighborhood") || undefined} onChange={(event) => { setNeighborhood(event.target.value); setInvalidFields((current) => current.filter((field) => field !== "neighborhood")); }}>
             <option value="">{manual.neighborhood}</option>
             {rows(neighborhoods.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["name"])}</option>)}
           </select>
@@ -665,7 +716,8 @@ function PortfolioForm({ draft }: { draft?: PortfolioImportDraft | null }) {
                   key={Number(definition.id)}
                   definition={definition}
                   value={attributeValues[Number(definition.id)] ?? ""}
-                  onChange={(id, value) => setAttributeValues((current) => ({ ...current, [id]: value }))}
+                  missing={missingAttributeIds.includes(Number(definition.id))}
+                  onChange={(id, value) => { setAttributeValues((current) => ({ ...current, [id]: value })); setMissingAttributeIds((current) => current.filter((item) => item !== id)); }}
                 />
               ))}
             </fieldset>
@@ -716,7 +768,7 @@ function ImportedDetails({ draft, rows: details }: { draft: PortfolioImportDraft
   );
 }
 
-function DraftAttributeField({ definition, value, onChange }: { definition: DraftDefinition; value: string; onChange: (id: number, value: string) => void }) {
+function DraftAttributeField({ definition, value, onChange, missing = false }: { definition: DraftDefinition; value: string; onChange: (id: number, value: string) => void; missing?: boolean }) {
   const id = Number(definition.id);
   const label = `${String(definition.label ?? definition.name ?? "Alan")} *`;
   const kind = draftInputKind(definition);
@@ -725,7 +777,7 @@ function DraftAttributeField({ definition, value, onChange }: { definition: Draf
     return (
       <label className="manual-pick">
         {label}
-        <select name={`attributes[${id}]`} value={value} onChange={(event) => onChange(id, event.target.value)}>
+        <select name={`attributes[${id}]`} aria-invalid={missing || undefined} value={value} onChange={(event) => onChange(id, event.target.value)}>
           <option value="">{String(definition.label ?? definition.name ?? "Seçin")}</option>
           {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
         </select>
@@ -737,6 +789,7 @@ function DraftAttributeField({ definition, value, onChange }: { definition: Draf
       {label}
       <input
         name={`attributes[${id}]`}
+        aria-invalid={missing || undefined}
         type={kind === "number" ? "number" : kind === "date" ? "date" : "text"}
         inputMode={kind === "number" ? "decimal" : undefined}
         value={value}
