@@ -12,7 +12,9 @@ import {
   BULK_ROLE_OPTIONS,
   bulkListPath,
   bulkPublishBody,
+  bulkRoleSelected,
   bulkStatusLabel,
+  toggleBulkRole,
   type BulkDraft,
   type BulkFilters,
   type BulkMode,
@@ -96,12 +98,6 @@ export function BulkScreen({ mode }: { mode: BulkMode }) {
     });
   }
 
-  function toggleRole(id: string) {
-    patch({
-      roleNames: draft.roleNames.includes(id) ? draft.roleNames.filter((item) => item !== id) : [...draft.roleNames, id],
-    });
-  }
-
   async function send() {
     const built = bulkPublishBody(mode, draft, false);
     if (!built.ok) {
@@ -171,7 +167,7 @@ export function BulkScreen({ mode }: { mode: BulkMode }) {
               {BULK_ROLE_OPTIONS.map((role) => (
                 <li key={role.id}>
                   <label className="p12-check">
-                    <input type="checkbox" checked={draft.roleNames.includes(role.id)} onChange={() => toggleRole(role.id)} />
+                    <input type="checkbox" checked={bulkRoleSelected(draft.roleNames, role)} onChange={() => patch({ roleNames: toggleBulkRole(draft.roleNames, role) })} />
                     {role.label}
                   </label>
                 </li>
