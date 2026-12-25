@@ -8,7 +8,7 @@ import { isManager, roleOf } from "@/components/portal/office/access";
 import { isRecord, OfficeError, officeCall, one, rows, text, type OfficeRecord } from "@/components/portal/office/api";
 import { ConfirmButton, ConfirmDialog, PageFrame, Skeleton, useOffice } from "@/components/portal/office/ui";
 import { useData } from "@/components/portal/office/work-shared";
-import { VoiceDraft } from "@/components/portal/office/work";
+import { VoiceDraft } from "@/components/portal/office/voice-draft";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { demandCloseBody, demandRoute, type DemandCloseResult } from "@/lib/demand-route";
 import {
@@ -469,7 +469,7 @@ export function DemandForm({ editId }: { editId?: string } = {}) {
 
   return (
     <PageFrame title={editId ? "Talebi düzenle" : "Yeni talep"}>
-      <VoiceDraft kind="demand" onDemandResolved={(resolved) => setDraft((current) => applyDemandVoiceDraft(current, resolved))} />
+      <VoiceDraft kind="demand" onResolved={(resolved) => setDraft((current) => applyDemandVoiceDraft(current, resolved))} />
       <section className="glass-card" data-screen="demand-form">
         <h2>{editId ? "Talebi düzenle" : "Yeni talep"}</h2>
         {formError ? <p role="alert" className="glass-error">{formError}</p> : null}

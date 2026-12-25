@@ -3,7 +3,10 @@ import test from "node:test";
 
 import {
   classifySahibindenImportFailure,
+  importedDraftFields,
+  importStillRunning,
   parseSahibindenListing,
+  pendingImportToken,
   portfolioDraftFromImport,
   SAHIBINDEN_IMPORT_ERROR_TEXT,
 } from "./sahibinden-listing.ts";
@@ -58,5 +61,52 @@ test("import payload fills the manual portfolio fields", () => {
     cityId: "34",
     districtId: "12",
     neighborhoodId: "80",
+    description: "",
+    currency: "",
+    addressDetail: "",
+    latitude: null,
+    longitude: null,
+    attributes: {},
+    imageUrls: [],
+    duplicateOf: "",
+    owner: { firstName: "", lastName: "", phone: "" },
   });
+});
+
+test("the whole listing reaches the draft, not only the form fields", () => {
+  const draft = portfolioDraftFromImport({ status: "success", data: {
+    title: "Levazım'da Eşyalı 3+1 Kiralık Daire",
+    price: 145000,
+    currency: "TRY",
+    portfolio_type: "rent",
+    category_id: 7,
+    city_id: 34,
+    district_id: 3401,
+    neighborhood_id: 340101,
+    description: "Metroya yakın.",
+    address_detail: "Levazım Mh.",
+    latitude: 41.07,
+    longitude: 29.02,
+    attributes: { 11: "3+1", 12: 165, 13: ["Açık", "Kapalı"], 14: null, x: "1" },
+    image_urls: ["https://i0.shbdn.com/a.jpg", "", 4],
+    duplicate_of: 55,
+  } });
+  assert.equal(draft.type, "rent");
+  assert.deepEqual(draft.attributes, { 11: "3+1", 12: "165", 13: '["Açık","Kapalı"]' });
+  assert.deepEqual(draft.imageUrls, ["https://i0.shbdn.com/a.jpg"]);
+  assert.equal(draft.duplicateOf, "55");
+  assert.deepEqual(importedDraftFields(draft), { description: "Metroya yakın.", currency: "TRY", address_detail: "Levazım Mh.", latitude: 41.07, longitude: 29.02 });
+});
+
+test("a running import is polled, a finished one is not", () => {
+  assert.equal(pendingImportToken({ data: { state: "running", import_token: "abc" } }), "abc");
+  assert.equal(importStillRunning({ data: { state: "running" } }), true);
+  assert.equal(importStillRunning({ data: { title: "İlan" } }), false);
+  assert.equal(pendingImportToken({ data: { title: "İlan" } }), "");
+});
+
+test("an unconfigured service says the form was not filled", () => {
+  assert.equal(classifySahibindenImportFailure(503, "Sahibinden içe aktarma yapılandırılmamış."), "unavailable");
+  assert.match(SAHIBINDEN_IMPORT_ERROR_TEXT.unavailable, /doldurulmadı/);
+  assert.match(SAHIBINDEN_IMPORT_ERROR_TEXT.upstream, /doldurulmadı/);
 });

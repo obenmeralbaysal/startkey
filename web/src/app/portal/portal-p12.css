@@ -47,11 +47,22 @@
   min-height: calc(var(--tap) * 2);
 }
 
-.p12-check {
+.p12-screen label.p12-check {
   display: flex;
-  gap: 8px;
+  flex-direction: row;
+  gap: 12px;
   align-items: center;
+  justify-content: flex-start;
   min-height: var(--tap);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The control keeps its own size; the row carries the tap height. */
+.p12-screen .p12-check input {
+  flex: none;
+  min-height: 0;
+  margin: 0;
 }
 
 .p12-checks {
