@@ -30,6 +30,24 @@ class VoiceAndListingImportProxyTest extends TestCase
         }
     }
 
+    public function test_heard_text_reaches_the_screen_when_the_fields_cannot_be_read(): void
+    {
+        $cookie = $this->login('owner');
+        Http::fake(['http://reonix.test/*' => Http::response([
+            'status' => 'error', 'message' => 'Alanlar okunamadı.', 'data' => ['transcript' => 'Satılık daire'],
+        ], 422)]);
+
+        foreach (['portfolios', 'demands'] as $kind) {
+            $this->callWith($cookie)
+                ->post("/api/v1/portal/office/{$kind}/voice-draft", [
+                    'audio' => UploadedFile::fake()->createWithContent('kayit.m4a', 'ses-verisi')->mimeType('audio/mp4'),
+                ], ['Accept' => 'application/json', 'X-Portal-Office' => '7'])
+                ->assertStatus(422)
+                ->assertJsonPath('message', 'Alanlar okunamadı.')
+                ->assertJsonPath('data.transcript', 'Satılık daire');
+        }
+    }
+
     public function test_running_import_is_started_polled_and_passed_through_without_caching(): void
     {
         $token = '7f0c3c1e-6a53-4b2e-9a55-0f2f0c1f5a10';

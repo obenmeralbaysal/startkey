@@ -1,5 +1,11 @@
 /** Push-to-talk recording: records while held, hands the audio over on release. */
 
+/** The text the server heard, sent with an error when it could not read the form fields. */
+export function heardText(data: unknown): string {
+  const text = typeof data === "object" && data !== null ? (data as { transcript?: unknown }).transcript : null;
+  return typeof text === "string" ? text.trim() : "";
+}
+
 export type VoicePhase = "idle" | "asking" | "recording";
 
 export const VOICE_MIN_MS = 600;
