@@ -7,6 +7,7 @@ const SCREENS: Array<{ name: string; path: string; ready: string | RegExp; desk?
   { name: "giris", path: "/portal", ready: /Giriş/, signedIn: false },
   { name: "ozet", path: "/portal/office", ready: /Ada/ },
   { name: "portfoyler", path: "/portal/office/portfolios", ready: "₺24.900.000" },
+  { name: "portfoy-panosu", path: "/portal/office/portfolios?list=all&scope=all&view=board", ready: "₺24.900.000" },
   { name: "portfoy-detay", path: "/portal/office/portfolios/101", ready: "Örnek deniz manzaralı 3+1 daire" },
   { name: "kisiler", path: "/portal/office/contacts", ready: /Deneme Alıcı/ },
   { name: "talepler", path: "/portal/office/demands", ready: /Deneme Alıcı/ },
@@ -14,6 +15,7 @@ const SCREENS: Array<{ name: string; path: string; ready: string | RegExp; desk?
   { name: "is-birlikleri", path: "/portal/office/collaborations", ready: "Örnek iş birliği talebi" },
   { name: "ofis-ayarlari", path: "/portal/office/settings/office", ready: "Genel" },
   { name: "merkez-raporlar", path: "/portal/desk/raporlar", ready: "Startkey Deneme", desk: true },
+  { name: "merkez-portfoy-raporu", path: "/portal/desk/raporlar?rapor=portfoy", ready: "Dulkadiroğlu", desk: true },
   { name: "merkez-kullanicilar", path: "/portal/desk/ekip/kullanicilar", ready: /Kıdemli danışman/, desk: true },
 ];
 

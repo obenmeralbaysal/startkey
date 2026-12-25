@@ -79,7 +79,7 @@ class OfficeProxyController extends Controller
         }
 
         $query = $request->query();
-        if ($request->isMethod('GET') && $remotePath === 'portfolios') {
+        if ($request->isMethod('GET') && in_array($remotePath, ['portfolios', 'portfolios/map'], true)) {
             $query = PortalSettings::portfolioQuery($query, $session['user'], is_string($officeId) ? $officeId : null);
         }
         $json = $this->jsonBody($request);

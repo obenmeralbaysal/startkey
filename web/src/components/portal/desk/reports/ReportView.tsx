@@ -107,12 +107,12 @@ export function ReportView({ slug, offices, cities }: { slug: ReportSlug; office
         <EmptyState message="Bu filtreyle kayıt yok." hint="Filtreleri değiştirip yeniden deneyin." />
       ) : null}
       {table && table.rows.length > 0 ? (
-        <div className="ux-table-wrap">
+        <div className="ux-table-wrap sk-report-wrap" role="region" aria-label={def.title} tabIndex={0}>
           <table className="ux-table sk-report-table">
             <thead>
               <tr>
                 {table.columns.map((column) => (
-                  <th key={column.key}>{column.label}</th>
+                  <th key={column.key} data-type={column.type} data-key={column.key}>{column.label}</th>
                 ))}
               </tr>
             </thead>
@@ -120,7 +120,7 @@ export function ReportView({ slug, offices, cities }: { slug: ReportSlug; office
               {table.rows.map((row, index) => (
                 <tr key={String(row.id ?? index)}>
                   {table.columns.map((column) => (
-                    <td key={column.key} data-label={column.label}>
+                    <td key={column.key} data-label={column.label} data-type={column.type} data-key={column.key}>
                       {formatColumn(row[column.key], column.type)}
                     </td>
                   ))}

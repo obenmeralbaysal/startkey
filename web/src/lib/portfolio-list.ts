@@ -6,7 +6,19 @@ export type PortfolioTab = (typeof PORTFOLIO_TABS)[number];
 
 export type PortfolioScope = "mine" | "all";
 
-export type PortfolioSort = "" | "price_asc" | "price_desc";
+/** The empty value is the server's own order, newest first. */
+export const PORTFOLIO_SORTS = ["", "created_asc", "price_desc", "price_asc", "title_asc", "title_desc"] as const;
+
+export type PortfolioSort = (typeof PORTFOLIO_SORTS)[number];
+
+export const PORTFOLIO_VIEWS = ["list", "board", "map"] as const;
+
+export type PortfolioView = (typeof PORTFOLIO_VIEWS)[number];
+
+export type PortfolioDeal = "" | "sale" | "rent";
+
+/** Attribute id → one exact value, or a list where any value matches. */
+export type PortfolioAttributes = Readonly<Record<string, string | readonly string[]>>;
 
 export type PortfolioRow = Record<string, unknown>;
 
@@ -31,10 +43,17 @@ export type PortfolioFilters = {
   q: string;
   category: string;
   consultant: string;
+  type: PortfolioDeal;
+  priceMin: string;
+  priceMax: string;
+  attrs: PortfolioAttributes;
 };
+
+export const EMPTY_FILTERS: Omit<PortfolioFilters, "scope"> = { q: "", category: "", consultant: "", type: "", priceMin: "", priceMax: "", attrs: {} };
 
 export type PortfolioListState = PortfolioFilters & {
   tab: PortfolioTab;
+  view: PortfolioView;
   sort: PortfolioSort;
   page: number;
 };
@@ -95,7 +114,80 @@ function filterParams(filters: PortfolioFilters, userId: number | null): URLSear
   if (q) params.set("search", q);
   const category = numericId(filters.category);
   if (category) params.set("category_id", category);
+  if (filters.type) params.set("type", filters.type);
+  const min = priceValue(filters.priceMin);
+  const max = priceValue(filters.priceMax);
+  if (min) params.set("price_min", min);
+  if (max) params.set("price_max", max);
+  for (const [id, value] of Object.entries(filters.attrs)) {
+    if (!numericId(id)) continue;
+    if (typeof value === "string") {
+      if (value) params.set(`attr[${id}]`, value);
+    } else {
+      for (const item of value) params.append(`attr[${id}][]`, item);
+    }
+  }
   return params;
+}
+
+function priceValue(value: string | null): string {
+  return value != null && /^\d{1,13}$/.test(value) && Number(value) > 0 ? value : "";
+}
+
+function applySort(params: URLSearchParams, sort: PortfolioSort): void {
+  if (!sort) return;
+  const [field, direction] = sort.split("_");
+  params.set("sort_by", field === "created" ? "created_at" : field);
+  params.set("sort_dir", direction);
+}
+
+/** Filters that sit in the filter panel. Scope, stage, and view have their own controls. */
+export function activeFilterCount(filters: PortfolioFilters): number {
+  return [filters.q.trim(), filters.category, filters.consultant, filters.type, filters.priceMin, filters.priceMax].filter(Boolean).length
+    + Object.values(filters.attrs).filter((value) => value.length > 0).length;
+}
+
+export type PortfolioStage = "prospect" | "active" | "closed";
+
+export const PORTFOLIO_STAGES: readonly PortfolioStage[] = ["prospect", "active", "closed"];
+
+/** Returned listings go back to Potansiyel or stay in Aktif, so both columns ask for them; portfolioStage() picks the column. */
+const STAGE_STATUS: Record<PortfolioStage, readonly string[]> = {
+  prospect: ["prospect", "draft", "incomplete_data", "pending_activation_approval", "revisions_requested"],
+  active: ["active", "pending_closing_approval", "revisions_requested"],
+  closed: ["closed"],
+};
+
+export function portfolioBoardPath(filters: PortfolioFilters, sort: PortfolioSort, userId: number | null, stage: PortfolioStage, page: number): string {
+  const params = filterParams(filters, userId);
+  params.set("status", STAGE_STATUS[stage].join(","));
+  applySort(params, sort);
+  params.set("page", String(page));
+  params.set("limit", String(PORTFOLIO_PAGE_SIZE));
+  return `portfolios?${params.toString()}`;
+}
+
+export const PORTFOLIO_MAP_LIMIT = 500;
+
+/** The map leaves closed listings out of Tümü unless the viewer asks for them. */
+export function portfolioMapPath(state: PortfolioListState, userId: number | null, withClosed = false): string {
+  const params = filterParams(state, userId);
+  const open = [...new Set([...STAGE_STATUS.prospect, ...STAGE_STATUS.active])];
+  const statuses = state.tab === "all" && !withClosed ? open : PORTFOLIO_TAB_STATUS[state.tab];
+  if (statuses.length > 0) params.set("status", statuses.join(","));
+  params.set("limit", String(PORTFOLIO_MAP_LIMIT));
+  return `portfolios/map?${params.toString()}`;
+}
+
+/** Totals per stage for the board headings, as the office API groups them. */
+export function stageCounts(payload: unknown): Partial<Record<PortfolioStage, number>> {
+  const counts = findStatusCounts(payload) ?? {};
+  const result: Partial<Record<PortfolioStage, number>> = {};
+  for (const stage of PORTFOLIO_STAGES) {
+    const value = countValue(counts[stage]);
+    if (value != null) result[stage] = value;
+  }
+  return result;
 }
 
 /** One page of the list. Tab, search, filters, and sorting all run on the server. */
@@ -103,10 +195,7 @@ export function portfolioPagePath(state: PortfolioListState, userId: number | nu
   const params = filterParams(state, userId);
   const statuses = PORTFOLIO_TAB_STATUS[state.tab];
   if (statuses.length > 0) params.set("status", statuses.join(","));
-  if (state.sort) {
-    params.set("sort_by", "price");
-    params.set("sort_dir", state.sort === "price_asc" ? "asc" : "desc");
-  }
+  applySort(params, state.sort);
   params.set("page", String(state.page > 1 ? state.page : 1));
   params.set("limit", String(PORTFOLIO_PAGE_SIZE));
   return `portfolios?${params.toString()}`;
@@ -142,7 +231,26 @@ export function portfolioCounts(answers: readonly { tab: PortfolioTab; payload: 
   return result;
 }
 
-const STATE_KEYS = ["list", "scope", "q", "category", "consultant", "sort", "page"] as const;
+const STATE_KEYS = ["list", "scope", "q", "category", "consultant", "sort", "page", "type", "min", "max", "view"] as const;
+
+const ATTR_ONE = "attr.";
+const ATTR_ANY = "attrs.";
+
+function readAttributes(params: URLSearchParams): PortfolioAttributes {
+  const result: Record<string, string | string[]> = {};
+  for (const key of new Set(params.keys())) {
+    if (key.startsWith(ATTR_ONE)) {
+      const id = numericId(key.slice(ATTR_ONE.length));
+      const value = params.get(key);
+      if (id && value) result[id] = value;
+    } else if (key.startsWith(ATTR_ANY)) {
+      const id = numericId(key.slice(ATTR_ANY.length));
+      const values = params.getAll(key).filter(Boolean);
+      if (id && values.length > 0) result[id] = values;
+    }
+  }
+  return result;
+}
 
 /**
  * List state from the address, so a deep link, a refresh, and the back button open the same page.
@@ -155,13 +263,19 @@ export function readListState(search: string, seeAll: boolean): PortfolioListSta
   const scope = params.get("scope") ?? (list ? "all" : "mine");
   const sort = params.get("sort");
   const page = Number(params.get("page"));
+  const type = params.get("type");
   return {
     tab,
     scope: seeAll && scope === "all" ? "all" : "mine",
     q: params.get("q") ?? "",
     category: numericId(params.get("category")) ?? "",
     consultant: numericId(params.get("consultant")) ?? "",
-    sort: sort === "price_asc" || sort === "price_desc" ? sort : "",
+    type: type === "sale" || type === "rent" ? type : "",
+    priceMin: priceValue(params.get("min")),
+    priceMax: priceValue(params.get("max")),
+    attrs: readAttributes(params),
+    sort: PORTFOLIO_SORTS.find((item) => item === sort) ?? "",
+    view: PORTFOLIO_VIEWS.find((item) => item === params.get("view")) ?? "list",
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
 }
@@ -176,7 +290,18 @@ export function writeListState(search: string, state: PortfolioListState): strin
   if (state.q.trim()) params.set("q", state.q.trim());
   if (state.category) params.set("category", state.category);
   if (state.consultant) params.set("consultant", state.consultant);
+  if (state.type) params.set("type", state.type);
+  if (priceValue(state.priceMin)) params.set("min", state.priceMin);
+  if (priceValue(state.priceMax)) params.set("max", state.priceMax);
+  for (const [id, value] of Object.entries(state.attrs)) {
+    if (typeof value === "string") {
+      if (value) params.set(ATTR_ONE + id, value);
+    } else {
+      for (const item of value) params.append(ATTR_ANY + id, item);
+    }
+  }
   if (state.sort) params.set("sort", state.sort);
+  if (state.view !== "list") params.set("view", state.view);
   if (state.page > 1) params.set("page", String(state.page));
   return params.toString();
 }
@@ -184,6 +309,9 @@ export function writeListState(search: string, state: PortfolioListState): strin
 export function clearListState(search: string): URLSearchParams {
   const params = new URLSearchParams(search);
   for (const key of STATE_KEYS) params.delete(key);
+  for (const key of [...params.keys()]) {
+    if (key.startsWith(ATTR_ONE) || key.startsWith(ATTR_ANY)) params.delete(key);
+  }
   return params;
 }
 

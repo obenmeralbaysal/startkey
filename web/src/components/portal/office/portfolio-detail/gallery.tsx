@@ -55,7 +55,7 @@ export function DetailGallery({ portfolio }: { portfolio: OfficeRecord }) {
   );
 }
 
-function Lightbox({ items, index, onIndex, onClose }: { items: DetailMedia[]; index: number; onIndex: (index: number) => void; onClose: () => void }) {
+export function Lightbox({ items, index, onIndex, onClose }: { items: DetailMedia[]; index: number; onIndex: (index: number) => void; onClose: () => void }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const actions = useRef({ step: (_delta: number) => {}, close: onClose });

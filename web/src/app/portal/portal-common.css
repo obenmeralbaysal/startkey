@@ -82,6 +82,47 @@
   overflow-wrap: anywhere;
 }
 
+/* Column widths follow the content, and words stay whole. A report wider than the screen scrolls inside its own box. */
+@media (min-width: 720px) {
+  .sk-report-wrap {
+    overflow-x: auto;
+  }
+
+  .sk-report-wrap:focus-visible {
+    outline: 2px solid var(--sk-navy);
+    outline-offset: 2px;
+  }
+
+  .sk-report-table {
+    table-layout: auto;
+  }
+
+  .sk-report-table th,
+  .sk-report-table td {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .sk-report-table td:is([data-type="number"], [data-type="money"], [data-type="percent"], [data-type="date"]) {
+    white-space: nowrap;
+  }
+
+  .sk-report-table :is(th, td)[data-key="title"] {
+    min-width: 220px;
+  }
+}
+
+@media (min-width: 720px) and (max-width: 1439px) {
+  .sk-report-table:has([data-key="title"]) :is(th, td) {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+
+  .sk-report-table :is(th, td)[data-key="title"] {
+    min-width: 146px;
+  }
+}
+
 /* Push-to-talk button (voice draft). */
 .voice-hold {
   display: inline-flex;

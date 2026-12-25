@@ -1,98 +1,127 @@
 "use client";
 
-import Link from "next/link";
+import { BriefcaseBusiness, FileSearch, LayoutList, Map as MapIcon, Plus, SlidersHorizontal, SquareKanban, Wrench } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ErrorNote } from "@/components/portal/common";
-import { useOfficeAdvisors } from "@/components/portal/office/advisors";
-import { officeCall, rows } from "@/components/portal/office/api";
-import { ListPager, SearchInput } from "@/components/portal/office/list-controls";
-import { CloneDraftButton } from "@/components/portal/reos-portfolios/CloneDraftButton";
-import { ReosPortfoliosApp } from "@/components/portal/reos-portfolios/ReosPortfoliosApp";
-import { isScreenTab, visibleTabs } from "@/components/portal/reos-portfolios/logic";
 import { roleOf } from "@/components/portal/office/access";
-import { EmptyState, Skeleton, useOffice } from "@/components/portal/office/ui";
+import { useOfficeAdvisors } from "@/components/portal/office/advisors";
+import { OfficeError, officeCall, rows } from "@/components/portal/office/api";
+import { Lightbox } from "@/components/portal/office/portfolio-detail/gallery";
+import { Skeleton, useOffice } from "@/components/portal/office/ui";
+import { portfolioMedia } from "@/components/portal/office/watermark";
 import { useData } from "@/components/portal/office/work-shared";
-import { initials, Sheet } from "@/components/portal/shell";
+import { createdPortfolioId, isScreenTab, visibleTabs } from "@/components/portal/reos-portfolios/logic";
+import { ReosPortfoliosApp } from "@/components/portal/reos-portfolios/ReosPortfoliosApp";
+import { Button, ButtonLink, EmptyState, Menu, PageHeader, Pagination } from "@/components/portal/ui";
+import { fill, PORTFOLIO_LIST_COPY } from "@/content/portfolio-list-copy";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
 import { categoryTree, flatCategories } from "@/lib/demand-wizard";
-import type { Locale } from "@/lib/locales";
+import { listingButton, listingErrorMessage, listingSuccessMessage, listingView } from "@/lib/listing-publish";
+import { cardPhotos, portfolioStage, type CardViewer } from "@/lib/portfolio-card";
+import { readShowcaseUrl } from "@/lib/portfolio-extras-p7";
 import {
+  activeFilterCount,
   approvePortfolioPath,
-  awaitsRenewalApproval,
   canSeeAllPortfolios,
   clearListState,
-  portfolioCode,
-  portfolioConsultant,
+  EMPTY_FILTERS,
+  listRange,
   portfolioCountPaths,
   portfolioCounts,
   portfolioPagePath,
-  portfolioPlace,
-  portfolioPrice,
-  portfolioRent,
-  portfolioSwatch,
-  portfolioTab,
   readListState,
   readPortfolioPager,
-  revisionNoteMissing,
-  revisionPortfolioBody,
-  revisionPortfolioPath,
-  showApprovalActions,
   tabCountLabel,
-  waitingBadge,
   writeListState,
   PORTFOLIO_PAGE_SIZE,
-  PORTFOLIO_TABS,
+  PORTFOLIO_VIEWS,
   portfolioTitle,
   type PortfolioListState,
   type PortfolioPager,
   type PortfolioRow,
-  type PortfolioSort,
+  type PortfolioStage,
   type PortfolioTab,
 } from "@/lib/portfolio-list";
-import { exemptListBadge } from "@/lib/publish-decision";
 import { withLang } from "@/lib/portal-ux";
+
+import { PortfolioBoard } from "./portfolio-list-parts/board";
+import { PortfolioCard, type CardAction, type CardHandlers } from "./portfolio-list-parts/card";
+import { CallerModal, ConfirmModal, MatchesModal, MissingModal, ReassignModal, RevisionModal, ShareModal } from "./portfolio-list-parts/dialogs";
+import { ActiveFilters, FilterPanel, rangeText, SortSelect, useAttributeFilters } from "./portfolio-list-parts/filters";
+import { PortfolioMap } from "./portfolio-list-parts/map";
+import styles from "./portfolio-list-parts/portfolio-list.module.css";
 
 type LoadedPage = { rows: PortfolioRow[]; pager: PortfolioPager };
 
+type Open = { kind: "photos" | "missing" | "caller" | "matches" | "reassign" | "revision" | "clone" | "listing" | "prospect"; row: PortfolioRow } | { kind: "share"; row: PortfolioRow; url: string };
+
+const STAGE_TABS: readonly PortfolioTab[] = ["all", "draft", "active", "closed"];
+const ATTENTION_TABS: readonly PortfolioTab[] = ["pending", "waiting", "revision"];
+const VIEW_ICONS = { list: LayoutList, board: SquareKanban, map: MapIcon } as const;
+const PANEL_ID = "portfolio-filters";
+
+/** The board needs three columns; narrow screens show the list instead. */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 719px)");
+    const read = () => setNarrow(query.matches);
+    read();
+    query.addEventListener("change", read);
+    return () => query.removeEventListener("change", read);
+  }, []);
+  return narrow;
+}
+
 export function PortfolioList() {
-  const { officeId, office, locale, notice, userId } = useOffice();
+  const { officeId, office, locale, notice, userId, isSuperAdmin } = useOffice();
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
   const toolsOpen = isScreenTab(params.get("tab"));
-  const copy = PORTAL_UX_COPY[locale];
-  const list = copy.listings;
+  const copy = PORTFOLIO_LIST_COPY[locale];
+  const base = PORTAL_UX_COPY[locale].listings;
   const role = roleOf(office);
   const seeAll = canSeeAllPortfolios(role, office);
   const [saved, setSaved] = useState<PortfolioListState>(() => readListState(typeof window === "undefined" ? "" : window.location.search, true));
   const state = useMemo<PortfolioListState>(() => (seeAll ? saved : { ...saved, scope: "mine", consultant: "" }), [saved, seeAll]);
-  const { scope, tab, category, consultant, q, sort } = state;
+  const { scope, tab, category, consultant, q, sort, type, priceMin, priceMax, attrs } = state;
+  const narrow = useNarrow();
+  const view = state.view === "board" && narrow ? "list" : state.view;
   const [loaded, setLoaded] = useState<LoadedPage | null>(null);
   const [failed, setFailed] = useState("");
   const [counts, setCounts] = useState<Partial<Record<PortfolioTab, number>>>({});
   const [version, setVersion] = useState(0);
-  const [revisionFor, setRevisionFor] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [noteError, setNoteError] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [open, setOpen] = useState<Open | null>(null);
+  const [photo, setPhoto] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [now] = useState(() => Date.now());
   const top = useRef<HTMLElement>(null);
   const listOffice = useRef(officeId);
   const { advisors } = useOfficeAdvisors(officeId ?? 0);
   const tree = useData("categories/tree");
   const categories = useMemo(() => flatCategories(categoryTree(tree.data)), [tree.data]);
+  const attributes = useAttributeFilters(category, type, officeId);
+  const people = seeAll && scope === "all" && role !== "agent" ? advisors : null;
+  const active = activeFilterCount(state);
   const path = portfolioPagePath(state, userId);
+  const listing = !toolsOpen && view === "list";
+  const reload = () => setVersion((value) => value + 1);
 
   /** Any change other than the page itself starts again from the first page. */
   function change(patch: Partial<PortfolioListState>) {
     setSaved((current) => ({ ...current, page: 1, ...patch }));
   }
 
+  const clearFilters = () => change(EMPTY_FILTERS);
+
   useEffect(() => {
     if (listOffice.current === officeId) return;
     listOffice.current = officeId;
-    setSaved((current) => ({ ...current, page: 1, category: "", consultant: "" }));
+    setSaved((current) => ({ ...current, page: 1, category: "", consultant: "", attrs: {} }));
   }, [officeId]);
 
   useEffect(() => {
@@ -103,7 +132,7 @@ export function PortfolioList() {
   }, [state, toolsOpen]);
 
   useEffect(() => {
-    if (toolsOpen) return;
+    if (!listing) return;
     let cancelled = false;
     setLoaded(null);
     setFailed("");
@@ -119,18 +148,19 @@ export function PortfolioList() {
         setLoaded({ rows: rows(payload), pager });
       })
       .catch((error: Error) => {
-        if (!cancelled) setFailed(error.message || list.loadFailed);
+        if (!cancelled) setFailed(error.message || base.loadFailed);
       });
     return () => {
       cancelled = true;
     };
-  }, [path, officeId, version, toolsOpen, state.page, list.loadFailed]);
+  }, [path, officeId, version, listing, state.page, base.loadFailed]);
 
+  const wantsCounts = !toolsOpen && view !== "board";
   useEffect(() => {
-    if (toolsOpen) return;
+    if (!wantsCounts) return;
     let cancelled = false;
     setCounts({});
-    const requests = portfolioCountPaths({ scope, q, category, consultant }, userId);
+    const requests = portfolioCountPaths({ scope, q, category, consultant, type, priceMin, priceMax, attrs }, userId);
     Promise.all(requests.map((item) => officeCall(item.path, officeId)
       .then((payload) => [{ tab: item.tab, payload: payload as unknown }])
       .catch(() => [])))
@@ -140,7 +170,7 @@ export function PortfolioList() {
     return () => {
       cancelled = true;
     };
-  }, [scope, q, category, consultant, userId, officeId, version, toolsOpen]);
+  }, [scope, q, category, consultant, type, priceMin, priceMax, attrs, userId, officeId, version, wantsCounts]);
 
   function openPage(page: number) {
     change({ page });
@@ -148,203 +178,189 @@ export function PortfolioList() {
   }
 
   function countOf(item: PortfolioTab): number | undefined {
-    return item === tab && loaded?.pager.total != null ? loaded.pager.total : counts[item];
+    return listing && item === tab && loaded?.pager.total != null ? loaded.pager.total : counts[item];
   }
 
-  async function approveRow(id: string) {
+  function openTool(id: string | null) {
+    const next = clearListState(params.toString());
+    next.delete("tab");
+    if (id) next.set("tab", id);
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }
+
+  const failure = (error: unknown) => notice(`Hata: ${error instanceof Error && error.message ? error.message : copy.failed}`);
+
+  async function run(job: () => Promise<void>) {
+    if (busy) return;
     setBusy(true);
     try {
-      await officeCall(approvePortfolioPath(id), officeId, { method: "POST", body: {} });
-      notice(list.approved);
+      await job();
     } catch (error) {
-      notice(`Hata: ${error instanceof Error ? error.message : ""}`);
+      failure(error);
     } finally {
       setBusy(false);
-      setVersion((value) => value + 1);
     }
   }
 
-  function openRevision(id: string) {
-    setRevisionFor(id);
-    setNote("");
-    setNoteError(false);
-  }
+  const idOf = (row: PortfolioRow) => String(row.id ?? "");
+  const post = (action: string) => officeCall(action, officeId, { method: "POST", body: {} });
 
-  async function sendRevision(event: FormEvent) {
-    event.preventDefault();
-    const body = revisionPortfolioBody(note);
-    if (!revisionFor || revisionNoteMissing(note) || !body) {
-      setNoteError(true);
+  function onAction(action: CardAction, row: PortfolioRow) {
+    if (action === "approve") {
+      void run(async () => {
+        try {
+          await post(approvePortfolioPath(idOf(row)));
+          notice(base.approved);
+        } finally {
+          reload();
+        }
+      });
       return;
     }
-    setBusy(true);
-    try {
-      await officeCall(revisionPortfolioPath(revisionFor), officeId, { method: "POST", body });
-      setRevisionFor(null);
-      notice(list.revisionSent);
-      setVersion((value) => value + 1);
-    } catch (error) {
-      notice(`Hata: ${error instanceof Error ? error.message : ""}`);
-    } finally {
-      setBusy(false);
+    if (action === "share") {
+      void run(async () => {
+        const found = readShowcaseUrl(await post(`portfolios/${idOf(row)}/generate-showcase-link`));
+        if (!found) throw new Error(copy.shareFailed);
+        setOpen({ kind: "share", row, url: found.startsWith("/") ? window.location.origin + found : found });
+      });
+      return;
     }
+    if (action === "photos") setPhoto(0);
+    setOpen({ kind: action, row });
   }
 
+  /** Aktif and Kapatıldı have their own forms with required papers, so the card opens them instead of changing the status. */
+  function onStage(row: PortfolioRow, stage: PortfolioStage) {
+    if (portfolioStage(row) === stage) return;
+    if (stage === "prospect") {
+      setOpen({ kind: "prospect", row });
+      return;
+    }
+    router.push(withLang(`/portal/office/portfolios/${idOf(row)}`, locale) + (stage === "active" ? "#portfolio-publish" : "#detay-yonetim"));
+  }
+
+  function confirmOpen() {
+    if (!open) return;
+    const { kind, row } = open;
+    void run(async () => {
+      if (kind === "prospect") {
+        await officeCall(`portfolios/${idOf(row)}/status`, officeId, { method: "POST", body: { status: "prospect" } });
+        notice(copy.stageSaved);
+      } else if (kind === "clone") {
+        const id = createdPortfolioId(await post(`portfolios/${idOf(row)}/clone-as-draft`));
+        notice(copy.cloned);
+        if (id) router.push(withLang(`/portal/office/portfolios/${id}`, locale));
+      } else if (kind === "listing") {
+        const button = listingButton(listingView(row));
+        try {
+          notice(listingSuccessMessage(await post(`portfolios/${idOf(row)}/${button.action}`), button.action));
+        } catch (error) {
+          throw error instanceof OfficeError ? new Error(listingErrorMessage({ message: error.message, errors: error.fields })) : error;
+        }
+      }
+      setOpen(null);
+      reload();
+    });
+  }
+
+  const viewer: CardViewer = { role, userId, isSuperAdmin, officeId, canVerifyClosings: office?.can_verify_closings === true };
+  const handlers: CardHandlers = { viewer, locale, now, busy, onAction, onStage };
+  const createHref = withLang("/portal/office/portfolios/new", locale);
+  const chip = (item: PortfolioTab) => (
+    <button key={item} type="button" className={styles.stage} aria-pressed={tab === item} data-tab={item} onClick={() => change({ tab: item })}>
+      {item === "all" ? copy.allListings : base.tabs[item]}
+      <span className={styles.count}>{tabCountLabel(countOf(item))}</span>
+    </button>
+  );
+  const tools = visibleTabs("office", role).map((item) => ({ id: item.id, label: item.label, current: params.get("tab") === item.id, onSelect: () => openTool(item.id) }));
+  const close = () => setOpen(null);
+  const dialog = open ? { row: open.row, onClose: close, onSaved: reload } : null;
+  const web = open ? listingView(open.row) : "off";
+  const asks: Partial<Record<Open["kind"], { title: string; body: string; confirm: string }>> = open ? {
+    prospect: { title: copy.toProspect, body: fill(copy.toProspectAsk, { title: portfolioTitle(open.row) }), confirm: copy.confirm },
+    clone: { title: copy.clone, body: copy.cloneAsk, confirm: copy.confirm },
+    listing: {
+      title: web === "live" ? copy.unpublish : web === "pending" ? copy.withdraw : copy.publish,
+      body: fill(web === "live" ? copy.unpublishAsk : web === "pending" ? copy.withdrawAsk : copy.publishAsk, { title: portfolioTitle(open.row) }),
+      confirm: copy.confirm,
+    },
+  } : {};
+  const ask = open ? asks[open.kind] : undefined;
+
   return (
-    <section ref={top} className="ux-screen ux-listings" data-ready={loaded ? "listings" : undefined}>
-      <header className="ux-page-head">
-        <h1>{copy.portfolios}</h1>
-        <div className="ux-listing-tools">
-          <div className="ux-scope" role="group" aria-label={copy.portfolios}>
-            <button type="button" aria-pressed={scope === "mine"} onClick={() => change({ scope: "mine", consultant: "" })}>{list.mine}</button>
-            {seeAll ? <button type="button" aria-pressed={scope === "all"} onClick={() => change({ scope: "all" })}>{list.all}</button> : null}
-          </div>
-          <Link className="ux-create" href={withLang("/portal/office/portfolios/new", locale)}>+ {list.create}</Link>
+    <section ref={top} className={`ux-screen ux-listings ${styles.page}`} data-ready={loaded || (!listing && !toolsOpen) ? "listings" : undefined}>
+      <PageHeader
+        title={copy.title}
+        subtitle={copy.subtitle}
+        icon={<BriefcaseBusiness size={28} />}
+        actions={<Menu label={copy.tools} icon={<Wrench size={16} aria-hidden="true" />} items={tools} />}
+      />
+      <div className={styles.toolbar}>
+        <div className={styles.segment} role="group" aria-label={copy.scope}>
+          <button type="button" aria-pressed={scope === "mine"} onClick={() => change({ scope: "mine", consultant: "" })}>{base.mine}</button>
+          {seeAll ? <button type="button" aria-pressed={scope === "all"} onClick={() => change({ scope: "all" })}>{base.all}</button> : null}
         </div>
-      </header>
-      <div className="ux-port-tabs" role="tablist">
-        {PORTFOLIO_TABS.map((item) => (
-          <button key={item} type="button" role="tab" aria-selected={!toolsOpen && tab === item} onClick={() => {
-            change({ tab: item });
-            if (!params.get("tab")) return;
-            const next = clearListState(params.toString());
-            next.delete("tab");
-            const query = next.toString();
-            router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-          }}>
-            {list.tabs[item]} ({tabCountLabel(countOf(item))})
-          </button>
-        ))}
-        {visibleTabs("office", role).map((item) => (
-          <button key={item.id} type="button" role="tab" aria-selected={params.get("tab") === item.id} onClick={() => {
-            const next = clearListState(params.toString());
-            next.set("tab", item.id);
-            router.replace(`${pathname}?${next.toString()}`, { scroll: false });
-          }}>
-            {item.label}
-          </button>
-        ))}
-      </div>
-      {toolsOpen ? <ReosPortfoliosApp mount="office" apiBase="/api/v1/portal/office/portfolios/reos" embedded onlyOwn={scope === "mine"} /> : (
-      <>
-      <div className="ux-port-filters">
-        <label className="ux-field">
-          <span className="ux-sr">{list.search}</span>
-          <SearchInput value={q} placeholder={list.search} onSearch={(value) => change({ q: value })} />
-        </label>
-        <label className="ux-field">
-          <span className="ux-sr">{list.category}</span>
-          <select value={category} onChange={(event) => change({ category: event.target.value })}>
-            <option value="">{list.allCategories}</option>
-            {categories.map((item) => <option key={item.id} value={item.id}>{item.path}</option>)}
-          </select>
-        </label>
-        {seeAll && scope === "all" && role !== "agent" ? (
-          <label className="ux-field">
-            <span className="ux-sr">{list.consultant}</span>
-            <select value={consultant} onChange={(event) => change({ consultant: event.target.value })}>
-              <option value="">{list.allConsultants}</option>
-              {advisors.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
-          </label>
-        ) : null}
-        <label className="ux-field">
-          <span className="ux-sr">{list.price}</span>
-          <select value={sort} onChange={(event) => change({ sort: event.target.value as PortfolioSort })}>
-            <option value="">{list.price}</option>
-            <option value="price_desc">{list.priceHigh}</option>
-            <option value="price_asc">{list.priceLow}</option>
-          </select>
-        </label>
-      </div>
-      <div className="ux-card">
-        {failed ? <ErrorNote message={failed} onRetry={() => setVersion((value) => value + 1)} /> : loaded === null ? <Skeleton /> : loaded.rows.length === 0 ? <EmptyState message={list.empty} /> : (
+        {toolsOpen ? null : (
           <>
-            <div className="ux-port-head">
-              <span>{list.portfolioColumn}</span>
-              <span>{list.priceColumn}</span>
-              <span>{list.consultantColumn}</span>
-              <span>{list.statusColumn}</span>
-            </div>
-            <ul className="ux-port-list">
-              {loaded.rows.map((row) => {
-                const id = String(row.id ?? portfolioTitle(row));
-                const name = portfolioConsultant(row);
-                const parts = name.split(/\s+/).filter(Boolean);
-                const photo = localPhoto(row);
-                const state = portfolioTab(row.status ?? row.state);
-                const href = withLang(`/portal/office/portfolios/${id}`, locale);
-                const wait = waitingBadge(row);
-                return (
-                  <li key={id}>
-                    <div className="ux-port-main">
-                      {photo ? <img alt="" src={photo} /> : <span className="ux-port-swatch" style={{ background: portfolioSwatch(id) }} />}
-                      <div>
-                        <Link href={href}>{portfolioTitle(row)}</Link>
-                        <small className="ux-port-meta">{[portfolioCode(row), portfolioPlace(row)].filter(Boolean).join(" · ")}</small>
-                      </div>
-                    </div>
-                    <div className="ux-port-price">{money(row, locale, list.priceMonth)}</div>
-                    <div className="ux-port-person">
-                      {name ? <span className="ux-port-avatar">{initials(parts[0] ?? "", parts[1] ?? "")}</span> : null}
-                      <span>{name}</span>
-                    </div>
-                    <div className="ux-port-status">
-                      <span className="ux-port-pill" data-tab={state ?? "all"}>{state ? list.tabs[state] : String(row.status ?? "")}</span>
-                      {awaitsRenewalApproval(row) ? <Link className="ux-port-pill" data-tab="pending" href={href}>{list.tabs.pending}</Link> : null}
-                      {wait ? <Link className="ux-port-pill" data-tab="waiting" href={href}>{wait}</Link> : null}
-                      <CloneDraftButton portfolioId={id} />
-                      {exemptListBadge(row) ? <span className="ux-port-pill" data-publish-badge="exempt">Muaf</span> : null}
-                      {showApprovalActions(role, row) ? (
-                        <div className="ux-port-actions">
-                          <button className="ux-port-approve" type="button" disabled={busy} onClick={() => approveRow(id)}>{list.approve}</button>
-                          <button className="ux-port-revise" type="button" disabled={busy} onClick={() => openRevision(id)}>{list.requestRevision}</button>
-                        </div>
-                      ) : null}
-                    </div>
-                  </li>
-                );
+            <div className={styles.segment} role="group" aria-label={copy.view}>
+              {PORTFOLIO_VIEWS.map((item) => {
+                const Icon = VIEW_ICONS[item];
+                return <button key={item} type="button" className={item === "board" ? styles.boardOnly : undefined} aria-pressed={view === item} onClick={() => change({ view: item })}><Icon size={16} aria-hidden="true" />{copy.views[item]}</button>;
               })}
-            </ul>
+            </div>
+            <div className={styles.toolbarEnd}>
+              <Button variant={panel ? "primary" : "secondary"} size="sm" leftIcon={<SlidersHorizontal size={16} aria-hidden="true" />} aria-expanded={panel} aria-controls={PANEL_ID} onClick={() => setPanel(!panel)}>{copy.filter}{active > 0 ? ` (${active})` : ""}</Button>
+              {view === "map" ? null : <SortSelect className={styles.sort} sort={sort} locale={locale} onSort={(next) => change({ sort: next })} />}
+            </div>
           </>
         )}
       </div>
-      {loaded && loaded.rows.length > 0 ? <ListPager pager={loaded.pager} pageSize={PORTFOLIO_PAGE_SIZE} onPage={openPage} /> : null}
-      <Sheet open={revisionFor !== null} title={list.revisionTitle} onClose={() => setRevisionFor(null)}>
-        <form onSubmit={sendRevision}>
-          <label className="ux-field">
-            <span>{list.note}</span>
-            <textarea value={note} rows={4} aria-invalid={noteError} onChange={(event) => { setNote(event.target.value); setNoteError(false); }} />
-            {noteError ? <small className="ux-field-error">{list.noteRequired}</small> : null}
-          </label>
-          <div className="glass-actions">
-            <button className="glass-btn-lite" type="button" onClick={() => setRevisionFor(null)}>{list.cancel}</button>
-            <button className="ux-port-approve" type="submit" disabled={busy}>{list.send}</button>
-          </div>
-        </form>
-      </Sheet>
-      </>
+      {toolsOpen ? (
+        <>
+          <div><Button variant="ghost" size="sm" onClick={() => openTool(null)}>{copy.backToList}</Button></div>
+          <ReosPortfoliosApp mount="office" apiBase="/api/v1/portal/office/portfolios/reos" embedded onlyOwn={scope === "mine"} />
+        </>
+      ) : (
+        <>
+          {view === "board" ? null : (
+            <div className={styles.rowsOfChips}>
+              <div className={styles.stageRow} role="group" aria-label={copy.stages}>{STAGE_TABS.map(chip)}</div>
+              <div className={styles.stageRow} role="group" aria-label={copy.attention} data-kind="attention">{ATTENTION_TABS.map(chip)}</div>
+            </div>
+          )}
+          {panel ? <FilterPanel id={PANEL_ID} state={state} change={change} locale={locale} categories={categories} advisors={people} attributes={attributes} active={active} onClear={clearFilters} /> : null}
+          <ActiveFilters state={state} change={change} locale={locale} categories={categories} advisors={people} attributes={attributes} onClear={clearFilters} />
+          <ButtonLink href={createHref} fullWidth leftIcon={<Plus size={18} aria-hidden="true" />}>{copy.create}</ButtonLink>
+          {view === "board" ? <PortfolioBoard state={state} officeId={officeId} version={version} handlers={handlers} /> : null}
+          {view === "map" ? <PortfolioMap state={state} officeId={officeId} version={version} handlers={handlers} /> : null}
+          {view !== "list" ? null : failed ? <ErrorNote message={failed} onRetry={reload} /> : loaded === null ? <Skeleton /> : loaded.rows.length === 0 ? (
+            <EmptyState
+              bordered
+              icon={<FileSearch size={40} />}
+              title={copy.emptyTitle}
+              description={active > 0 ? copy.emptyFiltered : copy.emptyPlain}
+              action={active > 0 ? <Button variant="secondary" onClick={clearFilters}>{copy.clearAll}</Button> : tab !== "all" ? <Button variant="secondary" onClick={() => change({ tab: "all" })}>{copy.allListings}</Button> : null}
+            />
+          ) : (
+            <>
+              <p className={styles.total} aria-live="polite">{rangeText(locale, listRange(loaded.pager, PORTFOLIO_PAGE_SIZE))}</p>
+              <ul className={styles.list}>
+                {loaded.rows.map((row) => <li key={String(row.id ?? portfolioTitle(row))}><PortfolioCard row={row} handlers={handlers} /></li>)}
+              </ul>
+              {loaded.pager.lastPage > 1 ? <Pagination numbers page={loaded.pager.page} pages={loaded.pager.lastPage} onPage={openPage} /> : null}
+            </>
+          )}
+        </>
       )}
+      {open && ask ? <ConfirmModal {...ask} busy={busy} onConfirm={confirmOpen} onClose={close} /> : null}
+      {dialog && open?.kind === "missing" ? <MissingModal {...dialog} /> : null}
+      {dialog && open?.kind === "caller" ? <CallerModal {...dialog} /> : null}
+      {dialog && open?.kind === "matches" ? <MatchesModal {...dialog} /> : null}
+      {dialog && open?.kind === "reassign" ? <ReassignModal {...dialog} /> : null}
+      {dialog && open?.kind === "revision" ? <RevisionModal {...dialog} /> : null}
+      {open?.kind === "share" ? <ShareModal row={open.row} url={open.url} onClose={close} /> : null}
+      {open?.kind === "photos" ? <Lightbox items={cardPhotos(portfolioMedia(open.row))} index={photo} onIndex={setPhoto} onClose={close} /> : null}
     </section>
   );
-}
-
-function money(row: PortfolioRow, locale: Locale, suffix: string): string {
-  const amount = portfolioPrice(row);
-  if (amount == null) return "";
-  const formatted = new Intl.NumberFormat(locale === "en" ? "en-GB" : locale === "de" ? "de-DE" : "tr-TR", {
-    style: "currency",
-    currency: rowCurrency(row),
-    maximumFractionDigits: 0,
-  }).format(amount);
-  return portfolioRent(row) ? `${formatted}${suffix}` : formatted;
-}
-
-function rowCurrency(row: PortfolioRow): string {
-  return typeof row.currency === "string" && /^[A-Z]{3}$/.test(row.currency) ? row.currency : "TRY";
-}
-
-function localPhoto(row: PortfolioRow): string {
-  const photo = row.photo ?? row.thumbnail ?? row.image;
-  return typeof photo === "string" && photo.startsWith("/") ? photo : "";
 }

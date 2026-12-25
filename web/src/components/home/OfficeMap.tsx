@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 import type { MapOffice } from "@/lib/api";
 import { officeMapTiles } from "@/lib/config";
-import { bindWorldFill, syncWorldMinZoom, worldMapOptions } from "@/lib/leaflet-world";
+import { bindWorldFill, syncWorldMinZoom, worldMapOptions, withLeafletGlobal } from "@/lib/leaflet-world";
 import { mapPinPosition } from "@/lib/map-coordinates";
 import { pinClickMovesMap, popupHost, stickyPopupOptions } from "@/lib/office-map-popup";
 
@@ -31,12 +31,6 @@ function escapeHtml(value: string): string {
         return "&#39;";
     }
   });
-}
-
-type Leaflet = typeof import("leaflet");
-
-function withLeafletGlobal(L: Leaflet): void {
-  (globalThis as unknown as { L: Leaflet }).L = L;
 }
 
 /** Leaflet map of catalogue offices. Loaded only in the browser. */
