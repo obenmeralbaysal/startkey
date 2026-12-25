@@ -30,13 +30,51 @@ export function draftAttributeDefinitions(
   return definitions
     .filter((definition) => {
       const scope = definition.scope;
-      if (scope != null && scope !== "" && scope !== "property") return false;
+      if (scope === "complex") return false;
       const owner = definition.office_id;
       if (owner != null && owner !== "" && officeId != null && Number(owner) !== officeId) return false;
       const listingType = definition.listing_type;
       if (listingType != null && listingType !== "" && listingType !== type) return false;
       const id = Number(definition.id);
-      return requiredIds.has(id) || definition.is_room_count === true || definition.is_building_age === true;
+      return requiredIds.has(id) || (definition.inherited !== true && (definition.is_room_count === true || definition.is_building_age === true));
+    })
+    .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) || Number(a.id) - Number(b.id));
+}
+
+/** Evet/Hayır alanı «1», Reonix koşulu «true» yazabilir; ikisi aynı sayılır. */
+function sameCondition(value: string, expected: unknown): boolean {
+  const plain = (item: string) => (item === "true" ? "1" : item === "false" ? "0" : item);
+  return plain(value) === plain(String(expected ?? ""));
+}
+
+/** The rest of the category's attributes: shown on the manual form, never required there. */
+export function draftOptionalDefinitions(
+  definitions: DraftDefinition[],
+  required: readonly DraftDefinition[],
+  type: string,
+  officeId: number | null,
+  values: Readonly<Record<number, string>>,
+): DraftDefinition[] {
+  const requiredIds = new Set(required.map((definition) => Number(definition.id)));
+  const byId = new Map(definitions.map((definition) => [Number(definition.id), definition]));
+  const swapped = definitions.some((definition) => definition.name === "takas_kabul");
+  const open = (definition: DraftDefinition, depth = 0): boolean => {
+    if (!definition.parent_id) return true;
+    const parentId = Number(definition.parent_id);
+    const value = values[parentId] ?? "";
+    if (depth > 8 || value === "" || !sameCondition(value, definition.show_when_value)) return false;
+    const parent = byId.get(parentId);
+    return parent ? open(parent, depth + 1) : true;
+  };
+  return definitions
+    .filter((definition) => {
+      if (requiredIds.has(Number(definition.id)) || definition.scope === "complex") return false;
+      if (swapped && definition.name === "takas") return false;
+      const owner = definition.office_id;
+      if (owner != null && owner !== "" && officeId != null && Number(owner) !== officeId) return false;
+      const listingType = definition.listing_type;
+      if (listingType != null && listingType !== "" && listingType !== type) return false;
+      return open(definition);
     })
     .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) || Number(a.id) - Number(b.id));
 }
@@ -55,11 +93,12 @@ export function draftChoices(value: unknown): string[] {
   return value.split(";").map((item) => item.trim()).filter((item) => item !== "");
 }
 
-export type DraftInputKind = "select" | "boolean" | "number" | "date" | "text";
+export type DraftInputKind = "select" | "multiselect" | "boolean" | "number" | "date" | "text";
 
 export function draftInputKind(definition: DraftDefinition): DraftInputKind {
   const inputType = String(definition.input_type ?? definition.type ?? "text");
   if (inputType === "select" && draftChoices(definition.options).length > 0) return "select";
+  if (inputType === "multiselect" && draftChoices(definition.options).length > 0) return "multiselect";
   if (inputType === "boolean" || inputType === "checkbox") return "boolean";
   if (inputType === "number") return "number";
   if (inputType === "date") return "date";

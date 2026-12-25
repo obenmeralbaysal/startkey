@@ -1,6 +1,6 @@
 export type AttributeRow = Record<string, unknown>;
 
-export type AttributeInputKind = "select" | "checkbox" | "number" | "date" | "text";
+export type AttributeInputKind = "select" | "multiselect" | "checkbox" | "number" | "date" | "text";
 
 export type AttributeFilter = {
   type: string;
@@ -51,6 +51,9 @@ export function inputKind(definition: AttributeRow): AttributeInputKind {
   if (inputType === "select" && choiceList(definition.options).length > 0) {
     return "select";
   }
+  if (inputType === "multiselect" && choiceList(definition.options).length > 0) {
+    return "multiselect";
+  }
   if (inputType === "boolean" || inputType === "checkbox") {
     return "checkbox";
   }
@@ -91,12 +94,18 @@ function scopeOf(definition: AttributeRow): string {
   return String(scope);
 }
 
+/** Evet/Hayır alanı «1», Reonix koşulu «true» yazabilir; ikisi aynı sayılır. */
+function sameCondition(value: string, expected: unknown): boolean {
+  const plain = (item: string) => (item === "true" ? "1" : item === "false" ? "0" : item);
+  return plain(value) === plain(String(expected ?? ""));
+}
+
 function visibleWhenParent(definition: AttributeRow, values: Readonly<Record<number, string>>): boolean {
   if (!definition.parent_id) {
     return true;
   }
   const parentValue = values[Number(definition.parent_id)] ?? "";
-  return parentValue !== "" && parentValue === String(definition.show_when_value ?? "");
+  return parentValue !== "" && sameCondition(parentValue, definition.show_when_value);
 }
 
 export function optionalAttributeDefinitions(definitions: AttributeRow[], filter: AttributeFilter): AttributeRow[] {
@@ -108,7 +117,7 @@ export function optionalAttributeDefinitions(definitions: AttributeRow[], filter
       }
       const owner = definition.office_id;
       const listingType = definition.listing_type;
-      if (scopeOf(definition) !== "property") {
+      if (scopeOf(definition) === "complex") {
         return false;
       }
       if (owner != null && owner !== "" && Number(owner) !== filter.officeId) {
@@ -178,7 +187,7 @@ function parentConditionMet(definition: AttributeRow, values: Readonly<Record<nu
   const parentId = Number(definition.parent_id);
   const parent = byId.get(parentId);
   const parentValue = values[parentId] ?? "";
-  if (parentValue === "" || parentValue !== String(definition.show_when_value ?? "")) {
+  if (parentValue === "" || !sameCondition(parentValue, definition.show_when_value)) {
     return false;
   }
   if (parent && !parentConditionMet(parent, values, byId)) {
