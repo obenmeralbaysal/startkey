@@ -15,13 +15,15 @@ import { listingButton, listingView } from "@/lib/listing-publish";
 import { contactOptions } from "@/lib/manual-listing";
 import { missingFieldsMessage } from "@/lib/missing-fields";
 import { cardPrice, missingForNextStage, portfolioStage } from "@/lib/portfolio-card";
-import { detailEditable, isRow, moneyText, personName, str, yes } from "@/lib/portfolio-detail";
+import { detailEditable, isRow, missingClosingDocuments, moneyText, personName, str, yes } from "@/lib/portfolio-detail";
 import { portfolioRent, rowTab, type PortfolioRow } from "@/lib/portfolio-list";
 import { canShareShowcase, isPortfolioCreator, portfolioCreatorId } from "@/lib/portfolio-permissions";
 import { withLang } from "@/lib/portal-ux";
 
 import styles from "./portfolio-detail.module.css";
 import { RemoteState, useRemote } from "./shared";
+
+const detailStatus = (portfolio: OfficeRecord) => str(portfolio.status);
 
 const STAGE_TONE: Record<string, BadgeTone> = { active: "success", prospect: "warning", closed: "neutral" };
 
@@ -95,7 +97,12 @@ export function DetailSidePanel({ id, portfolio, canWrite, actions }: { id: stri
   const missingRaw = missingForNextStage(row);
   // API kapanış için next_stage "closed" gönderir; ortak yardımcı bunu "active" sayar. Yalnız detay panelinde düzeltilir.
   const nextStage = isRow(portfolio.completeness) ? str(portfolio.completeness.next_stage) : "";
-  const missing = missingRaw ? { ...missingRaw, stage: nextStage === "closed" || nextStage === "closing" ? "closing" as const : missingRaw.stage } : null;
+  const baseMissing = missingRaw ? { ...missingRaw, stage: nextStage === "closed" || nextStage === "closing" ? "closing" as const : missingRaw.stage } : null;
+  // Kapanış evrakları completeness özetinde yok; aktif portföyde kapanış kuralları ayrıca okunur.
+  const closingDocs = useRemote(detailStatus(portfolio) === "active" ? "portfolios/" + id + "/compliance-requirements?stage=" + (str(portfolio.type) === "rent" ? "close_rent" : "close_sale") : "");
+  const missingDocs = detailStatus(portfolio) === "active" ? missingClosingDocuments(closingDocs.data) : [];
+  const missingLabels = [...(baseMissing?.labels ?? []), ...missingDocs.filter((label) => !(baseMissing?.labels ?? []).includes(label))];
+  const missing = missingLabels.length > 0 ? { stage: missingDocs.length > 0 && !baseMissing ? "closing" as const : baseMissing?.stage ?? "closing" as const, labels: missingLabels } : null;
   const own = isSuperAdmin || isPortfolioCreator(portfolio, userId) === true;
   const manager = isSuperAdmin || isManager(role);
   const status = str(portfolio.status);
