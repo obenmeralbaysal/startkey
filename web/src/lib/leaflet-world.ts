@@ -64,3 +64,10 @@ export function bindWorldFill(map: WorldFillMap): () => void {
     observer?.disconnect();
   };
 }
+
+type Leaflet = typeof import("leaflet");
+
+/** leaflet.markercluster reads the library from the global L. */
+export function withLeafletGlobal(L: Leaflet): void {
+  (globalThis as unknown as { L: Leaflet }).L = L;
+}
