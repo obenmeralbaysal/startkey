@@ -11,6 +11,9 @@ import {
   dateText,
   detailEditable,
   detailMedia,
+  detailHighlights,
+  detailAttributeGroups,
+  missingClosingDocuments,
   detailPin,
   directionsUrl,
   editBody,
@@ -130,4 +133,22 @@ test("kapali veya onay bekleyen portfoy duzenlenmez", () => {
 
 test("gorseller sirali gelir, adresi olmayan atlanir", () => {
   assert.deepEqual(detailMedia([{ id: 1, url: "b", sort_order: 2 }, { id: 2, url: "a", sort_order: 1, type: "video" }, { id: 3 }]).map((item) => [item.id, item.kind]), [["2", "video"], ["1", "image"]]);
+});
+
+test("katalogdan gelen özellikler öne çıkanlarda ve özelliklerde görünür", () => {
+  const row = { attributes: [], catalogue_details: { specs: [{ label: "Oda Sayısı", value: "3+1" }, { label: "Brüt m²", value: "140" }, { label: "Bina Yaşı", value: "21-25" }], featureGroups: [{ heading: "Cephe", items: ["Batı", "Güney"] }, { heading: "İç Özellikler", items: ["Balkon"] }] } };
+  assert.deepEqual(detailHighlights(row).map((item) => [item.id, item.value]), [["room", "3+1"], ["size", "140 m²"], ["age", "21-25"], ["facade", "Batı, Güney"]]);
+  const groups = detailAttributeGroups(row);
+  assert.deepEqual(groups.map((group) => group.title), ["Genel özellikler", "Cephe", "İç Özellikler"]);
+  assert.equal(groups[0].items.length, 3);
+});
+
+test("kapanış için eksik zorunlu evraklar adlarıyla döner", () => {
+  const payload = { data: { rules: [
+    { rule: { id: 5, label: "Aracılık Sözleşmesi", is_required: true, is_active: true }, item: null },
+    { rule: { id: 6, label: "Tapu Fotokopisi", is_required: true, is_active: true }, item: { status: "approved", file_path: "x" } },
+    { rule: { id: 7, label: "Alıcı Kimliği", is_required: true, is_active: true }, item: { status: "rejected", file_path: "y" } },
+    { rule: { id: 9, label: "Fatura / Belge No", is_required: false, is_active: true }, item: null },
+  ] } };
+  assert.deepEqual(missingClosingDocuments(payload), ["Aracılık Sözleşmesi", "Alıcı Kimliği"]);
 });

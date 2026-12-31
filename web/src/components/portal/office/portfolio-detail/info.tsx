@@ -5,12 +5,12 @@ import Link from "next/link";
 import type { OfficeRecord } from "@/components/portal/office/api";
 import { useOffice } from "@/components/portal/office/ui";
 import {
-  attributeGroups,
+  detailAttributeGroups,
+  detailHighlights,
   basicFacts,
 
   detailPin,
   directionsUrl,
-  highlightFacts,
   isRow,
   locationParts,
   mapSearchUrl,
@@ -28,8 +28,8 @@ import { Block } from "./shared";
 
 export function DetailInfo({ portfolio, sidePanel = false }: { portfolio: OfficeRecord; sidePanel?: boolean }) {
   const missing = missingStageText(portfolio);
-  const highlights = highlightFacts(portfolio.attributes);
-  const groups = attributeGroups(portfolio.attributes);
+  const highlights = detailHighlights(portfolio);
+  const groups = detailAttributeGroups(portfolio);
   const description = str(portfolio.description);
   const rejection = str(portfolio.rejection_reason);
   return (
