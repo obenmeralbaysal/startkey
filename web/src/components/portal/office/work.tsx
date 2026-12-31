@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -33,7 +34,6 @@ import {
   replacedAttributes,
   type DraftDefinition,
 } from "@/lib/draft-attributes";
-import { HQ_PHOTO_ACCEPT, HQ_REQUESTS_PATH, hqRequestBody, photoUploadError } from "@/lib/hq-approval";
 import {
   portfolioCode,
   portfolioConsultant,
@@ -119,6 +119,13 @@ import { BranchList, Settings } from "@/components/portal/office/screens/setting
 import { EidsOptions } from "@/components/portal/reos-portfolios/EidsOptions";
 import { completionEidsBody, eidsHidden } from "@/components/portal/reos-portfolios/eids-fields";
 import { OptionalAttributes } from "@/components/portal/reos-portfolios/OptionalAttributes";
+import { canRequestPublication, isoToTurkishDate, missingRuleLabels, portfolioAction, portfolioActionPath, type PortfolioAction } from "@/lib/portfolio-actions";
+import { DocumentPicker, Labeled, TurkishDateField } from "@/components/portal/office/portfolio-actions/fields";
+import { MediaManager } from "@/components/portal/office/portfolio-actions/media";
+import { ClosingReview } from "@/components/portal/office/portfolio-actions/review";
+import { actionText } from "@/components/portal/office/portfolio-actions/copy";
+import { ButtonLink } from "@/components/portal/ui";
+import actionStyles from "@/components/portal/office/portfolio-actions/actions.module.css";
 
 export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string }) {
   const { office, locale } = useOffice();
@@ -135,7 +142,12 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
   if (RegisteredScreen) return <RegisteredScreen parts={parts} tab={tab} />;
   if (head === "contacts") return id === "new" ? <ContactForm /> : id ? <ContactDetail id={id} /> : <ContactList />;
   if (head === "listings") return <PortfolioList />;
-  if (head === "portfolios") return id === "new" ? <PortfolioNew step={parts[2]} /> : id ? <PortfolioDetail id={id} /> : <PortfolioList />;
+  if (head === "portfolios") {
+    if (id === "new") return <PortfolioNew step={parts[2]} />;
+    if (!id) return <PortfolioList />;
+    const action = portfolioAction(parts);
+    return <PortfolioDetail key={id + ":" + (action ?? "detail")} id={id} action={action} />;
+  }
   if (head === "demands") return <DemandScreen id={id} action={parts[2]} />;
   if (head === "matches") return <Matches />;
   if (head === "calendar") return <Calendar />;
@@ -148,15 +160,6 @@ export function OfficeWork({ parts, tab = "" }: { parts: string[]; tab?: string 
   if (head === "branches") return <BranchList />;
   if (head === "settings") return <Settings parts={parts.slice(1)} />;
   return <p className="glass-muted">Bu bölüm yok.</p>;
-}
-
-function PhotoHqRequestForm(_props: { portfolioId: string; onDone?: () => void }) {
-  return (
-    <div className="glass-section" data-screen="office-photo-closed">
-      <h3>Portföy görselleri</h3>
-      <p className="glass-muted">Ofisten görsel yükleme kapatıldı. Site görsellerini merkez ofisin Danışmanlar ve Ofisler ekranından yönetin.</p>
-    </div>
-  );
 }
 
 function PortfolioNew({ step }: { step?: string }) {
@@ -772,7 +775,10 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
       ) : (
         <div data-screen="portfolio-manual-step-2">
           <input name="title" placeholder={manual.listingTitle} value={title} onChange={(event) => setTitle(event.target.value)} />
-          {portfolioId ? <PhotoHqRequestForm portfolioId={portfolioId} /> : null}
+          {portfolioId ? <div className="glass-section" data-screen="office-photo-open">
+            <h3>Portföy görselleri</h3>
+            <MediaManager id={portfolioId} portfolio={{}} editable onSaved={() => undefined} />
+          </div> : null}
           <div className="glass-actions">
             <button className="glass-btn-lite" type="button" onClick={() => { setStep(1); notice(manual.backToast); }}>{manual.back}</button>
             <button className="glass-btn" type="button" disabled={pending} onClick={() => { finish().catch(() => notice(manual.missing)); }}>{manual.finish}</button>
@@ -892,7 +898,7 @@ function isRecord(value: unknown): value is OfficeRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function PortfolioCompletion({ id, portfolio, onSaved, canWrite = true }: { id: string; portfolio: OfficeRecord | null; onSaved: () => void; canWrite?: boolean }) {
+function PortfolioCompletion({ id, portfolio, onSaved, canWrite = true, dedicated = false, onPublished }: { id: string; portfolio: OfficeRecord | null; onSaved: () => void; canWrite?: boolean; dedicated?: boolean; onPublished?: () => void }) {
   const { officeId, notice } = useOffice();
   const status = String(portfolio?.status ?? "");
   const type = String(portfolio?.type ?? "sale");
@@ -901,6 +907,10 @@ function PortfolioCompletion({ id, portfolio, onSaved, canWrite = true }: { id: 
   const requirements = useData(`portfolios/${id}/compliance-requirements?stage=activate`);
   const [values, setValues] = useState<Record<number, string>>({});
   const [files, setFiles] = useState<Record<number, File | null>>({});
+  const [listingTitle, setListingTitle] = useState<string | null>(null);
+  const [listingPrice, setListingPrice] = useState<string | null>(null);
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   const definitionRows = rows(definitions.data).filter((definition) => {
     const scope = String(definition.scope ?? "property");
@@ -991,6 +1001,14 @@ function PortfolioCompletion({ id, portfolio, onSaved, canWrite = true }: { id: 
   }
 
   async function saveFields(form: FormData) {
+    if (dedicated && portfolio) {
+      const changes: Record<string, string | number> = {};
+      if (listingTitle !== null && listingTitle.trim() !== String(portfolio.title ?? "").trim()) changes.title = listingTitle.trim();
+      if (listingPrice !== null && Number(listingPrice) !== Number(portfolio.price)) changes.price = Number(listingPrice);
+      if (Object.keys(changes).length > 0) {
+        await officeCall("portfolios/" + id, officeId, { method: "PUT", body: changes });
+      }
+    }
     const attributes = definitionRows.flatMap((definition) => {
       const definitionId = Number(definition.id);
       const value = values[definitionId] ?? "";
@@ -1059,6 +1077,20 @@ function PortfolioCompletion({ id, portfolio, onSaved, canWrite = true }: { id: 
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const publish = event.nativeEvent.submitter?.getAttribute("name") === "publish";
+      if (submitting) return;
+      if (dedicated) {
+        const absent: string[] = [];
+        if ((listingTitle ?? String(portfolio.title ?? "")).trim() === "") absent.push("İlan Başlığı");
+        const priceValue = Number(listingPrice ?? String(portfolio.price ?? ""));
+        if (!Number.isFinite(priceValue) || priceValue <= 0) absent.push("Sözleşme / İlan Fiyatı");
+        if (publish) absent.push(...missingRuleLabels(requirements.data, values, files, "activate"));
+        if (absent.length > 0) {
+          setFormError(missingFieldsMessage(absent));
+          return;
+        }
+        setFormError("");
+        setSubmitting(true);
+      }
       saveFields(form).then(async () => {
         if (!publish || status === "active") {
           notice("Alanlar kaydedildi.");
@@ -1075,10 +1107,22 @@ function PortfolioCompletion({ id, portfolio, onSaved, canWrite = true }: { id: 
           }
         }
         onSaved();
-      }).catch((error: Error) => notice(`Hata: ${error.message}`));
+        onPublished?.();
+      }).catch((error: Error) => {
+        if (dedicated) setFormError(error.message);
+        notice("Hata: " + error.message);
+      }).finally(() => setSubmitting(false));
     }}>
-      <h3>Yayın için eksikler</h3>
-      {missing.length > 0 ? <p className="glass-muted">{missing.join(", ")}</p> : null}
+      <h3>{dedicated ? "Yayın bilgileri ve evraklar" : "Yayın için eksikler"}</h3>
+      {missing.length > 0 ? <p className={dedicated ? "glass-notice" : "glass-muted"}>{dedicated ? "Eksik alanlar: " : ""}{missing.join(", ")}</p> : null}
+      {dedicated && status === "revisions_requested" ? <p className="glass-notice" data-tone="error">Düzeltme istendi{portfolio.rejection_reason ? ": " + String(portfolio.rejection_reason) : "."}</p> : null}
+      {dedicated && portfolioMedia(portfolio).length === 0 ? <p className="glass-muted">Görsel yoksa sorun değil: evrak onayından sonra Sahibinden ilan kodu ile görseller otomatik çekilir. İsterseniz önce Medya Yönetimi üzerinden de görsel ekleyebilirsiniz. <Link className="glass-link" href={portfolioActionPath(id, "media")}>Medya Yönetimi</Link></p> : null}
+      {dedicated ? (
+        <div className={actionStyles.grid}>
+          <Labeled label="İlan Başlığı *"><input name="listing_title" value={listingTitle ?? String(portfolio.title ?? "")} onChange={(event) => setListingTitle(event.target.value)} disabled={submitting} /></Labeled>
+          <Labeled label="Sözleşme / İlan Fiyatı *"><input name="listing_price" type="number" min="0" step="any" value={listingPrice ?? String(portfolio.price ?? "")} onChange={(event) => setListingPrice(event.target.value)} disabled={submitting} /></Labeled>
+        </div>
+      ) : null}
       {definitionRows.map((definition) => {
         const definitionId = Number(definition.id);
         const inputType = String(definition.input_type ?? definition.type ?? "text");
@@ -1122,36 +1166,52 @@ function PortfolioCompletion({ id, portfolio, onSaved, canWrite = true }: { id: 
         const inputType = String(rule.input_type ?? "text");
         if (inputType === "file") {
           return (
-            <label key={ruleId}>
-              {String(rule.label ?? "Evrak")}
-              <input type="file" accept="image/*,application/pdf" onChange={(event) => setFiles((current) => ({ ...current, [ruleId]: event.target.files?.[0] ?? null }))} />
-            </label>
+            <div key={ruleId} className={actionStyles.fieldGroup}>
+              <DocumentPicker label={String(rule.label ?? "Evrak")} required={dedicated} file={files[ruleId] ?? null} onChange={(file) => setFiles((current) => ({ ...current, [ruleId]: file }))} />
+              {dedicated ? <RuleNote row={row} /> : null}
+            </div>
           );
         }
         return (
-          <input
-            key={ruleId}
-            type={inputType === "date" ? "date" : inputType === "number" ? "number" : "text"}
-            placeholder={String(rule.label ?? "Evrak")}
-            value={values[-ruleId] ?? ""}
-            onChange={(event) => setValues((current) => ({ ...current, [-ruleId]: event.target.value }))}
-          />
+          <div key={ruleId} className={actionStyles.fieldGroup}>
+            {inputType === "date" ? (
+              <TurkishDateField label={String(rule.label ?? "Evrak")} value={values[-ruleId] ?? ""} onChange={(iso) => setValues((current) => ({ ...current, [-ruleId]: iso }))} />
+            ) : (
+              <Labeled label={String(rule.label ?? "Evrak")}>
+                <input
+                  type={inputType === "number" ? "number" : "text"}
+                  value={values[-ruleId] ?? ""}
+                  onChange={(event) => setValues((current) => ({ ...current, [-ruleId]: event.target.value }))}
+                />
+              </Labeled>
+            )}
+            {dedicated ? <RuleNote row={row} /> : null}
+          </div>
         );
       })}
       {eidsHidden(portfolio) ? null : (
         <>
-          <input name="eids_code" placeholder="EİDS yetki kodu" defaultValue={typeof portfolio.eids_code === "string" ? portfolio.eids_code : ""} />
-          <input name="eids_expires_at" type="date" defaultValue={typeof portfolio.eids_expires_at === "string" ? portfolio.eids_expires_at.slice(0, 10) : ""} />
+          <Labeled label="EİDS yetki kodu"><input name="eids_code" placeholder="EİDS yetki kodu" defaultValue={typeof portfolio.eids_code === "string" ? portfolio.eids_code : ""} /></Labeled>
+          <TurkishDateField label="EİDS bitiş tarihi" name="eids_expires_at" defaultValue={typeof portfolio.eids_expires_at === "string" ? portfolio.eids_expires_at.slice(0, 10) : ""} />
         </>
       )}
-      <div className="glass-actions">
-        <button className="glass-btn-lite" type="submit">Kaydet</button>
-        {status === "active" ? null : <button className="glass-btn" id="portfolio-publish" name="publish" type="submit">Aktife al</button>}
+      {dedicated && formError ? <p className="glass-notice" data-tone="error" role="alert">{formError}</p> : null}
+      <div className={dedicated ? actionStyles.inline : "glass-actions"}>
+        <button className="glass-btn-lite" type="submit" disabled={submitting}>Kaydet</button>
+        {status === "active" ? null : <button className="glass-btn" id="portfolio-publish" name="publish" type="submit" disabled={submitting}>{dedicated ? (submitting ? "Gönderiliyor" : "Yayın Onayına Gönder") : "Aktife al"}</button>}
       </div>
       {status === "active" && decision ? <PublishDecisionNote decision={decision} /> : null}
     </form>
     </>
   );
+}
+
+function RuleNote({ row }: { row: OfficeRecord }) {
+  const item = isRecord(row.item) ? row.item : null;
+  if (!item) return null;
+  const state = String(item.status ?? "");
+  const label = state === "approved" ? "Onaylı" : state === "rejected" ? "Reddedildi: " + String(item.rejection_reason || "Neden belirtilmedi") + ". Lütfen düzeltip tekrar gönderin." : state === "pending" ? "Gönderildi, kontrol bekliyor" : "";
+  return label ? <small className={actionStyles.note} data-tone={state === "rejected" ? "error" : undefined}>{label}</small> : null;
 }
 
 function ListingControl({ id, portfolio, onSaved }: { id: string; portfolio: OfficeRecord; onSaved: () => void }) {
@@ -1190,13 +1250,13 @@ function ListingControl({ id, portfolio, onSaved }: { id: string; portfolio: Off
   );
 }
 
-function PortfolioDetail({ id }: { id: string }) {
+function PortfolioDetail({ id, action = null }: { id: string; action?: PortfolioAction | null }) {
+  const router = useRouter();
   const { officeId, office, locale, notice, userId, isSuperAdmin } = useOffice();
   const item = useData(`portfolios/${id}`);
   const [eidsRefresh, setEidsRefresh] = useState(0);
   const [showcaseLink, setShowcaseLink] = useState("");
   const [callerOpen, setCallerOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
   const [matchesOpen, setMatchesOpen] = useState(false);
   const [appointmentFor, setAppointmentFor] = useState<{ contact: AppointmentContact } | null>(null);
   const role = roleOf(office);
@@ -1259,12 +1319,23 @@ function PortfolioDetail({ id }: { id: string }) {
       if (input instanceof HTMLInputElement) input.focus();
       return;
     }
-    document.getElementById("portfolio-publish")?.scrollIntoView({ block: "center" });
-    const button = document.getElementById("portfolio-publish");
-    if (button instanceof HTMLButtonElement && !button.disabled) {
-      button.click();
-    }
+    router.push(withLang(portfolioActionPath(id, "activate"), locale));
   }
+
+  useEffect(() => {
+    if (action || !portfolio) return;
+    const redirectLegacy = () => {
+      const hash = window.location.hash;
+      if (hash === "#portfolio-publish") {
+        router.replace(withLang(portfolioActionPath(id, "activate"), locale));
+      } else if (hash === "#detay-yonetim" && String(portfolio.status ?? "") === "pending_closing_approval") {
+        router.replace(withLang(portfolioActionPath(id, "closing-review"), locale));
+      }
+    };
+    redirectLegacy();
+    window.addEventListener("hashchange", redirectLegacy);
+    return () => window.removeEventListener("hashchange", redirectLegacy);
+  }, [action, portfolio, id, locale, router]);
   if (denied) {
     return (
       <section className="glass-card" data-state="portfolio-denied">
@@ -1276,6 +1347,69 @@ function PortfolioDetail({ id }: { id: string }) {
       </section>
     );
   }
+  if (action) {
+    const back = withLang(portfolioActionPath(id), locale);
+    const goBack = () => router.push(back);
+    if (!portfolio) {
+      return <section className="glass-card"><p className={item.failed ? "glass-notice" : "glass-muted"} role="status">{item.failed ? PORTFOLIO_DENIED : "Yükleniyor…"}</p><Link className="glass-link" href={back}>Portföye dön</Link></section>;
+    }
+    const titles: Record<PortfolioAction, string> = {
+      activate: "Yayın Onayı",
+      close: "Portföyü Kapat",
+      "closing-review": "Kapama Evrak Doğrulama",
+      edit: "Portföyü Düzenle",
+      media: "Medya Yönetimi",
+    };
+    const statusNow = String(portfolio.status ?? "");
+    const editableNow = detailEditable(portfolio, canWritePortfolio);
+    return (
+      <section className={"glass-card " + actionStyles.page} data-screen="portfolio-action" data-action={action}>
+        <header className={actionStyles.header}>
+          <Link className="glass-link" href={back}>← {actionText(locale, "Portföye dön")}</Link>
+          <h1>{actionText(locale, titles[action])}</h1>
+          <p className="glass-muted">{String(portfolio.title ?? "")}</p>
+        </header>
+        <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
+        <div className={actionStyles.stack}>
+          {action === "activate" ? (
+            statusNow === "pending_activation_approval" ? (
+              <p className="glass-notice" role="status">Bu portföy yayın onayı bekliyor.</p>
+            ) : statusNow === "closed" || statusNow === "pending_closing_approval" ? (
+              <p className="glass-muted">Kapalı veya kapanış onayı bekleyen portföy yayın onayına gönderilemez.</p>
+            ) : (
+              <>
+                <PortfolioCompletion id={id} portfolio={portfolio} canWrite={canWritePortfolio} onSaved={refreshDetail} onPublished={goBack} dedicated />
+                <OptionalAttributes id={id} portfolio={portfolio} canWrite={canWritePortfolio} onSaved={refreshDetail} />
+                <EidsOptions id={id} refreshKey={eidsRefresh} canWrite={canWritePortfolio} onSaved={() => item.reload()} />
+              </>
+            )
+          ) : null}
+          {action === "close" ? (
+            statusNow === "pending_closing_approval" ? (
+              <p className="glass-notice">Bu portföy kapanış onayı bekliyor. <Link className="glass-link" href={withLang(portfolioActionPath(id, "closing-review"), locale)}>Kapanışı incele</Link></p>
+            ) : statusNow === "closed" ? (
+              <p className="glass-muted">Bu portföy zaten kapalı.</p>
+            ) : <ClosingForm id={id} portfolio={portfolio} onDone={goBack} />
+          ) : null}
+          {action === "closing-review" ? (
+            <ClosingReview id={id} portfolio={portfolio} canReview={Boolean(office?.can_verify_closings) || roleOf(office) === "owner"} onDone={goBack} />
+          ) : null}
+          {action === "edit" ? (
+            editableNow ? (
+              <>
+                <EditSheet id={id} portfolio={portfolio} onClose={goBack} onSaved={goBack} page />
+                <OptionalAttributes id={id} portfolio={portfolio} canWrite={canWritePortfolio} onSaved={refreshDetail} />
+                <EidsOptions id={id} refreshKey={eidsRefresh} canWrite={canWritePortfolio} onSaved={() => item.reload()} />
+              </>
+            ) : <p className="glass-muted">Bu portföy düzenlenemez veya düzenleme yetkiniz yok.</p>
+          ) : null}
+          {action === "media" ? <MediaManager id={id} portfolio={portfolio} editable={editableNow} onSaved={() => item.reload()} /> : null}
+        </div>
+      </section>
+    );
+  }
+
+
   return (
     <section className="glass-card">
       <h2>Portföy</h2>
@@ -1315,21 +1449,47 @@ function PortfolioDetail({ id }: { id: string }) {
               onAddCaller: openCaller,
               onAppointment: () => setAppointmentFor({ contact: null }),
               onMatches: () => setMatchesOpen(true),
-              onEdit: () => setEditOpen(true),
+              onEdit: () => router.push(withLang(portfolioActionPath(id, "edit"), locale)),
+              onMedia: () => router.push(withLang(portfolioActionPath(id, "media"), locale)),
+              publicationLabel: canRequestPublication(portfolio, detailEditable(portfolio, canWritePortfolio)) ? actionText(locale, "Yayın Onayı İste") : null,
+              onPublication: () => router.push(withLang(portfolioActionPath(id, "activate"), locale)),
+              closingControl: String(portfolio.status ?? "") === "pending_closing_approval" ? (
+                <ButtonLink fullWidth variant="secondary" href={withLang(portfolioActionPath(id, "closing-review"), locale)}>{actionText(locale, "Kapanışı incele")}</ButtonLink>
+              ) : String(portfolio.status ?? "") === "active" && canClosePortfolio(portfolio, userId, isSuperAdmin, { role, officeId }) ? (
+                <ButtonLink fullWidth variant="secondary" href={withLang(portfolioActionPath(id, "close"), locale)}>{actionText(locale, "Portföyü Kapat")}</ButtonLink>
+              ) : null,
               onSaved: refreshDetail,
             }} />
             </aside>
           </div>
           <DetailMobileBar portfolio={portfolio} canAddCaller onAddCaller={openCaller} onAppointment={() => setAppointmentFor({ contact: null })} />
-          {editOpen ? <EditSheet id={id} portfolio={portfolio} onClose={() => setEditOpen(false)} onSaved={() => { setEditOpen(false); refreshDetail(); }} /> : null}
           {appointmentFor ? <AppointmentDialog id={id} portfolio={portfolio} contact={appointmentFor.contact} onClose={() => setAppointmentFor(null)} onSaved={() => item.reload()} /> : null}
           {matchesOpen ? <MatchesModal row={portfolio} onClose={() => setMatchesOpen(false)} /> : null}
         </div>
       ) : null}
-      <span id="detay-yonetim" />
-      <PortfolioCompletion id={id} portfolio={one(item.data)} canWrite={canWritePortfolio} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); decisionRemote.reload(); }} />
-      <OptionalAttributes id={id} portfolio={one(item.data)} canWrite={canWritePortfolio} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); }} />
-      <EidsOptions id={id} refreshKey={eidsRefresh} canWrite={canWritePortfolio} onSaved={() => item.reload()} />
+      <section id="detay-yonetim" className={actionStyles.manage} aria-label={actionText(locale, "Yayın ve kapanış")}>
+        {portfolio ? (
+          <>
+            <h3>{actionText(locale, "Yayın ve kapanış")}</h3>
+            <div className={actionStyles.inline}>
+              {canWritePortfolio && !["closed", "pending_closing_approval", "pending_activation_approval"].includes(String(portfolio.status ?? "")) ? (
+                <Link className="glass-btn-lite" href={withLang(portfolioActionPath(id, "activate"), locale)}>{String(portfolio.status ?? "") === "active" ? "Yayın bilgilerini tamamla" : actionText(locale, "Yayın Onayı İste")}</Link>
+              ) : null}
+              {String(portfolio.status ?? "") !== "closed" && String(portfolio.status ?? "") !== "pending_closing_approval" && canClosePortfolio(portfolio, userId, isSuperAdmin, { role, officeId }) ? (
+                <Link className="glass-btn-lite" href={withLang(portfolioActionPath(id, "close"), locale)}>{actionText(locale, "Portföyü Kapat")}</Link>
+              ) : null}
+              {String(portfolio.status ?? "") === "pending_closing_approval" ? (
+                <Link className="glass-btn-lite" href={withLang(portfolioActionPath(id, "closing-review"), locale)}>{actionText(locale, "Kapanışı incele")}</Link>
+              ) : null}
+              {detailEditable(portfolio, canWritePortfolio) ? (
+                <Link className="glass-btn-lite" data-screen="office-photo-open" href={withLang(portfolioActionPath(id, "media"), locale)}>{actionText(locale, "Medya Yönetimi")}</Link>
+              ) : null}
+            </div>
+            {!canWritePortfolio ? <p className="glass-muted" data-hint="portfolio-read-only">Bu portföy başka bir danışmana ait; yalnızca görüntüleyebilirsiniz.</p> : null}
+            {canWritePortfolio && portfolio.status === "active" ? <ListingControl id={id} portfolio={portfolio} onSaved={refreshDetail} /> : null}
+          </>
+        ) : null}
+      </section>
       <div className="glass-actions">
         <button className="glass-btn-lite" type="button" disabled={!showcaseOpen} title={showcaseReason ?? undefined} aria-label={showcaseReason ? `Vitrin bağlantısı. ${showcaseReason}` : "Vitrin bağlantısı"} onClick={() => { if (!showcaseAllowed || !showcaseOpen) return; void makeShowcaseLink(); }}>Vitrin bağlantısı</button>
         {showcaseLink ? (
@@ -1348,13 +1508,11 @@ function PortfolioDetail({ id }: { id: string }) {
         <input id="sahibinden-url" name="url" placeholder="Sahibinden ilan adresi" required />
         <button className="glass-btn-lite" type="submit">Sahibinden üzerinden doldur</button>
       </form>
-      <PhotoHqRequestForm portfolioId={id} onDone={() => item.reload()} />
       {canVerify(office) ? (
         <Form title="Geri çevir" onSubmit={async (form) => { await act(`portfolios/${id}/reject`, { rejection_reason: form.get("rejection_reason") }); }}>
           <textarea name="rejection_reason" minLength={5} placeholder="Gerekçe" required />
         </Form>
       ) : null}
-      <ClosingForm id={id} portfolio={one(item.data)} onDone={() => item.reload()} />
     </section>
   );
 }
@@ -1371,7 +1529,16 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
   const requirements = useData(closeReads ? `portfolios/${id}/compliance-requirements?stage=${stage}` : "");
   const [values, setValues] = useState<Record<number, string>>({});
   const [files, setFiles] = useState<Record<number, File | null>>({});
-  const [result, setResult] = useState("success");
+  const [result, setResult] = useState<"success" | "failure" | null>(null);
+  useEffect(() => {
+    const outcome = new URLSearchParams(window.location.search).get("outcome");
+    if (outcome === "success" || outcome === "failure") setResult(outcome);
+  }, []);
+  const [step, setStep] = useState(1);
+  const closeForm = useRef<HTMLFormElement>(null);
+  const [closeError, setCloseError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [summary, setSummary] = useState<Array<[string, string]>>([]);
   const [coop, setCoop] = useState("none");
   const [demandPick, setDemandPick] = useState("");
   const demandDetail = useData(coop === "internal" && demandPick ? `demands/${demandPick}` : "");
@@ -1379,14 +1546,7 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
     return null;
   }
   if (status === "pending_closing_approval") {
-    const canFinalize = Boolean(office?.can_verify_closings) || roleOf(office) === "owner";
-    return (
-      <section className="glass-card">
-        <h3>Kapanış onayı</h3>
-        <p className="glass-muted">Evraklar kontrol bekliyor.</p>
-        {canFinalize ? <button className="glass-btn" type="button" onClick={() => officeCall(`portfolios/${id}/finalize-closing`, officeId, { method: "POST", body: {} }).then((payload) => { notice(typeof payload.message === "string" ? payload.message : "Kapanış onaylandı."); onDone(); }).catch((error: Error) => notice(`Hata: ${error.message}`))}>Kapanışı onayla</button> : null}
-      </section>
-    );
+    return <p className="glass-muted">Bu portföy kapanış onayı bekliyor.</p>;
   }
   if (!mayClose) {
     return <p className="glass-muted">Portföyü yalnızca ilanın danışmanı veya ofis sahibi kapatabilir.</p>;
@@ -1397,10 +1557,92 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
   const demandRecord = one(demandDetail.data);
   const agreements = Array.isArray(demandRecord?.showing_agreements) ? demandRecord.showing_agreements.filter(isRecord) : [];
 
+
+  function closingMissing(form: FormData, which: number): string[] {
+    const get = (name: string) => String(form.get(name) ?? "").trim();
+    const absent: string[] = [];
+    if (requirements.data == null || requirements.failed) absent.push("Kapanış evrak kuralları");
+    if (which === 0 || which === 1) {
+      if (!get("buyer_id")) absent.push(rent ? "Kiracı" : "Alıcı");
+      if (!get("closing_price")) absent.push("Kapanış fiyatı");
+      else if (Number(get("closing_price")) < 0) absent.push("Kapanış fiyatı (negatif olamaz)");
+      if (!get("closing_commission")) absent.push("Hizmet bedeli");
+      else if (Number(get("closing_commission")) < 0) absent.push("Hizmet bedeli (negatif olamaz)");
+      if (!get("closed_at")) absent.push("Kapanış tarihi");
+    }
+    if (which === 0 || which === 2) {
+      if (rent && !get("deposit_amount")) absent.push("Depozito");
+      if (coop === "internal" && !demandPick) absent.push("Talep");
+      if (coop === "external") {
+        if (!get("external_agency_broker")) absent.push("Dış ofis yetkilisi");
+        if (!get("external_agency_license")) absent.push("Yetki belge no");
+        if (!get("external_coop_split_percent")) absent.push("Paylaşım oranı");
+      }
+      absent.push(...missingRuleLabels(requirements.data, values, files));
+    }
+    return absent;
+  }
+
+  function goNext() {
+    const element = closeForm.current;
+    if (!element) return;
+    const form = new FormData(element);
+    const absent = closingMissing(form, step);
+    if (absent.length > 0) {
+      setCloseError(missingFieldsMessage(absent));
+      return;
+    }
+    setCloseError("");
+    if (step === 2) {
+      const buyer = rows(contacts.data).find((row) => String(row.id) === String(form.get("buyer_id")));
+      const ruleCount = rules.filter((row) => isRecord(row.rule) && row.rule.is_required === true).length;
+      setSummary([
+        ["Portföy", String(portfolio?.title ?? "")],
+        [rent ? "Kiracı" : "Alıcı", buyer ? text(buyer, ["first_name"]) : "—"],
+        ["Kapanış fiyatı", moneyText(form.get("closing_price"), portfolio?.currency)],
+        ["Hizmet bedeli", moneyText(form.get("closing_commission"), portfolio?.currency)],
+        ["Kapanış tarihi", isoToTurkishDate(form.get("closed_at"))],
+        ["Fatura", form.get("invoice_issued") === "1" ? "Fatura var" : "Fatura yok"],
+        ...(rent ? [["Depozito", moneyText(form.get("deposit_amount"), portfolio?.currency)] as [string, string]] : []),
+        ["İşbirliği", coop === "internal" ? "İç ofis" : coop === "external" ? "Dış ofis" : "İşbirliği yok"],
+        ["Zorunlu evrak", String(ruleCount) + " / " + String(ruleCount)],
+      ]);
+    }
+    setStep((current) => Math.min(3, current + 1));
+  }
+
+  if (result === null) {
+    return (
+      <div className={actionStyles.stack}>
+        <p className="glass-muted">Bu portföy işlemi nasıl sonuçlandı?</p>
+        <div className={actionStyles.choices}>
+          <button type="button" className={actionStyles.choice} onClick={() => { setResult("success"); setStep(1); setCloseError(""); }}>
+            <strong>{rent ? "Başarıyla Kiralandı" : "Başarıyla Satıldı"}</strong>
+            <span>Evrak sihirbazına devam et</span>
+          </button>
+          <button type="button" className={actionStyles.choice} onClick={() => { setResult("failure"); setCloseError(""); }}>
+            <strong>İptal / Başarısız</strong>
+            <span>Evrak gerekmez — iptal nedeni gir</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
   return (
-    <form className="glass-form" onSubmit={(event) => {
+    <form ref={closeForm} className="glass-form" noValidate onSubmit={(event) => {
       event.preventDefault();
+      if (sending) return;
       const form = new FormData(event.currentTarget);
+      if (result === "success" && step < 3) { goNext(); return; }
+      const absent = result === "failure"
+        ? [
+            String(form.get("cancellation_reason") ?? "").trim().length < 20 ? "İptal gerekçesi" : "",
+            !String(form.get("closed_at") ?? "") ? "Kapanış tarihi" : "",
+          ].filter(Boolean)
+        : closingMissing(form, 0);
+      if (absent.length > 0) { setCloseError(missingFieldsMessage(absent)); return; }
+      setCloseError("");
+      setSending(true);
       const send = async () => {
         if (result === "failure") {
           await officeCall(`portfolios/${id}/close`, officeId, {
@@ -1478,77 +1720,129 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
         notice(typeof payload.message === "string" ? payload.message : "Kapanış gönderildi.");
         onDone();
       };
-      send().catch((error: Error) => notice(`Hata: ${error.message}`));
+      send().catch((error: Error) => {
+        setCloseError(error.message);
+        notice("Hata: " + error.message);
+      }).finally(() => setSending(false));
     }}>
-      <h3>Kapanış</h3>
-      <select value={result} onChange={(event) => setResult(event.target.value)}>
-        <option value="success">{rent ? "Kiralandı" : "Satıldı"}</option>
-        <option value="failure">Başarısız</option>
-      </select>
       {result === "failure" ? (
-        <textarea name="cancellation_reason" minLength={20} placeholder="İptal gerekçesi, en az 20 karakter" required />
+        <div className={actionStyles.rowHead}>
+          <h3>İptal / Başarısız</h3>
+          <button type="button" className="glass-btn-lite" onClick={() => { setResult(null); setCloseError(""); }}>Kapanış türünü değiştir</button>
+        </div>
+      ) : (
+        <div className={actionStyles.rowHead}>
+          <ol className={actionStyles.steps} aria-label="Kapanış adımları">
+            {["Temel Bilgiler", "Dinamik Alanlar & Evrak", "Özet & Kapat"].map((label, index) => (
+              <li key={label} aria-current={step === index + 1 ? "step" : undefined}><span>{index + 1}</span>{label}</li>
+            ))}
+          </ol>
+          <button type="button" className="glass-link" onClick={() => { setResult(null); setCloseError(""); }}>Kapanış türünü değiştir</button>
+        </div>
+      )}
+      {status === "revisions_requested" && portfolio.rejection_reason ? <p className="glass-notice" data-tone="error">Düzeltme istendi: {String(portfolio.rejection_reason)}</p> : null}
+      {result === "failure" ? (
+        <Labeled label="İptal gerekçesi *"><textarea name="cancellation_reason" minLength={20} placeholder="İptal gerekçesi, en az 20 karakter" required /></Labeled>
       ) : (
         <>
-          <select name="buyer_id" required defaultValue=""><option value="">Alıcı</option>{rows(contacts.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["first_name"])}</option>)}</select>
-          <input name="closing_price" type="number" min="0" step="0.01" placeholder="Kapanış fiyatı" required />
-          <input name="closing_commission" type="number" min="0" step="0.01" placeholder="Hizmet bedeli" required />
-          <select name="invoice_issued" defaultValue="0"><option value="0">Fatura yok</option><option value="1">Fatura var</option></select>
-          {rent ? <input name="deposit_amount" type="number" min="0" step="0.01" placeholder="Depozito" required /> : null}
-          <select name="demand_id" value={demandPick} required={coop === "internal"} onChange={(event) => setDemandPick(event.target.value)}><option value="">Talep</option>{rows(demands.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["title", "name"])}</option>)}</select>
-          <input name="demand_commission" type="number" min="0" step="0.01" placeholder="Talep hizmet bedeli" />
-          <select value={coop} onChange={(event) => setCoop(event.target.value)}>
-            <option value="none">İşbirliği yok</option>
-            <option value="internal">İç ofis</option>
-            <option value="external">Dış ofis</option>
-          </select>
-          {coop === "internal" ? (
-            <select name="showing_agreement_id" defaultValue="">
-              <option value="">{agreements.length > 0 ? "Gösterim sözleşmesi" : "Bu talepte gösterim sözleşmesi yok"}</option>
-              {agreements.map((row) => {
-                const portfolioTitle = isRecord(row.portfolio) ? text(row.portfolio, ["title"]) : "";
-                const when = typeof row.executed_at === "string" ? row.executed_at.slice(0, 10) : "";
-                const label = [portfolioTitle, when].filter((part) => part !== "").join(" · ");
-                return <option key={String(row.id)} value={String(row.id)}>{label || String(row.id)}</option>;
-              })}
-            </select>
-          ) : null}
-          {coop === "external" ? (
-            <>
-              <input name="external_agency_broker" placeholder="Dış ofis yetkilisi" required />
-              <input name="external_agency_license" placeholder="Yetki belge no" required />
-              <input name="external_coop_split_percent" type="number" min="0" max="100" step="0.01" placeholder="Paylaşım oranı" required />
-            </>
-          ) : null}
-          {rules.map((row) => {
-            const rule = isRecord(row.rule) ? row.rule : null;
-            if (!rule || rule.is_required !== true) {
-              return null;
-            }
-            const ruleId = Number(rule.id);
-            const inputType = String(rule.input_type ?? "text");
-            if (inputType === "file") {
+          <div className={actionStyles.grid} data-step="1" hidden={step !== 1}>
+            <Labeled label={(rent ? "Kiracı" : "Alıcı") + " *"}><select name="buyer_id" required defaultValue=""><option value="">{rent ? "Kiracı seçin" : "Alıcı seçin"}</option>{rows(contacts.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["first_name"])}</option>)}</select></Labeled>
+            <Labeled label="Kapanış fiyatı *"><input name="closing_price" type="number" min="0" step="0.01" required /></Labeled>
+            <Labeled label="Hizmet bedeli *"><input name="closing_commission" type="number" min="0" step="0.01" required /></Labeled>
+            <Labeled label="Fatura"><select name="invoice_issued" defaultValue="0"><option value="0">Fatura yok</option><option value="1">Fatura var</option></select></Labeled>
+          </div>
+          <div className={actionStyles.grid} data-step="2" hidden={step !== 2}>
+            {rent ? <Labeled label="Depozito *"><input name="deposit_amount" type="number" min="0" step="0.01" required /></Labeled> : null}
+            <Labeled label={coop === "internal" ? "Talep *" : "Talep"}><select name="demand_id" value={demandPick} required={coop === "internal"} onChange={(event) => setDemandPick(event.target.value)}><option value="">Talep seçin</option>{rows(demands.data).map((row) => <option key={String(row.id)} value={String(row.id)}>{text(row, ["title", "name"])}</option>)}</select></Labeled>
+            <Labeled label="Talep hizmet bedeli"><input name="demand_commission" type="number" min="0" step="0.01" /></Labeled>
+            <Labeled label="İşbirliği">
+              <select value={coop} onChange={(event) => setCoop(event.target.value)}>
+                <option value="none">İşbirliği yok</option>
+                <option value="internal">İç ofis</option>
+                <option value="external">Dış ofis</option>
+              </select>
+            </Labeled>
+            {coop === "internal" ? (
+              <Labeled label="Gösterim sözleşmesi">
+                <select name="showing_agreement_id" defaultValue="">
+                  <option value="">{agreements.length > 0 ? "Gösterim sözleşmesi" : "Bu talepte gösterim sözleşmesi yok"}</option>
+                  {agreements.map((row) => {
+                    const agreementTitle = isRecord(row.portfolio) ? text(row.portfolio, ["title"]) : "";
+                    const when = typeof row.executed_at === "string" ? isoToTurkishDate(row.executed_at.slice(0, 10)) : "";
+                    const label = [agreementTitle, when].filter((part) => part !== "").join(" · ");
+                    return <option key={String(row.id)} value={String(row.id)}>{label || String(row.id)}</option>;
+                  })}
+                </select>
+              </Labeled>
+            ) : null}
+            {coop === "external" ? (
+              <>
+                <Labeled label="Dış ofis yetkilisi *"><input name="external_agency_broker" required /></Labeled>
+                <Labeled label="Yetki belge no *"><input name="external_agency_license" required /></Labeled>
+                <Labeled label="Paylaşım oranı *"><input name="external_coop_split_percent" type="number" min="0" max="100" step="0.01" required /></Labeled>
+              </>
+            ) : null}
+            <div className={actionStyles.full}>
+              <h4 className={actionStyles.subhead}>Kapanış evrakları</h4>
+              {requirements.data === undefined ? <p className="glass-muted" role="status">Kapanış evrakları yükleniyor…</p> : null}
+              {requirements.failed ? <div className="glass-notice" data-tone="error" role="alert">Kapanış evrak kuralları yüklenemedi. <button type="button" className="glass-btn-lite" onClick={requirements.reload}>Yeniden dene</button></div> : null}
+              {missingRuleLabels(requirements.data, values, files).length > 0 ? (
+                <p className="glass-notice" data-detail="closing-missing">Kapanış için eksik evraklar: {missingRuleLabels(requirements.data, values, files).join(", ")}</p>
+              ) : null}
+            </div>
+            {rules.map((row) => {
+              const rule = isRecord(row.rule) ? row.rule : null;
+              if (!rule || rule.is_required !== true) return null;
+              const ruleId = Number(rule.id);
+              const inputType = String(rule.input_type ?? "text");
+              const label = String(rule.label ?? "Evrak");
               return (
-                <label key={ruleId}>
-                  {String(rule.label ?? "Evrak")}
-                  <input type="file" accept="image/*,application/pdf" onChange={(event) => setFiles((current) => ({ ...current, [ruleId]: event.target.files?.[0] ?? null }))} />
-                </label>
+                <div key={ruleId} className={actionStyles.fieldGroup}>
+                  {inputType === "file" ? (
+                    <DocumentPicker label={label} required file={files[ruleId] ?? null} onChange={(file) => setFiles((current) => ({ ...current, [ruleId]: file }))} />
+                  ) : inputType === "date" ? (
+                    <TurkishDateField label={label + " *"} value={values[ruleId] ?? ""} onChange={(iso) => setValues((current) => ({ ...current, [ruleId]: iso }))} />
+                  ) : (
+                    <Labeled label={label + " *"}>
+                      <input
+                        type={inputType === "number" ? "number" : "text"}
+                        value={values[ruleId] ?? ""}
+                        onChange={(event) => setValues((current) => ({ ...current, [ruleId]: event.target.value }))}
+                      />
+                    </Labeled>
+                  )}
+                  <RuleNote row={row} />
+                </div>
               );
-            }
-            return (
-              <input
-                key={ruleId}
-                type={inputType === "date" ? "date" : inputType === "number" ? "number" : "text"}
-                placeholder={String(rule.label ?? "Evrak")}
-                value={values[ruleId] ?? ""}
-                onChange={(event) => setValues((current) => ({ ...current, [ruleId]: event.target.value }))}
-              />
-            );
-          })}
+            })}
+          </div>
+          <div hidden={step !== 3} data-step="3">
+            <h4 className={actionStyles.subhead}>Özet</h4>
+            <dl className={actionStyles.summary}>
+              {summary.map(([label, value]) => <div key={label} className={actionStyles.summaryRow}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}
+            </dl>
+          </div>
         </>
       )}
-      <input name="closed_at" type="date" required />
-      <textarea name="note" placeholder="Not" />
-      <button className="glass-btn" type="submit">Kapanışı gönder</button>
+      <div className={actionStyles.grid} hidden={result === "success" && step === 2}>
+        <div hidden={result === "success" && step === 3}>
+          <TurkishDateField label="Kapanış tarihi" name="closed_at" required />
+        </div>
+        <div hidden={result === "success" && step !== 3}>
+          <Labeled label="Not"><textarea name="note" placeholder="Not" /></Labeled>
+        </div>
+      </div>
+      {closeError ? <p className="glass-notice" data-tone="error" role="alert">{closeError}</p> : null}
+      <div className={actionStyles.inline} data-between="true">
+        {result === "success" && step > 1 ? (
+          <button type="button" className="glass-btn-lite" disabled={sending} onClick={() => { setCloseError(""); setStep(step - 1); }}>Geri Dön ve Düzenle</button>
+        ) : <span />}
+        {result === "success" && step < 3 ? (
+          <button key="next" type="button" className="glass-btn" onClick={goNext}>İleri</button>
+        ) : (
+          <button key="submit" className="glass-btn" type="submit" disabled={sending}>{sending ? "Gönderiliyor" : result === "failure" ? "İptal Olarak Kapat" : "İşlemi Tamamla ve Portföyü Kapat"}</button>
+        )}
+      </div>
     </form>
   );
 }

@@ -81,6 +81,10 @@ export type SideActions = {
   onAppointment: () => void;
   onMatches: () => void;
   onEdit: () => void;
+  onMedia?: () => void;
+  publicationLabel?: string | null;
+  onPublication?: () => void;
+  closingControl?: ReactNode;
   onSaved: () => void;
 };
 
@@ -138,7 +142,8 @@ export function DetailSidePanel({ id, portfolio, canWrite, actions }: { id: stri
     }
   }
 
-  const primaryLabel = actions.primary === "approve" ? copy.approve : actions.primary === "sahibinden" ? copy.sahibinden : actions.primary === "publish" ? copy.publish : null;
+  const publishRequest = Boolean(actions.publicationLabel && actions.onPublication);
+  const primaryLabel = actions.primary === "approve" ? copy.approve : publishRequest ? actions.publicationLabel ?? null : actions.primary === "sahibinden" ? copy.sahibinden : actions.primary === "publish" ? copy.publish : null;
 
   return (
     <div className={styles.sideStack}>
@@ -152,8 +157,10 @@ export function DetailSidePanel({ id, portfolio, canWrite, actions }: { id: stri
         ) : null}
         <div className={styles.sideActions}>
           {primaryLabel ? (
-            <Button fullWidth size="lg" leftIcon={<Rocket size={18} aria-hidden="true" />} disabled={actions.primaryDisabled} title={actions.primaryTitle ?? undefined} onClick={actions.onPrimary}>{primaryLabel}</Button>
+            <Button fullWidth size="lg" leftIcon={<Rocket size={18} aria-hidden="true" />} disabled={actions.primaryDisabled} title={actions.primaryTitle ?? undefined} onClick={publishRequest && actions.primary !== "approve" ? actions.onPublication : actions.onPrimary}>{primaryLabel}</Button>
           ) : null}
+          {publishRequest && actions.primary === "sahibinden" ? <Button fullWidth variant="secondary" onClick={actions.onPrimary}>{copy.sahibinden}</Button> : null}
+          {actions.closingControl ?? null}
           {showListing ? <Button fullWidth variant="secondary" loading={listingBusy} onClick={() => { void toggleListing(); }}>{listing.label}</Button> : null}
           <Button fullWidth size="lg" variant={primaryLabel ? "secondary" : "primary"} leftIcon={<PhoneCall size={18} aria-hidden="true" />} onClick={actions.onAddCaller}>{copy.addCaller}</Button>
           <Button fullWidth variant="secondary" leftIcon={<Calendar size={18} aria-hidden="true" />} onClick={actions.onAppointment}>{copy.appointment}</Button>
@@ -167,7 +174,7 @@ export function DetailSidePanel({ id, portfolio, canWrite, actions }: { id: stri
           {editable ? (
             <div className={styles.sidePair}>
               <Button variant="secondary" leftIcon={<Pencil size={16} aria-hidden="true" />} onClick={actions.onEdit}>{copy.edit}</Button>
-              <Button variant="secondary" leftIcon={<ImageIcon size={16} aria-hidden="true" />} onClick={() => document.getElementById("detay-galeri")?.scrollIntoView({ block: "start", behavior: "smooth" })}>{copy.media}</Button>
+              <Button variant="secondary" leftIcon={<ImageIcon size={16} aria-hidden="true" />} onClick={() => { if (actions.onMedia) actions.onMedia(); else document.getElementById("detay-galeri")?.scrollIntoView({ block: "start", behavior: "smooth" }); }}>{copy.media}</Button>
             </div>
           ) : null}
           {manager ? <Button fullWidth variant="ghost" leftIcon={<ArrowRightLeft size={16} aria-hidden="true" />} onClick={() => setReassign(true)}>{copy.reassign}</Button> : null}
