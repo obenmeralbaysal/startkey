@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
-import { Button, Modal, Textarea } from "@/components/portal/ui";
+import { Button, Drawer, Modal, Textarea } from "@/components/portal/ui";
 import { DETAIL_COPY } from "@/content/portfolio-detail-copy";
 
 import { isManager, roleOf } from "@/components/portal/office/access";
@@ -12,6 +12,7 @@ import { useOffice } from "@/components/portal/office/ui";
 import { missingFieldsMessage, revealMissingFieldSoon } from "@/lib/missing-fields";
 import {
   activityText,
+  amountOf,
   attributeLabels,
   complianceDocuments,
   contractDocuments,
@@ -57,6 +58,7 @@ export function DetailRecords({ id, portfolio, onSaved }: Props) {
 export function DetailDocuments({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
   const { officeId, notice } = useOffice();
   const [busy, setBusy] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const rent = str(portfolio.type) === "rent";
   const closing = ["closed", "pending_closing_approval"].includes(str(portfolio.status));
   const open = portfolio.is_contract_masked === false;
@@ -80,7 +82,7 @@ export function DetailDocuments({ id, portfolio }: { id: string; portfolio: Offi
   }
 
   return (
-    <Block id="detay-evraklar" title="Evraklar" count={documents.length}>
+    <Block id="detay-evraklar" title="Evraklar" count={documents.length} action={open ? <button className="glass-btn-lite" type="button" data-detail="sozlesme-gecmisi-ac" onClick={() => setHistoryOpen(true)}>Yetki ve sözleşme geçmişi</button> : null}>
       {failed ? <RemoteState remote={failed} empty="" isEmpty={false} /> : loading ? <p className="glass-muted" role="status">Yükleniyor…</p> : null}
       {!open ? <p className="glass-muted">Yetki sözleşmesi gizli. Yalnız ilanın danışmanı ve yöneticiler görebilir.</p> : null}
       {documents.length > 0 ? (
@@ -93,7 +95,77 @@ export function DetailDocuments({ id, portfolio }: { id: string; portfolio: Offi
           ))}
         </ul>
       ) : !loading && !failed ? <p className="glass-muted">Yüklenmiş evrak yok.</p> : null}
+      {historyOpen ? <ContractHistory id={id} contracts={contracts} onClose={() => setHistoryOpen(false)} /> : null}
     </Block>
+  );
+}
+
+type ContractVersion = { id: string; version: string; active: boolean; created: string; eidsEnd: string; uploader: string; files: { path: string; fileName: string; label: string }[] };
+
+export function contractVersions(payload: unknown, portfolioId: string): ContractVersion[] {
+  const list = isRow(payload) ? rowList(payload.data) : [];
+  return list.map((row) => {
+    const count = Math.max(Array.isArray(row.file_paths) ? row.file_paths.length : 0, amountOf(row.file_count) ?? 0, str(row.file_path) ? 1 : 0);
+    const version = str(row.version) || "1";
+    return {
+      id: str(row.id),
+      version,
+      active: yes(row.is_active),
+      created: dateText(row.created_at),
+      eidsEnd: dateText(row.eids_expires_at),
+      uploader: personName(row.uploader),
+      files: Array.from({ length: count }, (_, index) => ({
+        path: `portfolios/${portfolioId}/contracts/${str(row.id)}/download?index=${index}`,
+        fileName: `Yetki sözleşmesi v${version}${count > 1 ? `-${index + 1}` : ""}`,
+        label: count > 1 ? `Dosya ${index + 1}` : `İndir (V${version})`,
+      })),
+    };
+  });
+}
+
+function ContractHistory({ id, contracts, onClose }: { id: string; contracts: ReturnType<typeof useRemote>; onClose: () => void }) {
+  const { officeId, notice } = useOffice();
+  const [busy, setBusy] = useState("");
+  const versions = contractVersions(contracts.data, id);
+
+  async function download(file: { path: string; fileName: string }) {
+    if (busy) return;
+    setBusy(file.path);
+    try {
+      await downloadDetailFile(file.path, officeId, file.fileName);
+    } catch (error) {
+      notice(`Hata: ${error instanceof Error ? error.message : "Dosya indirilemedi."}`);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <Drawer open onClose={onClose} title="Yetki ve sözleşme geçmişi">
+      <div className={styles.contractHistory} data-detail="sozlesme-gecmisi">
+        <p className="glass-muted">Denetim için tüm yetki sözleşmesi sürümleri saklanır. Eski dosyalar silinmez.</p>
+        <RemoteState remote={contracts} isEmpty={versions.length === 0} empty="Kayıtlı sözleşme sürümü yok." />
+        <ul className={styles.contractList}>
+          {versions.map((item) => (
+            <li key={item.id} data-active={item.active || undefined}>
+              <div className={styles.contractHead}>
+                <strong>V{item.version}</strong>
+                <span className={styles.badge}>{item.active ? "Aktif yetki" : "Arşiv"}</span>
+                {item.files.length > 1 ? <small>{item.files.length} dosya</small> : null}
+              </div>
+              {item.created ? <small>Yükleme: {item.created}</small> : null}
+              {item.eidsEnd ? <small>EİDS bitiş: {item.eidsEnd}</small> : null}
+              {item.uploader ? <small>Yükleyen: {item.uploader}</small> : null}
+              <div className={styles.contractFiles}>
+                {item.files.length === 0 ? <button className="glass-btn-lite" type="button" disabled>Dosya yok</button> : item.files.map((file) => (
+                  <button key={file.path} className="glass-btn-lite" type="button" aria-label={`${file.fileName} indir`} disabled={busy !== ""} onClick={() => { void download(file); }}>{busy === file.path ? "İndiriliyor…" : file.label}</button>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Drawer>
   );
 }
 
@@ -346,7 +418,8 @@ const HISTORY_FILTERS = [
 export function DetailHistory({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
   const { officeId, notice } = useOffice();
   const [kind, setKind] = useState("");
-  const path = `portfolios/${id}/activities?limit=15${kind ? `&event_type=${kind}` : ""}`;
+  const [scope, setScope] = useState<"self" | "lineage">("self");
+  const path = `portfolios/${id}/activities?limit=15&scope=${scope}${kind ? `&event_type=${kind}` : ""}`;
   const remote = useRemote(path);
   const [more, setMore] = useState<{ first: unknown; items: DetailRow[]; cursor: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -372,6 +445,10 @@ export function DetailHistory({ id, portfolio }: { id: string; portfolio: Office
 
   return (
     <Block id="detay-gecmis" title="Geçmiş">
+      <div className={styles.scopeToggle} role="group" aria-label="Geçmiş kapsamı" data-detail="gecmis-kapsam">
+        <button type="button" aria-pressed={scope === "self"} onClick={() => setScope("self")}>Sadece Bu İlan</button>
+        <button type="button" aria-pressed={scope === "lineage"} onClick={() => setScope("lineage")}>Tüm Soy Ağacı (360°)</button>
+      </div>
       <div className={styles.chips} role="group" aria-label="Geçmiş süzgeci">
         {HISTORY_FILTERS.map(([value, label]) => <button key={label} type="button" aria-pressed={kind === value} onClick={() => setKind(value)}>{label}</button>)}
       </div>
@@ -379,7 +456,7 @@ export function DetailHistory({ id, portfolio }: { id: string; portfolio: Office
       <ol className={styles.rows}>
         {items.map((row, index) => (
           <li key={str(row.id) || String(index)}>
-            <div><strong>{activityText(row, portfolio.currency, labels)}</strong><small>{[dateText(row.occurred_at, true), personName(row.actor)].filter(Boolean).join(" · ")}</small></div>
+            <div><strong>{activityText(row, portfolio.currency, labels)}</strong><small>{[dateText(row.occurred_at, true), personName(row.actor), scope === "lineage" && str(row.portfolio_id) ? `#${str(row.portfolio_id)}` : ""].filter(Boolean).join(" · ")}</small></div>
           </li>
         ))}
       </ol>

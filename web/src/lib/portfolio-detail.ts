@@ -29,7 +29,7 @@ function positiveId(value: unknown): number | null {
   return Number.isInteger(number) && number > 0 ? number : null;
 }
 
-function amountOf(value: unknown): number | null {
+export function amountOf(value: unknown): number | null {
   const raw = str(value);
   if (raw === "") return null;
   const number = Number(raw);
