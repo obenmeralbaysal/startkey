@@ -1,15 +1,16 @@
 import styles from "./portfolio-detail.module.css";
 
 const SECTIONS = [
-  ["detay-bilgiler", "Bilgiler"],
+  ["detay-one-cikan", "Öne çıkanlar"],
   ["detay-ozellikler", "Özellikler"],
-  ["detay-konum", "Konum"],
-  ["detay-malik", "Mülk sahibi"],
-  ["detay-evraklar", "Evraklar"],
-  ["detay-arayanlar", "Arayanlar"],
-  ["detay-randevular", "Randevular"],
-  ["detay-gorevler", "Görevler"],
   ["detay-gecmis", "Geçmiş"],
+  ["detay-evraklar", "Evraklar"],
+  ["detay-bilgiler", "Bilgiler"],
+  ["detay-konum", "Konum"],
+  ["detay-randevular", "Randevular"],
+  ["detay-arayanlar", "Arayanlar"],
+  ["detay-malik", "Mülk sahibi"],
+  ["detay-gorevler", "Görevler"],
   ["detay-yonetim", "Yayın ve kapanış"],
 ] as const;
 

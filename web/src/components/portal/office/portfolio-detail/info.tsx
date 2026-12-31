@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 
 import type { OfficeRecord } from "@/components/portal/office/api";
 import { useOffice } from "@/components/portal/office/ui";
 import {
   attributeGroups,
   basicFacts,
-  detailEditable,
+
   detailPin,
   directionsUrl,
   highlightFacts,
@@ -23,33 +22,27 @@ import {
 } from "@/lib/portfolio-detail";
 import { withLang } from "@/lib/portal-ux";
 
-import { EditSheet } from "./edit-sheet";
-import { ExternalListingsBlock } from "./external-listings";
 import { DetailMap } from "./map";
 import styles from "./portfolio-detail.module.css";
 import { Block } from "./shared";
 
-export function DetailInfo({ id, portfolio, canWrite, onSaved }: { id: string; portfolio: OfficeRecord; canWrite: boolean; onSaved: () => void }) {
-  const [editing, setEditing] = useState(false);
-  const editable = detailEditable(portfolio, canWrite);
+export function DetailInfo({ portfolio, sidePanel = false }: { portfolio: OfficeRecord; sidePanel?: boolean }) {
   const missing = missingStageText(portfolio);
   const highlights = highlightFacts(portfolio.attributes);
   const groups = attributeGroups(portfolio.attributes);
   const description = str(portfolio.description);
   const rejection = str(portfolio.rejection_reason);
-  const edit = editable ? <button className="glass-btn-lite" type="button" onClick={() => setEditing(true)}>Düzenle</button> : null;
   return (
     <>
-      {missing ? <p className={styles.warning}>{missing}</p> : null}
+      {missing && !sidePanel ? <p className={styles.warning}>{missing}</p> : null}
       {rejection ? <p className={styles.warning}>Düzeltme gerekçesi: {rejection}</p> : null}
-      <Block id="detay-bilgiler" title="Temel bilgiler" action={edit}>
-        {highlights.length > 0 ? (
+      {highlights.length > 0 ? (
+        <Block id="detay-one-cikan" title="Öne çıkan özellikler">
           <ul className={styles.highlights}>
             {highlights.map((item) => <li key={item.id}><span>{item.label}</span><strong>{item.value}</strong></li>)}
           </ul>
-        ) : null}
-        <Facts items={basicFacts(portfolio)} />
-      </Block>
+        </Block>
+      ) : null}
       <Block id="detay-aciklama" title="Açıklama">
         {description ? <p className={styles.description}>{description}</p> : <p className="glass-muted">Açıklama girilmemiş.</p>}
       </Block>
@@ -61,10 +54,9 @@ export function DetailInfo({ id, portfolio, canWrite, onSaved }: { id: string; p
           </div>
         ))}
       </Block>
-      <LocationBlock portfolio={portfolio} />
-      <OwnerBlock portfolio={portfolio} />
-      <ExternalListingsBlock id={id} portfolio={portfolio} editable={editable} onSaved={onSaved} />
-      {editing ? <EditSheet id={id} portfolio={portfolio} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onSaved(); }} /> : null}
+      <Block id="detay-bilgiler" title="Temel bilgiler">
+        <Facts items={basicFacts(portfolio)} />
+      </Block>
     </>
   );
 }
@@ -77,7 +69,7 @@ function Facts({ items }: { items: DetailFact[] }) {
   );
 }
 
-function LocationBlock({ portfolio }: { portfolio: OfficeRecord }) {
+export function LocationBlock({ portfolio }: { portfolio: OfficeRecord }) {
   const parts = locationParts(portfolio);
   const address = str(portfolio.address_detail);
   const pin = detailPin(portfolio);
@@ -98,7 +90,7 @@ function LocationBlock({ portfolio }: { portfolio: OfficeRecord }) {
   );
 }
 
-function OwnerBlock({ portfolio }: { portfolio: OfficeRecord }) {
+export function OwnerBlock({ portfolio }: { portfolio: OfficeRecord }) {
   const { locale } = useOffice();
   const contact = isRow(portfolio.contact) ? portfolio.contact : null;
   const masked = contact !== null && yes(contact.is_masked);

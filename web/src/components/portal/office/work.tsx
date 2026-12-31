@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
   isManager,
-  canDeleteRecords,
+
   canVerify,
   roleOf,
 } from "@/components/portal/office/access";
@@ -15,7 +15,7 @@ import { PortfolioList } from "@/components/portal/office/portfolio-list";
 import { Matches } from "@/components/portal/office/matches";
 import { TurnoverInvoiceForm } from "@/components/portal/office/turnover-invoice";
 import { OfficeDuesView } from "@/components/portal/dues";
-import { ConfirmButton, useOffice } from "@/components/portal/office/ui";
+import { useOffice } from "@/components/portal/office/ui";
 import { Sheet } from "@/components/portal/shell";
 import { hasWatermarkedMedia, mediaThumb, portfolioMedia, WatermarkBanner } from "@/components/portal/office/watermark";
 import { PORTAL_UX_COPY } from "@/content/portal-ux";
@@ -97,7 +97,16 @@ import { AttributeChoices } from "@/components/portal/office/attribute-choices";
 import { VoiceDraft } from "@/components/portal/office/voice-draft";
 import { contactName, firstSheet, pickedText, seededPerson, voicePerson, withPicked, type PersonSheet, type VoicePerson } from "@/lib/voice-contact";
 import { PublishFactsPanel } from "@/components/portal/office/publish-facts";
-import { DetailActions, DetailGallery, DetailInfo, DetailNav, DetailRecords } from "@/components/portal/office/portfolio-detail";
+import { DetailGallery, DetailInfo, DetailNav } from "@/components/portal/office/portfolio-detail";
+import { DetailClosings, DetailDocuments, DetailHistory, DetailMatches, DetailSeekers, DetailTasks, DetailVisits } from "@/components/portal/office/portfolio-detail/records";
+import { LocationBlock } from "@/components/portal/office/portfolio-detail/info";
+import { ExternalListingsBlock } from "@/components/portal/office/portfolio-detail/external-listings";
+import { EditSheet } from "@/components/portal/office/portfolio-detail/edit-sheet";
+import { AppointmentDialog, DetailBreadcrumb, DetailHeader, DetailMobileBar, DetailSidePanel, type AppointmentContact } from "@/components/portal/office/portfolio-detail/layout";
+import detailStyles from "@/components/portal/office/portfolio-detail/portfolio-detail.module.css";
+import { MatchesModal } from "@/components/portal/office/portfolio-list-parts/dialogs";
+import { detailEditable } from "@/lib/portfolio-detail";
+import { isPortfolioCreator } from "@/lib/portfolio-permissions";
 import { Form, SimpleList, useData } from "@/components/portal/office/work-shared";
 import { Calendar } from "@/components/portal/office/screens/calendar";
 import { Collaborations, Lease } from "@/components/portal/office/screens/collaborations";
@@ -1186,6 +1195,10 @@ function PortfolioDetail({ id }: { id: string }) {
   const item = useData(`portfolios/${id}`);
   const [eidsRefresh, setEidsRefresh] = useState(0);
   const [showcaseLink, setShowcaseLink] = useState("");
+  const [callerOpen, setCallerOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [matchesOpen, setMatchesOpen] = useState(false);
+  const [appointmentFor, setAppointmentFor] = useState<{ contact: AppointmentContact } | null>(null);
   const role = roleOf(office);
   async function makeShowcaseLink() {
     try {
@@ -1221,6 +1234,12 @@ function PortfolioDetail({ id }: { id: string }) {
   const showcaseDecision = decisionRemote.data === undefined ? null : showcaseDecisionFromPayload(decisionRemote.data);
   const showcaseOpen = showcaseLinkEnabled(showcaseDecision, showcaseAllowed);
   const showcaseReason = showcaseLinkReason(showcaseDecision, showcaseAllowed);
+  const ownPortfolio = isSuperAdmin || isPortfolioCreator(portfolio ?? {}, userId) === true;
+  const refreshDetail = () => { item.reload(); setEidsRefresh((value) => value + 1); decisionRemote.reload(); };
+  function openCaller() {
+    setCallerOpen(true);
+    window.setTimeout(() => document.getElementById("detay-arayanlar")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+  }
   const canWritePortfolio = isManager(role) || canClosePortfolio(portfolio ?? {}, userId, isSuperAdmin, { role, officeId });
   const primaryRaw = portfolio ? portfolioPrimaryKind(portfolio, canVerify(office)) : null;
   const primary = !canWritePortfolio && (primaryRaw === "publish" || primaryRaw === "approve") ? null : primaryRaw;
@@ -1262,23 +1281,56 @@ function PortfolioDetail({ id }: { id: string }) {
       <h2>Portföy</h2>
       {isUltraQuickDraft(portfolio) ? <p className="glass-muted" data-hint="quick-draft">{PORTAL_UX_COPY[locale].quickPublish.draftHint}</p> : null}
       <WatermarkBanner show={hasWatermarkedMedia(portfolio)} />
-      <PortfolioSummary portfolio={portfolio} primary={primary} primaryDisabled={primary === "showcase" && !showcaseOpen} primaryTitle={primary === "showcase" ? showcaseReason : null} onPrimary={runPrimary} />
       {portfolio ? (
-        <>
-          <DetailGallery portfolio={portfolio} />
-          <DetailNav />
-          <DetailInfo id={id} portfolio={portfolio} canWrite={canWritePortfolio} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); decisionRemote.reload(); }} />
-          <DetailRecords id={id} portfolio={portfolio} onSaved={() => item.reload()} />
-          <DetailActions id={id} portfolio={portfolio} onSaved={() => item.reload()} />
-        </>
+        <div className={detailStyles.page} data-detail="page">
+          <DetailBreadcrumb portfolio={portfolio} />
+          <DetailHeader portfolio={portfolio} />
+          <div className={detailStyles.layout}>
+            <div className={detailStyles.main}>
+              <div id="detay-galeri" className={detailStyles.galleryAnchor}><DetailGallery portfolio={portfolio} /></div>
+              <ExternalListingsBlock id={id} portfolio={portfolio} editable={detailEditable(portfolio, canWritePortfolio)} onSaved={refreshDetail} />
+              <DetailNav />
+              <DetailInfo portfolio={portfolio} sidePanel />
+              <DetailHistory id={id} portfolio={portfolio} />
+              <DetailDocuments id={id} portfolio={portfolio} />
+            </div>
+            <div className={detailStyles.main + " " + detailStyles.mainRest}>
+              <PublishFactsPanel id={id} canWrite={canWritePortfolio} onSaved={() => { item.reload(); decisionRemote.reload(); }} />
+              <LocationBlock portfolio={portfolio} />
+              <DetailVisits id={id} portfolio={portfolio} />
+              <DetailSeekers id={id} portfolio={portfolio} own={ownPortfolio} onSaved={() => item.reload()} adding={callerOpen} onAddingChange={setCallerOpen} onAppointment={(contact) => setAppointmentFor({ contact })} />
+              {ownPortfolio ? <DetailMatches id={id} /> : null}
+              <DetailTasks id={id} />
+              {String(portfolio.status ?? "") === "closed" ? <DetailClosings id={id} portfolio={portfolio} /> : null}
+            </div>
+            <aside className={detailStyles.side}>
+            <DetailSidePanel id={id} portfolio={portfolio} canWrite={canWritePortfolio} actions={{
+              primary: primary === "showcase" ? null : primary,
+              primaryDisabled: false,
+              primaryTitle: null,
+              onPrimary: () => { if (primary) runPrimary(primary); },
+              showcaseOpen,
+              showcaseReason,
+              onShowcase: () => { if (!showcaseAllowed || !showcaseOpen) return; void makeShowcaseLink(); },
+              onAddCaller: openCaller,
+              onAppointment: () => setAppointmentFor({ contact: null }),
+              onMatches: () => setMatchesOpen(true),
+              onEdit: () => setEditOpen(true),
+              onSaved: refreshDetail,
+            }} />
+            </aside>
+          </div>
+          <DetailMobileBar portfolio={portfolio} canAddCaller onAddCaller={openCaller} onAppointment={() => setAppointmentFor({ contact: null })} />
+          {editOpen ? <EditSheet id={id} portfolio={portfolio} onClose={() => setEditOpen(false)} onSaved={() => { setEditOpen(false); refreshDetail(); }} /> : null}
+          {appointmentFor ? <AppointmentDialog id={id} portfolio={portfolio} contact={appointmentFor.contact} onClose={() => setAppointmentFor(null)} onSaved={() => item.reload()} /> : null}
+          {matchesOpen ? <MatchesModal row={portfolio} onClose={() => setMatchesOpen(false)} /> : null}
+        </div>
       ) : null}
       <span id="detay-yonetim" />
       <PortfolioCompletion id={id} portfolio={one(item.data)} canWrite={canWritePortfolio} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); decisionRemote.reload(); }} />
       <OptionalAttributes id={id} portfolio={one(item.data)} canWrite={canWritePortfolio} onSaved={() => { item.reload(); setEidsRefresh((value) => value + 1); }} />
       <EidsOptions id={id} refreshKey={eidsRefresh} canWrite={canWritePortfolio} onSaved={() => item.reload()} />
-      <PublishFactsPanel id={id} canWrite={canWritePortfolio} onSaved={() => { item.reload(); decisionRemote.reload(); }} />
       <div className="glass-actions">
-        {canVerify(office) ? <button className="glass-btn-lite" type="button" onClick={() => act(`portfolios/${id}/approve`)}>Onayla</button> : null}
         <button className="glass-btn-lite" type="button" disabled={!showcaseOpen} title={showcaseReason ?? undefined} aria-label={showcaseReason ? `Vitrin bağlantısı. ${showcaseReason}` : "Vitrin bağlantısı"} onClick={() => { if (!showcaseAllowed || !showcaseOpen) return; void makeShowcaseLink(); }}>Vitrin bağlantısı</button>
         {showcaseLink ? (
           <span className="showcase-link-result" data-screen="showcase-link" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", maxWidth: "100%" }}>
@@ -1287,7 +1339,6 @@ function PortfolioDetail({ id }: { id: string }) {
             <a className="glass-btn-lite" href={showcaseLink} target="_blank" rel="noopener noreferrer">Aç</a>
           </span>
         ) : null}
-        {canDeleteRecords(role) ? <ConfirmButton label="Sil" message="Portföy kalıcı olarak silinir." onConfirm={() => officeCall(`portfolios/${id}`, officeId, { method: "DELETE" }).then(() => { window.location.href = "/portal/office/portfolios"; }).catch((error: Error) => notice(`Hata: ${error.message}`))} /> : null}
       </div>
       <form className="glass-form" onSubmit={(event) => {
         event.preventDefault();
@@ -1502,6 +1553,8 @@ function ClosingForm({ id, portfolio, onDone }: { id: string; portfolio: OfficeR
   );
 }
 
+// Eski özet kartı; adım 5 (düzenleme ve medya) için yerinde bırakıldı.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function PortfolioSummary({
   portfolio,
   primary,

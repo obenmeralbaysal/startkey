@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
+import { Button, Modal, Textarea } from "@/components/portal/ui";
+import { DETAIL_COPY } from "@/content/portfolio-detail-copy";
+
 import { isManager, roleOf } from "@/components/portal/office/access";
 import { officeCall, type OfficeRecord } from "@/components/portal/office/api";
 import { useOffice } from "@/components/portal/office/ui";
@@ -40,18 +43,18 @@ export function DetailRecords({ id, portfolio, onSaved }: Props) {
   const own = isSuperAdmin || isPortfolioCreator(portfolio, userId) === true;
   return (
     <>
-      <Documents id={id} portfolio={portfolio} />
-      {own ? <Matches id={id} /> : null}
-      <Seekers id={id} portfolio={portfolio} own={own} onSaved={onSaved} />
-      <Visits id={id} portfolio={portfolio} />
-      <Tasks id={id} />
-      {str(portfolio.status) === "closed" ? <Closings id={id} portfolio={portfolio} /> : null}
-      <History id={id} portfolio={portfolio} />
+      <DetailDocuments id={id} portfolio={portfolio} />
+      {own ? <DetailMatches id={id} /> : null}
+      <DetailSeekers id={id} portfolio={portfolio} own={own} onSaved={onSaved} />
+      <DetailVisits id={id} portfolio={portfolio} />
+      <DetailTasks id={id} />
+      {str(portfolio.status) === "closed" ? <DetailClosings id={id} portfolio={portfolio} /> : null}
+      <DetailHistory id={id} portfolio={portfolio} />
     </>
   );
 }
 
-function Documents({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
+export function DetailDocuments({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
   const { officeId, notice } = useOffice();
   const [busy, setBusy] = useState("");
   const rent = str(portfolio.type) === "rent";
@@ -94,7 +97,7 @@ function Documents({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
   );
 }
 
-function Matches({ id }: { id: string }) {
+export function DetailMatches({ id }: { id: string }) {
   const { locale } = useOffice();
   const remote = useRemote(`portfolios/${id}/matches`);
   const [all, setAll] = useState(false);
@@ -116,11 +119,18 @@ function Matches({ id }: { id: string }) {
   );
 }
 
-function Seekers({ id, portfolio, own, onSaved }: Props & { own: boolean }) {
-  const { officeId, office, notice } = useOffice();
-  const [adding, setAdding] = useState(false);
+export function DetailSeekers({ id, portfolio, own, onSaved, adding: addingProp, onAddingChange, onAppointment }: Props & { own: boolean; adding?: boolean; onAddingChange?: (open: boolean) => void; onAppointment?: (contact: { id: string; name: string } | null) => void }) {
+  const { officeId, office, notice, locale } = useOffice();
+  const copy = DETAIL_COPY[locale];
+  const [addingState, setAddingState] = useState(false);
+  const adding = addingProp ?? addingState;
+  const setAdding = (open: boolean) => { setAddingState(open); onAddingChange?.(open); };
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [noteFor, setNoteFor] = useState<DetailRow | null>(null);
+  const [note, setNote] = useState("");
+  const [noteError, setNoteError] = useState("");
+  const [called, setCalled] = useState<DetailRow | null>(null);
   const items = rowList(portfolio.seekers);
   const mayAdd = own || isManager(roleOf(office));
 
@@ -133,7 +143,7 @@ function Seekers({ id, portfolio, own, onSaved }: Props & { own: boolean }) {
       onSaved();
       return true;
     } catch (caught) {
-      notice(`Hata: ${caught instanceof Error ? caught.message : "İşlem tamamlanamadı."}`);
+      notice("Hata: " + (caught instanceof Error ? caught.message : "İşlem tamamlanamadı."));
       return false;
     } finally {
       setBusy("");
@@ -148,23 +158,64 @@ function Seekers({ id, portfolio, own, onSaved }: Props & { own: boolean }) {
     const missing = [["first_name", "Ad"], ["last_name", "Soyad"], ["phone", "Telefon"]].filter(([name]) => read(name) === "");
     if (missing.length > 0) {
       setError(missingFieldsMessage(missing.map(([, label]) => label)));
-      revealMissingFieldSoon(form, `[name="${missing[0][0]}"]`);
+      revealMissingFieldSoon(form, '[name="' + missing[0][0] + '"]');
       return;
     }
     setError("");
-    const saved = await send("add", `portfolios/${id}/quick-lead`, "POST", { first_name: read("first_name"), last_name: read("last_name"), phone: read("phone"), ...(read("notes") ? { notes: read("notes") } : {}) }, "Arayan kişi eklendi.");
+    const saved = await send("add", "portfolios/" + id + "/quick-lead", "POST", { first_name: read("first_name"), last_name: read("last_name"), phone: read("phone"), ...(read("notes") ? { notes: read("notes") } : {}) }, "Arayan kişi eklendi.");
     if (saved) setAdding(false);
   }
 
+  async function markContacted(row: DetailRow, contactNote: string) {
+    const ok = await send("seeker-" + str(row.id), "portfolios/" + id + "/seekers/" + str(row.id) + "/contacted", "PATCH", contactNote ? { contact_note: contactNote } : {}, copy.contactedSaved);
+    if (ok) { setNoteFor(null); setNote(""); setCalled(null); }
+  }
+
+  function askContacted(row: DetailRow) {
+    // Telefonda Reonix gibi doğrudan işaretlenir; masaüstünde görüşme notu sorulur.
+    if (window.matchMedia("(max-width: 720px)").matches) { void markContacted(row, ""); return; }
+    setNote("");
+    setNoteError("");
+    setNoteFor(row);
+  }
+
+  async function createDemand(row: DetailRow) {
+    if (busy) return;
+    setBusy("demand-" + str(row.id));
+    try {
+      const payload = await officeCall("portfolios/" + id + "/seekers/" + str(row.id) + "/demand", officeId, { method: "POST", body: {} });
+      const data = isRow(payload) && isRow(payload.data) ? payload.data : isRow(payload) ? payload : {};
+      const demand = isRow(data.demand) ? str(data.demand.id) : "";
+      notice(copy.demandCreated);
+      onSaved();
+      if (demand) window.location.href = withLang("/portal/office/demands/" + demand, locale);
+    } catch (caught) {
+      notice("Hata: " + (caught instanceof Error ? caught.message : "İşlem tamamlanamadı."));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const calledName = called ? personName(isRow(called.contact) ? called.contact : null) : "";
+
   return (
     <Block id="detay-arayanlar" title="Arayanlar" count={items.length} action={mayAdd && !adding ? <button className="glass-btn-lite" type="button" onClick={() => setAdding(true)}>Arayan ekle</button> : null}>
+      {called ? (
+        <div className={styles.callOutcome} role="status" data-detail="call-outcome">
+          <div><strong>{copy.callOpened}{calledName ? ": " + calledName : ""}</strong><small>{copy.callHint}</small></div>
+          <div className={styles.actions}>
+            <button className="glass-btn-lite" type="button" onClick={() => setCalled(null)}>{copy.busy}</button>
+            <button className="glass-btn" type="button" disabled={busy !== ""} onClick={() => askContacted(called)}>{copy.contacted}</button>
+          </div>
+        </div>
+      ) : null}
       {adding ? (
         <form className={styles.formGrid} noValidate onSubmit={(event) => { void add(event); }}>
           <label><span>Ad *</span><input name="first_name" autoComplete="off" /></label>
           <label><span>Soyad *</span><input name="last_name" autoComplete="off" /></label>
           <label><span>Telefon *</span><input name="phone" type="tel" inputMode="tel" autoComplete="off" /></label>
           <label><span>Not</span><input name="notes" maxLength={1000} /></label>
-          {error ? <p className={`glass-notice ${styles.wide}`} data-tone="error" role="alert">{error}</p> : null}
+          {error ? <p className={"glass-notice " + styles.wide} data-tone="error" role="alert">{error}</p> : null}
           <div className={styles.actions}>
             <button className="glass-btn-lite" type="button" onClick={() => { setAdding(false); setError(""); }}>Vazgeç</button>
             <button className="glass-btn-lite" type="submit" disabled={busy !== ""}>{busy === "add" ? "Kaydediliyor" : "Kaydet"}</button>
@@ -175,22 +226,41 @@ function Seekers({ id, portfolio, own, onSaved }: Props & { own: boolean }) {
         <ul className={styles.rows}>
           {items.map((row) => {
             const contact = isRow(row.contact) ? row.contact : null;
-            const phone = contact && own ? str(contact.phone) : "";
+            const masked = contact !== null && yes(contact.is_masked);
+            const phone = contact && own && !masked ? str(contact.phone) : "";
             const contacted = dateText(row.contacted_at, true);
-            const key = `seeker-${str(row.id)}`;
+            const key = "seeker-" + str(row.id);
+            const demandId = str(row.demand_id);
+            const contactId = str(row.contact_id) || (contact ? str(contact.id) : "");
             return (
-              <li key={str(row.id)}>
+              <li key={str(row.id)} className={styles.seeker}>
                 <div>
                   <strong>{personName(contact) || "Kişi"}</strong>
-                  <small>{[dateText(row.created_at, true), contacted ? `Arandı: ${contacted}` : "Henüz aranmadı", str(row.contact_note), str(row.notes)].filter(Boolean).join(" · ")}</small>
+                  <small>{[dateText(row.created_at, true), contacted ? copy.contacted + ": " + contacted : copy.notContacted, str(row.contact_note), str(row.notes)].filter(Boolean).join(" · ")}</small>
+                  {demandId ? <Link className={styles.demandLink} href={withLang("/portal/office/demands/" + demandId, locale)}>{copy.demandNo} #{demandId}</Link> : null}
                 </div>
-                {phone ? <a className="glass-btn-lite" href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a> : null}
-                {own && !contacted ? <button className="glass-btn-lite" type="button" disabled={busy !== ""} onClick={() => { void send(key, `portfolios/${id}/seekers/${str(row.id)}/contacted`, "PATCH", {}, "Arandı olarak işaretlendi."); }}>{busy === key ? "Kaydediliyor" : "Arandı"}</button> : null}
+                <div className={styles.rowActions}>
+                  {phone ? <a className="glass-btn-lite" href={"tel:" + phone.replace(/[^\d+]/g, "")} onClick={() => { if (own && !contacted) setCalled(row); }}>{phone}</a> : null}
+                  {own && !masked && contactId && onAppointment ? <button className="glass-btn-lite" type="button" onClick={() => onAppointment({ id: contactId, name: personName(contact) })}>{copy.addMeeting}</button> : null}
+                  {own && !contacted ? <button className="glass-btn-lite" type="button" disabled={busy !== ""} onClick={() => askContacted(row)}>{busy === key ? copy.saving : copy.contacted}</button> : null}
+                  {own && !demandId ? <button className="glass-btn-lite" type="button" disabled={busy !== ""} onClick={() => { void createDemand(row); }}>{busy === "demand-" + str(row.id) ? copy.saving : copy.createDemand}</button> : null}
+                </div>
               </li>
             );
           })}
         </ul>
       )}
+      <Modal open={noteFor !== null} onClose={() => setNoteFor(null)} title={copy.contacted} subtitle={noteFor ? personName(isRow(noteFor.contact) ? noteFor.contact : null) : undefined}
+        footer={<>
+          <Button variant="ghost" onClick={() => setNoteFor(null)}>{copy.cancel}</Button>
+          <Button loading={busy !== ""} onClick={() => {
+            if (!noteFor) return;
+            if (note.trim() === "") { setNoteError(missingFieldsMessage([copy.contactNoteMissing])); return; }
+            void markContacted(noteFor, note.trim());
+          }}>{copy.save}</Button>
+        </>}>
+        <Textarea label={copy.contactNote + " *"} value={note} maxLength={2000} rows={5} error={noteError || undefined} onChange={(event) => { setNote(event.target.value); setNoteError(""); }} />
+      </Modal>
     </Block>
   );
 }
@@ -198,7 +268,7 @@ function Seekers({ id, portfolio, own, onSaved }: Props & { own: boolean }) {
 const APPOINTMENT_STATUS: Record<string, string> = { completed: "Tamamlandı", done: "Tamamlandı", cancelled: "İptal", canceled: "İptal" };
 
 /** Başkasının randevusu gizli olabilir; yalnız kullanıcının kendi randevuları istenir. */
-function Visits({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
+export function DetailVisits({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
   const { userId } = useOffice();
   const remote = useRemote(userId ? `appointments?portfolio_id=${id}&user_id=${userId}` : "");
   const appointments = listOf(remote.data).reverse();
@@ -226,7 +296,7 @@ function Visits({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
 
 const TASK_STATUS: Record<string, string> = { open: "Açık", done: "Tamamlandı", cancelled: "İptal" };
 
-function Tasks({ id }: { id: string }) {
+export function DetailTasks({ id }: { id: string }) {
   const { locale } = useOffice();
   const remote = useRemote(`tasks?portfolio_id=${id}`);
   const items = listOf(remote.data);
@@ -245,7 +315,7 @@ function Tasks({ id }: { id: string }) {
   );
 }
 
-function Closings({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
+export function DetailClosings({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
   const remote = useRemote(`portfolios/${id}/closings`);
   const items = listOf(remote.data);
   return (
@@ -267,13 +337,13 @@ function Closings({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
 
 const HISTORY_FILTERS = [
   ["", "Tümü"],
-  ["price_change", "Fiyat"],
+  ["price_change", "Fiyat Değişimleri"],
   ["status_change", "Durum"],
-  ["attribute_mutation", "Bilgiler"],
-  ["ownership_transfer", "Mülk sahibi"],
+  ["attribute_mutation", "İmar / Tapu"],
+  ["ownership_transfer", "Sahiplik Devri"],
 ] as const;
 
-function History({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
+export function DetailHistory({ id, portfolio }: { id: string; portfolio: OfficeRecord }) {
   const { officeId, notice } = useOffice();
   const [kind, setKind] = useState("");
   const path = `portfolios/${id}/activities?limit=15${kind ? `&event_type=${kind}` : ""}`;
