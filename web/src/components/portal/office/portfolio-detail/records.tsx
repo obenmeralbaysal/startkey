@@ -82,7 +82,7 @@ export function DetailDocuments({ id, portfolio }: { id: string; portfolio: Offi
   }
 
   return (
-    <Block id="detay-evraklar" title="Evraklar" count={documents.length} action={open ? <button className="glass-btn-lite" type="button" data-detail="sozlesme-gecmisi-ac" onClick={() => setHistoryOpen(true)}>Yetki ve sözleşme geçmişi</button> : null}>
+    <Block id="detay-evraklar" title="Evraklar" count={documents.length} action={open ? <button className="glass-btn-lite" type="button" data-detail="sozlesme-gecmisi-ac" onClick={() => setHistoryOpen(true)}>Yetki & Sözleşme Geçmişi</button> : null}>
       {failed ? <RemoteState remote={failed} empty="" isEmpty={false} /> : loading ? <p className="glass-muted" role="status">Yükleniyor…</p> : null}
       {!open ? <p className="glass-muted">Yetki sözleşmesi gizli. Yalnız ilanın danışmanı ve yöneticiler görebilir.</p> : null}
       {documents.length > 0 ? (
@@ -141,7 +141,7 @@ function ContractHistory({ id, contracts, onClose }: { id: string; contracts: Re
   }
 
   return (
-    <Drawer open onClose={onClose} title="Yetki ve sözleşme geçmişi">
+    <Drawer open onClose={onClose} title="Yetki & Sözleşme Geçmişi">
       <div className={styles.contractHistory} data-detail="sozlesme-gecmisi">
         <p className="glass-muted">Denetim için tüm yetki sözleşmesi sürümleri saklanır. Eski dosyalar silinmez.</p>
         <RemoteState remote={contracts} isEmpty={versions.length === 0} empty="Kayıtlı sözleşme sürümü yok." />
