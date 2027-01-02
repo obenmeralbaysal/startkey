@@ -36,7 +36,8 @@ import {
 import { withLang } from "@/lib/portal-ux";
 
 import { OwnerAppointments } from "./appointments";
-import { AppointmentDialog, IntakeLinkDialog, ReassignDialog } from "./dialogs";
+import { AppointmentDialog } from "./appointment-dialog";
+import { IntakeLinkDialog, ReassignDialog } from "./dialogs";
 import styles from "./contacts.module.css";
 
 export function ContactsListScreen() {

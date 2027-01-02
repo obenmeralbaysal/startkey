@@ -149,3 +149,52 @@
 @media (min-width: 1024px) {
   .twoCol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Randevu yan penceresi (Reonix takvim penceresiyle aynı düzen) */
+.apptForm { display: grid; gap: 16px; }
+.apptField { display: grid; gap: 4px; min-width: 0; font-size: 14px; font-weight: 600; }
+.apptField > span { display: inline-flex; align-items: center; }
+.apptField input, .apptField select, .apptField textarea { width: 100%; min-width: 0; box-sizing: border-box; padding: 12px; border: 1px solid #dfe3ea; border-radius: 12px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
+.apptField textarea { font-size: 14px; resize: vertical; }
+.apptPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.iconField { position: relative; display: block; min-width: 0; }
+.iconField > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #6b7385; pointer-events: none; }
+.iconField > input { width: 100%; min-width: 0; box-sizing: border-box; padding: 12px 12px 12px 40px !important; border: 1px solid #dfe3ea; border-radius: 12px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
+.inlineIcon { display: inline; margin-right: 4px; vertical-align: -2px; }
+.contactPick { display: grid; gap: 12px; }
+.pickLabel { font-size: 12px; font-weight: 700; color: #6b7385; text-transform: uppercase; letter-spacing: .1em; }
+.pickedCard { display: flex; justify-content: space-between; align-items: center; padding: 16px; border: 1px solid #d1fae5; border-radius: 12px; background: #ecfdf5; }
+.pickedMain { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pickedIcon { display: inline-flex; padding: 8px; border-radius: 999px; background: #d1fae5; color: #059669; flex: none; }
+.pickedText { min-width: 0; }
+.pickedName { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pickedSub { display: block; font-size: 14px; color: #6b7385; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.changeBtn { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; color: #6b7385; text-decoration: underline; cursor: pointer; flex: none; margin-left: 8px; }
+.pickRow { display: flex; gap: 8px; }
+.pickRow .iconField { flex: 1; }
+.newContactBtn { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid rgba(0, 33, 114, .3); border-radius: 12px; background: rgba(0, 33, 114, .05); color: #002172; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.newContactText { display: none; }
+@media (min-width: 640px) { .newContactText { display: inline; } }
+.createOpenNote { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px; border: 1px dashed rgba(0, 33, 114, .3); border-radius: 12px; background: rgba(0, 33, 114, .05); }
+.createOpenNote p { margin: 0; font-size: 12px; font-weight: 700; color: #002172; }
+.createOpenNote button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: #6b7385; cursor: pointer; }
+.pickResults { display: grid; gap: 8px; max-height: 240px; overflow-y: auto; }
+.pickResult { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 12px; border: 1px solid #dfe3ea; border-radius: 12px; background: #fff; text-align: left; font: inherit; cursor: pointer; }
+.pickResult > svg { color: #002172; }
+.pickEmpty { display: grid; gap: 12px; justify-items: center; padding: 16px; border: 1px solid #dfe3ea; border-radius: 12px; background: #f8f9fb; text-align: center; }
+.pickEmpty p { margin: 0; font-size: 14px; color: #6b7385; }
+.pickEmpty strong { color: inherit; }
+.quickOpenBtn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 12px; background: #002172; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.quickLink { margin: 0 0 16px; font-size: 12px; }
+.quickLink a { color: #002172; font-weight: 700; }
+.typeChips { display: flex; flex-wrap: wrap; gap: 6px; }
+.typeChip, .typeChipOn { padding: 6px 12px; border-radius: 8px; border: 1px solid #dfe3ea; background: #fff; color: #6b7385; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.typeChipOn { background: #002172; border-color: #002172; color: #fff; }
+.portfolioPicked { display: flex; align-items: center; justify-content: space-between; padding: 12px; border: 1px solid #dbeafe; border-radius: 12px; background: #eff6ff; font-size: 14px; }
+.portfolioSearch { display: grid; gap: 8px; }
+.portfolioSearch .iconField > input { font-size: 14px; padding-left: 36px !important; }
+.portfolioResults { display: grid; gap: 4px; max-height: 128px; overflow-y: auto; }
+.portfolioResult { padding: 8px; border: 1px solid #dfe3ea; border-radius: 8px; background: #fff; text-align: left; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.submitWide { width: 100%; padding: 12px; border: 0; border-radius: 12px; background: #002172; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.submitWide:disabled { opacity: .5; cursor: not-allowed; }
+.locationPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }

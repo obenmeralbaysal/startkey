@@ -3,6 +3,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 
 import { officeCall, rows } from "@/components/portal/office/api";
+import { SearchableSelect } from "@/components/portal/ui";
 import { useOffice } from "@/components/portal/office/ui";
 import { FOREIGN_NATIONAL_HELP } from "@/lib/foreign-national";
 import { maskTurkishDate } from "@/lib/portfolio-actions";
@@ -157,27 +158,15 @@ export function LocationSection({ api }: { api: FormApi }) {
   const cities = usePlaces("locations/cities");
   const districts = usePlaces(v.city_id ? "locations/districts?city_id=" + v.city_id : "");
   const neighborhoods = usePlaces(v.district_id ? "locations/neighborhoods?district_id=" + v.district_id : "");
-  const options = (list: Row[]) => list.map((row) => <option key={String(row.id)} value={String(row.id)}>{str(row.name) || String(row.id)}</option>);
+  const place = (list: Row[], plate = false) => list.map((row) => ({ value: String(row.id), label: str(row.name) || String(row.id), ...(plate && str(row.plate_code) ? { keywords: str(row.plate_code) } : {}) }));
   return (
     <section className={styles.panel}>
       <h2>Konum & İkamet</h2>
-      <div className={styles.pair}>
-        <label className={styles.field}>İl
-          <select data-ui="" value={v.city_id} onChange={(e) => patch({ city_id: e.target.value, district_id: "", neighborhood_id: "" })}>
-            <option value="">Seçin</option>{options(cities)}
-          </select>
-        </label>
-        <label className={styles.field}>İlçe
-          <select data-ui="" value={v.district_id} disabled={!v.city_id} onChange={(e) => patch({ district_id: e.target.value, neighborhood_id: "" })}>
-            <option value="">Seçin</option>{options(districts)}
-          </select>
-        </label>
-        <label className={styles.field}>Mahalle
-          <select data-ui="" value={v.neighborhood_id} disabled={!v.district_id} onChange={(e) => patch({ neighborhood_id: e.target.value })}>
-            <option value="">Seçin</option>{options(neighborhoods)}
-          </select>
-        </label>
+      <div className={styles.locationPair}>
+        <SearchableSelect label="İl" placeholder="İl seçiniz" options={place(cities, true)} value={v.city_id} onChange={(city_id) => patch({ city_id, district_id: "", neighborhood_id: "" })} />
+        <SearchableSelect label="İlçe" placeholder="İlçe seçiniz" options={place(districts)} value={v.district_id} onChange={(district_id) => patch({ district_id, neighborhood_id: "" })} disabled={!v.city_id} />
       </div>
+      <SearchableSelect label="Mahalle" placeholder="Mahalle seçiniz" options={place(neighborhoods)} value={v.neighborhood_id} onChange={(neighborhood_id) => patch({ neighborhood_id })} disabled={!v.district_id} />
       <label className={styles.field}>Site / Plaza Adı<input data-ui="" value={v.site_name} onChange={(e) => patch({ site_name: e.target.value })} /></label>
     </section>
   );

@@ -30,7 +30,7 @@ import { withLang } from "@/lib/portal-ux";
 
 import { OwnerAppointments } from "./appointments";
 import { BillingProfilesPanel } from "./billing";
-import { AppointmentDialog } from "./dialogs";
+import { AppointmentDialog } from "./appointment-dialog";
 import { BasicsSection, DatesCustomSection, DemographicsSection, LocationSection, type FormApi, type PhoneConflict } from "./sections";
 import { DocumentVault } from "./vault";
 import { WhatsappDrawer } from "./whatsapp";

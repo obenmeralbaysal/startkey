@@ -6,10 +6,8 @@ import { useEffect, useState } from "react";
 import { officeCall, one, rows } from "@/components/portal/office/api";
 import { useOffice } from "@/components/portal/office/ui";
 import { Button, Drawer, Modal } from "@/components/portal/ui";
-import { intakeMessage, isoToTurkishDate, str, turkishDateTime, turkishDateToIso, whatsappShareUrl, type Row } from "@/lib/contacts-screen";
-import { missingFieldsMessage } from "@/lib/missing-fields";
+import { intakeMessage, str, turkishDateTime, whatsappShareUrl, type Row } from "@/lib/contacts-screen";
 
-import { APPOINTMENT_TYPE_LABELS } from "./appointments";
 import styles from "./contacts.module.css";
 
 export function IntakeLinkDialog({ contact, onClose }: { contact: Row; onClose: () => void }) {
@@ -125,58 +123,6 @@ export function ReassignDialog({ contactId, currentOwnerId, onClose, onDone }: {
             </button>
           );
         })}
-      </div>
-    </Modal>
-  );
-}
-
-const OWNER_TYPES = ["owner_visit", "owner_authorization", "owner_shoot"];
-
-export function AppointmentDialog({ contact, onClose, onSaved }: { contact: Row; onClose: () => void; onSaved: () => void }) {
-  const { officeId, notice } = useOffice();
-  const name = (str(contact.first_name) + " " + str(contact.last_name)).trim();
-  const [title, setTitle] = useState(name ? name + " - Mülk sahibi ziyareti" : "Mülk sahibi ziyareti");
-  const [type, setType] = useState("owner_visit");
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
-  const [description, setDescription] = useState("");
-  const [asked, setAsked] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const iso = turkishDateToIso(date);
-  const missing = [title.trim() ? "" : "Başlık", iso ? "" : "Tarih", time ? "" : "Saat"].filter(Boolean);
-  async function save() {
-    setAsked(true);
-    if (missing.length > 0 || busy) return;
-    setBusy(true);
-    try {
-      await officeCall("appointments", officeId, { method: "POST", body: {
-        title: title.trim(), type, contact_id: Number(contact.id), starts_at: iso + "T" + time + ":00", status: "planned",
-        ...(description.trim() ? { description: description.trim() } : {}),
-      } });
-      notice("Randevu oluşturuldu!");
-      onSaved();
-      onClose();
-    } catch (e) {
-      notice("Hata: " + (e instanceof Error ? e.message : "Randevu oluşturulamadı"));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal open onClose={onClose} dismissible={!busy} title="Yeni Randevu" subtitle={name} footer={<><Button variant="secondary" disabled={busy} onClick={onClose}>Vazgeç</Button><Button loading={busy} onClick={() => { void save(); }}>Kaydet</Button></>}>
-      <div className={styles.formGrid}>
-        <label className={styles.field}>Başlık *<input data-ui="" value={title} onChange={(e) => setTitle(e.target.value)} aria-invalid={asked && !title.trim() ? true : undefined} /></label>
-        <label className={styles.field}>Tür
-          <select data-ui="" value={type} onChange={(e) => setType(e.target.value)}>
-            {OWNER_TYPES.map((t) => <option key={t} value={t}>{APPOINTMENT_TYPE_LABELS[t]}</option>)}
-          </select>
-        </label>
-        <div className={styles.pair}>
-          <label className={styles.field}>Tarih *<input data-ui="" inputMode="numeric" placeholder="GG.AA.YYYY" value={date} onChange={(e) => setDate(e.target.value)} onBlur={() => { const v = isoToTurkishDate(iso); if (v) setDate(v); }} aria-invalid={asked && !iso ? true : undefined} /></label>
-          <label className={styles.field}>Saat *<input data-ui="" type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-invalid={asked && !time ? true : undefined} /></label>
-        </div>
-        <label className={styles.field}>Açıklama<textarea data-ui="" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-        {asked && missing.length > 0 ? <p className={styles.error} role="alert">{missingFieldsMessage(missing)}</p> : null}
       </div>
     </Modal>
   );
