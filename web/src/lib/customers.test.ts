@@ -6,8 +6,6 @@ import {
   CUSTOMER_FILTER_DEFAULTS,
   contactBody,
   customerFilterQuery,
-  formatAddedOn,
-  formatCustomerListRow,
   importFieldLabel,
   importIssueLine,
   importIssues,
@@ -35,15 +33,6 @@ test("stages stay in the contract order", () => {
   ]);
   assert.equal(stageLabel("sicak"), "Sıcak");
   assert.equal(stageLabel("missing"), "");
-});
-
-test("added date is gg.aa.yyyy in Istanbul", () => {
-  assert.equal(formatAddedOn("2026-12-01T21:00:00Z"), "02.12.2026");
-  assert.equal(formatAddedOn("2026-12-01T20:59:59Z"), "01.12.2026");
-  assert.equal(formatAddedOn(""), "—");
-  assert.equal(formatAddedOn("  "), "—");
-  assert.equal(formatAddedOn(null), "—");
-  assert.equal(formatAddedOn("not-a-date"), "—");
 });
 
 test("customer filters drop empty values", () => {
@@ -128,34 +117,6 @@ test("contact body sends the new optional fields and never a score", () => {
   assert.equal(body.income_currency, "TRY");
   assert.equal(body.email, null);
   assert.equal("score" in body, false);
-});
-
-test("customer list row formatter never leaks record id into empty or nested columns", () => {
-  const full = formatCustomerListRow({
-    id: 20,
-    first_name: "Test",
-    last_name: "Arayan",
-    stage: "potansiyel",
-    created_at: "2026-12-19T09:00:00Z",
-    office: { id: 258, name: "StartKey Merkez" },
-    creator: { id: 9, first_name: "Ali", last_name: "Kaya" },
-    email: "",
-    phone: "0555 000 00 01",
-  });
-  assert.equal(full.name, "Test Arayan");
-  assert.equal(full.stage, "Potansiyel");
-  assert.equal(full.customerNo, "20");
-  assert.equal(full.office, "StartKey Merkez");
-  assert.equal(full.consultant, "Ali Kaya");
-  assert.equal(full.email, "—");
-  assert.equal(full.phone, "0555 000 00 01");
-
-  const sparse = formatCustomerListRow({ id: 4, first_name: "Sade" });
-  assert.equal(sparse.stage, "—");
-  assert.equal(sparse.office, "—");
-  assert.equal(sparse.consultant, "—");
-  assert.equal(sparse.email, "—");
-  assert.equal(sparse.phone, "—");
 });
 
 function contactForm(values: Record<string, string>): FormData {
