@@ -483,6 +483,20 @@ function PortfolioForm({ draft, onChoices, person = seededPerson(draft?.owner ??
   const [contactId, setContactId] = useState(draft?.contactId ?? "");
   const [picked, setPicked] = useState<ContactOption | null>(person.match);
   const [contactQuery, setContactQuery] = useState(person.match ? contactName(person.match) : "");
+  // Kişi kartındaki «Portföy» düğmesi kişiyi ?contact_id= ile getirir.
+  useEffect(() => {
+    if (draft?.contactId) return;
+    const fromQuery = new URLSearchParams(window.location.search).get("contact_id") ?? "";
+    if (!/^[1-9]\d*$/.test(fromQuery)) return;
+    setContactId(fromQuery);
+    officeCall("contacts/" + fromQuery, officeId).then((payload) => {
+      const option = contactOptions({ contacts: [one(payload)].filter(Boolean) })[0];
+      if (!option) return;
+      setPicked(option);
+      setContactQuery(option.label);
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [personSheet, setPersonSheet] = useState<PersonSheet>(() => firstSheet(person));
   const [categoryId, setCategoryId] = useState(draft?.categoryId ?? "");
   // Yeni kategorinin özellikleri gelene kadar eski kategorinin tanımları burada durur.
