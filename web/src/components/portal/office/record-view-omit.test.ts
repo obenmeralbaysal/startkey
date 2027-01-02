@@ -16,6 +16,8 @@ test("RecordView applies omitKeys on the plain path and passes it to nested reco
   const ui = readFileSync(new URL("./ui.tsx", import.meta.url), "utf8");
   assert.ok(ui.includes("const entries = recordViewEntries(value, SKIP, omitKeys);"));
   assert.ok(ui.includes("<RecordView value={item} omitKeys={omitKeys} />"));
+  // Kişi kartı artık kayıt dökümü değil, Reonix düzeninde form; ham is_foreign_national satırı hiç çizilmez.
   const contacts = readFileSync(new URL("./screens/contacts.tsx", import.meta.url), "utf8");
-  assert.ok(contacts.includes('omitKeys={["is_foreign_national"]}'));
+  const editor = readFileSync(new URL("./screens/contacts-rx/editor.tsx", import.meta.url), "utf8");
+  assert.ok(!contacts.includes("RecordView") && !editor.includes("RecordView"));
 });
