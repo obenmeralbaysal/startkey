@@ -499,3 +499,42 @@
 @media (max-width: 1023px) {
   .mobileBar button { padding-inline: 10px; white-space: nowrap; }
 }
+
+/* Geçmiş kapsamı: Sadece Bu İlan / Tüm Soy Ağacı (360°) */
+.scopeToggle {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(120, 120, 128, 0.12);
+}
+.scopeToggle button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.scopeToggle button[aria-pressed="true"] {
+  background: var(--surface, #fff);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.contractHistory { display: grid; gap: 12px; }
+.contractList { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.contractList li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+}
+.contractList li[data-active] { border-color: rgba(46, 160, 90, 0.5); background: rgba(46, 160, 90, 0.06); }
+.contractList small { color: var(--muted, #6b7280); }
+.contractHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.contractFiles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }

@@ -29,7 +29,7 @@ function positiveId(value: unknown): number | null {
   return Number.isInteger(number) && number > 0 ? number : null;
 }
 
-function amountOf(value: unknown): number | null {
+export function amountOf(value: unknown): number | null {
   const raw = str(value);
   if (raw === "") return null;
   const number = Number(raw);
@@ -502,4 +502,83 @@ export function detailMedia(rows: readonly DetailRow[]): DetailMedia[] {
       const kind = type === "video" || type === "document" ? type : "image";
       return [{ id: str(row.id) || String(index), kind, url, cover: yes(row.is_showcase), source: row }];
     });
+}
+
+type CatalogueSpec = { label: string; value: string };
+
+function catalogueDetails(row: DetailRow): { specs: CatalogueSpec[]; groups: { heading: string; items: string[] }[] } {
+  const details = isRow(row.catalogue_details) ? row.catalogue_details : null;
+  if (!details) return { specs: [], groups: [] };
+  const specs = rowList(details.specs)
+    .map((item) => ({ label: str(item.label).trim(), value: str(item.value).trim() }))
+    .filter((item) => item.label !== "" && item.value !== "");
+  const groups = rowList(details.featureGroups)
+    .map((group) => ({
+      heading: str(group.heading).trim(),
+      items: (Array.isArray(group.items) ? group.items : []).map((item) => (isRow(item) ? str(item.label) || str(item.name) : str(item)).trim()).filter(Boolean),
+    }))
+    .filter((group) => group.heading !== "" && group.items.length > 0);
+  return { specs, groups };
+}
+
+/**
+ * Katalogdan aktarılan kayıtlarda özellikler attributes yerine catalogue_details içindedir.
+ * Önce attributes okunur; katalog özellikleri, aynı adlı alan yoksa eklenir.
+ */
+export function detailHighlights(row: DetailRow): DetailFact[] {
+  const fromAttributes = highlightFacts(row.attributes);
+  const { specs, groups } = catalogueDetails(row);
+  if (specs.length === 0 && groups.length === 0) return fromAttributes;
+  const found = new Map(fromAttributes.map((item) => [item.id, item]));
+  const consider = (label: string, value: string) => {
+    const lower = label.toLocaleLowerCase("tr-TR");
+    const hint = HIGHLIGHTS.find((item) => item.match(lower));
+    if (!hint || found.has(hint.id) || value === "") return;
+    found.set(hint.id, { id: hint.id, label, value: hint.unit && /^[\d.,]+$/.test(value) ? value + " " + hint.unit : value });
+  };
+  for (const spec of specs) consider(spec.label, spec.value);
+  for (const group of groups) consider(group.heading, group.items.join(", "));
+  return HIGHLIGHTS.flatMap((item) => found.get(item.id) ?? []);
+}
+
+export function detailAttributeGroups(row: DetailRow): DetailAttributeGroup[] {
+  const groups = attributeGroups(row.attributes);
+  const { specs, groups: featureGroups } = catalogueDetails(row);
+  if (specs.length === 0 && featureGroups.length === 0) return groups;
+  const seen = new Set(groups.flatMap((group) => [group.title, ...group.items.map((item) => item.label)]).map((label) => label.toLocaleLowerCase("tr-TR")));
+  const extraSpecs = specs.filter((spec) => !seen.has(spec.label.toLocaleLowerCase("tr-TR")));
+  const result = [...groups];
+  if (extraSpecs.length > 0) {
+    const general = result.find((group) => group.id === "general");
+    const items = extraSpecs.map((spec, index) => ({ id: "catalogue-spec-" + index, label: spec.label, value: spec.value }));
+    if (general) result[result.indexOf(general)] = { ...general, items: [...general.items, ...items] };
+    else result.unshift({ id: "general", title: "Genel özellikler", items });
+  }
+  featureGroups.forEach((group, index) => {
+    if (seen.has(group.heading.toLocaleLowerCase("tr-TR"))) return;
+    result.push({ id: "catalogue-group-" + index, title: group.heading, items: group.items.map((item, i) => ({ id: "catalogue-group-" + index + "-" + i, label: item, value: "Evet" })) });
+  });
+  return result;
+}
+
+/**
+ * Kapanış için zorunlu olup henüz yüklenmemiş ya da reddedilmiş evraklar.
+ * completeness özeti kapanış evraklarını saymaz; kapanış formu bu kuralları compliance-requirements ucundan alır.
+ */
+export function missingClosingDocuments(payload: unknown): string[] {
+  const data = isRow(payload) && isRow(payload.data) ? payload.data : isRow(payload) ? payload : null;
+  const rules = data ? rowList(data.rules) : [];
+  const labels: string[] = [];
+  for (const entry of rules) {
+    const rule = isRow(entry.rule) ? entry.rule : null;
+    if (!rule || !yes(rule.is_required) || rule.is_active === false) continue;
+    const item = isRow(entry.item) ? entry.item : null;
+    const status = item ? str(item.status) : "";
+    const submitted = item !== null && status !== "dropped" && (str(item.file_path) !== "" || str(item.submitted_value) !== "" || (Array.isArray(entry.file_versions) && entry.file_versions.length > 0));
+    if (!submitted || status === "rejected") {
+      const label = str(rule.label).trim();
+      if (label !== "" && !labels.includes(label)) labels.push(label);
+    }
+  }
+  return labels;
 }
