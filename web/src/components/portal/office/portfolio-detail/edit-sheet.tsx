@@ -10,12 +10,13 @@ import { missingFieldsMessage, revealMissingFieldSoon } from "@/lib/missing-fiel
 import { detailPin, editBody, editIssues, editValues, isRow, personName, str, yes, type EditField, type EditValues } from "@/lib/portfolio-detail";
 
 import { DetailMap } from "./map";
+import editPageStyles from "@/components/portal/office/portfolio-actions/actions.module.css";
 import styles from "./portfolio-detail.module.css";
 import { useRemote, type Remote } from "./shared";
 
 const CURRENCIES = ["TRY", "USD", "EUR", "GBP"];
 
-export function EditSheet({ id, portfolio, onClose, onSaved }: { id: string; portfolio: OfficeRecord; onClose: () => void; onSaved: () => void }) {
+export function EditSheet({ id, portfolio, onClose, onSaved, page = false }: { id: string; portfolio: OfficeRecord; onClose: () => void; onSaved: () => void; page?: boolean }) {
   const { officeId, notice } = useOffice();
   const [before] = useState(() => editValues(portfolio));
   const [values, setValues] = useState(before);
@@ -69,7 +70,7 @@ export function EditSheet({ id, portfolio, onClose, onSaved }: { id: string; por
 
   const bad = (field: EditField) => (invalid.includes(field) ? true : undefined);
   return (
-    <Sheet open title="Portföyü düzenle" onClose={onClose} className={styles.sheet}>
+    <EditFrame page={page} onClose={onClose}>
       <form ref={form} className={styles.editForm} noValidate onSubmit={(event) => { void save(event); }}>
         <Field label="Başlık *" wide><input name="title" maxLength={300} value={values.title} aria-invalid={bad("title")} onChange={(event) => patch({ title: event.target.value })} /></Field>
         <Field label="Fiyat *"><input name="price" inputMode="decimal" value={values.price} aria-invalid={bad("price")} onChange={(event) => patch({ price: event.target.value })} /></Field>
@@ -108,8 +109,13 @@ export function EditSheet({ id, portfolio, onClose, onSaved }: { id: string; por
           <button className="glass-btn" type="submit" disabled={pending} aria-busy={pending}>{pending ? "Kaydediliyor" : "Kaydet"}</button>
         </div>
       </form>
-    </Sheet>
+    </EditFrame>
   );
+}
+
+function EditFrame({ page, onClose, children }: { page: boolean; onClose: () => void; children: ReactNode }) {
+  if (page) return <div className={editPageStyles.editPage}>{children}</div>;
+  return <Sheet open title="Portföyü düzenle" onClose={onClose} className={styles.sheet}>{children}</Sheet>;
 }
 
 type Option = { id: string; name: string };

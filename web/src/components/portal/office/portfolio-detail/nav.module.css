@@ -1,0 +1,16 @@
+.nav {
+  flex-wrap: wrap;
+  overflow: visible;
+  min-width: 0;
+  max-width: 100%;
+}
+.nav a {
+  flex: 0 1 auto;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .nav { gap: 6px; }
+  .nav a { font-size: 13px; padding: 6px 10px; }
+}

@@ -230,7 +230,7 @@ test("OptionalAttributes renders a date input and work.tsx mounts it", () => {
     true,
   );
   assert.equal(
-    work.includes('<OptionalAttributes id={id} portfolio={one(item.data)} canWrite={'),
+    work.includes('<OptionalAttributes id={id} portfolio={portfolio} canWrite={canWritePortfolio}'),
     true,
   );
   assert.equal(work.includes("setEidsRefresh("), true);
@@ -238,8 +238,11 @@ test("OptionalAttributes renders a date input and work.tsx mounts it", () => {
   const completionStart = work.indexOf("<PortfolioCompletion");
   const optionalStart = work.indexOf("<OptionalAttributes");
   const completion = work.slice(completionStart, optionalStart);
-  assert.equal(completion.includes("onSaved="), true);
-  assert.equal(completion.includes("setEidsRefresh("), true);
+  assert.equal(completion.includes("onSaved={refreshDetail}"), true);
+  const refreshStart = work.indexOf("const refreshDetail =");
+  const refresh = work.slice(refreshStart, work.indexOf("\n", refreshStart));
+  assert.equal(refresh.includes("setEidsRefresh("), true);
+  assert.equal(refresh.includes("item.reload()"), true);
 });
 
 test("optional attribute save reports no change without announcing success", () => {

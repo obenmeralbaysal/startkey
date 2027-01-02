@@ -1,3 +1,4 @@
+import tabs from "./nav.module.css";
 import styles from "./portfolio-detail.module.css";
 
 const SECTIONS = [
@@ -16,7 +17,7 @@ const SECTIONS = [
 
 export function DetailNav() {
   return (
-    <nav className={styles.nav} aria-label="Portföy bölümleri">
+    <nav className={styles.nav + " " + tabs.nav} aria-label="Portföy bölümleri">
       {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
     </nav>
   );
